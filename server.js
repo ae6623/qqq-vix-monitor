@@ -461,6 +461,11 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
   const qqqDistancePct = round((maLast / qqqLast.adj - 1) * 100, 1);
   const volGap = round(volLast - CONFIG.volLimit, 1);
 
+  const maNext = qqqRows.length >= 200
+    ? round((maLast * 200 - qqqRows[qqqRows.length - 200].adj + qqqLast.adj) / 200, 2)
+    : null;
+  const maNextGapPct = maNext ? round((maNext / qqqLast.adj - 1) * 100, 1) : null;
+
   const m1Gap = round(dffLast.value - CONFIG.dffLimit, 2);
   const m3Gap = round(dfiiLast.value - CONFIG.dfii10Limit, 2);
 
@@ -583,6 +588,8 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
         adjClose: round(qqqLast.adj, 2),
         ma200: round(maLast, 2),
         distancePct: qqqDistancePct,
+        maNext,
+        maNextGapPct,
         series: chartData.qqq,
       },
       tqqq: {
@@ -600,6 +607,7 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
         change: round(dffLast.value, 2),
         base: round(dffValue - dffLast.value, 2),
         baseDate: dffLast.baseDate,
+        obsDate: fred.DFF[fred.DFF.length - 1].date,
         limit: CONFIG.dffLimit,
         green: m1,
         series: chartData.macro.dff,
@@ -609,6 +617,7 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
         change: round(baaLast.value, 2),
         base: round(baaValue - baaLast.value, 2),
         baseDate: baaLast.baseDate,
+        obsDate: fred.BAA10Y[fred.BAA10Y.length - 1].date,
         limit: CONFIG.baaChangeLimit,
         levelLimit: CONFIG.baaLevelLimit,
         green: m2,
@@ -619,6 +628,7 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
         change: round(dfiiLast.value, 2),
         base: round(dfiiValue - dfiiLast.value, 2),
         baseDate: dfiiLast.baseDate,
+        obsDate: fred.DFII10[fred.DFII10.length - 1].date,
         limit: CONFIG.dfii10Limit,
         green: m3,
         series: chartData.macro.dfii10,
@@ -690,14 +700,14 @@ function fallbackState(error) {
       SGOV: { price: FALLBACK.sgovClose, changePct: 0 },
     },
     market: {
-      qqq: { close: FALLBACK.qqqClose, adjClose: FALLBACK.qqqClose, ma200: FALLBACK.qqqMa, distancePct: -5.11, series: [] },
+      qqq: { close: FALLBACK.qqqClose, adjClose: FALLBACK.qqqClose, ma200: FALLBACK.qqqMa, distancePct: -5.11, maNext: null, maNextGapPct: null, series: [] },
       tqqq: { close: FALLBACK.tqqqClose, vol30: FALLBACK.tqqqVol, volLimit: CONFIG.volLimit, volGap: round(FALLBACK.tqqqVol - CONFIG.volLimit, 1), series: [] },
       sgov: { close: FALLBACK.sgovClose },
     },
     macro: {
-      dff: { value: FALLBACK.dff, change: FALLBACK.dffChg, base: FALLBACK.dffBase, baseDate: '', limit: CONFIG.dffLimit, green: false, series: [] },
-      baa: { value: FALLBACK.baa, change: FALLBACK.baaChg, base: FALLBACK.baaBase, baseDate: '', limit: CONFIG.baaChangeLimit, levelLimit: CONFIG.baaLevelLimit, green: true, series: [] },
-      dfii10: { value: FALLBACK.dfii10, change: FALLBACK.dfiiChg, base: FALLBACK.dfiiBase, baseDate: '', limit: CONFIG.dfii10Limit, green: false, series: [] },
+      dff: { value: FALLBACK.dff, change: FALLBACK.dffChg, base: FALLBACK.dffBase, baseDate: '', obsDate: '', limit: CONFIG.dffLimit, green: false, series: [] },
+      baa: { value: FALLBACK.baa, change: FALLBACK.baaChg, base: FALLBACK.baaBase, baseDate: '', obsDate: '', limit: CONFIG.baaChangeLimit, levelLimit: CONFIG.baaLevelLimit, green: true, series: [] },
+      dfii10: { value: FALLBACK.dfii10, change: FALLBACK.dfiiChg, base: FALLBACK.dfiiBase, baseDate: '', obsDate: '', limit: CONFIG.dfii10Limit, green: false, series: [] },
     },
     signal: {
       techOk: false,

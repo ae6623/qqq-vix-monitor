@@ -120,15 +120,18 @@ const BULB_SVG = '<svg class="bulb" viewBox="0 0 24 24" aria-hidden="true">'
   + '<path class="bulb-glass" d="M12 2.6a6.6 6.6 0 0 0-3.9 11.93c.5.36.8.93.8 1.55V17a1 1 0 0 0 1 1h4.2a1 1 0 0 0 1-1v-.92c0-.62.3-1.19.8-1.55A6.6 6.6 0 0 0 12 2.6Z"/>'
   + '<path class="bulb-base" d="M9.6 20h4.8M10.3 22h3.4"/></svg>';
 
-function lightRow(green, name, detail, stateText) {
+function lightRow(green, name, badgeFail, badgeOk, value, subs) {
   return `
     <div class="light ${green ? 'on' : 'off'}">
       ${BULB_SVG}
       <div class="light-main">
-        <div class="light-name">${esc(name)}</div>
-        <div class="light-detail">${esc(detail)}</div>
+        <div class="light-head">
+          <span class="light-name">${esc(name)}</span>
+          <span class="light-badge ${green ? 'ok' : 'fail'}">${green ? badgeOk : badgeFail}</span>
+        </div>
+        <div class="light-value">${esc(value)}</div>
+        ${subs.map((t) => `<div class="light-detail">${esc(t)}</div>`).join('')}
       </div>
-      <span class="light-state">${stateText || (green ? '亮' : '灭')}</span>
     </div>`;
 }
 
@@ -138,17 +141,49 @@ function renderLights(s) {
   const dff = s.macro.dff;
   const baa = s.macro.baa;
   const dfii = s.macro.dfii10;
+  const maGapPct = q.ma200 ? (q.adjClose / q.ma200 - 1) * 100 : null;
 
   const rows = [
-    lightRow(s.signal.t1, '技术灯 1 · 趋势', `QQQ ${fmtPrice(q.adjClose)} vs 200 日线 ${fmtPrice(q.ma200)}（${fmtPct(q.distancePct, 1)}）`),
-    lightRow(s.signal.t2, '技术灯 2 · 波动', `TQQQ 30 日波动率 ${v.vol30.toFixed(1)}% · 上限 ${v.volLimit}%`),
-    lightRow(s.signal.m1, '宏观灯 1 · 政策利率', `DFF ${dff.value.toFixed(2)}% · 63 日 ${fmtPp(dff.change)} · 红线 +0.25pp`),
-    lightRow(s.signal.m2, '宏观灯 2 · 信用利差', `BAA ${baa.value.toFixed(2)}% · 63 日 ${fmtPp(baa.change)} · 红线 +0.50pp`),
-    lightRow(s.signal.m3, '宏观灯 3 · 实际利率', `DFII10 ${dfii.value.toFixed(2)}% · 63 日 ${fmtPp(dfii.change)} · 红线 +0.35pp`),
+    lightRow(
+      s.signal.t1, '技术灯 1 · QQQ vs MA200', '跌破', '站上', fmtPrice(q.adjClose),
+      [
+        `200 日均线 ${fmtPrice(q.ma200)}（${fmtPct(maGapPct, 1)}）`,
+        q.maNext != null ? `明晚线 ${fmtPrice(q.maNext)}（${fmtPct(q.maNextGapPct, 1)}）` : '明晚线 —',
+      ],
+    ),
+    lightRow(
+      s.signal.t2, '技术灯 2 · TQQQ 30 日波动', '超限', '合规', `${v.vol30.toFixed(1)}%`,
+      [
+        `风控上限 ${v.volLimit}%`,
+        s.signal.t2 ? '波动可控，允许加杠杆' : '高波动，关闭杠杆',
+      ],
+    ),
+    lightRow(
+      s.signal.m1, '宏观灯 1 · 政策利率 DFF', '红灯', '绿灯', `${dff.value.toFixed(2)}%`,
+      [
+        `63 日 ${fmtPp(dff.change)}（≤+${dff.limit.toFixed(2)}）`,
+        `观测 ${dff.obsDate || s.asOf.fred}`,
+      ],
+    ),
+    lightRow(
+      s.signal.m2, '宏观灯 2 · 信用利差 BAA', '红灯', '绿灯', `${baa.value.toFixed(2)}%`,
+      [
+        `63 日 ${fmtPp(baa.change)}（≤+${baa.limit.toFixed(2)}）· 水平 <${baa.levelLimit.toFixed(2)}%`,
+        `观测 ${baa.obsDate || s.asOf.fred}`,
+      ],
+    ),
+    lightRow(
+      s.signal.m3, '宏观灯 3 · 10Y 实际利率', '红灯', '绿灯', `${dfii.value.toFixed(2)}%`,
+      [
+        `63 日 ${fmtPp(dfii.change)}（≤+${dfii.limit.toFixed(2)}）`,
+        `观测 ${dfii.obsDate || s.asOf.fred}`,
+      ],
+    ),
   ];
   $('lightList').innerHTML = rows.join('');
-  const on = [s.signal.t1, s.signal.t2, s.signal.m1, s.signal.m2, s.signal.m3].filter(Boolean).length;
-  $('lightScore').textContent = `${on} / 5 亮`;
+  const techOn = [s.signal.t1, s.signal.t2].filter(Boolean).length;
+  const macroOn = [s.signal.m1, s.signal.m2, s.signal.m3].filter(Boolean).length;
+  $('lightScore').textContent = `技术 ${techOn}/2 · 宏观 ${macroOn}/3`;
 }
 
 function levelRow(sym, side, sideCls, trigger, now, gap) {
