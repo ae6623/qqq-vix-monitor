@@ -22,6 +22,11 @@ data/*.png
 !data/seed/vol/
 !data/seed/vol/**
 
+# 但 SQLite 旁文件不是数据：只读校验也会生成，永不提交
+# （基础规则 data/*.db-shm 只匹配一级，这里的例外会让 seed 下的旁文件漏网）
+data/seed/*.db-shm
+data/seed/*.db-wal
+
 # 系统 / 编辑器
 .DS_Store
 Thumbs.db
