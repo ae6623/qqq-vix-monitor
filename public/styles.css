@@ -88,8 +88,8 @@ body { min-height: 100vh; position: relative; overflow-x: hidden; }
   height: 5px;
   border-radius: 50%;
   background: #f5b942;
-  vertical-align: 0.27em;
-  margin: 0 7px 0 5px;
+  vertical-align: 0.22em;
+  margin: 0 6px;
 }
 
 h1 {
@@ -691,7 +691,7 @@ h1 span { color: var(--muted); font-weight: 500; }
   .brand-mark { width: 32px; height: 32px; border-radius: 9px; flex: none; }
   .brand-mark svg { width: 19px; height: 19px; }
   h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .brand-dot { vertical-align: 0.22em; }
+  .brand-dot { vertical-align: 0.18em; }
   .brand-sub { display: none; }
   .top-actions { gap: 6px; width: 100%; flex-wrap: nowrap; }
 
