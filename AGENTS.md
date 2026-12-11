@@ -191,6 +191,9 @@ fear-greed 的磁盘缓存 at 恒为 0 导致从未命中，本次一并修复�
 ### 禁止操作
 
 - ❌ 提交 `data/*.db`、`data/raw-*.txt`、`data/state-cache.json`（运行时产物，已在 `.gitignore`）
+  - **例外**：`data/seed/` 必须提交，它是首次部署的兜底基线
+- ❌ 复制 `.db` + `.db-wal` + `.db-shm` 三件套当种子（WAL 页引用依赖路径，换机器会失效，必须先 `PRAGMA wal_checkpoint(TRUNCATE)`）
+- ❌ 在运行时写入 `data/seed/`（它是只读基线，恢复逻辑只读不写）
 - ❌ `git push --force` 到 `main`
 - ❌ 删除 `docs/` 下的历史需求记录（是存档，不是草稿）
 - ❌ 跳过 hooks（`--no-verify`）
@@ -211,6 +214,8 @@ fear-greed 的磁盘缓存 at 恒为 0 导致从未命中，本次一并修复�
 | `asOf` 类型 | M5+ 状态里 `asOf` 是对象不是字符串，`new Date()` 得 `NaN` | 用 `fs.statSync(path).mtimeMs` |
 | `node:sqlite` 警告 | 控制台打印 `ExperimentalWarning` | 正常现象，不影响功能 |
 | `color-mix()` | 老浏览器不支持，浮层边框不变色 | 文字色走内联 `style`，不依赖 `color-mix` |
+| 复制 WAL 库 | `data/dashboard.db` 只有 4KB，数据全在 `-wal` 里，直接复制得到空库 | 先 `PRAGMA wal_checkpoint(TRUNCATE)`，主库会涨到 372KB |
+| gitignore 例外 | `!data/seed/**` 写在 `data/*.db` 之前无效 | 例外规则必须在忽略规则**之后**，且先放行父目录 |
 
 ---
 

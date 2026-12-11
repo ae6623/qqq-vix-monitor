@@ -2,19 +2,25 @@ node_modules/
 tmp/
 *.log
 
-# 本地数据库（SQLite 运行时产物，首次启动会自动重建）
+# 本地数据库（SQLite 运行时产物，首次启动自动重建）
 data/*.db
 data/*.db-shm
 data/*.db-wal
 data/kv/
 
-# 上游原始响应缓存（可随时重新抓取）
+# 上游原始响应缓存（运行时会被覆盖，可随时重新抓取）
 data/raw-*.txt
 data/state-cache.json
 data/vol/
 
 # 本地调试截图
 data/*.png
+
+# 种子基线例外：data/seed/ 是仓库的一部分，必须提交
+!data/seed/
+!data/seed/**
+!data/seed/vol/
+!data/seed/vol/**
 
 # 系统 / 编辑器
 .DS_Store

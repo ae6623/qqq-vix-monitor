@@ -5,9 +5,9 @@
 [![Node](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Live Demo](https://img.shields.io/badge/demo-online-22c55e)](https://luoyu.app.workbuddy.host/?sharecode=OAILIT5XPP&shareId=3113b097ab294a888d0e9014c6b8bb9b)
+[![Live Demo](https://img.shields.io/badge/demo-online-22c55e)](https://luoyu.app.workbuddy.host/?sharecode=OAILIT5XPP)
 
-**在线体验** → https://luoyu.app.workbuddy.host/?sharecode=OAILIT5XPP&shareId=3113b097ab294a888d0e9014c6b8bb9b
+**在线体验** → https://luoyu.app.workbuddy.host/?sharecode=OAILIT5XPP
 
 ---
 
@@ -70,7 +70,29 @@ node server.js
 | `HOST` | `0.0.0.0` | 监听地址 |
 | `HTTPS_PROXY` | 自动探测 `127.0.0.1:7897` | 访问 Yahoo / CNN / FRED 的代理 |
 
-> 首次启动若库里没有数据，会联网采集一次（约 10–20 秒，前端有骨架屏覆盖）。之后所有请求走内存缓存，毫秒级响应。
+> 首次启动会从 `data/seed/` 复制一份真实数据基线（缺失才复制，不覆盖），页面立刻有数据可看。之后所有请求走内存缓存，毫秒级响应。
+
+### 内置种子数据（初次构建兜底）
+
+仓库自带 `data/seed/` —— 一份抓取于 **2026-12-11** 的真实数据快照，共约 936KB：
+
+| 文件 | 内容 |
+|---|---|
+| `base.db` | SQLite 基线（波动率快照 + 情绪指数 + QQQ/SPY/^VIX 各约 500 个交易日） |
+| `raw-yahoo-*.txt` | QQQ / TQQQ / SGOV 2 年日线原始 JSON |
+| `raw-fred-*.txt` | DFF / BAA10Y / DFII10 序列 CSV |
+| `vol/*.json` | 波动率快照、情绪指数、叠加图逐日收盘价 |
+
+**为什么需要**：上游首次拉取可能失败（Yahoo 429、网络不通、代理没配）。有种子兜底时，页面仍渲染真实数据，而不是空白或假数据。
+
+启动时 `lib/seed.js` 检查运行时文件，**缺失才复制，存在绝不覆盖**：
+
+```bash
+# 删掉数据库重启 → 自动拿回种子基线
+rm data/dashboard.db && node server.js
+```
+
+种子文件本身不会被运行时改动（mtime 保持不变），可以直接当回归基线。细节见 [`data/seed/README.md`](./data/seed/README.md)。
 
 ---
 
@@ -163,12 +185,15 @@ server.js (HTTP, 零框架)
 │   ├── vol-core.js          # 波动率快照采集
 │   ├── vol-data.js          # Yahoo / FRED 抓取解析
 │   ├── fear-greed.js        # CNN 情绪指数
+│   ├── seed.js              # 种子数据恢复（首次部署兜底）
 │   └── vol-alerts.js        # 告警规则
 ├── public/
 │   ├── vol.html / vol.js / vol.css     # 波动率总览页
 │   ├── index.html / app.js             # M5+ 策略页
 │   └── styles.css                       # 共用样式
 ├── scripts/vol-monitor.js   # 命令行监控（一次性 / 循环）
+├── data/
+│   └── seed/                # 种子基线（真实数据快照，随仓库分发）
 ├── docs/                    # 需求记录、效果图
 ├── openspec/                # 变更提案与规范
 │   ├── changes/             # 每个需求一个目录

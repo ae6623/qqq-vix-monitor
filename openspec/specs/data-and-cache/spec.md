@@ -107,9 +107,59 @@ console.log(db.prepare('select symbol, count(*) from daily_closes group by symbo
 
 ## 发布注意
 
-- 云端首次部署若不带 `data/dashboard.db`，会自动从 JSON 重建
-- 若连 JSON 都没有（完全空盘），首次启动需要联网采集约 20 秒，前端有骨架屏覆盖
-- 想零等待首次部署：打包时带上 `data/dashboard.db`（约 245KB）
+- 仓库自带 `data/seed/` 种子基线（约 936KB），首次部署自动恢复，**不需要联网即可渲染真实数据**
+- 若种子也被删除（`rm -rf data/seed`）且运行时文件不存在，首次启动才需要联网采集约 20 秒，前端有骨架屏覆盖
+
+## 种子数据（强制）
+
+`data/seed/` 是仓库的一部分，**只读基线，禁止在运行时写入**。
+
+### 恢复规则
+
+| 规则 | 说明 |
+|---|---|
+| 缺失才复制 | 目标文件存在则跳过，绝不覆盖 |
+| 执行时机 | `ensureDirs()` 内同步执行，必须早于 `db.init()` |
+| 失败隔离 | 单个文件复制失败不影响其他文件 |
+| 无种子不报错 | `data/seed/` 不存在时静默跳过（`skipped: true`） |
+
+### 允许写入种子目录的情况
+
+只有人工更新基线时，且必须按以下顺序：
+
+```bash
+# 1. 停服务
+# 2. 强制 checkpoint（否则复制出空库）
+node -e "const{DatabaseSync}=require('node:sqlite');const d=new DatabaseSync('data/dashboard.db');d.exec('PRAGMA wal_checkpoint(TRUNCATE)');d.close()"
+# 3. 校验
+node -e "const{DatabaseSync}=require('node:sqlite');console.log(new DatabaseSync('data/dashboard.db',{readOnly:true}).prepare('PRAGMA integrity_check').get())"
+# 4. 复制
+cp data/dashboard.db data/seed/base.db
+```
+
+### 禁止
+
+1. ❌ 复制 `.db` / `.db-wal` / `.db-shm` 三件套 —— WAL 页引用依赖路径与 inode，换机器会失效
+2. ❌ 在 `db.js` 或业务代码里读写 `data/seed/`
+3. ❌ 为「让数据看起来新一点」而手动改种子里的数值
+4. ❌ 把种子加回 `.gitignore`
+
+### gitignore 例外写法（顺序敏感）
+
+```gitignore
+data/*.db              # 先忽略运行时库
+!data/seed/            # 再放行父目录（不放行父目录，子规则无效）
+!data/seed/**
+!data/seed/vol/
+!data/seed/vol/**
+```
+
+验证：
+
+```bash
+git check-ignore -v data/seed/base.db    # 应无输出（未被忽略）
+git check-ignore -v data/dashboard.db    # 应匹配 data/*.db
+```
 
 ## 踩坑
 

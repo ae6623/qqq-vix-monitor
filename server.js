@@ -10,6 +10,7 @@ const { collect: collectVol, DATA_DIR: VOL_DIR, loadDaily: volLoadDaily } = requ
 const { readAlerts: volReadAlerts, logAlerts: volLogAlerts } = require('./lib/vol-alerts');
 const apiCache = require('./lib/api-cache');
 const rateLimit = require('./lib/rate-limit');
+const seed = require('./lib/seed');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 const execFileAsync = promisify(execFile);
@@ -68,6 +69,12 @@ const FALLBACK = {
 function ensureDirs() {
   for (const d of [DATA_DIR, PUBLIC_DIR]) {
     if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
+  }
+  // 首次部署 / 误删数据兜底：从 data/seed/ 复制基线（缺失才复制，不覆盖）
+  // 必须早于 db.init()，否则会是空库
+  const r = seed.restore();
+  if (r.db || r.raw || r.vol) {
+    console.log(`[seed] 种子恢复完成 db=${r.db} raw=${r.raw} vol=${r.vol}`);
   }
 }
 
