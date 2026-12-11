@@ -2,7 +2,7 @@
 
 ## 目的
 
-固定波动率页的区块顺序、信息层级与图表悬停行为，避免后续改动再次把主次颠倒或退化成"只有数字没有语义"。
+固定波动率页（`/`）与 M5+ 策略页（`/m5`）的区块顺序、信息层级与图表悬停行为，避免后续改动再次把主次颠倒或退化成"只有数字没有语义"。
 
 ## 区块顺序（强制）
 
@@ -83,6 +83,46 @@ QQQ → SPY → VIX → VVIX → VXN → 期限结构
 
 沿用 A 股习惯：**涨用红 `#f87171`，跌用绿 `#34d399`**。与欧美相反，不要照搬 TradingView 默认配色。
 
+## M5+ 收盘核对清单卡片
+
+M5+ 页（`/m5`）的五盏灯每盏必须是三层结构，缺任一层即视为回归：
+
+| 层 | 内容 | 要求 |
+|---|---|---|
+| 徽章 | 状态词 | 圆角胶囊，色随状态（跌破/红灯 = 危险色，站上/绿灯 = 安全色，超限 = 警告色） |
+| 大值 | 当前值 | 字号明显大于明细行，`font-variant-numeric: tabular-nums` |
+| 明细 | 辅助信息 | 次一级灰度，单行不换行，超长省略 |
+
+**徽章必须由既有布尔状态派生，禁止新增判断逻辑**：
+
+| 灯 | 条件 | 徽章 |
+|---|---|---|
+| 技术灯 1 | `price >= ma200` | 站上 / 跌破 |
+| 技术灯 2 | `vol30 <= 90` | 合规 / 超限 |
+| 宏观灯 | `!triggered` | 绿灯 / 红灯 |
+
+明细行内容约定：
+
+- 技术灯 1：均线点位、**明晚线**点位及百分比差
+- 技术灯 2：风控上限、当前距上限的空间
+- 宏观灯：63 日变化 + 阈值 `（≤+limit）`、FRED `obsDate`
+
+### 明晚线必须在服务端算
+
+```
+nextMa = (maLast * 200 - rows[-200].adj + last.adj) / 200
+```
+
+前端只拿状态 JSON，不含 200 根原始日线，**禁止**为算一条滚动均线把整段序列下发浏览器。
+
+### 观测日期
+
+宏观灯标注 FRED `obsDate`，不得默认等于页面 `asOf` —— FRED 序列天然滞后，混淆会让用户误判"数据已更新"。`obsDate` 为空时降级显示 `asOf.fred` 兜底。
+
+### 渲染复用
+
+5 盏灯结构完全一致，必须走统一的 `lightRow()`，禁止复制 5 份模板。
+
 ## 响应式断点
 
 | 断点 | 变化 |
@@ -111,4 +151,14 @@ await page.$eval('#fngChart .chart-tip', el => ({
 // 横向溢出
 await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 // 期望 0
+
+// 五盏灯三层结构（/m5）
+// 注意：明细可能有多行，每行一个 .light-detail，必须用 querySelectorAll
+await page.$$eval('.light', els => els.map(e => ({
+  badge: e.querySelector('.light-badge')?.textContent.trim(),
+  value: e.querySelector('.light-value')?.textContent.trim(),
+  details: [...e.querySelectorAll('.light-detail')].map(d => d.textContent.trim()),
+})));
+// 期望 5 项，每项 badge / value 非空、details 至少 1 条；
+// 技术灯 1 的 details 必须含「明晚线」，宏观灯的 details 必须含「观测」
 ```
