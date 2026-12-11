@@ -34,6 +34,21 @@
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 
+### 上游请求头约定
+
+对**有反爬检测的上游**，请求头必须由该数据源的模块自己声明，不得依赖 `curlGet()` 的默认行为：
+
+- `curlGet()` 在**本地 Windows 分支**带默认浏览器 UA，但在**云端沙箱分支走 Node `fetch` 时不带任何 UA** —— 两端行为不一致。
+- CNN Fear & Greed（`lib/fear-greed.js`）对无浏览器 UA 的请求返回 `418 I'm a teapot. You're a bot.`，导致抓取失败、永久返回 stale 缓存。必须显式带：
+  ```
+  User-Agent: Mozilla/5.0 (...) Chrome/120 Safari/537.36
+  Accept: application/json
+  Referer: https://www.cnn.com/
+  Origin: https://www.cnn.com
+  ```
+- **新增数据源若遇 403/418/429，先排查请求头，不要先改 TTL**：TTL 只决定缓存多久回源，不决定回源能否成功。
+- 请求头声明遵循局部性：哪个源需要，就在哪个源的模块里加，不往通用 `curlGet()` 堆。
+
 ## 缓存规则
 
 ### 必须做
