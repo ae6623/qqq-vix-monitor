@@ -37,7 +37,7 @@ function setLive(stale, refreshing) {
   const text = $('liveText');
   pill.classList.toggle('stale', !!stale);
   if (refreshing) text.textContent = '缓存已出 · 后台刷新中';
-  else text.textContent = stale ? '缓存数据' : 'LIVE · 60s 自动刷新';
+  else text.textContent = stale ? '缓存数据' : 'LIVE · 30 分钟更新';
 }
 
 function showError(msg) {
@@ -636,4 +636,5 @@ window.addEventListener('resize', () => {
 
 load(false);
 loadPulse();
-setInterval(() => { load(false); loadPulse(); }, 60 * 1000);
+// 每 30 分钟强制回源一次，拉 QQQ 最新价（?refresh=1 忽略 raw 缓存直连上游）
+setInterval(() => { load(true); loadPulse(); }, 30 * 60 * 1000);

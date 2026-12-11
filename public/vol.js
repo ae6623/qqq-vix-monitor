@@ -819,7 +819,8 @@ async function boot() {
 
 boot();
 
-setInterval(() => loadVol(false), 30 * 60 * 1000);
+// 每 30 分钟强制回源一次，拉 QQQ 最新价（?refresh=1 忽略 raw 缓存直连上游）
+setInterval(() => loadVol(true), 30 * 60 * 1000);
 
 let rt = null;
 window.addEventListener('resize', () => {

@@ -152,14 +152,20 @@ h1 span { color: var(--muted); font-weight: 500; }
   border-radius: 50%;
   background: var(--emerald);
   box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.15);
-  animation: pulse 2.2s ease-in-out infinite;
+  /* 一闪一闪：亮度 + 光晕同步呼吸，像监控灯在跳动 */
+  animation: live-blink 1.6s ease-in-out infinite;
 }
 
-.live-pill.stale .dot { background: var(--amber); box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.15); animation: none; }
+.live-pill.stale .dot { background: var(--amber); box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.15); animation: none; opacity: 1; }
 
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.12); }
-  50% { box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.05); }
+@keyframes live-blink {
+  0%, 100% { opacity: 1;    background: var(--emerald); box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22), 0 0 8px 1px rgba(34, 197, 94, 0.45); }
+  50%      { opacity: 0.35; background: #15803d;          box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.04), 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+
+/* 尊重系统「减少动态效果」偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .live-pill .dot { animation: none; }
 }
 
 .asof { color: var(--muted-2); font-size: 12px; }
