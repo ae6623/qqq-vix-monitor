@@ -33,6 +33,7 @@ openspec/
 | [`ui-layout-polish`](./changes/ui-layout-polish/proposal.md) | 布局与交互优化（区块重排、对比条紧凑化、情绪 tooltip 评级着色、卡片重排） | 已实现 |
 | [`signal-light-cards`](./changes/signal-light-cards/proposal.md) | 收盘核对清单卡片增强（徽章 + 大值 + 明细、明晚均线、观测日期） | 已实现 |
 | [`seed-data-fallback`](./changes/seed-data-fallback/proposal.md) | 种子数据兜底（`data/seed/` 只读基线，首次部署不联网也有真实数据） | 已实现 |
+| [`brand-logo`](./changes/brand-logo/proposal.md) | 顶栏落雨 Logo + 金色圆点（本地化图标、按字形墨迹中心对齐） | 已实现 |
 
 ## 已有规范
 
