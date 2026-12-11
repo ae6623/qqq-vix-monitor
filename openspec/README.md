@@ -31,6 +31,7 @@ openspec/
 |---|---|---|
 | [`perf-and-persistence`](./changes/perf-and-persistence/proposal.md) | 加载性能与数据持久化（首屏 20s→0.83s、SQLite 存储、三层缓存、限流） | 已实现 |
 | [`ui-layout-polish`](./changes/ui-layout-polish/proposal.md) | 布局与交互优化（区块重排、对比条紧凑化、情绪 tooltip 评级着色、卡片重排） | 已实现 |
+| [`signal-light-cards`](./changes/signal-light-cards/proposal.md) | 收盘核对清单卡片增强（徽章 + 大值 + 明细、明晚均线、观测日期） | 已实现 |
 
 ## 已有规范
 
