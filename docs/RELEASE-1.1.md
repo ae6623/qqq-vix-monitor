@@ -1,9 +1,9 @@
-# Release 1.0.0
+# Release 1.1.0
 
 - 发布日期：2026-12-11
-- 版本：`v1.0.0`（`package.json` 版本同步为 `1.0.0`）
+- 版本：`v1.1.0`（`package.json` 版本同步为 `1.1.0`）
 - 在线演示：https://luoyu.app.workbuddy.host/?sharecode=OAILIT5XPP
-- 源码：https://github.com/ae6623/qqq-vix-monitor/tree/v1.0.0
+- 源码：https://github.com/ae6623/qqq-vix-monitor/tree/v1.1.0
 
 ## 这个版本包含什么
 
@@ -31,8 +31,8 @@
 
 | 文件 | 内容 |
 |---|---|
-| `qqq-vix-monitor-1.0.0.tar.gz` | 完整源码（含 `data/seed/` 种子基线、docs、openspec） |
-| `qqq-vix-monitor-1.0.0.zip` | 同上，Windows 方便解压 |
+| `qqq-vix-monitor-1.1.0.tar.gz` | 完整源码（含 `data/seed/` 种子基线、docs、openspec） |
+| `qqq-vix-monitor-1.1.0.zip` | 同上，Windows 方便解压 |
 
 包内**不含**运行时产物（`dashboard.db`、`raw-*.txt`、`state-cache.json`、调试截图），首次启动会从种子基线自动恢复。
 
@@ -49,7 +49,7 @@ node server.js
 
 ## 校验
 
-- `git tag v1.0.0` 指向 `5f8cd25` 之后的发布提交
+- `git tag v1.1.0` 指向发布提交
 - Release 仅提供源码包，无构建产物（项目本身无构建步骤）
 - 打包清单经 `git archive` 导出，只含版本控制内的文件
 
