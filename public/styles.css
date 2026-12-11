@@ -73,6 +73,25 @@ body { min-height: 100vh; position: relative; overflow-x: hidden; }
 
 .brand-mark svg { width: 26px; height: 26px; }
 
+.brand-logo {
+  padding: 0;
+  object-fit: contain;
+  background: none;
+  border: none;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.6);
+}
+
+.brand-site { color: #e2e8f0; font-weight: 700; }
+.brand-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #f5b942;
+  vertical-align: middle;
+  margin: 0 7px 0 5px;
+}
+
 h1 {
   margin: 0;
   font-size: 21px;
