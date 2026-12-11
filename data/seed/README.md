@@ -41,6 +41,7 @@ data/vol/*.json            缺失 → 从 data/seed/vol/*.json 复制
 - **不要**在运行时直接读写这里，它是只读基线
 - 数据是历史快照，日期停在 2026-12-11。页面会显示 `stale` 标记直到上游刷新成功
 - SQLite 文件用 WAL 模式生成，复制前已执行 `wal_checkpoint(TRUNCATE)`，是完整的单文件
+- 用 `readOnly` 打开 `base.db` 做校验时，SQLite 仍可能生成 `base.db-shm` / `base.db-wal` 旁文件；校验后应删除，不要提交
 
 ## 更新种子
 
