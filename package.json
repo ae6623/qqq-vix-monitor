@@ -1,6 +1,6 @@
 {
   "name": "qqq-vix-monitor",
-  "version": "1.1.0",
+  "version": "1.0.0",
   "private": false,
   "description": "QQQ / VIX 波动率与 M5+ 策略监控看板：零依赖 Node.js，CNN 情绪指数 + VIX 结构 + 四档仓位信号",
   "license": "MIT",

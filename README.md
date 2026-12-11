@@ -2,6 +2,7 @@
 
 > 一个零依赖的 Node.js 实时看板，把「市场情绪」「波动率结构」「仓位档位」三件事放在同一屏。
 
+[![Release](https://img.shields.io/badge/release-v1.0.0-22c55e)](https://github.com/ae6623/qqq-vix-monitor/releases/tag/v1.0.0)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
