@@ -1,0 +1,114 @@
+# 页面布局与图表交互规范
+
+## 目的
+
+固定波动率页的区块顺序、信息层级与图表悬停行为，避免后续改动再次把主次颠倒或退化成"只有数字没有语义"。
+
+## 区块顺序（强制）
+
+波动率页（`/`）自上而下必须是：
+
+| # | 区块 | 说明 |
+|---|---|---|
+| 1 | `fng-hero` | CNN 情绪仪表盘 + 近 120 天走势 + 历史对比条 |
+| 2 | `overlay-card` | VIX × QQQ 双轴叠加 |
+| 3 | `vol-cards` | QQQ / SPY / VIX / VVIX / VXN / 期限结构 |
+| 4 | `vol-grid` ×2 | VIX 日内 + 期限结构；QQQ + SPY 分钟图 |
+| 5 | `alerts-card` / `rules-card` / `footer` | 告警、规则、说明 |
+
+**理由**：情绪 → 趋势印证 → 关键报价 → 明细，符合"先看结论再看过程"的阅读习惯。
+
+禁止调整 1–3 的相对顺序，除非同时更新本规范。
+
+## 卡片顺序
+
+`vol-cards` 内固定顺序：
+
+```
+QQQ → SPY → VIX → VVIX → VXN → 期限结构
+```
+
+前半是交易标的（用户持仓关注），后半是波动率指标（风险观察）。新增卡片插入尾部。
+
+## 历史对比区
+
+- 位置：紧贴 120 天走势图下方，属于 `fng-hero` 内部
+- 结构：单块网格，不是多行列表
+- 内容：4 项（前一日 / 一周前 / 一个月前 / 一年前），每项 `分数 · 评级`
+- 数值按评级着色，`ratingOf()` 为唯一来源
+
+```css
+.fng-compare { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; }
+@media (max-width: 640px) { .fng-compare { grid-template-columns: repeat(2, 1fr); } }
+```
+
+高度预算：桌面 ≤45px，手机 ≤90px（2 行）。超出即视为回归。
+
+## 情绪评级
+
+`ratingOf(score)` 是**唯一**评级来源，禁止在别处重复写区间判断。
+
+| 分数 | 中文 | 色值 |
+|---|---|---|
+| 0–24 | 极度恐惧 | `#ef4444` |
+| 25–44 | 恐惧 | `#f97316` |
+| 45–55 | 中性 | `#94a3b8` |
+| 56–75 | 贪婪 | `#22c55e` |
+| 76–100 | 极度贪婪 | `#16a34a` |
+
+口径与 CNN Fear & Greed 官方一致。
+
+## 图表悬停
+
+### 通用要求
+
+1. `mousemove` 必须经 `requestAnimationFrame` 合并，不得逐帧重排
+2. `getBoundingClientRect()` 结果需缓存，仅在 scroll / resize / mouseenter 时失效
+3. 同一数据点不重复重建 `innerHTML`（用 `lastKey` 比对）
+4. 触摸端 `touchmove` 支持横滑看数据，`touchend` 收起
+
+### 带评级图表
+
+情绪图通过 `cfg.tipRating` 声明评级语义，tooltip 必须同时显示：
+
+- 日期
+- 分数（加粗，评级色）
+- 中文评级（同色描边胶囊）
+
+浮层边框与日期标题通过 `--tt-accent` 跟随评级色。
+
+**禁止**只显示裸数字。评级是用户判断"当前情绪冷热"的关键语义，不能省略。
+
+### 涨跌配色
+
+沿用 A 股习惯：**涨用红 `#f87171`，跌用绿 `#34d399`**。与欧美相反，不要照搬 TradingView 默认配色。
+
+## 响应式断点
+
+| 断点 | 变化 |
+|---|---|
+| ≤1200px | `vol-cards` 3 列，`fng-hero` 收窄左栏 |
+| ≤980px | `vol-grid`、`fng-hero` 单列，仪表盘居中 |
+| ≤640px | `vol-cards` 2 列，`fng-compare` 2×2，`fng-chart` 降高到 132px |
+
+**任何断点下 `documentElement.scrollWidth` 必须等于 `clientWidth`**，出现横向溢出即视为缺陷。
+
+## 验收脚本要点
+
+```js
+// 卡片顺序
+await page.$$eval('#volCards .vc-name', els => els.map(e => e.textContent.trim()));
+// 期望 ["QQQ","SPY","VIX","VVIX","VXN","期限结构"]
+
+// 情绪 tooltip
+await page.$eval('#fngChart .chart-tip', el => ({
+  shown: el.classList.contains('show'),
+  accent: el.style.getPropertyValue('--tt-accent'),
+  html: el.innerHTML,
+}));
+// 期望 html 含 tt-rated、<b>分数</b>、中文评级
+
+// 横向溢出
+await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+// 期望 0
+```

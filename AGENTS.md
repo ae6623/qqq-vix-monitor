@@ -1,0 +1,240 @@
+# AGENTS.md
+
+**任何人类或 AI Agent 在本仓库提交代码前，必须完整阅读本文件。**
+
+本文件是协作契约，不是建议。违反流程的改动会被拒绝合入。
+
+---
+
+## 一、这个项目是什么
+
+美股波动率与 M5+ 策略监控看板。零第三方依赖的 Node.js HTTP 服务 + 原生 JS 前端。
+
+| 层 | 技术 | 说明 |
+|---|---|---|
+| 服务端 | Node.js 22+，零框架 | 原生 `http` 模块，`node:sqlite` 内置数据库 |
+| 存储 | SQLite（`node:sqlite`）+ JSON 降级 | 无外部依赖，失败自动退回文件 |
+| 前端 | 原生 HTML / CSS / JS | 无构建步骤，无打包器 |
+| 图表 | 手写 SVG | 没有 ECharts / D3 |
+
+**这意味着：**
+- 不要引入 npm 依赖。真的需要，先开 openspec 变更说明理由。
+- 不要引入构建工具（webpack / vite / ts）。项目刻意保持「clone 下来就能跑」。
+- 不要引入前端框架。现有渲染逻辑是命令式 DOM 操作，改写成本远高于收益。
+
+---
+
+## 二、强制开发流程
+
+**顺序不可调换、不可跳过、不可合并。**
+
+```
+1. 拉最新代码        git pull --rebase
+2. 编写需求文档      docs/REQ-YYYY-MM-DD-<主题>.md
+3. openspec 拆解     openspec/changes/<change-id>/{proposal,tasks}.md
+4. 开始实现          改代码
+5. 测试              本地起服务 + 真实浏览器验收
+6. 完成 openspec     勾选 tasks、补验收数据、必要时沉淀 specs
+7. 提交              语义化 commit
+8. push              推送到 main（或提 PR）
+```
+
+### 步骤 1：拉最新代码
+
+```bash
+git pull --rebase
+```
+
+与远端冲突时，**先解决冲突再开工**。不要带着冲突的基线开始写代码。
+
+### 步骤 2：编写需求文档
+
+路径：`docs/REQ-YYYY-MM-DD-<主题>.md`
+
+必须包含四部分：
+
+```markdown
+# 需求记录：<一句话标题>
+
+- 日期：YYYY-MM-DD
+- 状态：进行中 / 已实现 / 已废弃
+
+## 一、用户原始诉求
+（原文照录，不改写、不总结。这是唯一的事实来源。）
+
+## 二、问题根因
+（改之前是什么样，为什么不对。有数据的写数据。）
+
+## 三、解决方案
+（怎么改，关键代码片段或公式。写给别人看能复现。）
+
+## 四、验收结果
+（用什么方法验的，实测数字是多少。）
+```
+
+**为什么强制**：需求文档是「原始意图」的存档。后续 Agent 修改同一块代码时，必须能查到当初为什么这么写。
+
+### 步骤 3：openspec 拆解
+
+```
+openspec/changes/<change-id>/
+├── proposal.md    # 为什么做 + 设计决策 + 放弃的方案 + 风险 + 回滚
+└── tasks.md       # 可勾选的任务清单，按阶段分组
+```
+
+`change-id` 用小写短横线，例如 `perf-and-persistence`、`ui-layout-polish`。
+
+**proposal.md 必须写「放弃的方案」和理由。** 只写「我选了 A」而没有「为什么不选 B」，下次 Agent 会把 B 重新提一遍。
+
+tasks.md 用 `- [ ]` / `- [x]` 标记，**每完成一项立即勾选**。
+
+### 步骤 4–5：实现与测试
+
+**测试不是可选项。** 至少完成：
+
+```bash
+# 1. 起服务
+node server.js
+
+# 2. 接口冒烟
+curl -s http://127.0.0.1:8787/api/health
+curl -s http://127.0.0.1:8787/api/cache/stats
+
+# 3. 真实浏览器验收（推荐 Playwright + 本机 Chrome）
+```
+
+验收清单：
+
+- [ ] 页面能正常渲染，控制台零 error
+- [ ] 桌面视口（1440×900）与手机视口（390×844）都检查
+- [ ] `documentElement.scrollWidth === clientWidth`（无横向溢出）
+- [ ] 改动涉及的交互实际点过（悬停、切换、刷新）
+- [ ] 涉及数据的，比对接口返回值与页面显示一致
+
+**禁止**「代码写完就算完成」。没跑过的不算实现。
+
+### 步骤 6：完成 openspec
+
+- tasks.md 全部勾选
+- proposal.md 状态从「进行中」改为「已实现」
+- 若产生长期约束（如新的缓存策略、新的配色规范），**沉淀到 `openspec/specs/<domain>/spec.md`**
+
+specs 是「已经发生过的决策」，changes 是「一次性的提案」。同一个规则被验证两次以上，就该进 specs。
+
+### 步骤 7–8：提交与推送
+
+Commit message 格式：
+
+```
+<type>(<scope>): <中文简述>
+
+<可选：为什么这么改，一两句>
+```
+
+`type` 取值：
+
+| type | 用途 |
+|---|---|
+| `feat` | 新功能 |
+| `fix` | 修 bug |
+| `perf` | 性能优化 |
+| `refactor` | 重构（不改行为） |
+| `docs` | 只改文档 |
+| `style` | 样式 / 格式 |
+| `chore` | 杂项（配置、脚本） |
+
+示例：
+
+```
+perf(cache): 加三层缓存与启动预热，首屏 20s → 0.83s
+
+fear-greed 的磁盘缓存 at 恒为 0 导致从未命中，本次一并修复。
+```
+
+**一次 commit 只做一件事。** 不要把「修 bug + 改样式 + 写文档」塞进同一个 commit。
+
+---
+
+## 三、代码约定
+
+### 服务端
+
+- CommonJS（`require`），不用 ESM
+- 所有上游请求必须走缓存层，**禁止在请求处理函数里直接调采集函数**
+- 新增数据源必须在 `openspec/specs/data-and-cache/spec.md` 的 TTL 表登记
+- 上游失败返回旧数据并标记 `stale: true`，不要抛 500
+
+### 前端
+
+- 原生 JS，`'use strict'`
+- DOM 查询统一用 `const $ = (id) => document.getElementById(id)`
+- 用户输入插入 HTML 前必须 `esc()` 转义
+- 图表 hover 必须走 `requestAnimationFrame` 合并，`getBoundingClientRect` 要缓存
+- **涨跌配色：涨红 `#f87171`、跌绿 `#34d399`**（A 股习惯，与欧美相反）
+
+### 布局
+
+区块顺序、卡片顺序、评级口径见 `openspec/specs/ui-layout/spec.md`，改动前先读。
+
+---
+
+## 四、多 Agent 协作规则
+
+本项目允许多个 Agent 并行开发。为避免互相覆盖：
+
+1. **一个 change 一个分支**：`feat/<change-id>` 或 `fix/<简述>`
+2. **开工前先 `git pull --rebase`**，避免基于过期基线
+3. **认领前先看 `openspec/changes/`**：同一个 change-id 已被别人占用的，不要重复开工
+4. **不要修改别人正在进行的 change**。需要调整，先提 issue 或等对方合并
+5. **冲突解决原则**：以 `openspec/specs/` 为准。specs 与代码冲突时，先改 specs（附理由），再改代码
+
+### 禁止操作
+
+- ❌ 提交 `data/*.db`、`data/raw-*.txt`、`data/state-cache.json`（运行时产物，已在 `.gitignore`）
+- ❌ `git push --force` 到 `main`
+- ❌ 删除 `docs/` 下的历史需求记录（是存档，不是草稿）
+- ❌ 跳过 hooks（`--no-verify`）
+- ❌ 在同一个 commit 里混入无关改动
+
+---
+
+## 五、常见陷阱
+
+这些是真实踩过的坑，别再踩一遍。
+
+| 陷阱 | 现象 | 正确做法 |
+|---|---|---|
+| Windows 杀进程 | `pkill -f "node server.js"` 无效，端口占用 `EADDRINUSE` | `taskkill //F //PID <pid>`，先 `netstat -ano \| grep 8787` 找 PID |
+| 缓存时间戳 | 从磁盘恢复缓存时把 `at` 写成 `0`，导致永不命中 | 用真实时间戳（`updatedAt` 或文件 `mtime`） |
+| 启动预热用 `force` | 强制回源触发 Yahoo 429 | 日线本来 12 小时有效，预热不带 `force` |
+| 大对象序列化 | 130KB 响应体每次请求都 `JSON.stringify`，并发时成瓶颈 | 用 `MemCache.json()` 缓存序列化结果 |
+| `asOf` 类型 | M5+ 状态里 `asOf` 是对象不是字符串，`new Date()` 得 `NaN` | 用 `fs.statSync(path).mtimeMs` |
+| `node:sqlite` 警告 | 控制台打印 `ExperimentalWarning` | 正常现象，不影响功能 |
+| `color-mix()` | 老浏览器不支持，浮层边框不变色 | 文字色走内联 `style`，不依赖 `color-mix` |
+
+---
+
+## 六、快速自检清单
+
+提交前逐项确认：
+
+- [ ] `git pull --rebase` 已执行，无冲突
+- [ ] `docs/REQ-*.md` 已写（含原始诉求 + 根因 + 方案 + 验收）
+- [ ] `openspec/changes/<id>/proposal.md` 已写（含放弃的方案）
+- [ ] `openspec/changes/<id>/tasks.md` 全部勾选
+- [ ] 本地 `node server.js` 起得来，页面无 console error
+- [ ] 桌面 + 手机视口都看过
+- [ ] 没有引入 npm 依赖 / 构建工具
+- [ ] `.gitignore` 覆盖了新增的运行时产物
+- [ ] commit message 符合语义化格式
+- [ ] 已 push，且 CI（若有）通过
+
+---
+
+## 七、遇到不确定的情况
+
+1. 先读 `openspec/specs/` —— 大概率已经有约定
+2. 再读 `docs/` 里的历史需求记录 —— 可能之前有人踩过
+3. 还是没有答案 → **开一个 issue 说明你的方案和顾虑**，不要直接改代码
+
+宁可多问一句，不要制造一个没人知道为什么存在的实现。

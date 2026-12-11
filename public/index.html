@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M5+ 策略实时看板</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M12 44 L24 30 L34 36 L52 16' stroke='%2338bdf8' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./styles.css">
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 24 L11 15 L17 19 L28 6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <h1>M5+ <span>策略实时看板</span></h1>
+      <p class="brand-sub">2 技术灯 + 3 宏观灯 · 四档仓位 · 利润安全池</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <div class="live-pill" id="livePill"><span class="dot"></span><span id="liveText">连接中</span></div>
+    <div class="asof" id="asof">--</div>
+    <button class="refresh-btn" id="refreshBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      刷新
+    </button>
+  </div>
+</header>
+
+<div class="ticker">
+  <nav class="top-nav ticker-nav">
+    <a href="/">波动率</a>
+    <a href="/m5" class="active">M5+ 策略</a>
+  </nav>
+  <div class="ticker-items" id="ticker"></div>
+</div>
+
+<main class="wrap">
+
+  <section class="pulse card" id="pulse">
+    <div class="pulse-fng">
+      <div class="eyebrow">CNN FEAR &amp; GREED · 市场情绪</div>
+      <div class="pulse-fng-body">
+        <svg id="m5FngGauge" viewBox="0 0 220 128" aria-hidden="true"></svg>
+        <div class="pulse-fng-meta">
+          <div class="pulse-score" id="m5FngScore">--</div>
+          <div class="pulse-rating" id="m5FngRating">加载中</div>
+          <div class="pulse-sub" id="m5FngSub">前收 --</div>
+        </div>
+      </div>
+    </div>
+    <div class="pulse-vol">
+      <div class="pulse-vol-head">
+        <span class="eyebrow">实时波动率 · 每分钟采集</span>
+        <a class="pulse-link" href="/">波动率监控 →</a>
+      </div>
+      <div class="pulse-stats-wrap">
+        <div class="pulse-stats" id="m5VolStats"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="hero">
+    <div class="card verdict" id="verdictCard">
+      <div class="verdict-top">
+        <div>
+          <div class="eyebrow">今日结论 · TODAY'S CALL</div>
+          <div class="tier-line">
+            <span class="tier-num" id="tierNum">4</span>
+            <div>
+              <div class="tier-name" id="tierName">彻底防守</div>
+              <div class="tier-alloc" id="tierAlloc">100% 现金 / 短债</div>
+            </div>
+          </div>
+        </div>
+        <div class="tier-badge" id="tierBadge">档位 4</div>
+      </div>
+
+      <div class="action-box">
+        <div class="action-label">下一交易日动作</div>
+        <div class="action-value" id="actionValue">按兵不动</div>
+        <div class="action-sub" id="actionSub">收盘核对信号，次日美股开盘人工换仓，不自动下单</div>
+      </div>
+
+      <div class="position-row">
+        <div class="pos-label">目标仓位</div>
+        <div class="pos-bar" id="posBar">
+          <div class="pos-seg" data-seg="QQQ">QQQ</div>
+          <div class="pos-seg" data-seg="TQQQ">TQQQ</div>
+          <div class="pos-seg" data-seg="SGOV">SGOV</div>
+        </div>
+        <div class="pos-value" id="posValue">100% SGOV</div>
+      </div>
+
+      <div class="verdict-foot">
+        <span class="mini-chip" id="chipTech">技术 0/2</span>
+        <span class="mini-chip" id="chipMacro">宏观 1/3</span>
+        <span class="mini-chip" id="chipGuard">防守模式</span>
+      </div>
+    </div>
+
+    <div class="card lights-card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">五盏灯 · SIGNAL LIGHTS</div>
+          <h2>收盘核对清单</h2>
+        </div>
+        <div class="light-score" id="lightScore">1 / 5 亮</div>
+      </div>
+      <div class="light-list" id="lightList"></div>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">自动价位 · AUTO LEVELS</div>
+          <h2>买入 / 卖出触发价</h2>
+        </div>
+        <div class="hint">收盘价确认，次日开盘执行</div>
+      </div>
+      <div class="levels-table" id="levelsTable"></div>
+      <div class="level-callouts" id="levelCallouts"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">模拟账本 · LEDGER</div>
+          <h2>净值与安全池</h2>
+        </div>
+        <div class="hint" id="ledgerAsOf">--</div>
+      </div>
+      <div class="ledger-grid">
+        <div class="metric big">
+          <div class="metric-label">当前净值</div>
+          <div class="metric-value" id="equity">--</div>
+          <div class="metric-sub" id="pnl">--</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">利润安全池</div>
+          <div class="metric-value" id="pool">--</div>
+          <div class="metric-sub" id="carry">--</div>
+        </div>
+      </div>
+
+      <div class="progress-block">
+        <div class="progress-top"><span>距利润抽取线 $525,000</span><span id="ptPct">--</span></div>
+        <div class="progress"><div class="progress-fill emerald" id="ptBar"></div></div>
+        <div class="progress-foot" id="ptFoot">--</div>
+      </div>
+
+      <div class="progress-block">
+        <div class="progress-top"><span>距 -40% 补仓线 $210,000</span><span id="rfPct">--</span></div>
+        <div class="progress"><div class="progress-fill sky" id="rfBar"></div></div>
+        <div class="progress-foot" id="rfFoot">--</div>
+      </div>
+
+      <div class="ledger-foot">
+        <div><span>峰值</span><b id="peak">--</b></div>
+        <div><span>回撤</span><b id="drawdown">--</b></div>
+        <div><span>月度取现</span><b id="monthly">--</b></div>
+        <div><span>下次取现</span><b id="nextWithdraw">--</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="charts-grid">
+    <div class="card chart-card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">QQQ · 趋势灯</div>
+          <h2>价格 vs 200 日均线</h2>
+        </div>
+        <div class="chart-legend">
+          <span class="lg"><i style="background:#38bdf8"></i>QQQ 复权收盘</span>
+          <span class="lg"><i style="background:#f59e0b"></i>200 日均线</span>
+          <span class="lg"><i class="dash" style="background:#ef4444"></i>买入触发</span>
+        </div>
+      </div>
+      <div class="chart" id="qqqChart"></div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">TQQQ · 波动灯</div>
+          <h2>30 日年化波动率</h2>
+        </div>
+        <div class="chart-legend">
+          <span class="lg"><i style="background:#a78bfa"></i>30D 波动率</span>
+          <span class="lg"><i class="dash" style="background:#ef4444"></i>90% 上限</span>
+        </div>
+      </div>
+      <div class="chart" id="volChart"></div>
+    </div>
+  </section>
+
+  <section class="macro-grid">
+    <div class="card chart-card small">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">宏观灯 1 · 政策利率</div>
+          <h2>DFF 63 日变化</h2>
+        </div>
+        <div class="macro-state" id="m1State">--</div>
+      </div>
+      <div class="chart macro-chart" id="dffChart"></div>
+      <div class="chart-note" id="dffNote">--</div>
+    </div>
+
+    <div class="card chart-card small">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">宏观灯 2 · 信用利差</div>
+          <h2>BAA 利差 63 日变化</h2>
+        </div>
+        <div class="macro-state" id="m2State">--</div>
+      </div>
+      <div class="chart macro-chart" id="baaChart"></div>
+      <div class="chart-note" id="baaNote">--</div>
+    </div>
+
+    <div class="card chart-card small">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">宏观灯 3 · 实际利率</div>
+          <h2>DFII10 63 日变化</h2>
+        </div>
+        <div class="macro-state" id="m3State">--</div>
+      </div>
+      <div class="chart macro-chart" id="dfiiChart"></div>
+      <div class="chart-note" id="dfiiNote">--</div>
+    </div>
+  </section>
+
+  <section class="card paths-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">情景推演 · WHAT FLIPS NEXT</div>
+        <h2>怎么才会重新买回？</h2>
+      </div>
+      <div class="hint">距离越近的触发条件排在前面</div>
+    </div>
+    <div class="paths" id="paths"></div>
+  </section>
+
+  <section class="card tiers-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">四档仓位 · TIER LADDER</div>
+        <h2>条件 → 仓位映射</h2>
+      </div>
+      <div class="hint">当前档位高亮</div>
+    </div>
+    <div class="tier-ladder" id="tierLadder"></div>
+  </section>
+
+  <footer class="foot">
+    <div class="foot-grid">
+      <div>
+        <h3>计算口径</h3>
+        <p>200 日线用 Yahoo 复权收盘价；30 日波动率取 30 个对数收益的总体标准差 × √252；宏观变化为最近 63 个交易日（约 90 个自然日）。</p>
+      </div>
+      <div>
+        <h3>执行方式</h3>
+        <p>每天美股收盘核对五盏灯，若档位变化，次日美股开盘人工换仓。本页面只给信号与价位，不自动下单。</p>
+      </div>
+      <div>
+        <h3>数据来源</h3>
+        <p>Yahoo Finance 日线（经本机代理）与 FRED 官方序列 DFF / BAA10Y / DFII10。服务端缓存 10 分钟，可手动刷新。</p>
+      </div>
+      <div>
+        <h3>风险提示</h3>
+        <p>杠杆 ETF 波动损耗大，融资会放大回撤。页面的模拟账本与触发价仅用于策略跟踪，不构成投资建议。</p>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>M5+ Strategy Dashboard</span>
+      <span id="footTime">--</span>
+    </div>
+  </footer>
+</main>
+
+<script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+{
+  "name": "qqq-vix-monitor",
+  "version": "1.1.0",
+  "private": false,
+  "description": "QQQ / VIX 波动率与 M5+ 策略监控看板：零依赖 Node.js，CNN 情绪指数 + VIX 结构 + 四档仓位信号",
+  "license": "MIT",
+  "author": "LuoYu <https://github.com/ae6623>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ae6623/qqq-vix-monitor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ae6623/qqq-vix-monitor/issues"
+  },
+  "homepage": "https://github.com/ae6623/qqq-vix-monitor#readme",
+  "keywords": [
+    "vix",
+    "qqq",
+    "volatility",
+    "fear-and-greed",
+    "market-dashboard",
+    "nodejs",
+    "zero-dependency"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "monitor": "node scripts/vol-monitor.js"
+  }
+}

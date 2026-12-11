@@ -1,0 +1,604 @@
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+
+const COLORS = {
+  sky: '#38bdf8',
+  amber: '#f59e0b',
+  violet: '#a78bfa',
+  emerald: '#22c55e',
+  rose: '#ef4444',
+  pink: '#f472b6',
+  muted: '#64748b',
+};
+
+let currentState = null;
+const chartRegistry = new Map();
+
+const fmtMoney = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+const fmtPrice = (n) => '$' + (Number(n) || 0).toFixed(2);
+const fmtSigned = (n, d = 2) => {
+  const v = Number(n) || 0;
+  return (v > 0 ? '+' : '') + v.toFixed(d);
+};
+const fmtPct = (n, d = 2) => fmtSigned(n, d) + '%';
+const fmtPp = (n) => fmtSigned(n, 2) + 'pp';
+const clsOf = (n) => (Number(n) > 0 ? 'up' : Number(n) < 0 ? 'down' : 'flat');
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function timeLabel(iso) {
+  if (!iso) return '--';
+  const d = new Date(iso);
+  return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+function setLive(stale, refreshing) {
+  const pill = $('livePill');
+  const text = $('liveText');
+  pill.classList.toggle('stale', !!stale);
+  if (refreshing) text.textContent = '缓存已出 · 后台刷新中';
+  else text.textContent = stale ? '缓存数据' : 'LIVE · 60s 自动刷新';
+}
+
+function showError(msg) {
+  let el = document.querySelector('.error-banner');
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'error-banner';
+    document.querySelector('.wrap').prepend(el);
+  }
+  if (!msg) {
+    el.classList.remove('show');
+    el.textContent = '';
+    return;
+  }
+  el.classList.add('show');
+  el.textContent = msg;
+}
+
+function renderTicker(s) {
+  const items = [
+    ['QQQ', s.quote.QQQ],
+    ['TQQQ', s.quote.TQQQ],
+    ['SGOV', s.quote.SGOV],
+  ];
+  $('ticker').innerHTML = items.map(([sym, q]) => `
+    <div class="tick">
+      <span class="sym">${sym}</span>
+      <span class="px">${fmtPrice(q.price)}</span>
+      <span class="chg ${clsOf(q.changePct)}">${fmtPct(q.changePct)}</span>
+    </div>
+  `).join('');
+}
+
+function renderVerdict(s) {
+  const sig = s.signal;
+  const tier = s.tiers[sig.tier];
+  const colorMap = { 1: '#22c55e', 2: '#38bdf8', 3: '#f59e0b', 4: '#ef4444' };
+  const color = colorMap[sig.tier];
+
+  $('tierNum').textContent = sig.tier;
+  $('tierNum').style.background = `linear-gradient(180deg, #fff, ${color})`;
+  $('tierNum').style.webkitBackgroundClip = 'text';
+  $('tierName').textContent = tier.name;
+  $('tierAlloc').textContent = tier.alloc + ' · ' + tier.note;
+
+  const badge = $('tierBadge');
+  badge.textContent = '档位 ' + sig.tier;
+  badge.style.color = color;
+  badge.style.borderColor = color + '59';
+  badge.style.background = color + '1f';
+
+  $('actionValue').textContent = sig.unchanged ? '按兵不动' : `次日开盘：切换到 ${tier.alloc}`;
+
+  const posLabel = { SGOV: 'SGOV 短债', QQQ: 'QQQ', TQQQ: 'TQQQ' }[s.ledger.position] || s.ledger.position;
+  let shares = s.levels.shares.sgov;
+  if (sig.targetPosition === 'QQQ') shares = s.levels.shares.qqq;
+  if (sig.targetPosition === 'TQQQ') shares = sig.tier === 1 ? s.levels.shares.tqqq15x : s.levels.shares.tqqq;
+
+  $('actionSub').textContent = sig.unchanged
+    ? `当前持有 100% ${posLabel}，今晚美股开盘无需操作；收盘后重新核对五盏灯。`
+    : `卖出 ${posLabel} → 买入 ${tier.alloc}，按当前净值约 ${shares.toLocaleString('en-US')} 股，次日开盘人工执行。`;
+
+  const seg = { SGOV: 'sgov', QQQ: 'qqq', TQQQ: 'tqqq' }[sig.targetPosition] || 'sgov';
+  document.querySelectorAll('.pos-seg').forEach((el) => {
+    el.className = 'pos-seg';
+    if (el.dataset.seg.toLowerCase() === seg) el.classList.add('on-' + seg);
+  });
+  const pctText = sig.tier === 1 ? '150% TQQQ（含 50% 融资）' : `100% ${sig.targetPosition}`;
+  $('posValue').textContent = pctText;
+
+  $('chipTech').textContent = `技术 ${sig.techCount}/2`;
+  $('chipMacro').textContent = `宏观 ${sig.macroCount}/3`;
+  $('chipTech').className = 'mini-chip ' + (sig.techCount === 2 ? 'ok' : 'warn');
+  $('chipMacro').className = 'mini-chip ' + (sig.macroCount >= 2 ? 'ok' : 'warn');
+  $('chipGuard').textContent = sig.tier === 4 ? '防守模式' : sig.tier === 3 ? '观察模式' : '进攻模式';
+  $('chipGuard').className = 'mini-chip ' + (sig.tier === 4 ? 'warn' : 'ok');
+}
+
+const BULB_SVG = '<svg class="bulb" viewBox="0 0 24 24" aria-hidden="true">'
+  + '<path class="bulb-glass" d="M12 2.6a6.6 6.6 0 0 0-3.9 11.93c.5.36.8.93.8 1.55V17a1 1 0 0 0 1 1h4.2a1 1 0 0 0 1-1v-.92c0-.62.3-1.19.8-1.55A6.6 6.6 0 0 0 12 2.6Z"/>'
+  + '<path class="bulb-base" d="M9.6 20h4.8M10.3 22h3.4"/></svg>';
+
+function lightRow(green, name, detail, stateText) {
+  return `
+    <div class="light ${green ? 'on' : 'off'}">
+      ${BULB_SVG}
+      <div class="light-main">
+        <div class="light-name">${esc(name)}</div>
+        <div class="light-detail">${esc(detail)}</div>
+      </div>
+      <span class="light-state">${stateText || (green ? '亮' : '灭')}</span>
+    </div>`;
+}
+
+function renderLights(s) {
+  const q = s.market.qqq;
+  const v = s.market.tqqq;
+  const dff = s.macro.dff;
+  const baa = s.macro.baa;
+  const dfii = s.macro.dfii10;
+
+  const rows = [
+    lightRow(s.signal.t1, '技术灯 1 · 趋势', `QQQ ${fmtPrice(q.adjClose)} vs 200 日线 ${fmtPrice(q.ma200)}（${fmtPct(q.distancePct, 1)}）`),
+    lightRow(s.signal.t2, '技术灯 2 · 波动', `TQQQ 30 日波动率 ${v.vol30.toFixed(1)}% · 上限 ${v.volLimit}%`),
+    lightRow(s.signal.m1, '宏观灯 1 · 政策利率', `DFF ${dff.value.toFixed(2)}% · 63 日 ${fmtPp(dff.change)} · 红线 +0.25pp`),
+    lightRow(s.signal.m2, '宏观灯 2 · 信用利差', `BAA ${baa.value.toFixed(2)}% · 63 日 ${fmtPp(baa.change)} · 红线 +0.50pp`),
+    lightRow(s.signal.m3, '宏观灯 3 · 实际利率', `DFII10 ${dfii.value.toFixed(2)}% · 63 日 ${fmtPp(dfii.change)} · 红线 +0.35pp`),
+  ];
+  $('lightList').innerHTML = rows.join('');
+  const on = [s.signal.t1, s.signal.t2, s.signal.m1, s.signal.m2, s.signal.m3].filter(Boolean).length;
+  $('lightScore').textContent = `${on} / 5 亮`;
+}
+
+function levelRow(sym, side, sideCls, trigger, now, gap) {
+  return `
+    <div class="level-row">
+      <span class="sym">${sym}</span>
+      <span class="side ${sideCls}">${side}</span>
+      <span class="trigger">${trigger}</span>
+      <span class="now">${now}</span>
+      <span class="gap">${gap}</span>
+    </div>`;
+}
+
+function renderLevels(s) {
+  const L = s.levels;
+  const q = s.market.qqq;
+  const v = s.market.tqqq;
+  const sig = s.signal;
+  const rows = [
+    `<div class="level-row head"><span>标的</span><span>方向</span><span>触发条件</span><span>当前</span><span>距离</span></div>`,
+    levelRow('QQQ', '买入', 'buy', `收盘 ≥ ${fmtPrice(L.qqqEntry)}`, fmtPrice(q.close), `+${q.distancePct.toFixed(1)}%`),
+    levelRow('QQQ', '卖出', 'sell', `收盘 < ${fmtPrice(L.qqqExit)} 且宏观 ≤1/3`, '—', '防守'),
+    levelRow('TQQQ', '买入', v.vol30 <= L.tqqqVolLimit ? 'buy' : 'off', `波动率 ≤ ${L.tqqqVolLimit}% 且档位 1/2`, `${v.vol30.toFixed(1)}%`, `差 ${L.volGap.toFixed(1)}pp`),
+    levelRow('SGOV', sig.tier === 4 ? '持有' : '待命', sig.tier === 4 ? 'hold' : 'off', '档位 4 / 现金模式', fmtPrice(s.quote.SGOV.price), sig.tier === 4 ? '已持有' : '待命'),
+    levelRow('安全池', '抽取', 'sell', `净值 ≥ ${fmtMoney(L.profitTakeEquity)}`, fmtMoney(s.ledger.equity), `+${((L.profitTakeEquity / s.ledger.equity - 1) * 100).toFixed(1)}%`),
+    levelRow('安全池', '补仓', 'buy', `净值 ≤ ${fmtMoney(L.refillEquity)}`, fmtMoney(s.ledger.equity), `需再跌 ${((1 - L.refillEquity / s.ledger.equity) * 100).toFixed(1)}%`),
+  ];
+  $('levelsTable').innerHTML = rows.join('');
+
+  const nowProfit = Math.max(0, (s.ledger.equity - s.ledger.baseline) * s.config.profitTakeShare);
+  $('levelCallouts').innerHTML = `
+    <div class="callout">
+      <div class="k">按净值可买（QQQ / TQQQ / 1.5x）</div>
+      <div class="v">${s.levels.shares.qqq.toLocaleString('en-US')} / ${s.levels.shares.tqqq.toLocaleString('en-US')} / ${s.levels.shares.tqqq15x.toLocaleString('en-US')}</div>
+      <div class="s">股数按最新收盘价折算</div>
+    </div>
+    <div class="callout">
+      <div class="k">若此刻触发抽水</div>
+      <div class="v">${fmtMoney(nowProfit)}</div>
+      <div class="s">盈利的 ${(s.config.profitTakeShare * 100).toFixed(0)}% 转入短债池</div>
+    </div>
+    <div class="callout">
+      <div class="k">现金每天利息</div>
+      <div class="v">≈ ${fmtMoney(s.ledger.dailyCarry)}</div>
+      <div class="s">${s.ledger.carryYield.toFixed(2)}% 年化 · SGOV 计息</div>
+    </div>`;
+}
+
+function renderLedger(s) {
+  const l = s.ledger;
+  $('equity').textContent = fmtMoney(l.equity);
+  $('pnl').innerHTML = `<span class="${clsOf(l.pnl)}">${fmtMoney(l.pnl)}（${fmtPct(l.pnlPct)}）</span>`;
+  $('pool').textContent = fmtMoney(l.pool);
+  $('carry').innerHTML = `<span class="up">+${fmtMoney(l.dailyCarry)}/日</span> · 短债计息`;
+  $('ledgerAsOf').textContent = '净值截至 ' + (s.asOf.equity || '--');
+
+  const pt = Math.min(100, Math.max(0, l.progressToProfitTake * 100));
+  $('ptPct').textContent = pt.toFixed(1) + '%';
+  $('ptBar').style.width = pt + '%';
+  $('ptFoot').textContent = `还差 ${fmtMoney(Math.max(0, s.levels.profitTakeEquity - l.equity))}（+${((s.levels.profitTakeEquity / l.equity - 1) * 100).toFixed(1)}%）触发首次抽水`;
+
+  const rf = Math.min(100, Math.max(0, l.progressAboveRefill * 100));
+  $('rfPct').textContent = rf.toFixed(1) + '%';
+  $('rfBar').style.width = rf + '%';
+  $('rfFoot').textContent = l.pool > 0
+    ? `池内 ${fmtMoney(l.pool)} 可补；净值再跌 ${(100 - rf).toFixed(1)}% 触发`
+    : `池内暂为 $0；净值跌到 ${fmtMoney(s.levels.refillEquity)} 且池内有钱才会补仓`;
+
+  $('peak').textContent = fmtMoney(l.peak);
+  $('drawdown').innerHTML = `<span class="${clsOf(l.drawdownFromPeak)}">${fmtPct(l.drawdownFromPeak)}</span>`;
+  $('monthly').textContent = fmtMoney(s.levels.monthlyAmount);
+  $('nextWithdraw').textContent = s.levels.nextWithdrawDate;
+}
+
+function macroState(elId, green) {
+  const el = $(elId);
+  el.textContent = green ? '亮' : '灭';
+  el.className = 'macro-state ' + (green ? 'on' : 'off');
+}
+
+function renderMacroNotes(s) {
+  const d = s.macro.dff;
+  const b = s.macro.baa;
+  const f = s.macro.dfii10;
+  macroState('m1State', d.green);
+  macroState('m2State', b.green);
+  macroState('m3State', f.green);
+
+  $('dffNote').innerHTML = `最新 <b>${d.value.toFixed(2)}%</b> · 63 日 ${fmtPp(d.change)}（基准 ${d.base.toFixed(2)}%） · 红线 ≤ +0.25pp`;
+  $('baaNote').innerHTML = `利差 <b>${b.value.toFixed(2)}%</b> · 63 日 ${fmtPp(b.change)} · 红线 ≤ +0.50pp / 3.00%`;
+  $('dfiiNote').innerHTML = `最新 <b>${f.value.toFixed(2)}%</b> · 63 日 ${fmtPp(f.change)}（基准 ${f.base.toFixed(2)}%） · 红线 ≤ +0.35pp`;
+}
+
+function renderPaths(s) {
+  const icons = ['A', 'B', 'C', 'D'];
+  $('paths').innerHTML = s.signal.paths.map((p, i) => `
+    <div class="path ${p.active ? 'active' : ''}">
+      <div class="path-icon">${icons[i] || '·'}</div>
+      <div>
+        <div class="path-title">${esc(p.title)}</div>
+        <div class="path-detail">${esc(p.detail)}</div>
+        <div class="path-result">${esc(p.result)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderTiers(s) {
+  const conds = {
+    1: '技术 2/2 + 宏观 3/3',
+    2: '技术 2/2 + 宏观 2/3',
+    3: 'QQQ 站上 200 日线 或 宏观 ≥2/3',
+    4: 'QQQ 跌破 200 日线 且 宏观 ≤1/3',
+  };
+  const colors = { 1: '#22c55e', 2: '#38bdf8', 3: '#f59e0b', 4: '#ef4444' };
+  $('tierLadder').innerHTML = [1, 2, 3, 4].map((id) => {
+    const t = s.tiers[id];
+    const active = s.signal.tier === id;
+    return `
+      <div class="tier-card ${active ? 'active' : ''}" style="${active ? `border-color:${colors[id]}66;box-shadow:0 0 0 1px ${colors[id]}22` : ''}">
+        ${active ? '<span class="t-now" style="color:' + colors[id] + ';background:' + colors[id] + '1f;border-color:' + colors[id] + '55">当前</span>' : ''}
+        <div class="t-id">档位 ${id}</div>
+        <div class="t-name" style="color:${colors[id]}">${esc(t.name)}</div>
+        <div class="t-alloc" style="color:${colors[id]}">${esc(t.alloc)}</div>
+        <div class="t-note">${esc(t.note)}</div>
+        <div class="t-cond">${esc(conds[id])}</div>
+      </div>`;
+  }).join('');
+}
+
+function chartTooltip(el, cfg, index) {
+  const tip = el.querySelector('.chart-tip');
+  if (!tip) return;
+  const first = cfg.series[0];
+  const n = first.data.length;
+  const i = Math.max(0, Math.min(n - 1, index));
+  const date = first.data[i].d;
+  const rowsHtml = cfg.series.map((se) => {
+    const p = se.data[i];
+    if (!p || p.v == null) return '';
+    return `<div class="tt-row"><span class="tt-dot" style="background:${se.color}"></span>${esc(se.name)}：${cfg.yFmt(p.v)}</div>`;
+  }).join('');
+  tip.innerHTML = `<div class="tt-date">${date}</div>${rowsHtml}`;
+  tip.classList.add('show');
+  const rect = el.getBoundingClientRect();
+  const x = ((i / Math.max(1, n - 1)) * (rect.width - 56 - 14) + 56);
+  const vals = cfg.series.map((se) => (se.data[i] && se.data[i].v != null ? se.data[i].v : null)).filter((v) => v != null);
+  const y = vals.length ? Math.max(40, Math.min(rect.height - 20, rect.height * 0.35)) : rect.height * 0.35;
+  tip.style.left = x + 'px';
+  tip.style.top = y + 'px';
+}
+
+function drawChart(el, cfg) {
+  const rect = el.getBoundingClientRect();
+  const W = Math.max(260, rect.width);
+  const H = Math.max(120, rect.height);
+  const pad = { l: 56, r: 14, t: 16, b: 26 };
+  const plotW = W - pad.l - pad.r;
+  const plotH = H - pad.t - pad.b;
+
+  const allSeries = cfg.series.filter((s) => s.data && s.data.length);
+  if (!allSeries.length) {
+    el.innerHTML = '<div style="height:100%;display:grid;place-items:center;color:#64748b;font-size:12px">暂无图表数据（离线快照）</div>';
+    return;
+  }
+  const n = allSeries[0].data.length;
+  const values = [];
+  allSeries.forEach((s) => s.data.forEach((p) => { if (p.v != null) values.push(p.v); }));
+  (cfg.refLines || []).forEach((r) => values.push(r.y));
+  let min = Math.min(...values);
+  let max = Math.max(...values);
+  if (min === max) { min -= 1; max += 1; }
+  const range = max - min;
+  min -= range * 0.08;
+  max += range * 0.08;
+
+  const X = (i) => pad.l + (i / Math.max(1, n - 1)) * plotW;
+  const Y = (v) => pad.t + (1 - (v - min) / (max - min)) * plotH;
+
+  const parts = [];
+  parts.push(`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img">`);
+  parts.push(`<defs>
+    <linearGradient id="area-${cfg.id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${allSeries[0].color}" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="${allSeries[0].color}" stop-opacity="0"/>
+    </linearGradient>
+  </defs>`);
+
+  const ticks = 4;
+  for (let i = 0; i <= ticks; i++) {
+    const v = min + ((max - min) * i) / ticks;
+    const y = Y(v);
+    parts.push(`<line class="grid-line" x1="${pad.l}" y1="${y.toFixed(1)}" x2="${W - pad.r}" y2="${y.toFixed(1)}"/>`);
+    parts.push(`<text class="axis-label" x="${pad.l - 8}" y="${(y + 3).toFixed(1)}" text-anchor="end">${cfg.yFmt(v)}</text>`);
+  }
+
+  const xTicks = 5;
+  for (let i = 0; i < xTicks; i++) {
+    const idx = Math.round((i / (xTicks - 1)) * (n - 1));
+    const d = allSeries[0].data[idx] && allSeries[0].data[idx].d;
+    if (!d) continue;
+    parts.push(`<text class="axis-label" x="${X(idx).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === xTicks - 1 ? 'end' : 'middle'}">${d.slice(5)}</text>`);
+  }
+
+  (cfg.refLines || []).forEach((r) => {
+    if (r.y < min || r.y > max) return;
+    const y = Y(r.y);
+    parts.push(`<line x1="${pad.l}" y1="${y.toFixed(1)}" x2="${W - pad.r}" y2="${y.toFixed(1)}" stroke="${r.color}" stroke-width="1.2" stroke-dasharray="5 4" opacity="0.85"/>`);
+    parts.push(`<text class="thr-label" x="${W - pad.r - 2}" y="${(y - 5).toFixed(1)}" text-anchor="end" fill="${r.color}">${esc(r.label)}</text>`);
+  });
+
+  allSeries.forEach((se, si) => {
+    let path = '';
+    let started = false;
+    let firstX = null;
+    let lastX = null;
+    se.data.forEach((p, i) => {
+      if (p.v == null) { started = false; return; }
+      const x = X(i).toFixed(1);
+      const y = Y(p.v).toFixed(1);
+      path += (started ? 'L' : 'M') + x + ' ' + y + ' ';
+      if (!started) { firstX = x; started = true; }
+      lastX = x;
+    });
+    if (si === 0 && path && firstX != null && lastX != null) {
+      const baseY = Y(min).toFixed(1);
+      const area = path + `L${lastX} ${baseY} L${firstX} ${baseY} Z`;
+      parts.push(`<path d="${area}" fill="url(#area-${cfg.id})" stroke="none"/>`);
+    }
+    if (path) {
+      parts.push(`<path d="${path}" fill="none" stroke="${se.color}" stroke-width="${se.width || 2}" stroke-linejoin="round" stroke-linecap="round" ${se.dash ? 'stroke-dasharray="5 4"' : ''}/>`);
+    }
+  });
+
+  parts.push(`<line id="xh-${cfg.id}" x1="0" y1="${pad.t}" x2="0" y2="${H - pad.b}" stroke="#94a3b8" stroke-width="1" opacity="0"/>`);
+  parts.push(`<rect id="hit-${cfg.id}" x="${pad.l}" y="${pad.t}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair"/>`);
+  parts.push('</svg>');
+  parts.push('<div class="chart-tip"></div>');
+
+  el.innerHTML = parts.join('');
+  el._chartCfg = cfg;
+  el._chartGeom = { pad, W, H, n, plotW };
+
+  const hit = el.querySelector(`#hit-${cfg.id}`);
+  const xh = el.querySelector(`#xh-${cfg.id}`);
+  const tip = el.querySelector('.chart-tip');
+  if (hit) {
+    hit.addEventListener('mousemove', (e) => {
+      const r = el.getBoundingClientRect();
+      const x = e.clientX - r.left;
+      const i = Math.round(((x - pad.l) / plotW) * (n - 1));
+      const idx = Math.max(0, Math.min(n - 1, i));
+      const sx = X(idx);
+      if (xh) {
+        xh.setAttribute('x1', sx.toFixed(1));
+        xh.setAttribute('x2', sx.toFixed(1));
+        xh.setAttribute('opacity', '0.4');
+      }
+      chartTooltip(el, cfg, idx);
+    });
+    hit.addEventListener('mouseleave', () => {
+      if (xh) xh.setAttribute('opacity', '0');
+      if (tip) tip.classList.remove('show');
+    });
+  }
+}
+
+const formatPrice = (v) => '$' + Number(v).toFixed(0);
+const formatVol = (v) => Number(v).toFixed(0) + '%';
+const formatPp = (v) => (Number(v) >= 0 ? '+' : '') + Number(v).toFixed(2);
+
+function renderCharts(s) {
+  chartRegistry.clear();
+
+  const qqqEl = $('qqqChart');
+  drawChart(qqqEl, {
+    id: 'qqq',
+    series: [
+      { name: 'QQQ', color: COLORS.sky, data: s.market.qqq.series, width: 2.2 },
+      { name: '200DMA', color: COLORS.amber, data: s.market.qqq.series.map((p) => ({ d: p.d, v: p.ma })), width: 1.6, dash: true },
+    ],
+    refLines: [{ y: s.levels.qqqEntry, color: COLORS.rose, label: '触发 ' + fmtPrice(s.levels.qqqEntry) }],
+    yFmt: formatPrice,
+  });
+  chartRegistry.set('qqq', qqqEl);
+
+  const volEl = $('volChart');
+  drawChart(volEl, {
+    id: 'vol',
+    series: [{ name: '30D 波动率', color: COLORS.violet, data: s.market.tqqq.series, width: 2.2 }],
+    refLines: [{ y: s.levels.tqqqVolLimit, color: COLORS.rose, label: '上限 ' + s.levels.tqqqVolLimit + '%' }],
+    yFmt: formatVol,
+  });
+  chartRegistry.set('vol', volEl);
+
+  const macroCfg = [
+    ['dffChart', 'dff', s.macro.dff, COLORS.sky],
+    ['baaChart', 'baa', s.macro.baa, COLORS.emerald],
+    ['dfiiChart', 'dfii', s.macro.dfii10, COLORS.pink],
+  ];
+  macroCfg.forEach(([elId, id, m, color]) => {
+    const el = $(elId);
+    drawChart(el, {
+      id,
+      series: [{ name: m === s.macro.baa ? 'BAA 变化' : id.toUpperCase() + ' 变化', color, data: m.series, width: 2 }],
+      refLines: [{ y: m.limit, color: COLORS.rose, label: '红线 +' + m.limit.toFixed(2) + 'pp' }],
+      yFmt: formatPp,
+    });
+    chartRegistry.set(id, el);
+  });
+}
+
+function renderAll(s) {
+  currentState = s;
+  setLive(s.stale, s.refreshing);
+  if (s.stale && !s.refreshing) {
+    showError(`数据源降级，正在使用最近一次成功数据：${(s.errors || []).join('; ') || '网络暂不可用'}`);
+  } else {
+    showError('');
+  }
+  $('asof').textContent = `行情 ${s.asOf.qqq} 收盘 · 宏观 ${s.asOf.fred} · 刷新 ${timeLabel(s.generatedAt)}`;
+  $('footTime').textContent = '服务端生成于 ' + new Date(s.generatedAt).toLocaleString('zh-CN', { hour12: false });
+
+  renderTicker(s);
+  renderVerdict(s);
+  renderLights(s);
+  renderLevels(s);
+  renderLedger(s);
+  renderMacroNotes(s);
+  renderCharts(s);
+  renderPaths(s);
+  renderTiers(s);
+}
+
+let retryTimer = null;
+let retryCount = 0;
+
+function pulseTone(score) {
+  if (score == null) return { cn: '--', color: '#94a3b8' };
+  if (score <= 24) return { cn: '极度恐惧', color: '#ef4444' };
+  if (score <= 44) return { cn: '恐惧', color: '#f97316' };
+  if (score <= 55) return { cn: '中性', color: '#94a3b8' };
+  if (score <= 75) return { cn: '贪婪', color: '#22c55e' };
+  return { cn: '极度贪婪', color: '#16a34a' };
+}
+
+function drawPulseGauge(score) {
+  const svg = $('m5FngGauge');
+  if (!svg) return;
+  const cx = 110, cy = 104, rO = 92, rI = 66;
+  const pol = (r, a) => { const t = (a * Math.PI) / 180; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; };
+  const seg = (a0, a1, c) => {
+    const [x0, y0] = pol(rO, a0), [x1, y1] = pol(rO, a1), [x2, y2] = pol(rI, a1), [x3, y3] = pol(rI, a0);
+    return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${rO} ${rO} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} A${rI} ${rI} 0 0 0 ${x3.toFixed(1)} ${y3.toFixed(1)} Z" fill="${c}" opacity="0.28"/>`;
+  };
+  const color = pulseTone(score).color;
+  const zones = [[180, 216, '#ef4444'], [216, 252, '#f97316'], [252, 288, '#94a3b8'], [288, 324, '#22c55e'], [324, 360, '#16a34a']];
+  const v = Math.max(0, Math.min(100, score == null ? 50 : score));
+  const ang = 180 + (v / 100) * 180;
+  const [tx, ty] = pol(rO - 6, ang), [bx, by] = pol(rI + 10, ang);
+  const parts = [
+    `<defs><radialGradient id="pgGlow"><stop offset="0%" stop-color="${color}" stop-opacity="0.3"/><stop offset="100%" stop-color="${color}" stop-opacity="0"/></radialGradient></defs>`,
+    `<circle cx="${cx}" cy="${cy}" r="82" fill="url(#pgGlow)"/>`,
+    ...zones.map(([a0, a1, c]) => seg(a0, a1, c)),
+    `<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>`,
+    `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="6" fill="#0b1220" stroke="#e2e8f0" stroke-width="2"/>`,
+  ];
+  svg.innerHTML = parts.join('');
+}
+
+function renderPulseFng(f) {
+  const score = f?.score != null ? Number(f.score) : null;
+  const tone = f?.ratingCn ? { cn: f.ratingCn, color: pulseTone(score).color } : pulseTone(score);
+  $('m5FngScore').textContent = score == null ? '--' : Math.round(score);
+  $('m5FngScore').style.color = tone.color;
+  $('m5FngRating').textContent = tone.cn;
+  $('m5FngRating').style.color = tone.color;
+  const sub = [];
+  if (f?.previousClose != null) sub.push('前收 ' + Math.round(f.previousClose));
+  if (f?.previousWeek != null) sub.push('一周 ' + Math.round(f.previousWeek));
+  if (f?.timestamp) sub.push(new Date(f.timestamp).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }));
+  $('m5FngSub').textContent = sub.join(' · ') || '--';
+  drawPulseGauge(score);
+}
+
+const TERM_LABEL = { contango: '正价差', backwardation: '倒挂', 'backwardation-severe': '深度倒挂', mixed: '平坦', unknown: '--' };
+
+function renderPulseVol(s) {
+  const v = s.spot || {};
+  const t = s.term || {};
+  const stat = (name, value, sub, tone) =>
+    `<div class="pstat"><div class="n">${name}</div><div class="v">${value}</div><div class="c ${tone || ''}">${sub}</div></div>`;
+  const volStat = (name, q) => {
+    const chg = q?.changePct;
+    return stat(name, q?.price == null ? '--' : Number(q.price).toFixed(2), chg == null ? '--' : fmtPct(chg), chg == null ? '' : chg >= 0 ? 'tkr-up' : 'tkr-down');
+  };
+  $('m5VolStats').innerHTML = [
+    volStat('VIX', v['^VIX']),
+    volStat('VVIX', v['^VVIX']),
+    volStat('VXN', v['^VXN']),
+    stat('期限结构', TERM_LABEL[t.state] || '--', t.ratio3m == null ? '--' : 'VIX/3M ' + Number(t.ratio3m).toFixed(3), t.spotPremium ? 'tkr-up' : 'tkr-down'),
+  ].join('');
+}
+
+async function loadPulse() {
+  const get = (url) => fetch(url, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [fg, vs] = await Promise.all([get('/api/fear-greed'), get('/api/vol/state')]);
+  if (fg && fg.score != null) renderPulseFng(fg);
+  else $('m5FngRating').textContent = '暂不可用';
+  if (vs) renderPulseVol(vs);
+}
+
+async function load(force) {
+  const btn = $('refreshBtn');
+  btn.classList.add('loading');
+  try {
+    const res = await fetch('/api/state' + (force ? '?refresh=1' : ''), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    renderAll(data);
+
+    const pending = data.fromCache || data.refreshing || data.refreshTimeout;
+    if (pending && retryCount < 6) {
+      retryCount += 1;
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => load(false), 9000);
+    } else if (!pending) {
+      retryCount = 0;
+      clearTimeout(retryTimer);
+    }
+  } catch (e) {
+    setLive(true);
+    $('liveText').textContent = '连接失败';
+    showError('无法连接策略服务：' + e.message + '。请确认 node server.js 正在运行。');
+  } finally {
+    btn.classList.remove('loading');
+  }
+}
+
+$('refreshBtn').addEventListener('click', () => { load(true); loadPulse(); });
+
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (!currentState) return;
+    renderCharts(currentState);
+  }, 180);
+});
+
+load(false);
+loadPulse();
+setInterval(() => { load(false); loadPulse(); }, 60 * 1000);

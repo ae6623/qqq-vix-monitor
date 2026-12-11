@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>美股波动率实时监控</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M10 42 L22 26 L32 34 L40 20 L54 30' stroke='%23f59e0b' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/vol.css">
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+</head>
+<body>
+<div class="bg-glow"></div>
+<div class="loadbar" id="loadbar"><i id="loadbarFill"></i></div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark vol-mark">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 24 L10 12 L16 19 L21 8 L29 16" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <h1>美股波动率 <span>实时监控</span></h1>
+      <p class="brand-sub">VIX · VVIX · VXN · 期限结构 · QQQ / SPY 已实现波动率</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <div class="live-pill" id="livePill"><span class="dot"></span><span id="liveText">连接中</span></div>
+    <div class="asof" id="asof">--</div>
+    <button class="refresh-btn" id="refreshBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      刷新
+    </button>
+  </div>
+</header>
+
+<div class="ticker">
+  <nav class="top-nav ticker-nav">
+    <a href="/" class="active">波动率</a>
+    <a href="/m5">M5+ 策略</a>
+  </nav>
+  <div class="vol-ticker" id="volTicker">
+    <span class="sk" style="width:76px;height:13px"></span>
+    <span class="sk" style="width:66px;height:13px"></span>
+    <span class="sk" style="width:70px;height:13px"></span>
+    <span class="sk" style="width:96px;height:13px"></span>
+  </div>
+</div>
+
+<main class="wrap vol-wrap">
+
+  <section class="fng-hero card" id="fngHero">
+    <div class="fng-left">
+      <div class="eyebrow">CNN FEAR &amp; GREED · 市场情绪</div>
+      <div class="fng-gauge-wrap">
+        <svg id="fngGauge" viewBox="0 0 320 190" aria-hidden="true"></svg>
+        <div class="fng-center">
+          <div class="fng-score" id="fngScore">--</div>
+          <div class="fng-rating" id="fngRating">加载中</div>
+        </div>
+      </div>
+      <div class="fng-updated" id="fngUpdated">--</div>
+    </div>
+    <div class="fng-right">
+      <div class="fng-trend" id="fngTrend">近 120 天情绪走势</div>
+      <div class="chart fng-chart" id="fngChart"></div>
+      <div class="fng-compare" id="fngCompare">
+        <div class="fng-cell"><span>前一日</span><b id="fngPrev">--</b></div>
+        <div class="fng-cell"><span>一周前</span><b id="fngWeek">--</b></div>
+        <div class="fng-cell"><span>一个月前</span><b id="fngMonth">--</b></div>
+        <div class="fng-cell"><span>一年前</span><b id="fngYear">--</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card chart-card overlay-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">VIX × QQQ · 双轴</div>
+        <h2>波动率与纳指 100 叠加</h2>
+      </div>
+      <div class="range-tabs" id="overlayRange">
+        <button type="button" data-days="63">3M</button>
+        <button type="button" data-days="126" class="active">6M</button>
+        <button type="button" data-days="252">1Y</button>
+      </div>
+    </div>
+    <div class="chart overlay-chart" id="overlayChart"></div>
+    <div class="chart-note" id="overlayNote">左轴 VIX · 右轴 QQQ · 日收盘；VIX 抬升通常对应 QQQ 回落</div>
+  </section>
+
+  <section class="vol-cards" id="volCards">
+    <div class="sk-card"></div>
+    <div class="sk-card"></div>
+    <div class="sk-card"></div>
+    <div class="sk-card"></div>
+    <div class="sk-card"></div>
+    <div class="sk-card"></div>
+  </section>
+
+  <section class="vol-grid">
+    <div class="card chart-card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">VIX · 1 分钟</div>
+          <h2>VIX 日内走势</h2>
+        </div>
+        <div class="chart-legend">
+          <span class="lg"><i style="background:#f59e0b"></i>VIX</span>
+          <span class="lg"><i class="dash" style="background:#ef4444"></i>25 警戒</span>
+          <span class="lg"><i class="dash" style="background:#dc2626"></i>30 恐慌</span>
+        </div>
+      </div>
+      <div class="chart big-chart" id="vixChart"></div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">期限结构 · TERM STRUCTURE</div>
+          <h2>VIX9D → VIX → 3M → 6M</h2>
+        </div>
+        <div class="hint" id="termState">--</div>
+      </div>
+      <div class="chart term-chart" id="termChart"></div>
+      <div class="term-legend">
+        <span>现货升水近月 = 倒挂（避险）</span>
+        <span>VIX / VIX3M <b id="ratio3m">--</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="vol-grid">
+    <div class="card chart-card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">QQQ · 1 分钟 + 成交量</div>
+          <h2>价格与分钟成交量</h2>
+        </div>
+        <div class="hint" id="qqqRv">--</div>
+      </div>
+      <div class="chart big-chart" id="qqqChart"></div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">SPY · 1 分钟</div>
+          <h2>SPY 日内价格</h2>
+        </div>
+        <div class="hint" id="spyRv">--</div>
+      </div>
+      <div class="chart big-chart" id="spyChart"></div>
+    </div>
+  </section>
+
+  <section class="card alerts-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">告警 · ALERTS</div>
+        <h2>当前触发与最近记录</h2>
+      </div>
+      <div class="hint">每分钟检查 · 同类告警有冷却时间 · 写入 data/vol/alerts.jsonl</div>
+    </div>
+    <div class="alert-now" id="alertNow"></div>
+    <div class="alert-history" id="alertHistory"></div>
+  </section>
+
+  <section class="card rules-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">触发规则 · RULES</div>
+        <h2>什么情况会告警</h2>
+      </div>
+    </div>
+    <div class="rules" id="rules"></div>
+  </section>
+
+  <footer class="foot">
+    <div class="foot-grid">
+      <div>
+        <h3>数据来源</h3>
+        <p>VIX/VVIX/VXN 与期限指数来自 Yahoo Finance 1 分钟线；QQQ/SPY 分钟成交量来自 Yahoo 1 分钟接口；20 日已实现波动率用 2 年日线计算。</p>
+      </div>
+      <div>
+        <h3>期限结构口径</h3>
+        <p>CBOE VIX 期货官方源当前拒绝访问，页面用 VIX9D / VIX / VIX3M / VIX6M 期限指数作为近远月代理；VIX ≥ VIX3M 视为现货升水、期限倒挂。</p>
+      </div>
+      <div>
+        <h3>刷新频率</h3>
+        <p>网页每 10 分钟自动刷新；后台监控脚本按每分钟采集并写入快照与告警日志。</p>
+      </div>
+      <div>
+        <h3>风险提示</h3>
+        <p>波动率指标只用于风险观察，不构成投资建议。盘中数据可能延迟，极端行情下请以交易所与券商行情为准。</p>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>US Volatility Monitor</span>
+      <span id="footTime">--</span>
+    </div>
+  </footer>
+</main>
+
+<script src="/vol.js"></script>
+</body>
+</html>
