@@ -52,6 +52,23 @@
 </div>
 
 <main class="wrap liq-wrap cta-wrap">
+  <section class="card liq-card cta-verdict-card">
+    <div class="cta-verdict-head">
+      <div>
+        <div class="eyebrow">CTA LONG / SHORT VERDICT · 四维指标综合判定</div>
+        <h2>CTA 当前做多 / 做空趋势判断</h2>
+      </div>
+      <div class="cta-verdict-badge-wrap">
+        <div class="cta-verdict-badge" id="ctaVerdictBadge">--</div>
+        <div class="cta-verdict-score" id="ctaVerdictScore">方向票 --</div>
+      </div>
+    </div>
+    <div class="cta-verdict-grid" id="ctaVerdictGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+    <div class="cta-verdict-summary" id="ctaVerdictSummary">加载中…</div>
+  </section>
+
   <section class="card liq-card cta-regime-card">
     <div class="cta-regime-head">
       <div>
@@ -91,6 +108,7 @@
     <div class="foot-grid">
       <div>
         <h3>计算口径</h3>
+        <p>CTA 多空趋势判断：由四维核心指标综合合成，前三维各投方向票（偏多 +1 / 偏空 −1 / 中性 0，合计方向票 −3 ~ +3），第四维作为杠杆环境修饰。① 均线趋势结构：平均趋势分 ≥ +1.0 且多头占优判偏多，≤ −1.0 且空头占优判偏空；② 仓位与 5 日流向：权益 CTA（ES + NQ）5 日流向 ≥ +0.06 或权益有效仓位 ≥ +0.35 判做多/净买入，反向对称判做空/净卖出；③ 突破通道广度：20 日向上突破品种数 > 向下判偏多，反向判偏空；④ 波动控仓与宏观：全市场平均波动权重 ≥ 0.85× 且 HY OAS 未大幅走阔（≤ +15bp）判环境顺畅，均权 &lt; 0.65× 或 HY 5 日走阔 &gt; +20bp 判波动/信用压制。方向票 ≥ +2 判明确做多趋势（压制环境下降级为偏多·波动压制），+1 判温和偏多，≤ −2 判明确做空趋势，−1 判温和偏空，0 判多空分化/震荡观望。</p>
         <p>趋势分：收盘价高于 20 / 60 / 120 日均线各 +1，低于各 −1，合计 −3 ~ +3；≥ +2 判趋势做多、≤ −2 判趋势做空，其余中性观望。有效仓位 = 趋势分 ÷ 3 × 波动权重，范围 −1.5 ~ +1.5；5 日流向 = 当前有效仓位 − 5 个交易日前有效仓位，&gt; 0 为净买入（加多 / 空头回补）、&lt; 0 为净卖出（减多 / 加空）。买卖动作按 5 日流向分档：≥ +0.25 强力买入、≥ +0.06 温和买入、≤ −0.25 强力卖出、≤ −0.06 温和卖出。归因：5 日趋势分变动 ≥ 2 判趋势驱动（突破 / 跌破均线），否则权重变动 ≥ 0.08 判波动率控仓，两者都没有则不下结论。20 / 55 日突破：收盘价创 N 日新高为向上突破，创 N 日新低为向下突破，否则区间震荡。ATR20 为 20 日真实波幅均值；年化波动率 σ = 20 日简单日收益标准差 × √252。波动目标权重 = clip(12% ÷ σ, 0.2, 1.5)，表示 CTA 在目标波动 12% 下的相对仓位倍数。距 MA20 / MA60 = 收盘价相对对应均线的百分比，用于估算触发下一档趋势调仓的距离。QQQ 联动：取 ES + NQ 的 5 日流向均值与 QQQ 5 日涨跌，同正为顺风助涨、同负为共振杀跌、QQQ 涨而 CTA 卖为被动压制、QQQ 跌而 CTA 买为回补托底；20 日相关性为各品种日度仓位变化与 QQQ 日涨跌的皮尔逊系数。综合状态按 7 个品种平均趋势分判定：≥ +1 顺势偏多主导、≤ −1 顺势偏空主导，其余为跨品种分化或震荡。</p>
       </div>
       <div>
