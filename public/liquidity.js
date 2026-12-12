@@ -38,10 +38,23 @@ function changeText(row) {
   return `${sign}${fmtNum(v, 2)}`;
 }
 
+const TAG_IMPACT = {
+  走阔: 'down', 收窄: 'up',
+  抬升: 'down', 回落: 'up',
+  释放: 'up', 抽水: 'down',
+  扩表: 'up', 缩表: 'down',
+  牛平: 'up', 熊陡: 'down',
+  美元虹吸增强: 'down', 美元虹吸减弱: 'up',
+};
+
 function fmtChange(row) {
   if (row.change == null) return '<span class="liq-flat">--</span>';
   const tone = row.change > 0 ? 'up' : row.change < 0 ? 'down' : '';
-  const extra = row.tag ? `（${row.tag}）` : (row.changePct != null ? `（${row.changePct > 0 ? '+' : ''}${row.changePct.toFixed(2)}%）` : '');
+  const impact = row.tag ? TAG_IMPACT[row.tag] : '';
+  const tagText = row.tag
+    ? `（${row.tag}${impact ? ` · <span class="lg-${impact}">${impact === 'up' ? '利好' : '利空'}</span>` : ''}）`
+    : '';
+  const extra = tagText || (row.changePct != null ? `（${row.changePct > 0 ? '+' : ''}${row.changePct.toFixed(2)}%）` : '');
   return `<span class="liq-chg ${tone}">${changeText(row)}${extra}</span>`;
 }
 
