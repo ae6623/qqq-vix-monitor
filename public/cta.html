@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTA 动量与仓位监控</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Crect x='12' y='14' width='16' height='5' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='32' y='14' width='20' height='5' rx='2.5' fill='%23f5b942'/%3E%3Crect x='12' y='24' width='40' height='5' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='12' y='34' width='24' height='5' rx='2.5' fill='%23f5b942'/%3E%3Crect x='12' y='44' width='40' height='5' rx='2.5' fill='%23f5b942'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/vol.css">
+<link rel="stylesheet" href="/liquidity.css">
+<link rel="stylesheet" href="/cta.css">
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-mark brand-logo" src="/logo.png" alt="落雨" width="46" height="46">
+    <div>
+      <h1><span class="brand-site">落雨</span><span class="brand-dot"></span>CTA 动量 <span>监控</span></h1>
+      <p class="brand-sub">趋势分 · 突破通道 · 波动目标仓位 · 跨资产</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <div class="live-pill" id="livePill"><span class="dot"></span><span id="liveText">连接中</span></div>
+    <div class="asof" id="asof">--</div>
+    <button class="qqq-toggle" id="qqqToggle" type="button" aria-pressed="true" title="在展开图中叠加 QQQ 累计涨跌（右轴）">
+      <span class="qqq-toggle-track"><span class="qqq-toggle-knob"></span></span>
+      <span>叠加 QQQ</span>
+    </button>
+    <button class="refresh-btn" id="refreshBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      刷新
+    </button>
+  </div>
+</header>
+
+<div class="ticker">
+  <nav class="top-nav ticker-nav">
+    <a href="/">波动率</a>
+    <a href="/m5">M5+ 策略</a>
+    <a href="/liquidity">全球流动性</a>
+    <a href="/cta" class="active">CTA 动量</a>
+  </nav>
+  <div class="vol-ticker" id="ctaTicker">
+    <span class="sk" style="width:76px;height:13px"></span>
+    <span class="sk" style="width:66px;height:13px"></span>
+    <span class="sk" style="width:70px;height:13px"></span>
+    <span class="sk" style="width:96px;height:13px"></span>
+  </div>
+</div>
+
+<main class="wrap liq-wrap cta-wrap">
+  <section class="card liq-card cta-regime-card">
+    <div class="cta-regime-head">
+      <div>
+        <div class="eyebrow">CTA TREND TEMPERATURE · 股指 / 利率 / 商品 / 外汇</div>
+        <h2>跨资产趋势温度</h2>
+        <p class="cta-regime-note" id="ctaRegimeNote">加载中…</p>
+      </div>
+      <div class="cta-regime-badge" id="ctaRegimeBadge">--</div>
+    </div>
+    <div class="cta-regime-grid" id="ctaRegimeGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+  </section>
+
+  <section class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">CROSS-ASSET MOMENTUM · 趋势分 / 突破 / 波动权重</div>
+        <h2>CTA 品种信号</h2>
+      </div>
+    </div>
+    <div class="liq-table-wrap">
+      <table class="liq-table cta-table">
+        <thead>
+          <tr><th>品种</th><th>最新</th><th>5日</th><th>趋势分 · 倾向</th><th>波动 / 权重</th><th>20日突破</th></tr>
+        </thead>
+        <tbody id="ctaTable">
+          <tr><td colspan="6" class="liq-loading">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="liq-split">趋势分 = 收盘价相对 20 / 60 / 120 日均线各 ±1 汇总（−3 ~ +3）；波动权重 = clip(12% ÷ 20 日年化波动率, 0.2, 1.5)；20 日突破 = 收盘价是否创 20 日新高 / 新低。点击任一品种展开价格、均线与 QQQ 叠加。</div>
+  </section>
+
+  <footer class="foot">
+    <div class="foot-grid">
+      <div>
+        <h3>计算口径</h3>
+        <p>趋势分：收盘价高于 20 / 60 / 120 日均线各 +1，低于各 −1，合计 −3 ~ +3；≥ +2 判趋势做多、≤ −2 判趋势做空，其余中性观望。20 / 55 日突破：收盘价创 N 日新高为向上突破，创 N 日新低为向下突破，否则区间震荡。ATR20 为 20 日真实波幅均值；年化波动率 σ = 20 日对数收益标准差 × √252。波动目标权重 = clip(12% ÷ σ, 0.2, 1.5)，表示 CTA 在目标波动 12% 下的相对仓位倍数。距 MA60 = 收盘价相对 60 日均线的百分比。综合状态按 7 个品种平均趋势分判定：≥ +1 顺势偏多主导、≤ −1 顺势偏空主导，其余为跨品种分化或震荡。</p>
+      </div>
+      <div>
+        <h3>单位约定</h3>
+        <p>价格为各品种期货连续合约 / 指数的报价单位，涨跌幅与波动率为百分数，权重为相对倍数。QQQ 叠加为展开窗口首日归一化的累计涨跌（%），走右轴。</p>
+      </div>
+      <div>
+        <h3>数据来源</h3>
+        <p>Yahoo Finance 日线：ES=F（标普 500 期货）、NQ=F（纳指 100 期货）、ZB=F（美债 30Y 期货）、CL=F（WTI 原油）、GC=F（黄金）、DX-Y.NYB（美元指数）、JPY=X（USD/JPY）与 QQQ。FRED 辅助序列 BAMLH0A0HYM2（HY OAS）与 DGS10（美债 10Y），随快照 30 分钟采集。</p>
+      </div>
+      <div>
+        <h3>风险提示</h3>
+        <p>Yahoo 期货为连续合约、非复权，换月跳空会污染均线与突破信号，跨月边界的趋势分需打折看待。本页是基于公开日线计算的 CTA 方向与仓位代理，不是机构真实持仓（COT 周度数据暂未纳入），不构成投资建议。</p>
+      </div>
+      <div class="foot-legend">
+        <h3>标签说明与配色</h3>
+        <p>趋势做多 / 向上突破标<span class="lg-up">红色（偏多）</span>；趋势做空 / 向下突破标<span class="lg-down">绿色（偏空）</span>；中性观望为灰色。沿用 A 股习惯：涨红跌绿。</p>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>CTA Momentum &amp; Positioning Monitor</span>
+      <span id="footTime">--</span>
+    </div>
+  </footer>
+</main>
+
+<script src="/nav.js"></script>
+<script src="/cta.js"></script>
+</body>
+</html>

@@ -38,6 +38,7 @@
 | CDS 自动估算 | 30 分钟 | kv(`liquidity`) + 内存 | 英伟达/谷歌（FRED IG OAS + Yahoo NVDA/GOOGL 5日涨跌）、CDX IG（IG−34bp）、Apollo（IG/HY 组合）；随流动性快照派生，不是独立上游源 |
 | CDS 个股叠加 | 30 分钟 | kv(`liquidity`) + 内存 | Yahoo chart `NVDA` / `GOOGL` / `ORCL` 1 年日线，内嵌为 `stocks`；随流动性快照一次采集，供英伟达/谷歌/Oracle 展开图白线使用 |
 | 美日利差套利 | 30 分钟 | kv(`liquidity`) + 内存 | FRED `DGS2`/`DGS10` − 日本财务省 JGB 2Y/10Y 同日配对；Yahoo `JPY=X` 日线；随流动性快照采集，Carry 三档信号由 2Y 利差周变与 USD/JPY 周变派生 |
+| CTA 动量快照 | 30 分钟 | kv(`cta`) + 内存 | Yahoo `ES=F`/`NQ=F`/`ZB=F`/`CL=F`/`GC=F`/`DX-Y.NYB`/`JPY=X` 与 `QQQ` 2 年日线 + FRED `BAMLH0A0HYM2`/`DGS10`；趋势分/突破/ATR/年化波动/波动权重服务端派生；启动 6s 预热，服务端每 30 分钟 force 刷新；部分品种失败可出页，可用品种 < 4 才整体失败 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 
@@ -69,6 +70,11 @@
 - **日本国债收益率**走财务省（MOF）英文 CSV：`historical/jgbcme_all.csv`（全历史，可能滞后约一个月）与 `jgbcme.csv`（当月增量）**按日期合并**，取第 10 列（10Y）与第 7 列（2Y）；单文件过期不代表源失效，禁止只读当月文件就判失败。两者都失败才回退 `❓`。
 - USD/JPY 取 Yahoo `JPY=X` 日线收盘（同样需代理 + 浏览器头）；周涨跌用最近两个收盘的百分比变化，不用 bp。
 - 美日利差只在美债与 JGB **同日都有观测**时计算，禁止跨日配对；JGB 缺失时对应行回退 `❓`，Carry 信号不输出伪造数值。
+- **CTA 品种日线**：Yahoo chart `ES=F`/`NQ=F`/`ZB=F`/`CL=F`/`GC=F`/`DX-Y.NYB`/`JPY=X` 与 `QQQ`，range 2y、interval 1d；必须走本机代理（直连返回 HTML 验证页 200），`fetchYahooOhlc()` 对 curl 失败与非 JSON 做 3 次退避重试（0.8s / 1.6s）；少于 130 个收盘点判数据不足。
+- **CTA 派生指标**：趋势分 = 收盘价相对 20/60/120 日均线各 ±1（−3 ~ +3）；bias 阈值 ±2；突破基于前 N 日 high/low（不含当日）；波动权重 `clip(12 ÷ 年化波动率, 0.2, 1.5)`；全部在服务端计算，前端禁止重算。
+- **CTA 部分失败**：`Promise.allSettled` 下可用品种 ≥ 4 即返回快照，失败品种写入 `errors`；低于 4 个抛错并回退旧快照；HY OAS / DGS10 缺失只影响宏观背景显示，不阻断页面。
+- **`/api/cta` 响应体**内嵌 `qqq`（320 点）与每个品种 320 点 `hist`（含 `m20/m60/m120`），由服务端缓存 `JSON.stringify`，禁止前端另开接口或直连 Yahoo。
+- **期货连续合约**：Yahoo 不提供可靠复权，换月跳空不做平滑处理，页面必须在风险提示中明示；禁止把跳空当真实趋势信号宣传。
 - 请求头声明遵循局部性：哪个源需要，就在哪个源的模块里加，不往通用 `curlGet()` 堆。
 
 ### CDS 自动估算口径（强制）

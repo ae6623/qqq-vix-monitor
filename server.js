@@ -12,6 +12,7 @@ const apiCache = require('./lib/api-cache');
 const rateLimit = require('./lib/rate-limit');
 const seed = require('./lib/seed');
 const { getLiquidity } = require('./lib/liquidity');
+const { getCta } = require('./lib/cta');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 const execFileAsync = promisify(execFile);
@@ -362,6 +363,7 @@ let memoryCache = null;
 let memoryCacheAt = 0;
 let refreshing = null;
 let liqJson = { key: '', body: '' };
+let ctaJson = { key: '', body: '' };
 const fetchBackoff = new Map();
 
 function rawFetchedAt() {
@@ -943,6 +945,18 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === '/api/cta') {
+    try {
+      const force = url.searchParams.get('refresh') === '1';
+      const out = await getCta({ force });
+      const key = `${out.generatedAt}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+      if (ctaJson.key !== key) ctaJson = { key, body: JSON.stringify(out) };
+      return send(res, 200, ctaJson.body);
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+    }
+  }
+
   if (url.pathname === '/api/cache/stats') {
     return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats() }));
   }
@@ -957,6 +971,10 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/liquidity' || url.pathname === '/liquidity/') {
     return serveFile(res, path.join(PUBLIC_DIR, 'liquidity.html'));
+  }
+
+  if (url.pathname === '/cta' || url.pathname === '/cta/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'cta.html'));
   }
 
   if (url.pathname === '/api/health') {
@@ -1051,6 +1069,14 @@ function refreshLiquidity() {
 }
 setTimeout(refreshLiquidity, 5000);
 setInterval(refreshLiquidity, LIQ_REFRESH_MS);
+
+// 6. CTA 监控：启动 6 秒后刷一次，之后每 30 分钟一次
+const CTA_REFRESH_MS = 30 * 60 * 1000;
+function refreshCta() {
+  return getCta({ force: true }).catch((e) => console.warn('[cta] 刷新失败:', e.message));
+}
+setTimeout(refreshCta, 6000);
+setInterval(refreshCta, CTA_REFRESH_MS);
 
 server.listen(PORT, HOST, () => {
   console.log(`M5+ dashboard: http://${HOST}:${PORT}`);
