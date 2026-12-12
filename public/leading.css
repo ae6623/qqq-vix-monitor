@@ -226,3 +226,12 @@
   .semi-cards-grid,
   .mag7-grid { grid-template-columns: 1fr; gap: 8px; }
 }
+
+/* 覆盖 .liq-table 默认 4 列百分比，合理分配 6 列宽度 */
+.liq-table.lead-table thead th:nth-child(1) { width: 22%; min-width: 165px; }
+.liq-table.lead-table thead th:nth-child(2) { width: 10%; }
+.liq-table.lead-table thead th:nth-child(3) { width: 10%; }
+.liq-table.lead-table thead th:nth-child(4) { width: 16%; }
+.liq-table.lead-table thead th:nth-child(5) { width: 13%; }
+.liq-table.lead-table thead th:nth-child(6) { width: 29%; }
+.liq-table.lead-table .liq-name { max-width: none; white-space: nowrap; }

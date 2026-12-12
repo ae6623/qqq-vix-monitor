@@ -129,3 +129,12 @@
   .fed-verdict-grid,
   .fed-kpi-grid { grid-template-columns: 1fr; gap: 8px; }
 }
+
+/* 覆盖 .liq-table 默认 4 列百分比，合理分配 6 列宽度 */
+.liq-table.fed-table thead th:nth-child(1) { width: 23%; min-width: 175px; }
+.liq-table.fed-table thead th:nth-child(2) { width: 10%; }
+.liq-table.fed-table thead th:nth-child(3) { width: 10%; }
+.liq-table.fed-table thead th:nth-child(4) { width: 16%; }
+.liq-table.fed-table thead th:nth-child(5) { width: 13%; }
+.liq-table.fed-table thead th:nth-child(6) { width: 28%; }
+.liq-table.fed-table .liq-name { max-width: none; white-space: nowrap; }

@@ -192,3 +192,15 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* 覆盖 .liq-table 默认 4 列百分比，合理分配 7 列宽度 */
+.liq-table.comm-table { table-layout: auto; }
+.liq-table.comm-table thead th:nth-child(1) { width: 19%; min-width: 150px; }
+.liq-table.comm-table thead th:nth-child(2) { width: 11%; }
+.liq-table.comm-table thead th:nth-child(3) { width: 20%; }
+.liq-table.comm-table thead th:nth-child(4) { width: 11%; }
+.liq-table.comm-table thead th:nth-child(5) { width: 16%; }
+.liq-table.comm-table thead th:nth-child(6) { width: 11%; }
+.liq-table.comm-table thead th:nth-child(7) { width: 12%; }
+.liq-table.comm-table .liq-name { max-width: none; white-space: nowrap; }
+.liq-table.comm-table .liq-code { white-space: nowrap; }
