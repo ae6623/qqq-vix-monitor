@@ -192,7 +192,7 @@ nextMa = (maLast * 200 - rows[-200].adj + last.adj) / 200
 | 3 | 财政期限调节 · 买长卖短 | 列：指标 / 最新 / 上一次 / 含义；行序固定：长端 Buyback 实际回购规模、Buyback 期限分布、10Y 拍卖 Tail、10Y 拍卖 Indirect Bids |
 | 4 | 核心表 + 准备金表 | 指标 / 最新 / 上周 / 变化；核心表 WALCL、TGA、净流动性、SOFR、SOFR−EFFR、SOFR−IORB、DXY；准备金表 WRESBAL、Fed 持有 T-bills、准备金/银行资产，用 `.liq-split` 分隔；卡片头右侧为五星评级 |
 | 5 | 美债收益率曲线 | 列：指标 / 最新 / 上周 / 变化；行序固定：1M、3M、6M、1Y、2Y、5Y、10Y、30Y、2Y–10Y 利差、5Y–10Y 利差、10Y TIPS 实际收益率、10Y BEI；下方 `.liq-split` + 5 列 CDS 子表（期限 / 最新 / 上周 / 周变化 / 状态） |
-| 6 | 信贷周期 | 列：指标 / 最新 / 上周 / 变化；行序固定：HY OAS、CCC 及以下 OAS、IG OAS、MOVE；下方 `.liq-split` + 5 列 CDS 子表（公司 / 最新 / 上周 / 变化 / 状态） |
+| 6 | 信贷周期 | 列：指标 / 最新 / 上周 / 变化；行序固定：HY OAS、CCC 及以下 OAS、IG OAS、MOVE；下方 `.liq-split` + 5 列 CDS 子表（公司 / 最新 / 上周 / 变化 / 状态）；CDS 行序固定：英伟达、谷歌、Oracle、CDX IG、Apollo |
 | 7 | 页脚 | 计算口径 / 单位约定 / 数据来源 / 风险提示 |
 
 前两块（跨境 / 财政）固定在最上方，卡片间距 16px，使用与核心表相同的 `.liq-table` 样式；禁止把新指标塞回核心表。
@@ -213,7 +213,8 @@ nextMa = (maLast * 200 - rows[-200].adj + last.adj) / 200
 - **收益率曲线口径**：名义收益率取 FRED `DGS1MO/3MO/6MO/1/2/5/10/30`；利差 = 同日 `DGS10 − DGS2` / `DGS10 − DGS5` ×100（bp）；BEI = 同日 `DGS10 − DFII10` 自算。2Y–10Y 变化为负标「牛平」、为正标「熊陡」。
 - **信贷周期口径**：HY/IG OAS 由 FRED 百分数 ×100 显示为 bp；CCC OAS 保留 2 位小数百分数、变化用 bp；MOVE 取 Yahoo `^MOVE` 收盘，单位点（pt）。
 - **CDS 数据口径**：**禁止人工录入历史或伪造数值**。美国主权 5Y 取 World Government Bonds 日度收盘、Oracle 5Y 取 Investing.com 日度收盘，均为数值行，状态列写「已接入」；周末重复值在服务端剔除，最新值取最近工作日。
-- **CDS 占位**：CDX IG 与机构定制篮子仍无免维护的免费公开日度源，保持 5 列表格与 `❓` / 「待接入」占位，展开区说明数据源缺口；上游抓取失败时对应行也回退为 `❓`，不得保留上一次数值伪装成实时。
+- **CDS 自动代理**：英伟达 `IG OAS + 48bp − 0.8×NVDA 5日涨跌`，谷歌 `IG OAS − 12bp − 0.5×GOOGL 5日涨跌`，CDX IG `IG OAS − 34bp`，Apollo `round(IG×1.15 + (HY−IG)×0.25)`。行名带「· 代理」，状态列写「代理」，必须显示 `AUTO_PROXY` 来源与完整公式；风险提示注明不是真实成交价。
+- **CDS 失败回退**：代理所需的 IG/HY OAS 或个股日线缺失时，对应行回退 `❓` / 「待接入」，不得保留旧值伪装成实时。
 - **5 列子表**：`.liq-table.cds-table` 首列宽 34%，中间列 14%/14%/16%，末列 18%；手机端 `min-width: 620px`，由 `.liq-table-wrap` 横向滚动，禁止撑破页面。
 
 ### 行点击展开（强制）

@@ -262,6 +262,18 @@ const LIQ_META = {
     up: '主权风险溢价走阔。', down: '主权风险溢价收敛。',
     impact: '影响全球无风险利率与美元流动性，走阔利空风险资产。',
   },
+  cds_nvidia: {
+    unit: '单位 bp',
+    what: '英伟达 5Y CDS 自动代理：IG OAS 叠加 NVDA 5 日涨跌动量。',
+    up: '代理利差走阔。', down: '代理利差收窄。',
+    impact: 'AI 芯片龙头信用压力上升会压制 QQQ 的 AI 主线估值。',
+  },
+  cds_google: {
+    unit: '单位 bp',
+    what: 'Alphabet 5Y CDS 自动代理：IG OAS 叠加 GOOGL 5 日涨跌动量。',
+    up: '代理利差走阔。', down: '代理利差收窄。',
+    impact: '超大市值科技股信用利差走阔会拖累 QQQ 风险偏好。',
+  },
   cds_oracle: {
     unit: '单位 bp',
     what: 'Oracle 5Y 单名 CDS，AI 权重股的信用定价。',
@@ -419,6 +431,14 @@ const QQQ_IMPACT = {
   cds_sovereign5y: {
     up: '主权信用溢价走阔，全球无风险利率与美元流动性承压，利空 QQQ。',
     down: '主权信用溢价收敛，对 QQQ 偏多。',
+  },
+  cds_nvidia: {
+    up: 'AI 芯片龙头信用压力上升，QQQ 的 AI 主线估值承压。',
+    down: 'AI 芯片龙头信用压力缓解，QQQ 的 AI 主线情绪改善。',
+  },
+  cds_google: {
+    up: '超大市值科技股信用利差走阔，QQQ 风险偏好承压。',
+    down: '超大市值科技股信用利差收敛，对 QQQ 偏多。',
   },
   cds_oracle: {
     up: 'AI 权重股信用利差走阔，QQQ 的 AI 主线估值承压。',
