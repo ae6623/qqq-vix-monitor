@@ -34,6 +34,7 @@
 | 流动性快照 | 30 分钟 | kv(`liquidity`) + 内存 | FRED 20+ 序列 + Yahoo DXY + 东财 EURIBOR + 财政部 Buyback + TreasuryDirect 拍卖；启动 5s 预热，服务端每 30 分钟 force 刷新 |
 | 收益率曲线 / 信用周期 | 30 分钟 | kv(`liquidity`) + 内存 | FRED DGS1MO/3MO/6MO/1/2/5/10/30、DFII10、BAMLH0A0HYM2/BAMLH0A3HYC/BAMLC0A0CM + Yahoo `^MOVE`，随流动性快照一次采集 |
 | 流动性页 QQQ 叠加 | 30 分钟 | kv(`liquidity`) + 内存 | Yahoo chart `QQQ` 1 年日线，随流动性快照一次采集，内嵌为 `qqq: [{d,v}]` |
+| CDS 公开抓源 | 30 分钟 | kv(`liquidity`) + 内存 | World Government Bonds 美国主权 5Y + Investing.com Oracle 5Y 日度序列；随快照采集，失败行回退 `❓` |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 
@@ -60,8 +61,8 @@
 - 财政部 Buyback 走 `api.fiscal.treasury.gov/ap/exp/v1/marketable-securities/buybacks`，需带 TreasuryDirect 页面前端自带的只读头 `client_id` / `client_secret`；公开 Fiscal Data 数据集（v1/v2）不含买回，直接 404。
 - 10Y 拍卖走 `treasurydirect.gov/TA_WS/securities/auctioned`，必须用 `type === 'Note'` 且期限为 `10-Year` / `9-Year 10-11-Month` 过滤，否则会把 10Y TIPS（`type=TIPS`）误算成普通国债。
 - 拍卖 Tail 无公开 when-issued 报价：用拍卖日 FRED `DGS10` 收盘近似，页面必须标注「近似」，禁止伪装成精确 WI。
-- **CDS 禁止人工录入**：美国主权 5Y、单名（Oracle）、CDX IG、机构定制篮子等 CDS 无免维护免费源（DTCC 逐笔 / ICE / Markit 均付费）；页面保留结构并以 `❓` 占位，等有稳定源再接入。
-- `/api/liquidity` 响应体已达 ~220KB，服务端按 `generatedAt|cached|stale|errors` 缓存 `JSON.stringify` 结果，避免每次请求重复序列化。
+- **CDS 公开抓源**：美国主权 5Y 走 `worldgovernmentbonds.com`——GET 页面提取内嵌 `jsGlobalVars`，再 POST 回 `vars.ENDPOINT`，**必须带 `Origin: https://www.worldgovernmentbonds.com`**（缺 Origin 返回 403 `invalid origin`）与 `Referer`；页面上的 CDS 数值是异步占位符，禁止用正则在 HTML 里取数。Oracle 5Y 走 `api.investing.com/api/financialdata/historical/1253236`，**必须带 `domain-id: www`**。两者都是日度收盘、单位 bp，周末重复值需剔除。CDX IG / 机构定制篮子仍无免维护免费源，保持 `❓`，不做人工录入；抓取失败时整行回退 `❓`，不保留旧值伪装实时。
+- `/api/liquidity` 响应体已达 ~300KB（含 CDS 与 QQQ 日线），服务端按 `generatedAt|cached|stale|errors` 缓存 `JSON.stringify` 结果，避免每次请求重复序列化。
 - 请求头声明遵循局部性：哪个源需要，就在哪个源的模块里加，不往通用 `curlGet()` 堆。
 
 ## 缓存规则
