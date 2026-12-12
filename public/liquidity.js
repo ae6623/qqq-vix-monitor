@@ -13,22 +13,26 @@ function fmtNum(n, d = 2) {
   return Number(n).toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d });
 }
 
-function fmtValue(row) {
-  const v = row.latest;
+function valueStr(row, v) {
   if (v == null) return '--';
-  if (row.unit === 'B') return `$${fmtNum(v, 1)}B`;
-  if (row.unit === '%') return `${fmtNum(v, 1)}%`;
-  if (row.unit === 'bp') return `${v > 0 ? '+' : ''}${fmtNum(v, 0)}bp`;
-  return fmtNum(v, 2);
+  const d = row.digits;
+  if (row.unit === 'B') return `$${fmtNum(v, d ?? 1)}B`;
+  if (row.unit === '%') return `${fmtNum(v, d ?? 1)}%`;
+  if (row.unit === 'bp') return `${v > 0 ? '+' : ''}${fmtNum(v, d ?? 0)}bp`;
+  return fmtNum(v, d ?? 2);
+}
+
+function fmtValue(row) {
+  return valueStr(row, row.latest);
 }
 
 function changeText(row) {
   if (row.change == null) return '--';
   const v = row.change;
   const sign = v > 0 ? '+' : '';
-  if (row.changeUnit === 'B') return `${v > 0 ? '+' : '-'}$${fmtNum(Math.abs(v), 1)}B`;
-  if (row.changeUnit === 'bp') return `${sign}${fmtNum(v, 0)}bp`;
-  if (row.changeUnit === 'pp') return `${sign}${fmtNum(v, 1)}pp`;
+  if (row.changeUnit === 'B') return `${v > 0 ? '+' : '-'}$${fmtNum(Math.abs(v), row.changeDigits ?? 1)}B`;
+  if (row.changeUnit === 'bp') return `${sign}${fmtNum(v, row.changeDigits ?? 0)}bp`;
+  if (row.changeUnit === 'pp') return `${sign}${fmtNum(v, row.changeDigits ?? 1)}pp`;
   if (row.changeUnit === '%') return `${sign}${fmtNum(v, 2)}%`;
   return `${sign}${fmtNum(v, 2)}`;
 }
@@ -115,6 +119,50 @@ const LIQ_META = {
   },
 };
 
+/* 按本次变化方向给出对 QQQ 的影响判断 */
+const QQQ_IMPACT = {
+  walcl: {
+    up: '扩表通过压低实际利率与抬升风险偏好利多 QQQ，回撤通常更浅。',
+    down: '缩表抬高实际利率，QQQ 这类高久期成长资产估值端承压，回撤易被放大。',
+  },
+  tga: {
+    up: 'TGA 抽水收紧银行准备金，QQQ 短线承压，反弹持续性偏弱。',
+    down: 'TGA 释放相当于隐性宽松，QQQ 往往获得估值支撑。',
+  },
+  net: {
+    up: '净流动性回升期，QQQ 历史上多为顺风，反弹弹性更大。',
+    down: '净流动性下降时 QQQ 波动放大，追高胜率偏低。',
+  },
+  sofr: {
+    up: '融资成本抬升先打击高估值成长，QQQ 的波动率容易被放大。',
+    down: '资金面转松，QQQ 的估值压力随之缓解。',
+  },
+  sofr_effr: {
+    up: '回购摩擦升温、风险偏好受压，QQQ 短线偏弱。',
+    down: '回购利差回归常态，对 QQQ 偏中性略多。',
+  },
+  sofr_iorb: {
+    up: '准备金趋紧信号出现，QQQ 对流动性冲击更敏感。',
+    down: '准备金充裕，QQQ 面临的流动性尾部风险较低。',
+  },
+  dxy: {
+    up: '美元走强收紧全球金融条件，QQQ 的海外收入与估值同时承压。',
+    down: '美元走弱放松金融条件，QQQ 通常受益。',
+  },
+  wresbal: {
+    up: '准备金缓冲变厚，QQQ 面临的流动性冲击风险下降。',
+    down: '缓冲变薄，一旦回购异动，QQQ 的回撤会被放大。',
+  },
+  tbills: {
+    up: '增持 Bills 近似隐性宽松，对 QQQ 估值偏多。',
+    down: '流动性投放停摆，QQQ 少了一层支撑。',
+  },
+  ratio: {
+    up: '准备金厚度回升，QQQ 的系统性流动性风险偏低。',
+    down: '准备金相对变薄，QQQ 对资金面波动更脆弱。',
+  },
+};
+
 let snapshot = null;
 let selectedKey = null;
 let rangeMonths = 12;
@@ -127,6 +175,45 @@ function rowHtml(row) {
     <td><span class="liq-val prev">${row.prev == null ? '--' : fmtValue({ ...row, latest: row.prev })}</span> <span class="liq-date">(${fmtDate(row.prevDate)})</span></td>
     <td>${fmtChange(row)}</td>
   </tr>`;
+}
+
+/* 顶部两个块：无展开、无图，文本行用 latestText/prevText */
+function valueCell(row, field) {
+  if (row.text) {
+    const t = field === 'latest' ? row.latestText : row.prevText;
+    return `<span class="liq-text">${t || '--'}</span>`;
+  }
+  const v = field === 'latest' ? row.latest : row.prev;
+  if (v == null) return '<span class="liq-flat">--</span>';
+  const str = valueStr(row, v);
+  if (field === 'latest') {
+    const tone = row.unit === 'bp' && v !== 0 ? (v > 0 ? 'up' : 'down') : '';
+    return `<span class="liq-val${tone ? ' ' + tone : ''}">${str}</span> <span class="liq-date">(${fmtDate(row.latestDate)})</span>`;
+  }
+  return `<span class="liq-val prev">${str}</span> <span class="liq-date">(${fmtDate(row.prevDate)})</span>`;
+}
+
+function simpleRow(row) {
+  const sub = row.formula ? `<div class="liq-sub">${row.formula}</div>` : '';
+  const last = row.note ? `<span class="liq-note">${row.note}</span>` : fmtChange(row);
+  return `<tr>
+    <td class="liq-name">${row.name}${sub}<div class="liq-code">${row.code}</div></td>
+    <td>${valueCell(row, 'latest')}</td>
+    <td>${valueCell(row, 'prev')}</td>
+    <td>${last}</td>
+  </tr>`;
+}
+
+function renderCross(rows) {
+  const el = $('crossTable');
+  if (!el) return;
+  el.innerHTML = rows.length ? rows.map(simpleRow).join('') : '<tr><td colspan="4" class="liq-loading">暂无数据</td></tr>';
+}
+
+function renderFiscal(rows) {
+  const el = $('fiscalTable');
+  if (!el) return;
+  el.innerHTML = rows.length ? rows.map(simpleRow).join('') : '<tr><td colspan="4" class="liq-loading">暂无数据</td></tr>';
 }
 
 function renderTicker(s) {
@@ -167,9 +254,9 @@ function axisNum(v) {
   return Number(v).toFixed(2);
 }
 
-function chartSvg(row) {
+function chartGeom(row) {
   const hist = (row.hist || []).filter((p) => p && p.d != null && Number.isFinite(p.v));
-  if (hist.length < 2) return '<div class="liq-chart-empty">暂无足够历史数据</div>';
+  if (hist.length < 2) return null;
   const last = Date.parse(hist[hist.length - 1].d + 'T00:00:00Z');
   const from = rangeMonths ? last - rangeMonths * 30.44 * 86400000 : -Infinity;
   let pts = hist.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= from);
@@ -186,10 +273,17 @@ function chartSvg(row) {
 
   const X = (t) => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R);
   const Y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
+  return { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y };
+}
+
+function chartSvg(row) {
+  const g = chartGeom(row);
+  if (!g) return '<div class="liq-chart-empty">暂无足够历史数据</div>';
+  const { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y } = g;
 
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
   const area = `${line} L${X(t1).toFixed(1)},${H - B} L${X(t0).toFixed(1)},${H - B} Z`;
-  const grids = [max, (max + min) / 2, min].map((v, i) => {
+  const grids = [max, (max + min) / 2, min].map((v) => {
     const y = Y(v).toFixed(1);
     return `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" class="liq-chart-grid"/>
       <text x="${L - 8}" y="${Number(y) + 3.5}" text-anchor="end" class="liq-chart-ytick">${axisNum(v)}</text>`;
@@ -197,7 +291,8 @@ function chartSvg(row) {
   const xl = pts[0].d.slice(0, 7), xr = pts[pts.length - 1].d.slice(0, 7);
   const lp = pts[pts.length - 1];
   const tone = row.change == null ? '#38bdf8' : (row.change > 0 ? '#f87171' : '#34d399');
-  return `<svg class="liq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${row.name} 历史曲线">
+  return `<div class="liq-chart-box">
+  <svg class="liq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${row.name} 历史曲线">
     <defs><linearGradient id="lg-${row.key}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#38bdf8" stop-opacity=".22"/>
       <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
@@ -209,7 +304,120 @@ function chartSvg(row) {
     <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${xl}</text>
     <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${xr}</text>
     <text x="${W - R}" y="${Math.max(14, Y(lp.v) - 9).toFixed(1)}" text-anchor="end" class="liq-chart-last">${axisNum(lp.v)}</text>
-  </svg>`;
+    <line class="liq-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>
+    <rect class="liq-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:crosshair"/>
+  </svg>
+  <div class="chart-tip"></div>
+</div>`;
+}
+
+/* 悬浮/拖动读数：与其他页图表同一套十字线 + 浮层 */
+function attachChartHover(box, row) {
+  const svg = box.querySelector('svg');
+  const hit = box.querySelector('.liq-hit');
+  const guide = box.querySelector('.liq-chart-guide');
+  const tip = box.querySelector('.chart-tip');
+  const g = chartGeom(row);
+  if (!svg || !hit || !guide || !tip || !g) return;
+
+  let rect = null;
+  const refreshRect = () => { rect = svg.getBoundingClientRect(); };
+  refreshRect();
+  window.addEventListener('scroll', refreshRect, { passive: true });
+  window.addEventListener('resize', refreshRect);
+  svg.addEventListener('mouseenter', refreshRect);
+
+  const xs = g.pts.map((p) => g.X(Date.parse(p.d + 'T00:00:00Z')));
+  let tipW = 150;
+  let lastKey = '';
+  let rafId = 0;
+  let pendingX = 0;
+  let pendingY = 0;
+
+  const render = () => {
+    rafId = 0;
+    if (!rect || !rect.width) return;
+    const mx = (pendingX - rect.left) * (g.W / rect.width);
+    let lo = 0, hi = xs.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (xs[mid] < mx) lo = mid + 1;
+      else hi = mid;
+    }
+    let i = lo;
+    if (i > 0 && Math.abs(xs[i - 1] - mx) < Math.abs(xs[i] - mx)) i--;
+
+    const p = g.pts[i];
+    const sx = xs[i];
+    guide.setAttribute('x1', sx.toFixed(1));
+    guide.setAttribute('x2', sx.toFixed(1));
+    guide.setAttribute('opacity', '0.5');
+
+    const key = p.d + '|' + p.v;
+    if (key !== lastKey) {
+      lastKey = key;
+      const prev = i > 0 ? g.pts[i - 1] : null;
+      let extra = '';
+      if (prev && Number.isFinite(prev.v)) {
+        const diff = p.v - prev.v;
+        const col = diff >= 0 ? '#f87171' : '#34d399';
+        const unit = row.unit === '%' ? 'pp' : row.unit;
+        extra = `<span style="color:${col};margin-left:6px">${diff >= 0 ? '+' : '−'}${fmtNum(Math.abs(diff), 2)}${unit}</span>`;
+      }
+      tip.innerHTML = `<div class="tt-date">${p.d}</div>
+        <div class="tt-row"><span class="tt-dot" style="background:#38bdf8"></span>${row.name}：${valueStr(row, p.v)}${extra}</div>`;
+      tipW = tip.offsetWidth || 150;
+    }
+    tip.classList.add('show');
+
+    const leftPx = (sx / g.W) * rect.width;
+    tip.style.left = Math.max(tipW / 2 + 2, Math.min(rect.width - tipW / 2 - 2, leftPx)) + 'px';
+    tip.style.top = Math.max(34, Math.min(rect.height - 8, pendingY - rect.top - 8)) + 'px';
+  };
+
+  const schedule = (clientX, clientY) => {
+    pendingX = clientX;
+    pendingY = clientY;
+    if (rafId) return;
+    rafId = requestAnimationFrame(render);
+  };
+
+  const hide = () => {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    guide.setAttribute('opacity', '0');
+    tip.classList.remove('show');
+  };
+
+  hit.addEventListener('mousemove', (ev) => schedule(ev.clientX, ev.clientY), { passive: true });
+  hit.addEventListener('mouseleave', hide);
+
+  let touchStart = null;
+  hit.addEventListener('touchstart', (ev) => {
+    const t = ev.touches[0];
+    if (!t) return;
+    touchStart = { x: t.clientX, y: t.clientY };
+    refreshRect();
+    schedule(t.clientX, t.clientY);
+  }, { passive: true });
+  hit.addEventListener('touchmove', (ev) => {
+    const t = ev.touches[0];
+    if (!t || !touchStart) return;
+    const dx = Math.abs(t.clientX - touchStart.x);
+    const dy = Math.abs(t.clientY - touchStart.y);
+    if (dx > dy && dx > 6) ev.preventDefault();
+    schedule(t.clientX, t.clientY);
+  }, { passive: false });
+  hit.addEventListener('touchend', () => { touchStart = null; hide(); }, { passive: true });
+  hit.addEventListener('touchcancel', () => { touchStart = null; hide(); }, { passive: true });
+}
+
+function qqqImpact(row) {
+  const q = QQQ_IMPACT[row.key];
+  if (!q) return '--';
+  if (row.change == null) return '变化数据缺失，暂不下方向判断。';
+  if (row.change > 0) return q.up;
+  if (row.change < 0) return q.down;
+  return '与上周持平，对 QQQ 的方向性影响有限。';
 }
 
 function detailHtml(row) {
@@ -235,6 +443,7 @@ function detailHtml(row) {
         <div class="liq-insight-now">本次变化：最新 <b>${fmtValue(row)}</b>（${fmtDate(row.latestDate)}），较上周 <span class="liq-chg ${tone}">${changeText(row)}</span>。${dir || ''}</div>
         <p><b>指标含义</b>${meta.what || '--'}</p>
         <p><b>会导致什么</b>${meta.impact || '--'}</p>
+        <p><b>对 QQQ 的影响</b>${qqqImpact(row)}</p>
       </div>
     </div>
   </td></tr>`;
@@ -246,7 +455,10 @@ function insertDetail() {
   const row = snapshot.rows.find((r) => r.key === selectedKey);
   if (!row) return;
   const tr = document.querySelector(`tr.liq-row[data-key="${selectedKey}"]`);
-  if (tr) tr.insertAdjacentHTML('afterend', detailHtml(row));
+  if (!tr) return;
+  tr.insertAdjacentHTML('afterend', detailHtml(row));
+  const box = tr.nextElementSibling?.querySelector('.liq-chart-box');
+  if (box) attachChartHover(box, row);
 }
 
 function selectRow(key) {
@@ -260,6 +472,8 @@ function selectRow(key) {
 function render(s) {
   snapshot = s;
   if (s.rows) {
+    renderCross(s.cross || []);
+    renderFiscal(s.fiscal || []);
     $('coreTable').innerHTML = s.core.map(rowHtml).join('');
     $('reserveTable').innerHTML = s.reserve.map(rowHtml).join('');
     renderTicker(s);
