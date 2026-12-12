@@ -135,22 +135,22 @@ function rowHtml(item) {
   const boCls = String(item.breakout20 || '').startsWith('向上') ? 'up' : String(item.breakout20 || '').startsWith('向下') ? 'down' : 'flat';
   return `<tr class="liq-row${item.key === selectedKey ? ' selected' : ''}" data-key="${item.key}">
     <td class="liq-name cta-name"><span class="liq-caret">▸</span>${item.name}<div class="liq-code">${item.symbol} · ${item.assetClass}</div></td>
-    <td><span class="liq-val">${priceStr(item.close)}</span> <span class="liq-date">(${fmtDate(item.asOf)})</span></td>
-    <td><span class="liq-chg ${chgTone}">${pctStr(item.change5dPct, 2)}</span></td>
-    <td>
+    <td data-label="最新"><span class="liq-val">${priceStr(item.close)}</span> <span class="liq-date">(${fmtDate(item.asOf)})</span></td>
+    <td data-label="5日"><span class="liq-chg ${chgTone}">${pctStr(item.change5dPct, 2)}</span></td>
+    <td data-label="趋势分 · 倾向">
       <span class="cta-score-tag ${scoreTone}">${item.trendScore > 0 ? '+' : ''}${item.trendScore}</span><span class="cta-bias ${biasCls}">${item.bias}</span>
       <div class="cta-ma-row">${maChip('MA20', item.close, item.ma20)}${maChip('MA60', item.close, item.ma60)}${maChip('MA120', item.close, item.ma120)}</div>
     </td>
-    <td>
+    <td data-label="有效仓位 · 流向">
       <div class="cta-pos ${item.effectivePos > 0 ? 'up' : item.effectivePos < 0 ? 'down' : ''}">${signedStr(item.effectivePos, 2)}</div>
       <div class="cta-action ${actionTone(item.action)}">${item.action || '--'}</div>
       <div class="cta-driver">${item.driver || ''}</div>
     </td>
-    <td>
+    <td data-label="波动 / 权重">
       <div class="cta-vol-main">σ ${item.annVolPct == null ? '--' : fmtNum(item.annVolPct, 2) + '%'}</div>
       <div class="cta-weight">权重 <b>${item.volWeight == null ? '--' : fmtNum(item.volWeight, 2) + '×'}</b></div>
     </td>
-    <td>
+    <td data-label="20日突破">
       <div class="cta-bo ${boCls}">${item.breakout20 || '--'}</div>
       <div class="cta-bo-sub">20日高 ${priceStr(item.high20)} / 低 ${priceStr(item.low20)}</div>
     </td>

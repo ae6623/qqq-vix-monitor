@@ -259,16 +259,57 @@
   .cta-regime-badge { align-self: flex-start; }
   .cta-regime-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
   .cta-stat-value { font-size: 16px; }
-  .cta-table { font-size: 12px; }
-  .cta-table thead th,
-  .cta-table tbody td { padding: 10px 7px; }
-  .cta-table thead th:nth-child(1) { width: 24%; }
-  .cta-table thead th:nth-child(2) { width: 14%; }
-  .cta-table thead th:nth-child(3) { width: 10%; }
-  .cta-table thead th:nth-child(4) { width: 19%; }
-  .cta-table thead th:nth-child(5) { width: 19%; }
-  .cta-table thead th:nth-child(6) { width: 12%; }
-  .cta-table thead th:nth-child(7) { width: 15%; }
   .cta-stats { grid-template-columns: 1fr 1fr; gap: 6px; }
   .cta-stat-cell { padding: 7px 9px; }
+}
+
+/* 手机端：表格改为卡片，避免 7 列横向滚动 */
+@media (max-width: 640px) {
+  .cta-table { display: block; min-width: 0; font-size: 12.5px; }
+  .cta-table thead { display: none; }
+  .cta-table tbody { display: block; }
+  .cta-table tbody tr.liq-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "name name"
+      "price chg"
+      "trend vol"
+      "pos pos"
+      "bo bo";
+    align-items: start;
+    gap: 10px 12px;
+    padding: 12px 12px 14px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+  }
+  .cta-table tbody tr.liq-row:last-child { border-bottom: none; }
+  .cta-table tbody tr.liq-row td {
+    padding: 0;
+    border-bottom: 0;
+    background: transparent;
+    min-width: 0;
+  }
+  .cta-table tbody tr.liq-row:hover td { background: transparent; }
+  .cta-table tbody tr.liq-row.selected td { background: transparent; }
+  .cta-table tbody tr.liq-row.selected { background: rgba(56, 189, 248, 0.07); }
+  .cta-table tbody tr.liq-row td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.3px;
+    color: #64748b;
+  }
+  .cta-table tbody tr.liq-row td.liq-name { grid-area: name; font-size: 13px; }
+  .cta-table tbody tr.liq-row td.liq-name::before { display: none; }
+  .cta-table tbody tr.liq-row td:nth-child(2) { grid-area: price; }
+  .cta-table tbody tr.liq-row td:nth-child(3) { grid-area: chg; }
+  .cta-table tbody tr.liq-row td:nth-child(4) { grid-area: trend; }
+  .cta-table tbody tr.liq-row td:nth-child(5) { grid-area: pos; }
+  .cta-table tbody tr.liq-row td:nth-child(6) { grid-area: vol; }
+  .cta-table tbody tr.liq-row td:nth-child(7) { grid-area: bo; }
+  .cta-table tbody tr.liq-detail-row { display: block; }
+  .cta-table tbody tr.liq-detail-row td { display: block; }
+  .cta-table .liq-detail { padding: 12px 12px 14px; }
 }
