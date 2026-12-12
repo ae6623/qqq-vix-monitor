@@ -569,8 +569,18 @@ function chartGeom(row) {
   const t0 = Date.parse(pts[0].d + 'T00:00:00Z');
   const t1 = Date.parse(pts[pts.length - 1].d + 'T00:00:00Z');
 
-  // QQQ 叠加：同一时间窗，按窗口首个交易日归一成区间涨跌（%）
+  // QQQ 叠加：同一时间窗，每点取相对上一交易日收盘的当日涨跌（%）
   const qSrc = overlayQQQ && snapshot && Array.isArray(snapshot.qqq) ? snapshot.qqq : null;
+  const qPrevClose = new Map();
+  if (qSrc) {
+    let prev = null;
+    for (const p of qSrc) {
+      if (p && p.d != null && Number.isFinite(p.v)) {
+        qPrevClose.set(p.d, prev);
+        prev = p.v;
+      }
+    }
+  }
   const qIn = qSrc
     ? qSrc.filter((p) => {
         const t = Date.parse(p.d + 'T00:00:00Z');
@@ -591,10 +601,13 @@ function chartGeom(row) {
 
   let qqq = null;
   if (hasQ) {
-    const base = qIn[0].v;
-    const qpts = qIn.map((p) => ({ d: p.d, close: p.v, pct: (p.v / base - 1) * 100 }));
-    let qmin = Math.min(...qpts.map((p) => p.pct));
-    let qmax = Math.max(...qpts.map((p) => p.pct));
+    const qpts = qIn.map((p) => {
+      const base = qPrevClose.get(p.d);
+      const pct = Number.isFinite(base) && base ? (p.v / base - 1) * 100 : 0;
+      return { d: p.d, close: p.v, pct };
+    });
+    let qmin = Math.min(0, ...qpts.map((p) => p.pct));
+    let qmax = Math.max(0, ...qpts.map((p) => p.pct));
     if (qmax === qmin) { qmax += 0.5; qmin -= 0.5; }
     const qpad = (qmax - qmin) * 0.08;
     qmin -= qpad; qmax += qpad;
@@ -623,14 +636,19 @@ function chartSvg(row) {
   const qLine = qqq
     ? qqq.pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
     : '';
-  const qTicks = qqq
-    ? [qqq.max, (qqq.max + qqq.min) / 2, qqq.min].map((v) => {
-        const y = (qqq.QY(v) + 3.5).toFixed(1);
-        return `<text x="${W - R + 7}" y="${y}" class="liq-chart-qytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`;
-      }).join('')
+  const qZero = qqq
+    ? `<line x1="${L}" y1="${qqq.QY(0).toFixed(1)}" x2="${W - R}" y2="${qqq.QY(0).toFixed(1)}" class="liq-chart-zero"/>`
     : '';
+  const qTickVals = qqq
+    ? (qqq.min < 0 && qqq.max > 0 ? [qqq.max, 0, qqq.min] : [qqq.max, (qqq.max + qqq.min) / 2, qqq.min])
+    : [];
+  const qTicks = qTickVals.map((v) => {
+        const y = (qqq.QY(v) + 3.5).toFixed(1);
+        const label = Math.abs(v) < 0.005 ? '0%' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
+        return `<text x="${W - R + 7}" y="${y}" class="liq-chart-qytick">${label}</text>`;
+      }).join('');
   const legend = qqq
-    ? `<div class="liq-chart-legend"><span><i></i>${row.name}</span><span><i class="qqq"></i>QQQ 区间涨跌（右轴）</span></div>`
+    ? `<div class="liq-chart-legend"><span><i></i>${row.name}</span><span><i class="qqq"></i>QQQ 当日涨跌（右轴）</span></div>`
     : '';
   const xl = pts[0].d.slice(0, 7), xr = pts[pts.length - 1].d.slice(0, 7);
   const lp = pts[pts.length - 1];
@@ -643,6 +661,7 @@ function chartSvg(row) {
       <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
     </linearGradient></defs>
     ${grids}
+    ${qZero}
     <path d="${area}" fill="url(#lg-${row.key})"/>
     ${qLine ? `<path d="${qLine}" class="liq-chart-qqq"/>` : ''}
     <path d="${line}" class="liq-chart-line"/>
@@ -728,7 +747,7 @@ function attachChartHover(box, row) {
       let qHtml = '';
       if (qp) {
         const qcol = qp.pct >= 0 ? '#f87171' : '#34d399';
-        qHtml = `<div class="tt-row"><span class="tt-dot" style="background:#f5b942"></span>QQQ：${fmtNum(qp.close, 2)} <span style="color:${qcol};margin-left:6px">${qp.pct >= 0 ? '+' : ''}${qp.pct.toFixed(1)}%</span></div>`;
+        qHtml = `<div class="tt-row"><span class="tt-dot" style="background:#f5b942"></span>QQQ：${fmtNum(qp.close, 2)} <span style="color:${qcol};margin-left:6px">${qp.pct >= 0 ? '+' : ''}${qp.pct.toFixed(2)}%（当日）</span></div>`;
       }
       tip.innerHTML = `<div class="tt-date">${p.d}</div>
         <div class="tt-row"><span class="tt-dot" style="background:#38bdf8"></span>${row.name}：${valueStr(row, p.v)}${extra}</div>${qHtml}`;
