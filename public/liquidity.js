@@ -437,8 +437,8 @@ const QQQ_IMPACT = {
 let snapshot = null;
 let selectedKey = null;
 let rangeMonths = 12;
-let overlayQQQ = false;
-try { overlayQQQ = localStorage.getItem('liqOverlayQQQ') === '1'; } catch { /* 隐私模式忽略 */ }
+let overlayQQQ = true;
+try { overlayQQQ = localStorage.getItem('liqOverlayQQQ') !== '0'; } catch { /* 隐私模式忽略，保持默认开 */ }
 
 function rowHead(row) {
   const sub = row.formula ? `<div class="liq-sub">${row.formula}</div>` : '';
