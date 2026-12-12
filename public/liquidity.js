@@ -134,7 +134,7 @@ const LIQ_META = {
   },
   convenience: {
     unit: '状态',
-    what: '用 SOFR − EFFR 代理美元便利收益，>30bp 视为结构性美元短缺。',
+    what: '用 SOFR − EFFR 观察美元便利收益，>30bp 视为结构性美元短缺。',
     up: '触发阈值，美元融资出现结构性紧张。',
     down: '未触发，货币市场资金面正常。',
     impact: '触发时美元融资紧张，会放大全球风险资产的波动。',
@@ -264,14 +264,14 @@ const LIQ_META = {
   },
   cds_nvidia: {
     unit: '单位 bp',
-    what: '英伟达 5Y CDS 自动代理：IG OAS 叠加 NVDA 5 日涨跌动量。',
-    up: '代理利差走阔。', down: '代理利差收窄。',
+    what: '英伟达 5Y CDS 估算：IG OAS 叠加 NVDA 5 日涨跌动量。',
+    up: '利差走阔。', down: '利差收窄。',
     impact: 'AI 芯片龙头信用压力上升会压制 QQQ 的 AI 主线估值。',
   },
   cds_google: {
     unit: '单位 bp',
-    what: 'Alphabet 5Y CDS 自动代理：IG OAS 叠加 GOOGL 5 日涨跌动量。',
-    up: '代理利差走阔。', down: '代理利差收窄。',
+    what: 'Alphabet 5Y CDS 估算：IG OAS 叠加 GOOGL 5 日涨跌动量。',
+    up: '利差走阔。', down: '利差收窄。',
     impact: '超大市值科技股信用利差走阔会拖累 QQQ 风险偏好。',
   },
   cds_oracle: {
@@ -512,7 +512,7 @@ function cdsRow(row) {
     <td>${valueCell(row, 'latest')}</td>
     <td>${valueCell(row, 'prev')}</td>
     <td>${fmtChange(row)}</td>
-    <td><span class="liq-note">${row.cell5 || '待接入'}</span></td>
+    <td><span class="liq-note">${row.cell5 == null ? '待接入' : row.cell5}</span></td>
   </tr>`;
 }
 
@@ -589,7 +589,7 @@ function chartGeom(row) {
   const t0 = Date.parse(pts[0].d + 'T00:00:00Z');
   const t1 = Date.parse(pts[pts.length - 1].d + 'T00:00:00Z');
 
-  // QQQ 叠加：同一时间窗，每点取相对上一交易日收盘的当日涨跌（%）
+  // 右轴叠加：QQQ 与对应个股都用「窗口首日归一化」的累计涨跌（%）
   const qSrc = overlayQQQ && snapshot && Array.isArray(snapshot.qqq) ? snapshot.qqq : null;
   const qPrevClose = new Map();
   if (qSrc) {
@@ -608,7 +608,27 @@ function chartGeom(row) {
       })
     : null;
   const hasQ = !!(qIn && qIn.length >= 2);
-  const R = hasQ ? 64 : 18;
+
+  const stSrc = row.stockKey && snapshot && snapshot.stocks ? snapshot.stocks[row.stockKey] : null;
+  const stAll = stSrc && Array.isArray(stSrc.hist) ? stSrc.hist : null;
+  const stPrevClose = new Map();
+  if (stAll) {
+    let prev = null;
+    for (const p of stAll) {
+      if (p && p.d != null && Number.isFinite(p.v)) {
+        stPrevClose.set(p.d, prev);
+        prev = p.v;
+      }
+    }
+  }
+  const stIn = stAll
+    ? stAll.filter((p) => {
+        const t = Date.parse(p.d + 'T00:00:00Z');
+        return Number.isFinite(p.v) && t >= t0 && t <= t1;
+      })
+    : null;
+  const hasS = !!(stIn && stIn.length >= 2);
+  const R = (hasQ || hasS) ? 64 : 18;
 
   let min = Math.min(...pts.map((p) => p.v));
   let max = Math.max(...pts.map((p) => p.v));
@@ -619,6 +639,7 @@ function chartGeom(row) {
   const X = (t) => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R);
   const Y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
 
+  const cumVals = [];
   let qqq = null;
   if (hasQ) {
     const base = qIn[0].v;
@@ -628,25 +649,48 @@ function chartGeom(row) {
       const cum = base ? (p.v / base - 1) * 100 : 0;
       return { d: p.d, close: p.v, pct, cum };
     });
-    let cmin = Math.min(...qpts.map((p) => p.cum));
-    let cmax = Math.max(...qpts.map((p) => p.cum));
+    cumVals.push(...qpts.map((p) => p.cum));
+    qqq = { pts: qpts };
+  }
+  let stock = null;
+  if (hasS) {
+    const base = stIn[0].v;
+    const spts = stIn.map((p) => {
+      const prev = stPrevClose.get(p.d);
+      const pct = Number.isFinite(prev) && prev ? (p.v / prev - 1) * 100 : 0;
+      const cum = base ? (p.v / base - 1) * 100 : 0;
+      return { d: p.d, close: p.v, pct, cum };
+    });
+    cumVals.push(...spts.map((p) => p.cum));
+    stock = { label: stSrc.label || row.stockKey.toUpperCase(), pts: spts };
+  }
+  let axis = null;
+  if (cumVals.length) {
+    let cmin = Math.min(...cumVals);
+    let cmax = Math.max(...cumVals);
     if (cmax === cmin) { cmax += 0.5; cmin -= 0.5; }
     const cpad = (cmax - cmin) * 0.08;
     cmin -= cpad; cmax += cpad;
     const CUMY = (v) => T + (1 - (v - cmin) / (cmax - cmin)) * (H - T - B);
-    for (const p of qpts) {
+    for (const p of (qqq ? qqq.pts : [])) {
       p.x = X(Date.parse(p.d + 'T00:00:00Z'));
       p.cy = CUMY(p.cum);
     }
-    qqq = { pts: qpts, cmin, cmax, CUMY };
+    if (stock) {
+      for (const p of stock.pts) {
+        p.x = X(Date.parse(p.d + 'T00:00:00Z'));
+        p.cy = CUMY(p.cum);
+      }
+    }
+    axis = { cmin, cmax, CUMY };
   }
-  return { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y, qqq };
+  return { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y, qqq, stock, axis };
 }
 
 function chartSvg(row) {
   const g = chartGeom(row);
   if (!g) return '<div class="liq-chart-empty">暂无足够历史数据</div>';
-  const { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y, qqq } = g;
+  const { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y, qqq, stock, axis } = g;
 
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
   const area = `${line} L${X(t1).toFixed(1)},${H - B} L${X(t0).toFixed(1)},${H - B} Z`;
@@ -658,14 +702,20 @@ function chartSvg(row) {
   const qcLine = qqq
     ? qqq.pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.cy.toFixed(1)}`).join(' ')
     : '';
-  const cTicks = qqq
-    ? [qqq.cmax, (qqq.cmax + qqq.cmin) / 2, qqq.cmin].map((v) => {
-        const y = (qqq.CUMY(v) + 3.5).toFixed(1);
-        return `<text x="${W - 3}" y="${y}" text-anchor="end" class="liq-chart-cytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`;
+  const stockLine = stock
+    ? stock.pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.cy.toFixed(1)}`).join(' ')
+    : '';
+  const cTicks = axis
+    ? [axis.cmax, (axis.cmax + axis.cmin) / 2, axis.cmin].map((v) => {
+        const y = (axis.CUMY(v) + 3.5).toFixed(1);
+        return `<text x="${W - 3}" y="${y}" text-anchor="end" class="liq-chart-cytick${stock ? ' mixed' : ''}">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`;
       }).join('')
     : '';
-  const legend = qqq
-    ? `<div class="liq-chart-legend"><span><i></i>${row.name}</span><span><i class="cum"></i>QQQ 累计涨跌（右轴）</span></div>`
+  const legendParts = [`<span><i></i>${row.name}</span>`];
+  if (qqq) legendParts.push('<span><i class="cum"></i>QQQ 累计涨跌（右轴）</span>');
+  if (stock) legendParts.push(`<span><i class="stock"></i>${stock.label} 股价累计涨跌（右轴）</span>`);
+  const legend = (qqq || stock)
+    ? `<div class="liq-chart-legend">${legendParts.join('')}</div>`
     : '';
   const xl = pts[0].d.slice(0, 7), xr = pts[pts.length - 1].d.slice(0, 7);
   const lp = pts[pts.length - 1];
@@ -680,6 +730,7 @@ function chartSvg(row) {
     ${grids}
     <path d="${area}" fill="url(#lg-${row.key})"/>
     ${qcLine ? `<path d="${qcLine}" class="liq-chart-qqq-cum"/>` : ''}
+    ${stockLine ? `<path d="${stockLine}" class="liq-chart-stock"/>` : ''}
     <path d="${line}" class="liq-chart-line"/>
     <circle cx="${X(t1).toFixed(1)}" cy="${Y(lp.v).toFixed(1)}" r="3.5" fill="${tone}"/>
     <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${xl}</text>
@@ -711,6 +762,7 @@ function attachChartHover(box, row) {
 
   const xs = g.pts.map((p) => g.X(Date.parse(p.d + 'T00:00:00Z')));
   const qxs = g.qqq ? g.qqq.pts.map((p) => p.x) : [];
+  const sxs = g.stock ? g.stock.pts.map((p) => p.x) : [];
   let tipW = 150;
   let lastKey = '';
   let rafId = 0;
@@ -749,7 +801,20 @@ function attachChartHover(box, row) {
       qp = g.qqq.pts[qlo];
     }
 
-    const key = p.d + '|' + p.v + '|' + (qp ? qp.d : '');
+    // 个股叠加点：同样按像素位置取最近日期
+    let sp = null;
+    if (sxs.length) {
+      let slo = 0, shi = sxs.length - 1;
+      while (slo < shi) {
+        const mid = (slo + shi) >> 1;
+        if (sxs[mid] < mx) slo = mid + 1;
+        else shi = mid;
+      }
+      if (slo > 0 && Math.abs(sxs[slo - 1] - mx) < Math.abs(sxs[slo] - mx)) slo--;
+      sp = g.stock.pts[slo];
+    }
+
+    const key = p.d + '|' + p.v + '|' + (qp ? qp.d : '') + '|' + (sp ? sp.d : '');
     if (key !== lastKey) {
       lastKey = key;
       const prev = i > 0 ? g.pts[i - 1] : null;
@@ -765,8 +830,13 @@ function attachChartHover(box, row) {
         const qcol = qp.pct >= 0 ? '#f87171' : '#34d399';
         qHtml = `<div class="tt-row"><span class="tt-dot" style="background:#f5b942"></span>QQQ：${fmtNum(qp.close, 2)} <span style="color:${qcol};margin-left:6px">${qp.pct >= 0 ? '+' : ''}${qp.pct.toFixed(2)}%（当日）</span><span style="color:#f87171;margin-left:8px">${qp.cum >= 0 ? '+' : ''}${qp.cum.toFixed(1)}%（累计）</span></div>`;
       }
+      let sHtml = '';
+      if (sp) {
+        const scol = sp.pct >= 0 ? '#f87171' : '#34d399';
+        sHtml = `<div class="tt-row"><span class="tt-dot" style="background:#ffffff"></span>${g.stock.label}：${fmtNum(sp.close, 2)} <span style="color:${scol};margin-left:6px">${sp.pct >= 0 ? '+' : ''}${sp.pct.toFixed(2)}%（当日）</span><span style="color:#e2e8f0;margin-left:8px">${sp.cum >= 0 ? '+' : ''}${sp.cum.toFixed(1)}%（累计）</span></div>`;
+      }
       tip.innerHTML = `<div class="tt-date">${p.d}</div>
-        <div class="tt-row"><span class="tt-dot" style="background:#38bdf8"></span>${row.name}：${valueStr(row, p.v)}${extra}</div>${qHtml}`;
+        <div class="tt-row"><span class="tt-dot" style="background:#38bdf8"></span>${row.name}：${valueStr(row, p.v)}${extra}</div>${qHtml}${sHtml}`;
       tipW = tip.offsetWidth || 150;
     }
     tip.classList.add('show');
