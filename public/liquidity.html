@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>全球美元流动性监控</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Crect x='12' y='14' width='16' height='5' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='32' y='14' width='20' height='5' rx='2.5' fill='%23f5b942'/%3E%3Crect x='12' y='24' width='40' height='5' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='12' y='34' width='24' height='5' rx='2.5' fill='%23f5b942'/%3E%3Crect x='12' y='44' width='40' height='5' rx='2.5' fill='%23f5b942'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/vol.css">
+<link rel="stylesheet" href="/liquidity.css">
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-mark brand-logo" src="/logo.png" alt="落雨" width="46" height="46">
+    <div>
+      <h1><span class="brand-site">落雨</span><span class="brand-dot"></span>全球美元流动性 <span>监控</span></h1>
+      <p class="brand-sub">美联储资产负债表 · TGA · 逆回购 · SOFR 利差 · 准备金充裕度</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <div class="live-pill" id="livePill"><span class="dot"></span><span id="liveText">连接中</span></div>
+    <div class="asof" id="asof">--</div>
+    <button class="refresh-btn" id="refreshBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      刷新
+    </button>
+  </div>
+</header>
+
+<div class="ticker">
+  <nav class="top-nav ticker-nav">
+    <a href="/">波动率</a>
+    <a href="/m5">M5+ 策略</a>
+    <a href="/liquidity" class="active">全球流动性</a>
+  </nav>
+  <div class="vol-ticker" id="liqTicker">
+    <span class="sk" style="width:76px;height:13px"></span>
+    <span class="sk" style="width:66px;height:13px"></span>
+    <span class="sk" style="width:70px;height:13px"></span>
+    <span class="sk" style="width:96px;height:13px"></span>
+  </div>
+</div>
+
+<main class="wrap liq-wrap">
+  <section class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">GLOBAL USD LIQUIDITY · 资产负债表与回购</div>
+        <h2>全球美元流动性</h2>
+      </div>
+      <div class="liq-rating" id="liqRating"><span class="stars">☆☆☆☆☆</span></div>
+    </div>
+    <div class="liq-table-wrap">
+      <table class="liq-table">
+        <thead>
+          <tr><th>指标</th><th>最新</th><th>上周</th><th>变化</th></tr>
+        </thead>
+        <tbody id="coreTable">
+          <tr><td colspan="4" class="liq-loading">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="liq-split">准备金充裕度 · RMP 资产负债表落地（H.4.1 / H.8 周度）</div>
+    <div class="liq-table-wrap">
+      <table class="liq-table">
+        <thead>
+          <tr><th>指标</th><th>最新</th><th>上周</th><th>变化</th></tr>
+        </thead>
+        <tbody id="reserveTable">
+          <tr><td colspan="4" class="liq-loading">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="foot-grid">
+      <div>
+        <h3>计算口径</h3>
+        <p>Fed 净流动性 = 美联储总资产 − 财政部一般账户 − 隔夜逆回购。准备率为银行准备金 ÷ 商业银行总资产，H.4.1 与 H.8 按同一天对齐。</p>
+      </div>
+      <div>
+        <h3>单位约定</h3>
+        <p>金额统一换算为十亿美元（$B），利率为百分数，利差与变化用基点（bp）或百分点（pp）。周度序列取最近两个周三。</p>
+      </div>
+      <div>
+        <h3>数据来源</h3>
+        <p>FRED 官方序列 WALCL / WTREGEN / RRPONTSYD / SOFR / EFFR / IORB / WRESBAL / WSHOBL / H.8；美元指数 DXY 来自 Yahoo Finance 日线。</p>
+      </div>
+      <div>
+        <h3>风险提示</h3>
+        <p>FRED 序列存在发布滞后，周度数据以周三为基准；页面数值用于流动性观察，不构成投资建议。</p>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>Global USD Liquidity Monitor</span>
+      <span id="footTime">--</span>
+    </div>
+  </footer>
+</main>
+
+<script src="/liquidity.js"></script>
+</body>
+</html>

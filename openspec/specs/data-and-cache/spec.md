@@ -31,6 +31,7 @@
 | 日线 | 12 小时 | daily_closes + 内存 | QQQ/SPY/VIX 按天数据 |
 | 分钟线 | 30 分钟 | 内存 | 仅用于日内 RV 和量比 |
 | M5+ 状态 | 2 分钟 | state-cache.json + 内存 | 价格类，实时性要求高 |
+| 流动性快照 | 30 分钟 | kv(`liquidity`) + 内存 | FRED 10 序列 + Yahoo DXY；启动 5s 预热，服务端每 30 分钟 force 刷新 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 
@@ -47,6 +48,9 @@
   Origin: https://www.cnn.com
   ```
 - **新增数据源若遇 403/418/429，先排查请求头，不要先改 TTL**：TTL 只决定缓存多久回源，不决定回源能否成功。
+- FRED `api.stlouisfed.org` 必须带 `api_key`（环境变量 `FRED_API_KEY` 可覆盖默认值）；`RRPONTSYD`/`WRESBAL` 单位是十亿美元，`WALCL`/`WTREGEN`/`WSHOBL` 是百万美元。
+- Yahoo `DX-Y.NYB` 需浏览器 UA + `Accept: application/json` + `Referer: https://finance.yahoo.com/`，并走本机代理，否则易 429。
+- FRED 观测可能包含未来日期（如 IORB 预发布），入库前必须截断到「今天」。
 - 请求头声明遵循局部性：哪个源需要，就在哪个源的模块里加，不往通用 `curlGet()` 堆。
 
 ## 缓存规则

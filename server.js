@@ -11,6 +11,7 @@ const { readAlerts: volReadAlerts, logAlerts: volLogAlerts } = require('./lib/vo
 const apiCache = require('./lib/api-cache');
 const rateLimit = require('./lib/rate-limit');
 const seed = require('./lib/seed');
+const { getLiquidity } = require('./lib/liquidity');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 const execFileAsync = promisify(execFile);
@@ -929,6 +930,16 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, JSON.stringify({ alerts: volReadAlerts(limit) }));
   }
 
+  if (url.pathname === '/api/liquidity') {
+    try {
+      const force = url.searchParams.get('refresh') === '1';
+      const out = await getLiquidity({ force });
+      return send(res, 200, JSON.stringify(out));
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+    }
+  }
+
   if (url.pathname === '/api/cache/stats') {
     return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats() }));
   }
@@ -939,6 +950,10 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/m5' || url.pathname === '/m5/') {
     return serveFile(res, path.join(PUBLIC_DIR, 'index.html'));
+  }
+
+  if (url.pathname === '/liquidity' || url.pathname === '/liquidity/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'liquidity.html'));
   }
 
   if (url.pathname === '/api/health') {
@@ -1025,6 +1040,14 @@ function refreshOverlay() {
 }
 setTimeout(refreshOverlay, 30000);
 setInterval(refreshOverlay, OVERLAY_REFRESH_MS);
+
+// 5. 全球流动性：启动 5 秒后刷一次，之后每 30 分钟一次
+const LIQ_REFRESH_MS = 30 * 60 * 1000;
+function refreshLiquidity() {
+  return getLiquidity({ force: true }).catch((e) => console.warn('[liquidity] 刷新失败:', e.message));
+}
+setTimeout(refreshLiquidity, 5000);
+setInterval(refreshLiquidity, LIQ_REFRESH_MS);
 
 server.listen(PORT, HOST, () => {
   console.log(`M5+ dashboard: http://${HOST}:${PORT}`);
