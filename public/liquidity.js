@@ -644,6 +644,25 @@ function renderRating(r) {
   el.innerHTML = `<span class="stars"><b>${gold}</b>${gray}</span><span class="liq-rating-cn">${r?.cn || '--'}</span>`;
 }
 
+function renderLens(lens) {
+  const ansEl = $('lensAnswer');
+  const layersEl = $('lensLayers');
+  const noteEl = $('lensNote');
+  if (!ansEl || !layersEl || !noteEl) return;
+  if (!lens) {
+    ansEl.innerHTML = '<span class="lens-answer-tag">--</span>';
+    layersEl.innerHTML = '<div class="liq-loading">暂无判定数据</div>';
+    noteEl.textContent = '';
+    return;
+  }
+  ansEl.innerHTML = `<span class="lens-answer-tag ${lens.tone || ''}">${lens.answer}</span>${lens.asOf ? `<span class="lens-answer-asof">数据截至 ${fmtDate(lens.asOf)}</span>` : ''}`;
+  layersEl.innerHTML = (lens.layers || []).map((l) => `<div class="lens-layer">
+    <div class="lens-layer-top"><span class="lens-layer-title">${l.title}</span><span class="lens-chip ${l.tone || ''}">${l.status}</span></div>
+    <div class="lens-layer-text">${l.text}</div>
+  </div>`).join('');
+  noteEl.textContent = lens.note || '';
+}
+
 /* -------- 图表 -------- */
 
 function axisNum(v) {
@@ -1050,6 +1069,7 @@ function render(s) {
     $('reserveTable').innerHTML = s.reserve.map(rowHtml).join('');
     renderTicker(s);
     renderRating(s.rating);
+    renderLens(s.lens);
     if (selectedKey && !allRows(s).some((r) => r.key === selectedKey)) selectedKey = null;
     insertDetail();
   }

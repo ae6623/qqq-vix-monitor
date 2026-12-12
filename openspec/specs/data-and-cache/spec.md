@@ -31,7 +31,7 @@
 | 日线 | 12 小时 | daily_closes + 内存 | QQQ/SPY/VIX 按天数据 |
 | 分钟线 | 30 分钟 | 内存 | 仅用于日内 RV 和量比 |
 | M5+ 状态 | 2 分钟 | state-cache.json + 内存 | 价格类，实时性要求高 |
-| 流动性快照 | 30 分钟 | kv(`liquidity`) + 内存 | FRED 20+ 序列 + Yahoo DXY + 东财 EURIBOR + 财政部 Buyback + TreasuryDirect 拍卖；启动 5s 预热，服务端每 30 分钟 force 刷新 |
+| 流动性快照 | 30 分钟 | kv(`liquidity`) + 内存 | FRED 20+ 序列 + Yahoo DXY + 东财 EURIBOR + 财政部 Buyback + TreasuryDirect 拍卖；净流动性按 WALCL 周三截面计算；启动 5s 预热，服务端每 30 分钟 force 刷新 |
 | 收益率曲线 / 信用周期 | 30 分钟 | kv(`liquidity`) + 内存 | FRED DGS1MO/3MO/6MO/1/2/5/10/30、DFII10、BAMLH0A0HYM2/BAMLH0A3HYC/BAMLC0A0CM + Yahoo `^MOVE`，随流动性快照一次采集 |
 | 流动性页 QQQ 叠加 | 30 分钟 | kv(`liquidity`) + 内存 | Yahoo chart `QQQ` 1 年日线，随流动性快照一次采集，内嵌为 `qqq: [{d,v}]` |
 | CDS 公开抓源 | 30 分钟 | kv(`liquidity`) + 内存 | World Government Bonds 美国主权 5Y + Investing.com Oracle 5Y 日度序列；随快照采集，失败行回退 `❓` |

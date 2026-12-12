@@ -50,6 +50,20 @@
 </div>
 
 <main class="wrap liq-wrap">
+  <section class="card liq-card lens-card">
+    <div class="card-head lens-head">
+      <div>
+        <div class="eyebrow">FED LIQUIDITY VERDICT · 数量 → 驱动 → 价格 → 传导</div>
+        <h2>美联储在放水还是收水？</h2>
+      </div>
+      <div class="lens-answer" id="lensAnswer"><span class="lens-answer-tag">计算中…</span></div>
+    </div>
+    <div class="lens-layers" id="lensLayers">
+      <div class="liq-loading">加载中…</div>
+    </div>
+    <div class="lens-note" id="lensNote"></div>
+  </section>
+
   <section class="card liq-card">
     <div class="card-head">
       <div>
@@ -203,7 +217,7 @@
     <div class="foot-grid">
       <div>
         <h3>计算口径</h3>
-        <p>Fed 净流动性 = 美联储总资产 − 财政部一般账户 − 隔夜逆回购。准备率为银行准备金 ÷ 商业银行总资产，H.4.1 与 H.8 按同一天对齐。</p>
+        <p>Fed 净流动性 = 美联储总资产 − 财政部一般账户 − 隔夜逆回购，按周三截面计算。准备率为银行准备金 ÷ 商业银行总资产，H.4.1 与 H.8 按同一天对齐。顶部放水 / 收水判定按四层漏斗合成：净流动性 4 周变化（&gt;+$5B 放水、&lt;−$5B 收水）→ 驱动源（WALCL 与 Bills 同增为扩表、TGA 下降为财政释放）→ 资金价格（SOFR−IORB &gt;+3bp 偏紧、&lt;−2bp 偏松）→ 信用传导（HY OAS 与 DXY 周变同向性）；数量放水但价格偏紧或信用走阔时判「传导受阻」。</p>
       </div>
       <div>
         <h3>单位约定</h3>

@@ -1,6 +1,76 @@
 .liq-card { padding: 18px 20px 10px; }
 .liq-card + .liq-card { margin-top: 16px; }
 
+/* 顶部：放水 / 收水判定 */
+.lens-card {
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgba(56, 189, 248, 0.1), transparent 62%),
+    var(--card);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+}
+.lens-head { align-items: flex-start; }
+.lens-answer { text-align: right; }
+.lens-answer-tag {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  background: rgba(148, 163, 184, 0.08);
+}
+.lens-answer-tag.up { color: #f87171; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
+.lens-answer-tag.down { color: #34d399; border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.12); }
+.lens-answer-tag.warn { color: #f5b942; border-color: rgba(245, 185, 66, 0.5); background: rgba(245, 185, 66, 0.12); }
+.lens-answer-asof { display: block; margin-top: 6px; font-size: 11px; color: var(--muted-2); }
+.lens-layers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+.lens-layer {
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: rgba(148, 163, 184, 0.05);
+}
+.lens-layer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lens-layer-title { font-size: 11.5px; letter-spacing: 0.4px; color: var(--muted-2); }
+.lens-chip {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.lens-chip.up { color: #f87171; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.1); }
+.lens-chip.down { color: #34d399; border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.1); }
+.lens-chip.warn { color: #f5b942; border-color: rgba(245, 185, 66, 0.5); background: rgba(245, 185, 66, 0.1); }
+.lens-layer-text { margin-top: 6px; font-size: 12px; line-height: 1.55; color: #cbd5e1; }
+.lens-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 2px solid rgba(56, 189, 248, 0.45);
+  border-radius: 0 8px 8px 0;
+  background: rgba(56, 189, 248, 0.06);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+@media (max-width: 980px) {
+  .lens-layers { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 560px) {
+  .lens-layers { grid-template-columns: 1fr; }
+  .lens-head { flex-direction: column; gap: 10px; }
+  .lens-answer { text-align: left; }
+}
+
 .liq-text { color: #e2e8f0; font-weight: 600; }
 .liq-note { color: var(--muted); font-size: 12px; line-height: 1.6; display: inline-block; }
 
