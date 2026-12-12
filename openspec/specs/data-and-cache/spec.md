@@ -40,6 +40,8 @@
 | 美日利差套利 | 30 分钟 | kv(`liquidity`) + 内存 | FRED `DGS2`/`DGS10` − 日本财务省 JGB 2Y/10Y 同日配对；Yahoo `JPY=X` 日线；随流动性快照采集，Carry 三档信号由 2Y 利差周变与 USD/JPY 周变派生 |
 | CTA 动量快照 | 30 分钟 | kv(`cta`) + 内存 | Yahoo `ES=F`/`NQ=F`/`ZB=F`/`CL=F`/`GC=F`/`DX-Y.NYB`/`JPY=X` 与 `QQQ` 2 年日线 + FRED `BAMLH0A0HYM2`/`DGS10`；趋势分/突破/ATR/年化波动/波动权重/有效仓位/流向/联动服务端派生；启动 6s 预热，服务端每 30 分钟 force 刷新；部分品种失败可出页，可用品种 < 4 才整体失败 |
 | QQQ 先行快照 | 30 分钟 | kv(`leading`) + 内存 | Yahoo `QQQ`/`SOXX`/`SOXL`/`SMH`/`QQQE`/`IWM`/`XLY`/`XLP`/`TLT`/`HYG`/`LQD`/`HG=F`/`GC=F`/`BTC-USD`/Mag7 2 年日线（4 路并发闸门）+ FRED `DFII10`；四维预判、SOXX/SOXL 3x 波动损耗与领先相关性服务端派生；启动 7s 预热，服务端每 30 分钟 force 刷新 |
+| 大宗监控快照 | 30 分钟 | kv(`commodities`) + 内存 | Yahoo `QQQ`/`CL=F`/`BZ=F`/`RB=F`/`HO=F`/`NG=F`/`GC=F`/`SI=F`/`PL=F`/`PA=F`/`HG=F`/`DX-Y.NYB` 2 年日线（4 路并发闸门）+ FRED `DFII10`；1D/5D/20D/YTD、14日 RSI、52周区间、金银比/金油比/铜金比/Brent−WTI/3-2-1 裂解价差（含 2 年分位与 Z-Score）服务端派生；启动 8s 预热，服务端每 30 分钟 force 刷新 |
+| 美联储监控快照 | 30 分钟 | kv(`fed`) + 内存 | FRED `DFF`/`DFEDTARL`/`DFEDTARU`/`SOFR`/`IORB`/`DGS1MO`/`DGS3MO`/`DGS6MO`/`DGS1`/`DGS2`/`DGS10`/`T5YIE`/`T10YIE`/`T5YIFR`/`CPIAUCSL`/`CPILFESL`/`PCEPILFE`/`PPIFIS`/`PAYEMS`/`CES0500000003`/`ICSA`/`UNRATE`（3 路并发闸门）+ Yahoo `ZQ=F`/`QQQ`；四维政策路径判定、期货隐含利率与短端预期曲线服务端派生；启动 9s 预热，服务端每 30 分钟 force 刷新 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 

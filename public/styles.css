@@ -699,11 +699,13 @@ h1 span { color: var(--muted); font-weight: 500; }
   h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .brand-dot { vertical-align: 0.18em; }
   .brand-sub { display: none; }
-  .top-actions { gap: 6px; width: 100%; flex-wrap: nowrap; }
+  .top-actions { gap: 6px; width: 100%; flex-wrap: wrap; }
 
   /* 行情行：tab 固定 + 行情横向滚动，禁止换行堆叠 */
-  .ticker { flex-wrap: nowrap; gap: 8px; align-items: center; }
-  .ticker-nav { flex: none; }
+  .ticker { flex-wrap: nowrap; gap: 8px; align-items: center; overflow: hidden; }
+  .ticker-nav { flex: 0 1 auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .ticker-nav::-webkit-scrollbar { display: none; }
+  .ticker-nav a { flex: none; white-space: nowrap; }
   .ticker-items {
     flex: 1 1 auto;
     min-width: 0;

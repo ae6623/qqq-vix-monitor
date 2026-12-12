@@ -14,6 +14,8 @@ const seed = require('./lib/seed');
 const { getLiquidity } = require('./lib/liquidity');
 const { getCta } = require('./lib/cta');
 const { getLeading } = require('./lib/leading');
+const { getCommodities } = require('./lib/commodities');
+const { getFed } = require('./lib/fed');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 const execFileAsync = promisify(execFile);
@@ -366,6 +368,8 @@ let refreshing = null;
 let liqJson = { key: '', body: '' };
 let ctaJson = { key: '', body: '' };
 let leadingJson = { key: '', body: '' };
+let commJson = { key: '', body: '' };
+let fedJson = { key: '', body: '' };
 const fetchBackoff = new Map();
 
 function rawFetchedAt() {
@@ -971,6 +975,30 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === '/api/commodities') {
+    try {
+      const force = url.searchParams.get('refresh') === '1';
+      const out = await getCommodities({ force });
+      const key = `${out.generatedAt}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+      if (commJson.key !== key) commJson = { key, body: JSON.stringify(out) };
+      return send(res, 200, commJson.body);
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+    }
+  }
+
+  if (url.pathname === '/api/fed') {
+    try {
+      const force = url.searchParams.get('refresh') === '1';
+      const out = await getFed({ force });
+      const key = `${out.generatedAt}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+      if (fedJson.key !== key) fedJson = { key, body: JSON.stringify(out) };
+      return send(res, 200, fedJson.body);
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+    }
+  }
+
   if (url.pathname === '/api/cache/stats') {
     return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats() }));
   }
@@ -993,6 +1021,14 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/leading' || url.pathname === '/leading/') {
     return serveFile(res, path.join(PUBLIC_DIR, 'leading.html'));
+  }
+
+  if (url.pathname === '/commodities' || url.pathname === '/commodities/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'commodities.html'));
+  }
+
+  if (url.pathname === '/fed' || url.pathname === '/fed/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'fed.html'));
   }
 
   if (url.pathname === '/api/health') {
@@ -1096,13 +1132,29 @@ function refreshCta() {
 setTimeout(refreshCta, 6000);
 setInterval(refreshCta, CTA_REFRESH_MS);
 
-// 7. QQQ 先行与半导体监控：启动 7 秒后刷一次，之后每 30 分钟一次
+// 7. 纳指监控：启动 7 秒后刷一次，之后每 30 分钟一次
 const LEADING_REFRESH_MS = 30 * 60 * 1000;
 function refreshLeading() {
   return getLeading({ force: true }).catch((e) => console.warn('[leading] 刷新失败:', e.message));
 }
 setTimeout(refreshLeading, 7000);
 setInterval(refreshLeading, LEADING_REFRESH_MS);
+
+// 8. 大宗与纳指叠加：启动 8 秒后刷一次，之后每 30 分钟一次
+const COMM_REFRESH_MS = 30 * 60 * 1000;
+function refreshCommodities() {
+  return getCommodities({ force: true }).catch((e) => console.warn('[commodities] 刷新失败:', e.message));
+}
+setTimeout(refreshCommodities, 8000);
+setInterval(refreshCommodities, COMM_REFRESH_MS);
+
+// 9. 美联储降息/加息监控：启动 9 秒后刷一次，之后每 30 分钟一次
+const FED_REFRESH_MS = 30 * 60 * 1000;
+function refreshFed() {
+  return getFed({ force: true }).catch((e) => console.warn('[fed] 刷新失败:', e.message));
+}
+setTimeout(refreshFed, 9000);
+setInterval(refreshFed, FED_REFRESH_MS);
 
 server.listen(PORT, HOST, () => {
   console.log(`M5+ dashboard: http://${HOST}:${PORT}`);
