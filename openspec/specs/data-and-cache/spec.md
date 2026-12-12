@@ -31,7 +31,8 @@
 | 日线 | 12 小时 | daily_closes + 内存 | QQQ/SPY/VIX 按天数据 |
 | 分钟线 | 30 分钟 | 内存 | 仅用于日内 RV 和量比 |
 | M5+ 状态 | 2 分钟 | state-cache.json + 内存 | 价格类，实时性要求高 |
-| 流动性快照 | 30 分钟 | kv(`liquidity`) + 内存 | FRED 12 序列 + Yahoo DXY + 东财 EURIBOR + 财政部 Buyback + TreasuryDirect 拍卖；启动 5s 预热，服务端每 30 分钟 force 刷新 |
+| 流动性快照 | 30 分钟 | kv(`liquidity`) + 内存 | FRED 20+ 序列 + Yahoo DXY + 东财 EURIBOR + 财政部 Buyback + TreasuryDirect 拍卖；启动 5s 预热，服务端每 30 分钟 force 刷新 |
+| 收益率曲线 / 信用周期 | 30 分钟 | kv(`liquidity`) + 内存 | FRED DGS1MO/3MO/6MO/1/2/5/10/30、DFII10、BAMLH0A0HYM2/BAMLH0A3HYC/BAMLC0A0CM + Yahoo `^MOVE`，随流动性快照一次采集 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 
@@ -49,13 +50,17 @@
   ```
 - **新增数据源若遇 403/418/429，先排查请求头，不要先改 TTL**：TTL 只决定缓存多久回源，不决定回源能否成功。
 - FRED `api.stlouisfed.org` 必须带 `api_key`（环境变量 `FRED_API_KEY` 可覆盖默认值）；`RRPONTSYD`/`WRESBAL` 单位是十亿美元，`WALCL`/`WTREGEN`/`WSHOBL` 是百万美元。
+- **FRED 必须走本机代理**（`HTTPS_PROXY` / `http://127.0.0.1:7897`）：部分网络环境直连 20s 超时；代理下偶发 `schannel` 握手失败，`fetchFred()` 内置 3 次重试（间隔 0.8/1.6s）。
 - Yahoo `DX-Y.NYB` 需浏览器 UA + `Accept: application/json` + `Referer: https://finance.yahoo.com/`，并走本机代理，否则易 429。
+- MOVE 取 Yahoo `^MOVE`（同样需代理 + 浏览器头），日线收盘，单位点；Yahoo 无 CDX / 单名 CDS 行情。
 - FRED 观测可能包含未来日期（如 IORB 预发布），入库前必须截断到「今天」。
-- FRED 对同源突发并发敏感：`lib/liquidity.js` 内置 4 路并发闸门，禁止无限制 `Promise.all` 直怼 12 条序列，否则会成批超时并回退 stale。
+- FRED 对同源突发并发敏感：`lib/liquidity.js` 内置 3 路并发闸门，禁止无限制 `Promise.all` 直怼 20+ 条序列，否则会成批超时并回退 stale。
 - EURIBOR 3M 日度定盘走东财数据中心 `datacenter-web.eastmoney.com`（`RPT_IMP_INTRESTRATEN`，`CURRENCY_CODE=EUR`、`INDICATOR_ID=203`），与 EMMI 定盘一致；ECB SDW 与 FRED 均无该日频序列。
 - 财政部 Buyback 走 `api.fiscal.treasury.gov/ap/exp/v1/marketable-securities/buybacks`，需带 TreasuryDirect 页面前端自带的只读头 `client_id` / `client_secret`；公开 Fiscal Data 数据集（v1/v2）不含买回，直接 404。
 - 10Y 拍卖走 `treasurydirect.gov/TA_WS/securities/auctioned`，必须用 `type === 'Note'` 且期限为 `10-Year` / `9-Year 10-11-Month` 过滤，否则会把 10Y TIPS（`type=TIPS`）误算成普通国债。
 - 拍卖 Tail 无公开 when-issued 报价：用拍卖日 FRED `DGS10` 收盘近似，页面必须标注「近似」，禁止伪装成精确 WI。
+- **CDS 禁止人工录入**：美国主权 5Y、单名（Oracle）、CDX IG、机构定制篮子等 CDS 无免维护免费源（DTCC 逐笔 / ICE / Markit 均付费）；页面保留结构并以 `❓` 占位，等有稳定源再接入。
+- `/api/liquidity` 响应体已达 ~220KB，服务端按 `generatedAt|cached|stale|errors` 缓存 `JSON.stringify` 结果，避免每次请求重复序列化。
 - 请求头声明遵循局部性：哪个源需要，就在哪个源的模块里加，不往通用 `curlGet()` 堆。
 
 ## 缓存规则

@@ -34,6 +34,7 @@ function changeText(row) {
   if (row.changeUnit === 'bp') return `${sign}${fmtNum(v, row.changeDigits ?? 0)}bp`;
   if (row.changeUnit === 'pp') return `${sign}${fmtNum(v, row.changeDigits ?? 1)}pp`;
   if (row.changeUnit === '%') return `${sign}${fmtNum(v, 2)}%`;
+  if (row.changeUnit === 'pt') return `${sign}${fmtNum(v, row.changeDigits ?? 2)}pt`;
   return `${sign}${fmtNum(v, 2)}`;
 }
 
@@ -117,6 +118,168 @@ const LIQ_META = {
     down: '比率下降＝缓冲变薄，对流动性冲击更敏感。',
     impact: '市场普遍把约 11% 视为“充足”与“稀缺”的分界；长期低于该位意味着同样的资金波动会引发更大的利率波动。',
   },
+  euribor: {
+    unit: '单位 %',
+    what: '欧元区 3 个月期银行间拆借定盘利率，是欧元短端资金的价格。',
+    up: '欧元融资成本上升。',
+    down: '欧元区资金面转松。',
+    impact: '与美元短端的利差共同决定跨境资金流向；欧元利率抬升往往伴随美元相对走弱。',
+  },
+  cross3m: {
+    unit: '单位 bp',
+    what: '美债 3M 收益率 − 欧元区 3M 拆借利率，衡量美元短端相对欧元的利差。',
+    up: '利差走阔＝美元虹吸增强，资金更愿意留在美元。',
+    down: '利差收窄＝美元虹吸减弱。',
+    impact: '利差走阔通常伴随美元走强、全球美元条件收紧；收窄则缓解非美资产的资金压力。',
+  },
+  convenience: {
+    unit: '状态',
+    what: '用 SOFR − EFFR 代理美元便利收益，>30bp 视为结构性美元短缺。',
+    up: '触发阈值，美元融资出现结构性紧张。',
+    down: '未触发，货币市场资金面正常。',
+    impact: '触发时美元融资紧张，会放大全球风险资产的波动。',
+  },
+  buyback_size: {
+    unit: '单位 $B',
+    what: '财政部对 10–30Y 长端国债的实际买回规模。',
+    up: '买回放量，长端需求被托底。',
+    down: '缩量或未满额，长端承接转弱。',
+    impact: '买回减少意味着长端利率更依赖市场消化，期限溢价易上行。',
+  },
+  buyback_bucket: {
+    unit: '期限桶',
+    what: '本轮买回覆盖的期限桶与成交额。',
+    up: '集中在长端＝更直接的“买长”。',
+    down: '偏短端则对长端帮助有限。',
+    impact: '买长卖短若落在长端，压低长端利率、利多成长估值。',
+  },
+  auction_tail: {
+    unit: '单位 bp',
+    what: '10Y 拍卖中标利率相对 when-issued 的尾部，负值为 stop-through。',
+    up: '尾部走阔＝需求偏弱。',
+    down: 'stop-through＝需求偏强。',
+    impact: '需求弱会推高长端利率，压制高估值资产。',
+  },
+  auction_indirect: {
+    unit: '单位 %',
+    what: '间接投标人（海外 / 被动买盘）在竞争性中标中的占比。',
+    up: '海外买盘回归。',
+    down: '海外需求走弱。',
+    impact: '海外配置强弱影响长端利率与美元，间接传导到成长股。',
+  },
+  y_1m: {
+    unit: '单位 %', what: '1 个月期国债收益率，货币市场对近端政策利率的定价。',
+    up: '短端利率上行＝市场押注更紧的政策路径。', down: '短端回落＝降息预期升温。',
+    impact: '短端是美元融资成本的锚，快速上行会收紧套息与杠杆资金。',
+  },
+  y_3m: {
+    unit: '单位 %', what: '3 个月期国债收益率，短端资金价格的核心读数。',
+    up: '短端利率上行。', down: '短端利率回落。',
+    impact: '3M 与 10Y 的利差是衰退观察的经典组合。',
+  },
+  y_6m: {
+    unit: '单位 %', what: '6 个月期国债收益率，承接短端与中端的过渡期限。',
+    up: '中短端利率上行。', down: '中短端利率回落。',
+    impact: '反映未来半年政策路径的市场定价。',
+  },
+  y_1y: {
+    unit: '单位 %', what: '1 年期国债收益率，接近未来一年的政策利率预期。',
+    up: '一年期利率上行。', down: '一年期利率回落。',
+    impact: '对降息节奏最敏感，影响成长股的贴现预期。',
+  },
+  y_2y: {
+    unit: '单位 %', what: '2 年期国债收益率，政策路径的核心定价期限。',
+    up: '市场预期更紧或降息更慢。', down: '降息预期升温。',
+    impact: '2Y 快速上行会抬升实际利率，压制高久期资产。',
+  },
+  y_5y: {
+    unit: '单位 %', what: '5 年期国债收益率，久期与利率风险的中枢。',
+    up: '中期利率上行。', down: '中期利率回落。',
+    impact: '5Y 是抵押贷款与中期融资的定价基准，影响实体与估值。',
+  },
+  y_10y: {
+    unit: '单位 %', what: '10 年期国债收益率，全球资产定价的锚。',
+    up: '长端利率上行。', down: '长端利率回落。',
+    impact: '10Y 是全球贴现率基准，快速上行对 QQQ 估值压制最直接。',
+  },
+  y_30y: {
+    unit: '单位 %', what: '30 年期国债收益率，长端期限溢价与财政供给的读数。',
+    up: '长端期限溢价抬升。', down: '长端需求改善或期限溢价回落。',
+    impact: '30Y 失控会推高全曲线利率，压制风险资产估值。',
+  },
+  y_2s10s: {
+    unit: '单位 bp',
+    what: '10Y 与 2Y 收益率之差，曲线形态的核心指标。',
+    up: '陡峭化（熊陡或牛陡）。',
+    down: '平坦化，转负即倒挂。',
+    impact: '倒挂是衰退前兆；牛平（长端下行更快）通常伴随避险与降息预期。',
+  },
+  y_5s10s: {
+    unit: '单位 bp',
+    what: '10Y 与 5Y 收益率之差，反映长端期限溢价的边际变化。',
+    up: '长端相对抬升。', down: '长端相对下行。',
+    impact: '与 2s10s 一起判断曲线是整体平移还是形态变化。',
+  },
+  tips_10y: {
+    unit: '单位 %',
+    what: '10 年期 TIPS 实际收益率，剔除通胀后的真实资金成本。',
+    up: '实际利率上行。', down: '实际利率回落。',
+    impact: '实际利率是成长股估值的分母端锚，对 QQQ 影响最直接。',
+  },
+  bei_10y: {
+    unit: '单位 %',
+    what: '10Y 名义收益率 − 10Y TIPS 实际收益率，市场隐含的通胀预期。',
+    up: '通胀预期升温。', down: '通胀预期回落。',
+    impact: '通胀预期影响加息路径与贴现率，进而影响成长股估值。',
+  },
+  hy_oas: {
+    unit: '单位 bp',
+    what: '高收益债相对国债的期权调整利差，信用风险的温度计。',
+    up: '信用风险溢价走阔。', down: '信用风险溢价收窄。',
+    impact: 'HY 走阔常伴随风险偏好下降，QQQ 回撤风险上升。',
+  },
+  ccc_oas: {
+    unit: '单位 %',
+    what: 'CCC 及以下最弱信用主体的 OAS，尾部信用风险前哨。',
+    up: '尾部风险抬升。', down: '尾部压力缓解。',
+    impact: 'CCC 走阔时 QQQ 的波动通常同步放大。',
+  },
+  ig_oas: {
+    unit: '单位 bp',
+    what: '投资级企业债相对国债的利差。',
+    up: '优质企业融资成本上升。', down: '投资级利差收敛。',
+    impact: '温和走阔对 QQQ 影响有限，快速走阔会压制回购与估值。',
+  },
+  move: {
+    unit: '指数点',
+    what: 'ICE BofA MOVE 指数，美债期权隐含波动率。',
+    up: '利率波动放大。', down: '利率波动回落。',
+    impact: 'MOVE 高企时股债相关性紊乱，QQQ 的波动会同步放大。',
+  },
+  cds_sovereign5y: {
+    unit: '单位 bp',
+    what: '美国主权 5Y CDS，主权信用风险的市场定价。',
+    up: '主权风险溢价走阔。', down: '主权风险溢价收敛。',
+    impact: '影响全球无风险利率与美元流动性，走阔利空风险资产。',
+  },
+  cds_oracle: {
+    unit: '单位 bp',
+    what: 'Oracle 5Y 单名 CDS，AI 权重股的信用定价。',
+    up: '单名信用恶化。', down: '信用压力缓解。',
+    impact: 'AI 权重股信用利差走阔会压制 QQQ 的 AI 主线估值。',
+  },
+  cds_cdxig: {
+    unit: '单位 bp',
+    what: 'CDX IG 5Y 投资级指数 CDS。',
+    up: '指数端信用转宽。', down: '指数端收敛。',
+    impact: '指数信用边际转弱时，QQQ 的风险偏好承压。',
+  },
+  cds_apollo: {
+    unit: '单位 bp',
+    what: 'Apollo Slok 篮子利差，机构定制监控口径。',
+    up: '篮子利差抬升。', down: '篮子利差回落。',
+    impact: '定制篮子仅作单点监控，方向性参考有限。',
+  },
 };
 
 /* 按本次变化方向给出对 QQQ 的影响判断 */
@@ -161,23 +324,139 @@ const QQQ_IMPACT = {
     up: '准备金厚度回升，QQQ 的系统性流动性风险偏低。',
     down: '准备金相对变薄，QQQ 对资金面波动更脆弱。',
   },
+  euribor: {
+    up: '欧元利率上行、美元相对走弱时，全球资金条件边际放松，QQQ 偏多。',
+    down: '欧元利率回落、美元利差扩大时，美元虹吸增强，QQQ 估值承压。',
+  },
+  cross3m: {
+    up: '美元短端利差走阔、美元走强，QQQ 的海外收入与估值同时承压。',
+    down: '利差收窄、美元压力缓解，QQQ 通常受益。',
+  },
+  convenience: {
+    up: '美元融资结构性紧张，QQQ 的波动与回撤风险显著放大。',
+    down: '融资面正常，对 QQQ 影响中性。',
+  },
+  buyback_size: {
+    up: '长端买回托底利率，QQQ 的贴现率压力缓解。',
+    down: '买回缩量、长端利率更依赖市场，QQQ 估值承压。',
+  },
+  buyback_bucket: {
+    up: '买回集中在长端，压低长端利率，利多 QQQ 估值。',
+    down: '买回偏短端，对长端利率帮助有限，对 QQQ 影响中性。',
+  },
+  auction_tail: {
+    up: '需求偏弱、长端利率上行，QQQ 估值端承压。',
+    down: '需求偏强、长端利率稳定，对 QQQ 估值偏多。',
+  },
+  auction_indirect: {
+    up: '海外买盘回归、长端需求改善，对 QQQ 偏多。',
+    down: '海外需求走弱、长端利率易上行，压制 QQQ。',
+  },
+  y_1m: {
+    up: '短端利率上行收紧融资，QQQ 短线承压。',
+    down: '短端回落改善资金面，QQQ 估值压力缓解。',
+  },
+  y_3m: {
+    up: '短端资金变贵，QQQ 的杠杆与回购成本上升。',
+    down: '短端资金转松，对 QQQ 偏多。',
+  },
+  y_6m: {
+    up: '中短端利率上行，QQQ 的贴现预期转弱。',
+    down: '中短端回落，QQQ 估值获得支撑。',
+  },
+  y_1y: {
+    up: '降息预期降温，QQQ 的估值弹性受限。',
+    down: '降息预期升温，QQQ 通常受益。',
+  },
+  y_2y: {
+    up: '政策路径转紧，QQQ 的高久期估值承压。',
+    down: '降息预期升温，QQQ 估值压力缓解。',
+  },
+  y_5y: {
+    up: '中期利率上行，QQQ 的贴现率抬升。',
+    down: '中期利率回落，QQQ 估值获得支撑。',
+  },
+  y_10y: {
+    up: '10Y 上行直接抬高全球贴现率，QQQ 估值压制最明显。',
+    down: '10Y 回落利好成长股估值，QQQ 弹性增强。',
+  },
+  y_30y: {
+    up: '长端期限溢价失控会推高全曲线利率，QQQ 承压。',
+    down: '长端需求改善，QQQ 的估值环境转好。',
+  },
+  y_2s10s: {
+    up: '曲线陡峭化若由长端驱动，QQQ 估值承压；牛陡则偏多。',
+    down: '牛平通常伴随避险与降息预期，QQQ 短期承压但中期受益于宽松。',
+  },
+  y_5s10s: {
+    up: '长端相对抬升，QQQ 的贴现率压力增加。',
+    down: '长端相对下行，对 QQQ 估值偏多。',
+  },
+  tips_10y: {
+    up: '实际利率上行是 QQQ 最直接的估值利空。',
+    down: '实际利率回落，QQQ 的估值分母改善。',
+  },
+  bei_10y: {
+    up: '通胀预期升温可能推迟降息，QQQ 估值承压。',
+    down: '通胀预期回落，降息空间打开，利多 QQQ。',
+  },
+  hy_oas: {
+    up: '信用利差走阔、风险偏好下降，QQQ 回撤风险上升。',
+    down: '信用压力缓解，QQQ 的风险偏好改善。',
+  },
+  ccc_oas: {
+    up: '尾部信用恶化，QQQ 的波动通常同步放大。',
+    down: '尾部压力缓解，对 QQQ 偏多。',
+  },
+  ig_oas: {
+    up: '投资级利差快速走阔会压制估值与回购，QQQ 承压；温和走阔影响有限。',
+    down: '投资级信用收敛，QQQ 的融资环境改善。',
+  },
+  move: {
+    up: '利率波动抬升，QQQ 的波动同步放大。',
+    down: '利率波动回落，QQQ 的交易环境更稳定。',
+  },
+  cds_sovereign5y: {
+    up: '主权信用溢价走阔，全球无风险利率与美元流动性承压，利空 QQQ。',
+    down: '主权信用溢价收敛，对 QQQ 偏多。',
+  },
+  cds_oracle: {
+    up: 'AI 权重股信用利差走阔，QQQ 的 AI 主线估值承压。',
+    down: '单名信用压力缓解，QQQ 的 AI 主线情绪改善。',
+  },
+  cds_cdxig: {
+    up: '指数端信用转宽，QQQ 的风险偏好承压。',
+    down: '指数端信用收敛，对 QQQ 偏多。',
+  },
+  cds_apollo: {
+    up: '篮子利差抬升，但口径不透明，仅作参考。',
+    down: '篮子利差回落，仅作参考。',
+  },
 };
 
 let snapshot = null;
 let selectedKey = null;
 let rangeMonths = 12;
 
-function rowHtml(row) {
+function rowHead(row) {
   const sub = row.formula ? `<div class="liq-sub">${row.formula}</div>` : '';
-  return `<tr class="liq-row${row.key === selectedKey ? ' selected' : ''}" data-key="${row.key}">
-    <td class="liq-name"><span class="liq-caret">▸</span>${row.name}${sub}<div class="liq-code">${row.code}</div></td>
+  return `<td class="liq-name"><span class="liq-caret">▸</span>${row.name}${sub}<div class="liq-code">${row.code}</div></td>`;
+}
+
+function rowAttrs(row) {
+  const cols = row.cols || 4;
+  return `class="liq-row${row.key === selectedKey ? ' selected' : ''}" data-key="${row.key}" data-cols="${cols}"`;
+}
+
+function rowHtml(row) {
+  return `<tr ${rowAttrs(row)}>
+    ${rowHead(row)}
     <td><span class="liq-val">${fmtValue(row)}</span> <span class="liq-date">(${fmtDate(row.latestDate)})</span></td>
     <td><span class="liq-val prev">${row.prev == null ? '--' : fmtValue({ ...row, latest: row.prev })}</span> <span class="liq-date">(${fmtDate(row.prevDate)})</span></td>
     <td>${fmtChange(row)}</td>
   </tr>`;
 }
 
-/* 顶部两个块：无展开、无图，文本行用 latestText/prevText */
 function valueCell(row, field) {
   if (row.text) {
     const t = field === 'latest' ? row.latestText : row.prevText;
@@ -193,28 +472,50 @@ function valueCell(row, field) {
   return `<span class="liq-val prev">${str}</span> <span class="liq-date">(${fmtDate(row.prevDate)})</span>`;
 }
 
-function simpleRow(row) {
-  const sub = row.formula ? `<div class="liq-sub">${row.formula}</div>` : '';
-  const last = row.note ? `<span class="liq-note">${row.note}</span>` : fmtChange(row);
-  return `<tr>
-    <td class="liq-name">${row.name}${sub}<div class="liq-code">${row.code}</div></td>
+/* showNote：第四列显示含义/备注而不是变化（跨境、财政两块沿用） */
+function simpleRow(row, { showNote = false } = {}) {
+  const last = showNote && row.note ? `<span class="liq-note">${row.note}</span>` : fmtChange(row);
+  return `<tr ${rowAttrs(row)}>
+    ${rowHead(row)}
     <td>${valueCell(row, 'latest')}</td>
     <td>${valueCell(row, 'prev')}</td>
     <td>${last}</td>
   </tr>`;
 }
 
-function renderCross(rows) {
-  const el = $('crossTable');
-  if (!el) return;
-  el.innerHTML = rows.length ? rows.map(simpleRow).join('') : '<tr><td colspan="4" class="liq-loading">暂无数据</td></tr>';
+/* CDS 子表：5 列，末列放状态 */
+function cdsRow(row) {
+  return `<tr ${rowAttrs(row)}>
+    ${rowHead(row)}
+    <td>${valueCell(row, 'latest')}</td>
+    <td>${valueCell(row, 'prev')}</td>
+    <td>${fmtChange(row)}</td>
+    <td><span class="liq-note">${row.cell5 || '待接入'}</span></td>
+  </tr>`;
 }
 
-function renderFiscal(rows) {
-  const el = $('fiscalTable');
+function renderSimple(id, rows, opts) {
+  const el = $(id);
   if (!el) return;
-  el.innerHTML = rows.length ? rows.map(simpleRow).join('') : '<tr><td colspan="4" class="liq-loading">暂无数据</td></tr>';
+  el.innerHTML = rows.length
+    ? rows.map((r) => simpleRow(r, opts)).join('')
+    : '<tr><td colspan="4" class="liq-loading">暂无数据</td></tr>';
 }
+
+function renderCds(id, rows) {
+  const el = $(id);
+  if (!el) return;
+  el.innerHTML = rows.length
+    ? rows.map(cdsRow).join('')
+    : '<tr><td colspan="5" class="liq-loading">暂无数据</td></tr>';
+}
+
+function renderCross(rows) { renderSimple('crossTable', rows, { showNote: true }); }
+function renderFiscal(rows) { renderSimple('fiscalTable', rows, { showNote: true }); }
+function renderCurve(rows) { renderSimple('curveTable', rows); }
+function renderCredit(rows) { renderSimple('creditTable', rows); }
+function renderSovereign(rows) { renderCds('sovereignTable', rows); }
+function renderCorpCds(rows) { renderCds('corpCdsTable', rows); }
 
 function renderTicker(s) {
   const el = $('liqTicker');
@@ -422,37 +723,57 @@ function qqqImpact(row) {
 
 function detailHtml(row) {
   const meta = LIQ_META[row.key] || {};
-  const dir = row.change == null ? '本次变化数据缺失。'
-    : row.change > 0 ? meta.up
-    : row.change < 0 ? meta.down
-    : '与上周基本持平。';
+  const cols = row.cols || 4;
+  const hasHist = Array.isArray(row.hist) && row.hist.length >= 2;
+  const isText = !!row.text;
+  const latestStr = isText ? (row.latestText || '--') : fmtValue(row);
+  const dateStr = row.latestDate ? `（${fmtDate(row.latestDate)}）` : '';
   const tone = row.change == null ? '' : (row.change > 0 ? 'up' : row.change < 0 ? 'down' : '');
-  const ranges = [[3, '3M'], [6, '6M'], [12, '1Y'], [0, '全部']]
-    .map(([r, label]) => `<button type="button" data-r="${r}" class="${rangeMonths === r ? 'on' : ''}">${label}</button>`).join('');
-  return `<tr class="liq-detail-row"><td colspan="4">
+  const dir = isText ? ''
+    : row.change == null ? '本次变化数据缺失。'
+    : row.change > 0 ? (meta.up || '')
+    : row.change < 0 ? (meta.down || '')
+    : '与上周基本持平。';
+  const ranges = hasHist
+    ? [[3, '3M'], [6, '6M'], [12, '1Y'], [0, '全部']]
+      .map(([r, label]) => `<button type="button" data-r="${r}" class="${rangeMonths === r ? 'on' : ''}">${label}</button>`).join('')
+    : '';
+  const chart = hasHist
+    ? chartSvg(row)
+    : '<div class="liq-chart-empty">该指标暂无免维护的公开日度序列，暂以 ❓ 占位，等后续接入稳定数据源再补。</div>';
+  const noteP = row.note ? `<p><b>数据口径</b>${row.note}</p>` : '';
+  return `<tr class="liq-detail-row"><td colspan="${cols}">
     <div class="liq-detail">
       <div class="liq-detail-head">
         <div>
-          <div class="liq-detail-title">${row.name} · 历史曲线</div>
-          <div class="liq-detail-sub">${meta.unit || ''} · 数据源 ${row.code}</div>
+          <div class="liq-detail-title">${row.name} · ${hasHist ? '历史曲线' : '指标说明'}</div>
+          <div class="liq-detail-sub">${meta.unit || ''}${meta.unit ? ' · ' : ''}数据源 ${row.code}</div>
         </div>
-        <div class="liq-range">${ranges}</div>
+        ${ranges ? `<div class="liq-range">${ranges}</div>` : ''}
       </div>
-      ${chartSvg(row)}
+      ${chart}
       <div class="liq-insight">
-        <div class="liq-insight-now">本次变化：最新 <b>${fmtValue(row)}</b>（${fmtDate(row.latestDate)}），较上周 <span class="liq-chg ${tone}">${changeText(row)}</span>。${dir || ''}</div>
+        <div class="liq-insight-now">本次变化：最新 <b>${latestStr}</b>${dateStr}${isText ? '' : `，较上周 <span class="liq-chg ${tone}">${changeText(row)}</span>`}。${dir}</div>
         <p><b>指标含义</b>${meta.what || '--'}</p>
         <p><b>会导致什么</b>${meta.impact || '--'}</p>
-        <p><b>对 QQQ 的影响</b>${qqqImpact(row)}</p>
+        ${noteP}
+        <p class="liq-qqq"><b>对 QQQ 的影响</b>${qqqImpact(row)}</p>
       </div>
     </div>
   </td></tr>`;
 }
 
+function allRows(s) {
+  return [].concat(
+    s.rows || [], s.cross || [], s.fiscal || [],
+    s.curve || [], s.sovereign || [], s.credit || [], s.corpCds || []
+  );
+}
+
 function insertDetail() {
   document.querySelectorAll('.liq-detail-row').forEach((el) => el.remove());
   if (!selectedKey || !snapshot) return;
-  const row = snapshot.rows.find((r) => r.key === selectedKey);
+  const row = allRows(snapshot).find((r) => r.key === selectedKey);
   if (!row) return;
   const tr = document.querySelector(`tr.liq-row[data-key="${selectedKey}"]`);
   if (!tr) return;
@@ -474,11 +795,15 @@ function render(s) {
   if (s.rows) {
     renderCross(s.cross || []);
     renderFiscal(s.fiscal || []);
+    renderCurve(s.curve || []);
+    renderSovereign(s.sovereign || []);
+    renderCredit(s.credit || []);
+    renderCorpCds(s.corpCds || []);
     $('coreTable').innerHTML = s.core.map(rowHtml).join('');
     $('reserveTable').innerHTML = s.reserve.map(rowHtml).join('');
     renderTicker(s);
     renderRating(s.rating);
-    if (selectedKey && !s.rows.some((r) => r.key === selectedKey)) selectedKey = null;
+    if (selectedKey && !allRows(s).some((r) => r.key === selectedKey)) selectedKey = null;
     insertDetail();
   }
   const stale = s.stale;

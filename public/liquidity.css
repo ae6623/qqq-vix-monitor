@@ -137,11 +137,31 @@
 .liq-insight-now { color: #cbd5e1; }
 .liq-insight-now b { margin: 0; }
 
+/* 展开详情里高亮“对 QQQ 的影响”结论行 */
+.liq-insight .liq-qqq {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-left: 2px solid #38bdf8;
+  border-radius: 0 6px 6px 0;
+  background: rgba(56, 189, 248, 0.08);
+  color: #d7e3f4;
+}
+.liq-insight .liq-qqq b { color: #38bdf8; }
+
+/* CDS 子表固定五列，首列给名称，末列给状态 */
+.liq-table.cds-table thead th:nth-child(1) { width: 34%; }
+.liq-table.cds-table thead th:nth-child(2),
+.liq-table.cds-table thead th:nth-child(3) { width: 14%; }
+.liq-table.cds-table thead th:nth-child(4) { width: 16%; }
+.liq-table.cds-table thead th:nth-child(5) { width: 18%; }
+.liq-table.cds-table .liq-name { max-width: none; }
+
 .liq-card .foot { margin-left: -20px; margin-right: -20px; }
 
 @media (max-width: 640px) {
   .liq-card { padding: 14px 12px 6px; }
   .liq-table { font-size: 12px; min-width: 560px; }
+  .liq-table.cds-table { min-width: 620px; }
   .liq-table tbody td { padding: 10px 8px; }
   .liq-name { max-width: none; }
   .liq-rating .stars { font-size: 15px; }

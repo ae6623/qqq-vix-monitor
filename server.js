@@ -361,6 +361,7 @@ function firstTradingDayOfNextMonth() {
 let memoryCache = null;
 let memoryCacheAt = 0;
 let refreshing = null;
+let liqJson = { key: '', body: '' };
 const fetchBackoff = new Map();
 
 function rawFetchedAt() {
@@ -934,7 +935,9 @@ const server = http.createServer(async (req, res) => {
     try {
       const force = url.searchParams.get('refresh') === '1';
       const out = await getLiquidity({ force });
-      return send(res, 200, JSON.stringify(out));
+      const key = `${out.generatedAt}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+      if (liqJson.key !== key) liqJson = { key, body: JSON.stringify(out) };
+      return send(res, 200, liqJson.body);
     } catch (e) {
       return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
     }
