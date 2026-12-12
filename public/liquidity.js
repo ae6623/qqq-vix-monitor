@@ -45,6 +45,7 @@ const TAG_IMPACT = {
   扩表: 'up', 缩表: 'down',
   牛平: 'up', 熊陡: 'down',
   美元虹吸增强: 'down', 美元虹吸减弱: 'up',
+  日元贬值: 'up', 日元升值: 'down',
 };
 
 function fmtChange(row) {
@@ -305,6 +306,30 @@ const LIQ_META = {
     up: '篮子利差抬升。', down: '篮子利差回落。',
     impact: '定制篮子仅作单点监控，方向性参考有限。',
   },
+  carry_2y: {
+    unit: '单位 bp',
+    what: '美国 2Y 国债收益率减日本 2Y 国债收益率（同日配对 ×100）。',
+    up: '短端利差走阔，套息空间扩大。', down: '短端利差收窄，Carry 空间被压缩。',
+    impact: '2Y 利差快速收窄叠日元升值是 Carry Unwind 的典型触发条件，会放大全球风险资产的波动。',
+  },
+  carry_10y: {
+    unit: '单位 bp',
+    what: '美国 10Y 国债收益率减日本 10Y 国债收益率（同日配对 ×100）。',
+    up: '长端名义利差走阔。', down: '长端名义利差收窄。',
+    impact: '10Y 利差决定长端日元套息资产的收益空间，与 2Y 同向时信号更可靠。',
+  },
+  usdjpy: {
+    unit: '单位 日元/美元',
+    what: 'USD/JPY 即期汇率，1 美元兑换的日元数量。',
+    up: '日元贬值，套息交易的汇率端顺风。', down: '日元升值，套息交易浮亏压力上升。',
+    impact: 'USD/JPY 快速下行（日元跳涨）常与 Carry Unwind 同步，利空高估值成长与 QQQ。',
+  },
+  carry_signal: {
+    unit: '',
+    what: '2Y 美日利差周变与 USD/JPY 周变的组合状态。',
+    up: '', down: '',
+    impact: '「警惕拆仓」＝利差收窄叠日元升值，风险偏好易收缩；「顺风套息」＝利差与汇率同向支持 Carry。',
+  },
 };
 
 /* 按本次变化方向给出对 QQQ 的影响判断 */
@@ -465,6 +490,18 @@ const QQQ_IMPACT = {
     up: '篮子利差抬升，但口径不透明，仅作参考。',
     down: '篮子利差回落，仅作参考。',
   },
+  carry_2y: {
+    up: '短端利差走阔，套息空间扩大，QQQ 的流动性环境偏顺。',
+    down: '短端利差收窄，Carry 空间压缩，若叠日元升值则 QQQ 承压。',
+  },
+  carry_10y: {
+    up: '长端利差走阔，日元套息资产收益空间扩大，对 QQQ 偏中性略多。',
+    down: '长端利差收窄，套息吸引力下降，QQQ 的海外资金流承压。',
+  },
+  usdjpy: {
+    up: '日元贬值、套息顺风，QQQ 的风险偏好偏强。',
+    down: '日元升值、套息平仓压力上升，QQQ 的高估值成长承压。',
+  },
 };
 
 let snapshot = null;
@@ -551,6 +588,32 @@ function renderCurve(rows) { renderSimple('curveTable', rows); }
 function renderCredit(rows) { renderSimple('creditTable', rows); }
 function renderSovereign(rows) { renderCds('sovereignTable', rows); }
 function renderCorpCds(rows) { renderCds('corpCdsTable', rows); }
+
+const CARRY_SIGNAL_HINT = {
+  警惕拆仓: '利差收窄 + 日元升值',
+  顺风套息: '利差走阔 + 日元贬值',
+  中性震荡: '利差与汇率方向不一致',
+};
+
+function carryRow(row) {
+  if (row.key !== 'carry_signal') return simpleRow(row);
+  const tone = row.latestText === '顺风套息' ? 'up' : row.latestText === '警惕拆仓' ? 'down' : '';
+  const hint = CARRY_SIGNAL_HINT[row.latestText] || '--';
+  return `<tr ${rowAttrs(row)}>
+    ${rowHead(row)}
+    <td><span class="liq-chg ${tone}">${row.latestText || '--'}</span> <span class="liq-date">(${fmtDate(row.latestDate)})</span></td>
+    <td><span class="liq-text prev">${row.prevText || '--'}</span></td>
+    <td><span class="liq-note">${hint}</span></td>
+  </tr>`;
+}
+
+function renderCarry(rows) {
+  const el = $('carryTable');
+  if (!el) return;
+  el.innerHTML = rows.length
+    ? rows.map(carryRow).join('')
+    : '<tr><td colspan="4" class="liq-loading">暂无数据</td></tr>';
+}
 
 function renderTicker(s) {
   const el = $('liqTicker');
@@ -949,7 +1012,7 @@ function detailHtml(row) {
 function allRows(s) {
   return [].concat(
     s.rows || [], s.cross || [], s.fiscal || [],
-    s.curve || [], s.sovereign || [], s.credit || [], s.corpCds || []
+    s.curve || [], s.sovereign || [], s.credit || [], s.corpCds || [], s.carry || []
   );
 }
 
@@ -982,6 +1045,7 @@ function render(s) {
     renderSovereign(s.sovereign || []);
     renderCredit(s.credit || []);
     renderCorpCds(s.corpCds || []);
+    renderCarry(s.carry || []);
     $('coreTable').innerHTML = s.core.map(rowHtml).join('');
     $('reserveTable').innerHTML = s.reserve.map(rowHtml).join('');
     renderTicker(s);

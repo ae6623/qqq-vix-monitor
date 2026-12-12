@@ -37,6 +37,7 @@
 | CDS 公开抓源 | 30 分钟 | kv(`liquidity`) + 内存 | World Government Bonds 美国主权 5Y + Investing.com Oracle 5Y 日度序列；随快照采集，失败行回退 `❓` |
 | CDS 自动估算 | 30 分钟 | kv(`liquidity`) + 内存 | 英伟达/谷歌（FRED IG OAS + Yahoo NVDA/GOOGL 5日涨跌）、CDX IG（IG−34bp）、Apollo（IG/HY 组合）；随流动性快照派生，不是独立上游源 |
 | CDS 个股叠加 | 30 分钟 | kv(`liquidity`) + 内存 | Yahoo chart `NVDA` / `GOOGL` / `ORCL` 1 年日线，内嵌为 `stocks`；随流动性快照一次采集，供英伟达/谷歌/Oracle 展开图白线使用 |
+| 美日利差套利 | 30 分钟 | kv(`liquidity`) + 内存 | FRED `DGS2`/`DGS10` − 日本财务省 JGB 2Y/10Y 同日配对；Yahoo `JPY=X` 日线；随流动性快照采集，Carry 三档信号由 2Y 利差周变与 USD/JPY 周变派生 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 
@@ -65,6 +66,9 @@
 - 拍卖 Tail 无公开 when-issued 报价：用拍卖日 FRED `DGS10` 收盘近似，页面必须标注「近似」，禁止伪装成精确 WI。
 - **CDS 公开抓源**：美国主权 5Y 走 `worldgovernmentbonds.com`——GET 页面提取内嵌 `jsGlobalVars`，再 POST 回 `vars.ENDPOINT`，**必须带 `Origin: https://www.worldgovernmentbonds.com`**（缺 Origin 返回 403 `invalid origin`）与 `Referer`；页面上的 CDS 数值是异步占位符，禁止用正则在 HTML 里取数。Oracle 5Y 走 `api.investing.com/api/financialdata/historical/1253236`，**必须带 `domain-id: www`**。两者都是日度收盘、单位 bp，周末重复值需剔除。CDX IG / 机构定制篮子无免维护免费源，改用 AUTO_PROXY 估算（见下节），不再保持 `❓`；抓取失败时整行回退 `❓`，不保留旧值伪装实时。
 - `/api/liquidity` 响应体已达 ~300KB（含 CDS 与 QQQ 日线），服务端按 `generatedAt|cached|stale|errors` 缓存 `JSON.stringify` 结果，避免每次请求重复序列化。
+- **日本国债收益率**走财务省（MOF）英文 CSV：`historical/jgbcme_all.csv`（全历史，可能滞后约一个月）与 `jgbcme.csv`（当月增量）**按日期合并**，取第 10 列（10Y）与第 7 列（2Y）；单文件过期不代表源失效，禁止只读当月文件就判失败。两者都失败才回退 `❓`。
+- USD/JPY 取 Yahoo `JPY=X` 日线收盘（同样需代理 + 浏览器头）；周涨跌用最近两个收盘的百分比变化，不用 bp。
+- 美日利差只在美债与 JGB **同日都有观测**时计算，禁止跨日配对；JGB 缺失时对应行回退 `❓`，Carry 信号不输出伪造数值。
 - 请求头声明遵循局部性：哪个源需要，就在哪个源的模块里加，不往通用 `curlGet()` 堆。
 
 ### CDS 自动估算口径（强制）

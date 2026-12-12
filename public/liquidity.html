@@ -179,6 +179,26 @@
     </div>
   </section>
 
+  <section class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">USD/JPY CARRY TRADE · 美日利差 / 汇率 / 拆仓信号</div>
+        <h2>美元 / 日元利差套利监控</h2>
+      </div>
+    </div>
+    <div class="liq-table-wrap">
+      <table class="liq-table">
+        <thead>
+          <tr><th>指标</th><th>最新</th><th>上周</th><th>变化</th></tr>
+        </thead>
+        <tbody id="carryTable">
+          <tr><td colspan="4" class="liq-loading">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="liq-split">美日 2Y / 10Y 利差 = 美国国债收益率（FRED DGS2 / DGS10）− 日本国债收益率（日本财务省日频 CSV，同日配对）×100；USD/JPY 取 Yahoo JPY=X 日线收盘。信号：2Y 利差周变 ≤ −10bp 且 USD/JPY 周跌 ≥ 1% 判「警惕拆仓」；利差与汇率周变均 ≥ 0 判「顺风套息」；其余「中性震荡」。仅作方向提示，不构成交易建议。</div>
+  </section>
+
   <footer class="foot">
     <div class="foot-grid">
       <div>
@@ -191,7 +211,7 @@
       </div>
       <div>
         <h3>数据来源</h3>
-        <p>FRED 官方序列 WALCL / WTREGEN / RRPONTSYD / SOFR / EFFR / IORB / WRESBAL / WSHOBL / H.8；收益率曲线 DGS1MO–DGS30、DFII10；信用利差 BAMLH0A0HYM2 / BAMLH0A3HYC / BAMLC0A0CM；MOVE 来自 Yahoo ^MOVE；美元指数来自 Yahoo DXY；美国主权 5Y CDS 来自 World Government Bonds，Oracle 5Y CDS 来自 Investing.com。英伟达 / 谷歌 / CDX IG / Apollo 为基于 FRED IG/HY OAS 与 Yahoo NVDA/GOOGL 日线的 AUTO_PROXY 估算。CDS 展开图叠加的白色实线来自 Yahoo NVDA / GOOGL / ORCL 日线收盘价，按窗口首日归一化为累计涨跌。</p>
+        <p>FRED 官方序列 WALCL / WTREGEN / RRPONTSYD / SOFR / EFFR / IORB / WRESBAL / WSHOBL / H.8；收益率曲线 DGS1MO–DGS30、DFII10；信用利差 BAMLH0A0HYM2 / BAMLH0A3HYC / BAMLC0A0CM；MOVE 来自 Yahoo ^MOVE；美元指数来自 Yahoo DXY；美国主权 5Y CDS 来自 World Government Bonds，Oracle 5Y CDS 来自 Investing.com。日本国债 2Y / 10Y 收益率来自日本财务省（MOF）日频 CSV，历史全量文件与当月增量文件按日期合并；USD/JPY 来自 Yahoo JPY=X 日线。英伟达 / 谷歌 / CDX IG / Apollo 为基于 FRED IG/HY OAS 与 Yahoo NVDA/GOOGL 日线的 AUTO_PROXY 估算。CDS 展开图叠加的白色实线来自 Yahoo NVDA / GOOGL / ORCL 日线收盘价，按窗口首日归一化为累计涨跌。</p>
       </div>
       <div>
         <h3>风险提示</h3>
