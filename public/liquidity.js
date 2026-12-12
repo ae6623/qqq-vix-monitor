@@ -601,22 +601,24 @@ function chartGeom(row) {
 
   let qqq = null;
   if (hasQ) {
+    const base = qIn[0].v;
     const qpts = qIn.map((p) => {
-      const base = qPrevClose.get(p.d);
-      const pct = Number.isFinite(base) && base ? (p.v / base - 1) * 100 : 0;
-      return { d: p.d, close: p.v, pct };
+      const prev = qPrevClose.get(p.d);
+      const pct = Number.isFinite(prev) && prev ? (p.v / prev - 1) * 100 : 0;
+      const cum = base ? (p.v / base - 1) * 100 : 0;
+      return { d: p.d, close: p.v, pct, cum };
     });
-    let qmin = Math.min(0, ...qpts.map((p) => p.pct));
-    let qmax = Math.max(0, ...qpts.map((p) => p.pct));
-    if (qmax === qmin) { qmax += 0.5; qmin -= 0.5; }
-    const qpad = (qmax - qmin) * 0.08;
-    qmin -= qpad; qmax += qpad;
-    const QY = (v) => T + (1 - (v - qmin) / (qmax - qmin)) * (H - T - B);
+    let cmin = Math.min(...qpts.map((p) => p.cum));
+    let cmax = Math.max(...qpts.map((p) => p.cum));
+    if (cmax === cmin) { cmax += 0.5; cmin -= 0.5; }
+    const cpad = (cmax - cmin) * 0.08;
+    cmin -= cpad; cmax += cpad;
+    const CUMY = (v) => T + (1 - (v - cmin) / (cmax - cmin)) * (H - T - B);
     for (const p of qpts) {
       p.x = X(Date.parse(p.d + 'T00:00:00Z'));
-      p.y = QY(p.pct);
+      p.cy = CUMY(p.cum);
     }
-    qqq = { pts: qpts, min: qmin, max: qmax, QY };
+    qqq = { pts: qpts, cmin, cmax, CUMY };
   }
   return { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y, qqq };
 }
@@ -633,22 +635,17 @@ function chartSvg(row) {
     return `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" class="liq-chart-grid"/>
       <text x="${L - 8}" y="${Number(y) + 3.5}" text-anchor="end" class="liq-chart-ytick">${axisNum(v)}</text>`;
   }).join('');
-  const qLine = qqq
-    ? qqq.pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+  const qcLine = qqq
+    ? qqq.pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.cy.toFixed(1)}`).join(' ')
     : '';
-  const qZero = qqq
-    ? `<line x1="${L}" y1="${qqq.QY(0).toFixed(1)}" x2="${W - R}" y2="${qqq.QY(0).toFixed(1)}" class="liq-chart-zero"/>`
+  const cTicks = qqq
+    ? [qqq.cmax, (qqq.cmax + qqq.cmin) / 2, qqq.cmin].map((v) => {
+        const y = (qqq.CUMY(v) + 3.5).toFixed(1);
+        return `<text x="${W - 3}" y="${y}" text-anchor="end" class="liq-chart-cytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`;
+      }).join('')
     : '';
-  const qTickVals = qqq
-    ? (qqq.min < 0 && qqq.max > 0 ? [qqq.max, 0, qqq.min] : [qqq.max, (qqq.max + qqq.min) / 2, qqq.min])
-    : [];
-  const qTicks = qTickVals.map((v) => {
-        const y = (qqq.QY(v) + 3.5).toFixed(1);
-        const label = Math.abs(v) < 0.005 ? '0%' : `${v > 0 ? '+' : ''}${v.toFixed(1)}%`;
-        return `<text x="${W - R + 7}" y="${y}" class="liq-chart-qytick">${label}</text>`;
-      }).join('');
   const legend = qqq
-    ? `<div class="liq-chart-legend"><span><i></i>${row.name}</span><span><i class="qqq"></i>QQQ 当日涨跌（右轴）</span></div>`
+    ? `<div class="liq-chart-legend"><span><i></i>${row.name}</span><span><i class="cum"></i>QQQ 累计涨跌（右轴）</span></div>`
     : '';
   const xl = pts[0].d.slice(0, 7), xr = pts[pts.length - 1].d.slice(0, 7);
   const lp = pts[pts.length - 1];
@@ -661,15 +658,14 @@ function chartSvg(row) {
       <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
     </linearGradient></defs>
     ${grids}
-    ${qZero}
     <path d="${area}" fill="url(#lg-${row.key})"/>
-    ${qLine ? `<path d="${qLine}" class="liq-chart-qqq"/>` : ''}
+    ${qcLine ? `<path d="${qcLine}" class="liq-chart-qqq-cum"/>` : ''}
     <path d="${line}" class="liq-chart-line"/>
     <circle cx="${X(t1).toFixed(1)}" cy="${Y(lp.v).toFixed(1)}" r="3.5" fill="${tone}"/>
     <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${xl}</text>
     <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${xr}</text>
     <text x="${W - R}" y="${Math.max(14, Y(lp.v) - 9).toFixed(1)}" text-anchor="end" class="liq-chart-last">${axisNum(lp.v)}</text>
-    ${qTicks}
+    ${cTicks}
     <line class="liq-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>
     <rect class="liq-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:crosshair"/>
   </svg>
@@ -747,7 +743,7 @@ function attachChartHover(box, row) {
       let qHtml = '';
       if (qp) {
         const qcol = qp.pct >= 0 ? '#f87171' : '#34d399';
-        qHtml = `<div class="tt-row"><span class="tt-dot" style="background:#f5b942"></span>QQQ：${fmtNum(qp.close, 2)} <span style="color:${qcol};margin-left:6px">${qp.pct >= 0 ? '+' : ''}${qp.pct.toFixed(2)}%（当日）</span></div>`;
+        qHtml = `<div class="tt-row"><span class="tt-dot" style="background:#f5b942"></span>QQQ：${fmtNum(qp.close, 2)} <span style="color:${qcol};margin-left:6px">${qp.pct >= 0 ? '+' : ''}${qp.pct.toFixed(2)}%（当日）</span><span style="color:#f87171;margin-left:8px">${qp.cum >= 0 ? '+' : ''}${qp.cum.toFixed(1)}%（累计）</span></div>`;
       }
       tip.innerHTML = `<div class="tt-date">${p.d}</div>
         <div class="tt-row"><span class="tt-dot" style="background:#38bdf8"></span>${row.name}：${valueStr(row, p.v)}${extra}</div>${qHtml}`;
