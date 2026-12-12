@@ -30,6 +30,29 @@ function pctStr(v, digits = 2) {
   return `${v > 0 ? '+' : ''}${fmtNum(v, digits)}%`;
 }
 
+function signedStr(v, digits = 2) {
+  if (v == null) return '--';
+  const p = Math.pow(10, digits);
+  const r = Math.round(v * p) / p;
+  if (r === 0) return fmtNum(0, digits);
+  return `${r > 0 ? '+' : ''}${fmtNum(r, digits)}`;
+}
+
+function actionTone(action) {
+  if (!action) return '';
+  if (action.includes('买入')) return 'up';
+  if (action.includes('卖出')) return 'down';
+  return 'flat';
+}
+
+function linkageTone(regime) {
+  if (!regime) return '';
+  if (regime === '顺风助涨' || regime === '回补托底') return 'up';
+  if (regime === '共振杀跌' || regime === '被动压制') return 'down';
+  if (regime === '数据不足') return '';
+  return 'warn';
+}
+
 let snapshot = null;
 let selectedKey = null;
 let rangeMonths = 12;
@@ -55,6 +78,17 @@ function renderRegime(s) {
   badge.className = 'cta-regime-badge' + (tone ? ' ' + tone : '');
   badge.textContent = sum.regime || '--';
   note.textContent = sum.regimeNote || '';
+
+  const fb = $('ctaFlowBanner');
+  if (fb) {
+    const f = sum.equityFlow5d;
+    const q = sum.qqqRet5dPct;
+    const lg = sum.qqqRegime;
+    const lTone = linkageTone(lg);
+    const fTone = f == null ? '' : f > 0 ? 'up' : f < 0 ? 'down' : '';
+    fb.className = 'cta-flow-banner' + (lTone ? ' ' + lTone : '');
+    fb.innerHTML = `权益 CTA（ES + NQ）5日流向 <b class="${fTone}">${signedStr(f, 2)}</b><span class="cta-flow-tag">${sum.equitySignal || '--'}</span> · QQQ 5日 <b class="${q > 0 ? 'up' : q < 0 ? 'down' : ''}">${pctStr(q, 2)}</b> · 联动 <b>${lg || '--'}</b>`;
+  }
 
   const score = sum.avgTrendScore;
   const scoreTone = score == null ? '' : score > 0 ? 'up' : score < 0 ? 'down' : '';
@@ -108,8 +142,13 @@ function rowHtml(item) {
       <div class="cta-ma-row">${maChip('MA20', item.close, item.ma20)}${maChip('MA60', item.close, item.ma60)}${maChip('MA120', item.close, item.ma120)}</div>
     </td>
     <td>
+      <div class="cta-pos ${item.effectivePos > 0 ? 'up' : item.effectivePos < 0 ? 'down' : ''}">${signedStr(item.effectivePos, 2)}</div>
+      <div class="cta-action ${actionTone(item.action)}">${item.action || '--'}</div>
+      <div class="cta-driver">${item.driver || ''}</div>
+    </td>
+    <td>
       <div class="cta-vol-main">σ ${item.annVolPct == null ? '--' : fmtNum(item.annVolPct, 2) + '%'}</div>
-      <div class="cta-weight">仓位 <b>${item.volWeight == null ? '--' : fmtNum(item.volWeight, 2) + '×'}</b></div>
+      <div class="cta-weight">权重 <b>${item.volWeight == null ? '--' : fmtNum(item.volWeight, 2) + '×'}</b></div>
     </td>
     <td>
       <div class="cta-bo ${boCls}">${item.breakout20 || '--'}</div>
@@ -123,7 +162,7 @@ function renderTable(items) {
   if (!el) return;
   el.innerHTML = items.length
     ? items.map(rowHtml).join('')
-    : '<tr><td colspan="6" class="liq-loading">暂无数据</td></tr>';
+    : '<tr><td colspan="7" class="liq-loading">暂无数据</td></tr>';
 }
 
 function renderTicker(s) {
@@ -136,6 +175,7 @@ function renderTicker(s) {
   const hyTone = hy && hy.change != null ? (hy.change > 0 ? 'tkr-up' : hy.change < 0 ? 'tkr-down' : '') : '';
   const parts = [
     `<span class="tkr-item">平均趋势分 <b>${score == null ? '--' : (score > 0 ? '+' : '') + fmtNum(score, 2)}</b> <span class="tkr-chg ${scoreTone}">${sum.regime || '--'}</span></span>`,
+    `<span class="tkr-item">权益 CTA 5日流向 <b class="${sum.equityFlow5d > 0 ? 'tkr-up' : sum.equityFlow5d < 0 ? 'tkr-down' : ''}">${signedStr(sum.equityFlow5d, 2)}</b> <span class="tkr-chg">${sum.qqqRegime || '--'}</span></span>`,
     `<span class="tkr-item">多头 <b class="tkr-up">${sum.longs ?? '--'}</b> · 空头 <b class="tkr-down">${sum.shorts ?? '--'}</b></span>`,
     `<span class="tkr-item">20日突破 <b>↑${sum.breakoutsUp ?? 0} · ↓${sum.breakoutsDown ?? 0}</b></span>`,
     hy
@@ -431,7 +471,25 @@ function detailHtml(item) {
     : '';
   const chart = hasHist ? chartSvg(item) : '<div class="liq-chart-empty">暂无足够历史数据</div>';
   const distTone = item.distMa60Pct == null ? '' : item.distMa60Pct > 0 ? 'up' : item.distMa60Pct < 0 ? 'down' : '';
-  return `<tr class="liq-detail-row"><td colspan="6">
+  const d20Tone = item.distMa20Pct == null ? '' : item.distMa20Pct > 0 ? 'up' : item.distMa20Pct < 0 ? 'down' : '';
+  const f5Tone = item.flow5d == null ? '' : item.flow5d > 0 ? 'up' : item.flow5d < 0 ? 'down' : '';
+  const posTone = item.effectivePos == null ? '' : item.effectivePos > 0 ? 'up' : item.effectivePos < 0 ? 'down' : '';
+  const trigParts = [];
+  if (item.distMa20Pct != null) {
+    trigParts.push(`MA20 ${priceStr(item.ma20)}（${item.distMa20Pct >= 0 ? `再跌 ${fmtNum(item.distMa20Pct, 2)}%` : `已低 ${fmtNum(Math.abs(item.distMa20Pct), 2)}%`} 触及）`);
+  }
+  if (item.distMa60Pct != null) {
+    trigParts.push(`MA60 ${priceStr(item.ma60)}（${item.distMa60Pct >= 0 ? `再跌 ${fmtNum(item.distMa60Pct, 2)}%` : `已低 ${fmtNum(Math.abs(item.distMa60Pct), 2)}%`} 触及）`);
+  }
+  const ql = item.qqqLinkage;
+  const qlTone = ql ? linkageTone(ql.regime) : '';
+  const trigger = trigParts.length
+    ? `<div class="cta-trigger">趋势触发位：${trigParts.join(' · ')}。跌破 MA20 先丢 1 分趋势分，跌破 MA60 再丢 1 分，对应 CTA 机械减仓。</div>`
+    : '';
+  const link = ql
+    ? `<div class="cta-linkage ${qlTone}">QQQ 联动：1日 ${pctStr(ql.qqqRet1dPct, 2)} · 5日 ${pctStr(ql.qqqRet5dPct, 2)} · 20日仓变相关性 ${ql.corr20d == null ? '--' : signedStr(ql.corr20d, 2)}${ql.regime ? ` · ${ql.regime}` : ''}</div>`
+    : '';
+  return `<tr class="liq-detail-row"><td colspan="7">
     <div class="liq-detail">
       <div class="liq-detail-head">
         <div>
@@ -442,15 +500,19 @@ function detailHtml(item) {
       </div>
       ${chart}
       <div class="cta-stats">
-        <div class="cta-stat-cell"><div class="k">MA20</div><div class="v">${priceStr(item.ma20)}</div></div>
-        <div class="cta-stat-cell"><div class="k">MA60</div><div class="v">${priceStr(item.ma60)}</div></div>
-        <div class="cta-stat-cell"><div class="k">MA120</div><div class="v">${priceStr(item.ma120)}</div></div>
-        <div class="cta-stat-cell"><div class="k">ATR20</div><div class="v">${priceStr(item.atr20)}</div></div>
+        <div class="cta-stat-cell"><div class="k">有效仓位</div><div class="v liq-chg ${posTone}">${signedStr(item.effectivePos, 2)}</div></div>
+        <div class="cta-stat-cell"><div class="k">5日流向</div><div class="v liq-chg ${f5Tone}">${signedStr(item.flow5d, 2)}</div></div>
+        <div class="cta-stat-cell"><div class="k">买卖动作</div><div class="v ${actionTone(item.action)}">${item.action || '--'}</div></div>
+        <div class="cta-stat-cell"><div class="k">驱动</div><div class="v cta-stat-driver">${item.driver || '--'}</div></div>
+        <div class="cta-stat-cell"><div class="k">距 MA20</div><div class="v liq-chg ${d20Tone}">${pctStr(item.distMa20Pct, 2)}</div></div>
         <div class="cta-stat-cell"><div class="k">距 MA60</div><div class="v liq-chg ${distTone}">${pctStr(item.distMa60Pct, 2)}</div></div>
+        <div class="cta-stat-cell"><div class="k">MA20 / MA60</div><div class="v">${priceStr(item.ma20)} / ${priceStr(item.ma60)}</div></div>
+        <div class="cta-stat-cell"><div class="k">ATR20</div><div class="v">${priceStr(item.atr20)}</div></div>
         <div class="cta-stat-cell"><div class="k">55日突破</div><div class="v">${item.breakout55 || '--'}</div></div>
-        <div class="cta-stat-cell"><div class="k">5日涨跌</div><div class="v liq-chg ${item.change5dPct > 0 ? 'up' : item.change5dPct < 0 ? 'down' : ''}">${pctStr(item.change5dPct, 2)}</div></div>
-        <div class="cta-stat-cell"><div class="k">年化波动</div><div class="v">${item.annVolPct == null ? '--' : fmtNum(item.annVolPct, 2) + '%'}</div></div>
+        <div class="cta-stat-cell"><div class="k">5日涨跌 / 年化波动</div><div class="v">${pctStr(item.change5dPct, 2)} / ${item.annVolPct == null ? '--' : fmtNum(item.annVolPct, 2) + '%'}</div></div>
       </div>
+      ${trigger}
+      ${link}
     </div>
   </td></tr>`;
 }

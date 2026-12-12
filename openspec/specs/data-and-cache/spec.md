@@ -38,7 +38,7 @@
 | CDS 自动估算 | 30 分钟 | kv(`liquidity`) + 内存 | 英伟达/谷歌（FRED IG OAS + Yahoo NVDA/GOOGL 5日涨跌）、CDX IG（IG−34bp）、Apollo（IG/HY 组合）；随流动性快照派生，不是独立上游源 |
 | CDS 个股叠加 | 30 分钟 | kv(`liquidity`) + 内存 | Yahoo chart `NVDA` / `GOOGL` / `ORCL` 1 年日线，内嵌为 `stocks`；随流动性快照一次采集，供英伟达/谷歌/Oracle 展开图白线使用 |
 | 美日利差套利 | 30 分钟 | kv(`liquidity`) + 内存 | FRED `DGS2`/`DGS10` − 日本财务省 JGB 2Y/10Y 同日配对；Yahoo `JPY=X` 日线；随流动性快照采集，Carry 三档信号由 2Y 利差周变与 USD/JPY 周变派生 |
-| CTA 动量快照 | 30 分钟 | kv(`cta`) + 内存 | Yahoo `ES=F`/`NQ=F`/`ZB=F`/`CL=F`/`GC=F`/`DX-Y.NYB`/`JPY=X` 与 `QQQ` 2 年日线 + FRED `BAMLH0A0HYM2`/`DGS10`；趋势分/突破/ATR/年化波动/波动权重服务端派生；启动 6s 预热，服务端每 30 分钟 force 刷新；部分品种失败可出页，可用品种 < 4 才整体失败 |
+| CTA 动量快照 | 30 分钟 | kv(`cta`) + 内存 | Yahoo `ES=F`/`NQ=F`/`ZB=F`/`CL=F`/`GC=F`/`DX-Y.NYB`/`JPY=X` 与 `QQQ` 2 年日线 + FRED `BAMLH0A0HYM2`/`DGS10`；趋势分/突破/ATR/年化波动/波动权重/有效仓位/流向/联动服务端派生；启动 6s 预热，服务端每 30 分钟 force 刷新；部分品种失败可出页，可用品种 < 4 才整体失败 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 
@@ -72,6 +72,8 @@
 - 美日利差只在美债与 JGB **同日都有观测**时计算，禁止跨日配对；JGB 缺失时对应行回退 `❓`，Carry 信号不输出伪造数值。
 - **CTA 品种日线**：Yahoo chart `ES=F`/`NQ=F`/`ZB=F`/`CL=F`/`GC=F`/`DX-Y.NYB`/`JPY=X` 与 `QQQ`，range 2y、interval 1d；必须走本机代理（直连返回 HTML 验证页 200），`fetchYahooOhlc()` 对 curl 失败与非 JSON 做 3 次退避重试（0.8s / 1.6s）；少于 130 个收盘点判数据不足。
 - **CTA 派生指标**：趋势分 = 收盘价相对 20/60/120 日均线各 ±1（−3 ~ +3）；bias 阈值 ±2；突破基于前 N 日 high/low（不含当日）；波动权重 `clip(12 ÷ 年化波动率, 0.2, 1.5)`；全部在服务端计算，前端禁止重算。
+- **CTA 有效仓位与流向**：逐日重算 `pos[k] = (scoreAt(k) / 3) × weightAt(k)`，`scoreAt/weightAt` 必须使用该日截面（当日均线与截至当日的 20 日年化波动，复用 `calcAnnVol`），禁止用今日权重套历史；`flow1d = pos[t] − pos[t−1]`、`flow5d = pos[t] − pos[t−5]`；动作阈值 `±0.25`（强力）/ `±0.06`（温和）；驱动归因 `|Δscore5d| ≥ 2` 优先、其次 `|Δweight5d| ≥ 0.08`。
+- **CTA QQQ 联动**：`qqqLinkage` 由 QQQ 日线按日期查找计算，1 日 / 5 日涨跌用最近收盘；`corr20d` = 近 20 个交易日「逐日仓位变化 vs QQQ 当日涨跌」的 Pearson，样本 < 5 或任一方零方差时返回 `null`（禁止输出伪 0）；`regime` 四象限只对权益品种（`assetClass === '股指'`，ES / NQ）输出，其余品种恒为 `null`；汇总 `equityFlow5d` 只对 ES + NQ 的 `flow5d` 取均值，阈值 `±0.06` 与 QQQ `±0.5%`。
 - **CTA 部分失败**：`Promise.allSettled` 下可用品种 ≥ 4 即返回快照，失败品种写入 `errors`；低于 4 个抛错并回退旧快照；HY OAS / DGS10 缺失只影响宏观背景显示，不阻断页面。
 - **`/api/cta` 响应体**内嵌 `qqq`（320 点）与每个品种 320 点 `hist`（含 `m20/m60/m120`），由服务端缓存 `JSON.stringify`，禁止前端另开接口或直连 Yahoo。
 - **期货连续合约**：Yahoo 不提供可靠复权，换月跳空不做平滑处理，页面必须在风险提示中明示；禁止把跳空当真实趋势信号宣传。

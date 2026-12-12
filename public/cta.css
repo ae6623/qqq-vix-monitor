@@ -35,6 +35,33 @@
 .cta-regime-badge.down { color: #34d399; border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.12); }
 .cta-regime-badge.warn { color: #f5b942; border-color: rgba(245, 185, 66, 0.5); background: rgba(245, 185, 66, 0.12); }
 
+/* 权益 CTA 流向 × QQQ 状态横幅 */
+.cta-flow-banner {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background: rgba(148, 163, 184, 0.06);
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #cbd5e1;
+}
+.cta-flow-banner b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.cta-flow-banner b.up { color: #f87171; }
+.cta-flow-banner b.down { color: #34d399; }
+.cta-flow-banner.up { border-color: rgba(248, 113, 113, 0.35); background: rgba(248, 113, 113, 0.07); }
+.cta-flow-banner.down { border-color: rgba(52, 211, 153, 0.35); background: rgba(52, 211, 153, 0.07); }
+.cta-flow-banner.warn { border-color: rgba(245, 185, 66, 0.4); background: rgba(245, 185, 66, 0.07); }
+.cta-flow-tag {
+  margin-left: 7px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font-size: 10.5px;
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+
 .cta-regime-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -62,12 +89,13 @@
 .cta-stat-sub { margin-top: 3px; font-size: 11px; color: #64748b; line-height: 1.5; }
 
 /* 品种表 */
-.cta-table thead th:nth-child(1) { width: 24%; }
-.cta-table thead th:nth-child(2) { width: 15%; }
-.cta-table thead th:nth-child(3) { width: 10%; }
+.cta-table thead th:nth-child(1) { width: 18%; }
+.cta-table thead th:nth-child(2) { width: 12%; }
+.cta-table thead th:nth-child(3) { width: 8%; }
 .cta-table thead th:nth-child(4) { width: 20%; }
-.cta-table thead th:nth-child(5) { width: 15%; }
-.cta-table thead th:nth-child(6) { width: 16%; }
+.cta-table thead th:nth-child(5) { width: 18%; }
+.cta-table thead th:nth-child(6) { width: 11%; }
+.cta-table thead th:nth-child(7) { width: 13%; }
 
 .cta-name { color: #e2e8f0; }
 .cta-plain { color: var(--muted); font-size: 12px; line-height: 1.6; }
@@ -125,6 +153,33 @@
 }
 .cta-weight b { color: #fde68a; font-weight: 700; }
 
+/* 有效仓位 / 边际流向 */
+.cta-pos {
+  font-size: 14px;
+  font-weight: 700;
+  color: #e2e8f0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.cta-pos.up { color: #f87171; }
+.cta-pos.down { color: #34d399; }
+.cta-action {
+  margin-top: 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+.cta-action.up { color: #f87171; }
+.cta-action.down { color: #34d399; }
+.cta-action.flat { color: var(--muted-2); }
+.cta-driver {
+  margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: #64748b;
+}
+
 .cta-bo {
   font-weight: 650;
   font-size: 12.5px;
@@ -138,7 +193,7 @@
 /* 展开：统计格 + 图表 */
 .cta-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
   margin: 10px 0 4px;
 }
@@ -157,6 +212,35 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.cta-stat-cell .v.up { color: #f87171; }
+.cta-stat-cell .v.down { color: #34d399; }
+.cta-stat-cell .v.cta-stat-driver {
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+.cta-trigger,
+.cta-linkage {
+  margin-top: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  line-height: 1.65;
+}
+.cta-trigger {
+  background: rgba(245, 185, 66, 0.06);
+  border-left: 2px solid rgba(245, 185, 66, 0.5);
+  color: var(--muted);
+}
+.cta-linkage {
+  background: rgba(56, 189, 248, 0.06);
+  border-left: 2px solid rgba(56, 189, 248, 0.5);
+  color: #cbd5e1;
+}
+.cta-linkage.up { border-left-color: rgba(248, 113, 113, 0.65); }
+.cta-linkage.down { border-left-color: rgba(52, 211, 153, 0.65); }
+.cta-linkage.warn { border-left-color: rgba(245, 185, 66, 0.65); }
 
 .cta-legend-ma20 { background: #f5b942 !important; }
 .cta-legend-ma60 { background: #a78bfa !important; }
@@ -168,7 +252,7 @@
 
 @media (max-width: 980px) {
   .cta-regime-grid { grid-template-columns: repeat(2, 1fr); }
-  .cta-stats { grid-template-columns: repeat(2, 1fr); }
+  .cta-stats { grid-template-columns: repeat(3, 1fr); }
 }
 @media (max-width: 560px) {
   .cta-regime-head { flex-direction: column; gap: 10px; }
@@ -178,12 +262,13 @@
   .cta-table { font-size: 12px; }
   .cta-table thead th,
   .cta-table tbody td { padding: 10px 7px; }
-  .cta-table thead th:nth-child(1) { width: 30%; }
-  .cta-table thead th:nth-child(2) { width: 18%; }
-  .cta-table thead th:nth-child(3) { width: 12%; }
-  .cta-table thead th:nth-child(4) { width: 20%; }
-  .cta-table thead th:nth-child(5) { width: 20%; }
-  .cta-table thead th:nth-child(6) { width: 18%; }
+  .cta-table thead th:nth-child(1) { width: 24%; }
+  .cta-table thead th:nth-child(2) { width: 14%; }
+  .cta-table thead th:nth-child(3) { width: 10%; }
+  .cta-table thead th:nth-child(4) { width: 19%; }
+  .cta-table thead th:nth-child(5) { width: 19%; }
+  .cta-table thead th:nth-child(6) { width: 12%; }
+  .cta-table thead th:nth-child(7) { width: 15%; }
   .cta-stats { grid-template-columns: 1fr 1fr; gap: 6px; }
   .cta-stat-cell { padding: 7px 9px; }
 }
