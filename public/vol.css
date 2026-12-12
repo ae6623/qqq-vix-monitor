@@ -307,3 +307,101 @@
   .fng-cell b { font-size: 12.5px; }
   .fng-chart { height: 132px; }
 }
+
+
+/* 顶部：波动率综合风控判定 */
+.vol-verdict-card {
+  margin-bottom: 18px;
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgba(245, 185, 66, 0.08), transparent 62%),
+    var(--card);
+  border: 1px solid rgba(245, 185, 66, 0.2);
+}
+.vol-verdict-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+.vol-verdict-badge {
+  flex: none;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  background: rgba(148, 163, 184, 0.08);
+  white-space: nowrap;
+}
+.vol-verdict-badge.up { color: #f87171; border-color: rgba(248, 113, 113, 0.5); background: rgba(248, 113, 113, 0.14); }
+.vol-verdict-badge.down { color: #34d399; border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.14); }
+.vol-verdict-badge.warn { color: #f5b942; border-color: rgba(245, 185, 66, 0.5); background: rgba(245, 185, 66, 0.14); }
+.vol-verdict-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.vol-verdict-loading { font-size: 12px; color: var(--muted); padding: 8px 0; }
+.vol-verdict-item {
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: rgba(148, 163, 184, 0.05);
+  min-width: 0;
+}
+.vol-verdict-item.up { border-color: rgba(248, 113, 113, 0.28); background: rgba(248, 113, 113, 0.05); }
+.vol-verdict-item.down { border-color: rgba(52, 211, 153, 0.28); background: rgba(52, 211, 153, 0.05); }
+.vol-verdict-item.warn { border-color: rgba(245, 185, 66, 0.3); background: rgba(245, 185, 66, 0.05); }
+.vol-verdict-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.vol-verdict-item-title { font-size: 11.5px; font-weight: 600; color: #cbd5e1; }
+.vol-verdict-pill {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted-2);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.08);
+  white-space: nowrap;
+}
+.vol-verdict-pill.up { color: #f87171; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
+.vol-verdict-pill.down { color: #34d399; border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.12); }
+.vol-verdict-pill.warn { color: #f5b942; border-color: rgba(245, 185, 66, 0.45); background: rgba(245, 185, 66, 0.12); }
+.vol-verdict-metric {
+  margin-top: 7px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #e2e8f0;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.vol-verdict-rule { margin-top: 4px; font-size: 10.5px; color: #64748b; line-height: 1.5; }
+.vol-verdict-summary {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border-left: 3px solid rgba(148, 163, 184, 0.45);
+  background: rgba(148, 163, 184, 0.06);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #cbd5e1;
+}
+.vol-verdict-summary.up { border-left-color: #f87171; background: rgba(248, 113, 113, 0.07); }
+.vol-verdict-summary.down { border-left-color: #34d399; background: rgba(52, 211, 153, 0.07); }
+.vol-verdict-summary.warn { border-left-color: #f5b942; background: rgba(245, 185, 66, 0.07); }
+@media (max-width: 980px) {
+  .vol-verdict-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .vol-verdict-head { flex-direction: column; gap: 10px; }
+  .vol-verdict-badge { align-self: flex-start; }
+  .vol-verdict-grid { grid-template-columns: 1fr; gap: 8px; }
+}

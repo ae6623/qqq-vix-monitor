@@ -114,6 +114,12 @@ function renderVerdict(s) {
   $('chipMacro').className = 'mini-chip ' + (sig.macroCount >= 2 ? 'ok' : 'warn');
   $('chipGuard').textContent = sig.tier === 4 ? '防守模式' : sig.tier === 3 ? '观察模式' : '进攻模式';
   $('chipGuard').className = 'mini-chip ' + (sig.tier === 4 ? 'warn' : 'ok');
+  const reasonEl = $('verdictReason');
+  if (reasonEl) {
+    const tLabel = sig.techCount === 2 ? '趋势全亮（双均线确认）' : sig.techCount === 1 ? '趋势分化（1/2 亮灯）' : '趋势偏弱（0/2 亮灯）';
+    const mLabel = sig.macroCount >= 2 ? `宏观友好（${sig.macroCount}/3 亮灯）` : `宏观偏紧（${sig.macroCount}/3 亮灯）`;
+    reasonEl.textContent = `判定依据：${tLabel} + ${mLabel} → 对应档位 ${sig.tier}（${tier.name} · ${tier.alloc}）。`;
+  }
 }
 
 const BULB_SVG = '<svg class="bulb" viewBox="0 0 24 24" aria-hidden="true">'

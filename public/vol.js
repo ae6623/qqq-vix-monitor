@@ -493,6 +493,37 @@ function renderTicker(s) {
   el.innerHTML = parts.join('');
 }
 
+function renderVolVerdict(s) {
+  const badge = $('volVerdictBadge');
+  const grid = $('volVerdictGrid');
+  const summaryEl = $('volVerdictSummary');
+  if (!badge || !grid || !summaryEl) return;
+  const v = s.verdict;
+  if (!v) {
+    badge.className = 'vol-verdict-badge';
+    badge.textContent = '数据不足';
+    grid.innerHTML = '<div class="vol-verdict-loading">暂无判定数据</div>';
+    summaryEl.textContent = '';
+    return;
+  }
+  badge.className = 'vol-verdict-badge' + (v.tone ? ' ' + v.tone : '');
+  badge.textContent = v.answer || '--';
+  const items = Array.isArray(v.indicators) ? v.indicators : [];
+  grid.innerHTML = items.map((it) => {
+    const t = it.tone || 'flat';
+    return `<div class="vol-verdict-item ${t}">
+      <div class="vol-verdict-item-head">
+        <span class="vol-verdict-item-title">${it.title || ''}</span>
+        <span class="vol-verdict-pill ${t}">${it.status || '--'}</span>
+      </div>
+      <div class="vol-verdict-metric">${it.metric || '--'}</div>
+      <div class="vol-verdict-rule">${it.rule || ''}</div>
+    </div>`;
+  }).join('');
+  summaryEl.className = 'vol-verdict-summary' + (v.tone ? ' ' + v.tone : '');
+  summaryEl.textContent = v.conclusion || '';
+}
+
 function renderAll(s) {
   state = s;
   const stale = s.stale || (s.snapshotAgeMs && s.snapshotAgeMs > 35 * 60000);
@@ -501,6 +532,7 @@ function renderAll(s) {
   $('asof').textContent = (s.marketOpen ? '盘中' : '休市') + ' · 快照 ' + new Date(s.asOf || s.generatedAt).toLocaleString('zh-CN', { hour12: false });
   $('footTime').textContent = '快照生成于 ' + new Date(s.generatedAt).toLocaleString('zh-CN', { hour12: false });
 
+  renderVolVerdict(s);
   renderTicker(s);
   renderCards(s);
   loadHistory();

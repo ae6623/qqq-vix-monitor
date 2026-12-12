@@ -315,7 +315,7 @@ function rollingVolSeries(rows, key, n) {
     }
     const win = rets.slice(i - n + 1, i + 1);
     const m = mean(win);
-    const variance = win.reduce((acc, x) => acc + (x - m) ** 2, 0) / n;
+    const variance = win.reduce((acc, x) => acc + (x - m) ** 2, 0) / (n > 1 ? n - 1 : 1);
     out.push({ date: rows[i].date, value: Math.sqrt(variance) * Math.sqrt(252) * 100 });
   }
   return out;
