@@ -437,6 +437,8 @@ const QQQ_IMPACT = {
 let snapshot = null;
 let selectedKey = null;
 let rangeMonths = 12;
+let overlayQQQ = false;
+try { overlayQQQ = localStorage.getItem('liqOverlayQQQ') === '1'; } catch { /* 隐私模式忽略 */ }
 
 function rowHead(row) {
   const sub = row.formula ? `<div class="liq-sub">${row.formula}</div>` : '';
@@ -563,9 +565,21 @@ function chartGeom(row) {
   let pts = hist.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= from);
   if (pts.length < 2) pts = hist.slice(-2);
 
-  const W = 640, H = 220, L = 64, R = 18, T = 14, B = 28;
+  const W = 640, H = 220, L = 64, T = 14, B = 28;
   const t0 = Date.parse(pts[0].d + 'T00:00:00Z');
   const t1 = Date.parse(pts[pts.length - 1].d + 'T00:00:00Z');
+
+  // QQQ 叠加：同一时间窗，按窗口首个交易日归一成区间涨跌（%）
+  const qSrc = overlayQQQ && snapshot && Array.isArray(snapshot.qqq) ? snapshot.qqq : null;
+  const qIn = qSrc
+    ? qSrc.filter((p) => {
+        const t = Date.parse(p.d + 'T00:00:00Z');
+        return Number.isFinite(p.v) && t >= t0 && t <= t1;
+      })
+    : null;
+  const hasQ = !!(qIn && qIn.length >= 2);
+  const R = hasQ ? 64 : 18;
+
   let min = Math.min(...pts.map((p) => p.v));
   let max = Math.max(...pts.map((p) => p.v));
   if (max === min) { max += 1; min -= 1; }
@@ -574,13 +588,30 @@ function chartGeom(row) {
 
   const X = (t) => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R);
   const Y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
-  return { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y };
+
+  let qqq = null;
+  if (hasQ) {
+    const base = qIn[0].v;
+    const qpts = qIn.map((p) => ({ d: p.d, close: p.v, pct: (p.v / base - 1) * 100 }));
+    let qmin = Math.min(...qpts.map((p) => p.pct));
+    let qmax = Math.max(...qpts.map((p) => p.pct));
+    if (qmax === qmin) { qmax += 0.5; qmin -= 0.5; }
+    const qpad = (qmax - qmin) * 0.08;
+    qmin -= qpad; qmax += qpad;
+    const QY = (v) => T + (1 - (v - qmin) / (qmax - qmin)) * (H - T - B);
+    for (const p of qpts) {
+      p.x = X(Date.parse(p.d + 'T00:00:00Z'));
+      p.y = QY(p.pct);
+    }
+    qqq = { pts: qpts, min: qmin, max: qmax, QY };
+  }
+  return { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y, qqq };
 }
 
 function chartSvg(row) {
   const g = chartGeom(row);
   if (!g) return '<div class="liq-chart-empty">暂无足够历史数据</div>';
-  const { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y } = g;
+  const { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y, qqq } = g;
 
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
   const area = `${line} L${X(t1).toFixed(1)},${H - B} L${X(t0).toFixed(1)},${H - B} Z`;
@@ -589,10 +620,23 @@ function chartSvg(row) {
     return `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" class="liq-chart-grid"/>
       <text x="${L - 8}" y="${Number(y) + 3.5}" text-anchor="end" class="liq-chart-ytick">${axisNum(v)}</text>`;
   }).join('');
+  const qLine = qqq
+    ? qqq.pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+    : '';
+  const qTicks = qqq
+    ? [qqq.max, (qqq.max + qqq.min) / 2, qqq.min].map((v) => {
+        const y = (qqq.QY(v) + 3.5).toFixed(1);
+        return `<text x="${W - R + 7}" y="${y}" class="liq-chart-qytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`;
+      }).join('')
+    : '';
+  const legend = qqq
+    ? `<div class="liq-chart-legend"><span><i></i>${row.name}</span><span><i class="qqq"></i>QQQ 区间涨跌（右轴）</span></div>`
+    : '';
   const xl = pts[0].d.slice(0, 7), xr = pts[pts.length - 1].d.slice(0, 7);
   const lp = pts[pts.length - 1];
   const tone = row.change == null ? '#38bdf8' : (row.change > 0 ? '#f87171' : '#34d399');
   return `<div class="liq-chart-box">
+  ${legend}
   <svg class="liq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${row.name} 历史曲线">
     <defs><linearGradient id="lg-${row.key}" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#38bdf8" stop-opacity=".22"/>
@@ -600,11 +644,13 @@ function chartSvg(row) {
     </linearGradient></defs>
     ${grids}
     <path d="${area}" fill="url(#lg-${row.key})"/>
+    ${qLine ? `<path d="${qLine}" class="liq-chart-qqq"/>` : ''}
     <path d="${line}" class="liq-chart-line"/>
     <circle cx="${X(t1).toFixed(1)}" cy="${Y(lp.v).toFixed(1)}" r="3.5" fill="${tone}"/>
     <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${xl}</text>
     <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${xr}</text>
     <text x="${W - R}" y="${Math.max(14, Y(lp.v) - 9).toFixed(1)}" text-anchor="end" class="liq-chart-last">${axisNum(lp.v)}</text>
+    ${qTicks}
     <line class="liq-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>
     <rect class="liq-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:crosshair"/>
   </svg>
@@ -629,6 +675,7 @@ function attachChartHover(box, row) {
   svg.addEventListener('mouseenter', refreshRect);
 
   const xs = g.pts.map((p) => g.X(Date.parse(p.d + 'T00:00:00Z')));
+  const qxs = g.qqq ? g.qqq.pts.map((p) => p.x) : [];
   let tipW = 150;
   let lastKey = '';
   let rafId = 0;
@@ -654,7 +701,20 @@ function attachChartHover(box, row) {
     guide.setAttribute('x2', sx.toFixed(1));
     guide.setAttribute('opacity', '0.5');
 
-    const key = p.d + '|' + p.v;
+    // QQQ 叠加点：按同一像素位置取最近日期
+    let qp = null;
+    if (qxs.length) {
+      let qlo = 0, qhi = qxs.length - 1;
+      while (qlo < qhi) {
+        const mid = (qlo + qhi) >> 1;
+        if (qxs[mid] < mx) qlo = mid + 1;
+        else qhi = mid;
+      }
+      if (qlo > 0 && Math.abs(qxs[qlo - 1] - mx) < Math.abs(qxs[qlo] - mx)) qlo--;
+      qp = g.qqq.pts[qlo];
+    }
+
+    const key = p.d + '|' + p.v + '|' + (qp ? qp.d : '');
     if (key !== lastKey) {
       lastKey = key;
       const prev = i > 0 ? g.pts[i - 1] : null;
@@ -665,8 +725,13 @@ function attachChartHover(box, row) {
         const unit = row.unit === '%' ? 'pp' : row.unit;
         extra = `<span style="color:${col};margin-left:6px">${diff >= 0 ? '+' : '−'}${fmtNum(Math.abs(diff), 2)}${unit}</span>`;
       }
+      let qHtml = '';
+      if (qp) {
+        const qcol = qp.pct >= 0 ? '#f87171' : '#34d399';
+        qHtml = `<div class="tt-row"><span class="tt-dot" style="background:#f5b942"></span>QQQ：${fmtNum(qp.close, 2)} <span style="color:${qcol};margin-left:6px">${qp.pct >= 0 ? '+' : ''}${qp.pct.toFixed(1)}%</span></div>`;
+      }
       tip.innerHTML = `<div class="tt-date">${p.d}</div>
-        <div class="tt-row"><span class="tt-dot" style="background:#38bdf8"></span>${row.name}：${valueStr(row, p.v)}${extra}</div>`;
+        <div class="tt-row"><span class="tt-dot" style="background:#38bdf8"></span>${row.name}：${valueStr(row, p.v)}${extra}</div>${qHtml}`;
       tipW = tip.offsetWidth || 150;
     }
     tip.classList.add('show');
@@ -840,6 +905,18 @@ document.addEventListener('click', (e) => {
 $('refreshBtn').addEventListener('click', () => {
   $('refreshBtn').classList.add('spin');
   load(true).finally(() => $('refreshBtn').classList.remove('spin'));
+});
+
+const qqqToggleEl = $('qqqToggle');
+function syncQqqToggle() {
+  if (qqqToggleEl) qqqToggleEl.setAttribute('aria-pressed', overlayQQQ ? 'true' : 'false');
+}
+syncQqqToggle();
+qqqToggleEl?.addEventListener('click', () => {
+  overlayQQQ = !overlayQQQ;
+  try { localStorage.setItem('liqOverlayQQQ', overlayQQQ ? '1' : '0'); } catch { /* 忽略 */ }
+  syncQqqToggle();
+  insertDetail();
 });
 
 load(false);
