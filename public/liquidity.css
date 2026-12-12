@@ -224,6 +224,15 @@
 
 .liq-card .foot { margin-left: -20px; margin-right: -20px; }
 
+/* 页脚标签释义整行铺满，不挤压上方四块口径 */
+.foot-grid .foot-legend {
+  grid-column: 1 / -1;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.foot-legend .lg-up { color: #f87171; font-weight: 700; }
+.foot-legend .lg-down { color: #34d399; font-weight: 700; }
+
 @media (max-width: 640px) {
   .liq-card { padding: 14px 12px 6px; }
   .qqq-toggle { padding: 6px 9px; font-size: 11px; gap: 6px; }
