@@ -213,7 +213,7 @@ nextMa = (maLast * 200 - rows[-200].adj + last.adj) / 200
 - **收益率曲线口径**：名义收益率取 FRED `DGS1MO/3MO/6MO/1/2/5/10/30`；利差 = 同日 `DGS10 − DGS2` / `DGS10 − DGS5` ×100（bp）；BEI = 同日 `DGS10 − DFII10` 自算。2Y–10Y 变化为负标「牛平」、为正标「熊陡」。
 - **信贷周期口径**：HY/IG OAS 由 FRED 百分数 ×100 显示为 bp；CCC OAS 保留 2 位小数百分数、变化用 bp；MOVE 取 Yahoo `^MOVE` 收盘，单位点（pt）。
 - **CDS 数据口径**：**禁止人工录入历史或伪造数值**。美国主权 5Y 取 World Government Bonds 日度收盘、Oracle 5Y 取 Investing.com 日度收盘，均为数值行，状态列写「已接入」；周末重复值在服务端剔除，最新值取最近工作日。
-- **CDS 自动估算**：英伟达 `IG OAS + 48bp − 0.8×NVDA 5日涨跌`，谷歌 `IG OAS − 12bp − 0.5×GOOGL 5日涨跌`，CDX IG `IG OAS − 34bp`，Apollo `round(IG×1.15 + (HY−IG)×0.25)`。行名**不得带「代理」后缀**（用户明确「把代理俩字删掉」），估算行状态列留空；`code` 必须显示 `AUTO_PROXY` 与完整公式，风险提示注明不是真实成交价。
+- **CDS 自动估算**：英伟达 `IG OAS + 48bp − 0.8×NVDA 5日涨跌`，谷歌 `IG OAS − 12bp − 0.5×GOOGL 5日涨跌`，CDX IG `IG OAS − 34bp`，Apollo `round(IG×1.15 + (HY−IG)×0.25)`。行名**不得带「代理」后缀**（用户明确「把代理俩字删掉」），估算行状态列写「估算 · 口径」；`code` 必须显示 `AUTO_PROXY` 与完整公式，风险提示注明不是真实成交价。
 - **CDS 失败回退**：估算所需的 IG/HY OAS 或个股日线缺失时，对应行回退 `❓` / 「待接入」，不得保留旧值伪装成实时。
 - **5 列子表**：`.liq-table.cds-table` 首列宽 34%，中间列 14%/14%/16%，末列 18%；手机端 `min-width: 620px`，由 `.liq-table-wrap` 横向滚动，禁止撑破页面。
 
