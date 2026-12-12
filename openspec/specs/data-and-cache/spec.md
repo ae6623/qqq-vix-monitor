@@ -39,6 +39,7 @@
 | CDS 个股叠加 | 30 分钟 | kv(`liquidity`) + 内存 | Yahoo chart `NVDA` / `GOOGL` / `ORCL` 1 年日线，内嵌为 `stocks`；随流动性快照一次采集，供英伟达/谷歌/Oracle 展开图白线使用 |
 | 美日利差套利 | 30 分钟 | kv(`liquidity`) + 内存 | FRED `DGS2`/`DGS10` − 日本财务省 JGB 2Y/10Y 同日配对；Yahoo `JPY=X` 日线；随流动性快照采集，Carry 三档信号由 2Y 利差周变与 USD/JPY 周变派生 |
 | CTA 动量快照 | 30 分钟 | kv(`cta`) + 内存 | Yahoo `ES=F`/`NQ=F`/`ZB=F`/`CL=F`/`GC=F`/`DX-Y.NYB`/`JPY=X` 与 `QQQ` 2 年日线 + FRED `BAMLH0A0HYM2`/`DGS10`；趋势分/突破/ATR/年化波动/波动权重/有效仓位/流向/联动服务端派生；启动 6s 预热，服务端每 30 分钟 force 刷新；部分品种失败可出页，可用品种 < 4 才整体失败 |
+| QQQ 先行快照 | 30 分钟 | kv(`leading`) + 内存 | Yahoo `QQQ`/`SOXX`/`SOXL`/`SMH`/`QQQE`/`IWM`/`XLY`/`XLP`/`TLT`/`HYG`/`LQD`/`HG=F`/`GC=F`/`BTC-USD`/Mag7 2 年日线（4 路并发闸门）+ FRED `DFII10`；四维预判、SOXX/SOXL 3x 波动损耗与领先相关性服务端派生；启动 7s 预热，服务端每 30 分钟 force 刷新 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 

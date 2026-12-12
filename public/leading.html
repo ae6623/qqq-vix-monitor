@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QQQ 先行指标与半导体趋势预判</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M10 46 L24 30 L34 36 L52 16' stroke='%2338bdf8' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='52' cy='16' r='4.5' fill='%23f87171'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/vol.css">
+<link rel="stylesheet" href="/liquidity.css">
+<link rel="stylesheet" href="/leading.css">
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-mark brand-logo" src="/logo.png" alt="落雨" width="46" height="46">
+    <div>
+      <h1><span class="brand-site">落雨</span><span class="brand-dot"></span>QQQ 先行 <span>预判</span></h1>
+      <p class="brand-sub">SOXX / SOXL 半导体先锋 · 内部广度 · 跨市场先行 · Mag7 动量</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <div class="live-pill" id="livePill"><span class="dot"></span><span id="liveText">连接中</span></div>
+    <div class="asof" id="asof">--</div>
+    <button class="qqq-toggle" id="qqqToggle" type="button" aria-pressed="true" title="在展开图中叠加 QQQ 累计涨跌（右轴）">
+      <span class="qqq-toggle-track"><span class="qqq-toggle-knob"></span></span>
+      <span>叠加 QQQ</span>
+    </button>
+    <button class="refresh-btn" id="refreshBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      刷新
+    </button>
+  </div>
+</header>
+
+<div class="ticker">
+  <nav class="top-nav ticker-nav">
+    <a href="/">波动率</a>
+    <a href="/m5">M5+ 策略</a>
+    <a href="/liquidity">全球流动性</a>
+    <a href="/cta">CTA 动量</a>
+    <a href="/leading" class="active">QQQ 先行</a>
+  </nav>
+  <div class="vol-ticker" id="leadingTicker">
+    <span class="sk" style="width:76px;height:13px"></span>
+    <span class="sk" style="width:66px;height:13px"></span>
+    <span class="sk" style="width:70px;height:13px"></span>
+    <span class="sk" style="width:96px;height:13px"></span>
+  </div>
+</div>
+
+<main class="wrap liq-wrap leading-wrap">
+  <!-- 1. 顶部 QQQ 趋势预判结论 -->
+  <section class="card liq-card lead-verdict-card">
+    <div class="lead-verdict-head">
+      <div>
+        <div class="eyebrow">QQQ TREND LEADING VERDICT · 四维先行指标预判</div>
+        <h2>QQQ 趋势先行预判</h2>
+      </div>
+      <div class="lead-verdict-badge-wrap">
+        <div class="lead-verdict-badge" id="leadVerdictBadge">--</div>
+        <div class="lead-verdict-score" id="leadVerdictScore">先行得分 --</div>
+      </div>
+    </div>
+    <div class="lead-verdict-grid" id="leadVerdictGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+    <div class="lead-verdict-summary" id="leadVerdictSummary">加载中…</div>
+  </section>
+
+  <!-- 2. 半导体先锋专项监控（SOXX & SOXL 单独监控） -->
+  <section class="card liq-card semi-card">
+    <div class="card-head semi-head">
+      <div>
+        <div class="eyebrow">SEMICONDUCTOR MONITOR · SOXX (1x) &amp; SOXL (3x) 专项监控</div>
+        <h2>半导体先锋 · SOXX 与 SOXL 联动</h2>
+      </div>
+      <div class="semi-signal-badge" id="semiSignalBadge">--</div>
+    </div>
+    <div class="semi-banner" id="semiBanner">加载中…</div>
+    <div class="semi-cards-grid" id="semiCardsGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+    <div class="semi-chart-head">
+      <div>
+        <div class="semi-chart-title">SOXX / SOXL vs QQQ 归一化累计涨跌对比</div>
+        <div class="semi-chart-sub" id="semiChartSub">比较费城半导体 1x、3x 杠杆与纳指 100 的相对强弱与波动损耗</div>
+      </div>
+      <div class="liq-range" id="semiRange">
+        <button type="button" data-r="3">3M</button>
+        <button type="button" data-r="6" class="on">6M</button>
+        <button type="button" data-r="12">1Y</button>
+        <button type="button" data-r="0">全部</button>
+      </div>
+    </div>
+    <div class="semi-chart-wrap" id="semiChartWrap"></div>
+  </section>
+
+  <!-- 3. 内部广度、跨市场先行与估值压制 -->
+  <section class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">BREADTH · CROSS-MARKET · VALUATION</div>
+        <h2>内部广度、跨市场先行与估值压制</h2>
+      </div>
+    </div>
+    <div class="liq-table-wrap">
+      <table class="liq-table lead-table">
+        <thead>
+          <tr><th>指标</th><th>类别</th><th>最新</th><th>5日 / 20日</th><th>趋势站位</th><th>含义</th></tr>
+        </thead>
+        <tbody id="leadIndTable">
+          <tr><td colspan="6" class="liq-loading">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="liq-split">点击任意一行展开历史走势、20/60/120 日均线与 QQQ 累计涨跌叠加对比。</div>
+  </section>
+
+  <!-- 4. Mag7 科技七巨头动量矩阵 -->
+  <section class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">MAGNIFICENT 7 MOMENTUM · 纳指权重核心结构</div>
+        <h2>科技七巨头（Mag7）趋势站位</h2>
+      </div>
+      <div class="mag7-summary-chip" id="mag7SummaryChip">--</div>
+    </div>
+    <div class="mag7-grid" id="mag7Grid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="foot-grid">
+      <div>
+        <h3>计算口径</h3>
+        <p>QQQ 趋势预判由四维先行指标合成（每维 +1 / 0 / −1，合计 −4 ~ +4）：① 半导体先锋（SOXX 趋势分与相对 QQQ 20 日超额）；② 内部广度与风险偏好（QQQE/QQQ 等权比、XLY/XLP、IWM）；③ 跨市场先行（HYG/LQD、铜金比、BTC）；④ 权重动量与实际利率（Mag7 站上 MA20 家数与 FRED DFII10 20 日变化）。SOXL 3x 波动损耗 = SOXL 20 日实测涨跌 − 3 × SOXX 20 日涨跌，用于衡量高波动震荡市中的杠杆磨损。</p>
+      </div>
+      <div>
+        <h3>数据来源</h3>
+        <p>Yahoo Finance 日线：QQQ、SOXX、SOXL、SMH、QQQE、IWM、XLY、XLP、TLT、HYG、LQD、HG=F、GC=F、BTC-USD 及 Mag7（NVDA/MSFT/AAPL/AMZN/META/GOOGL/TSLA）；FRED DFII10（10Y TIPS 实际利率）。30 分钟周期缓存刷新。</p>
+      </div>
+      <div>
+        <h3>风险提示</h3>
+        <p>SOXL 为 3 倍每日再平衡杠杆 ETF，长期持有存在显著波动率损耗与路径依赖，仅作半导体短中期动量与市场风险偏好观测指标，不构成投资建议。</p>
+      </div>
+      <div class="foot-legend">
+        <h3>标签说明与配色</h3>
+        <p>偏多先行 / 领涨 / 广度扩散 / 顺风标<span class="lg-up">红色（偏多）</span>；预警 / 走弱 / 压制标<span class="lg-down">绿色（偏空）</span>；分化或中性为灰色 / 琥珀色。沿用 A 股习惯：涨红跌绿。</p>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>QQQ Leading &amp; Semiconductor Monitor</span>
+      <span id="footTime">--</span>
+    </div>
+  </footer>
+</main>
+
+<script src="/nav.js"></script>
+<script src="/leading.js"></script>
+</body>
+</html>

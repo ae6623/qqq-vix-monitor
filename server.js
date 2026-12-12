@@ -13,6 +13,7 @@ const rateLimit = require('./lib/rate-limit');
 const seed = require('./lib/seed');
 const { getLiquidity } = require('./lib/liquidity');
 const { getCta } = require('./lib/cta');
+const { getLeading } = require('./lib/leading');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 const execFileAsync = promisify(execFile);
@@ -364,6 +365,7 @@ let memoryCacheAt = 0;
 let refreshing = null;
 let liqJson = { key: '', body: '' };
 let ctaJson = { key: '', body: '' };
+let leadingJson = { key: '', body: '' };
 const fetchBackoff = new Map();
 
 function rawFetchedAt() {
@@ -957,6 +959,18 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === '/api/leading') {
+    try {
+      const force = url.searchParams.get('refresh') === '1';
+      const out = await getLeading({ force });
+      const key = `${out.generatedAt}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+      if (leadingJson.key !== key) leadingJson = { key, body: JSON.stringify(out) };
+      return send(res, 200, leadingJson.body);
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+    }
+  }
+
   if (url.pathname === '/api/cache/stats') {
     return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats() }));
   }
@@ -975,6 +989,10 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/cta' || url.pathname === '/cta/') {
     return serveFile(res, path.join(PUBLIC_DIR, 'cta.html'));
+  }
+
+  if (url.pathname === '/leading' || url.pathname === '/leading/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'leading.html'));
   }
 
   if (url.pathname === '/api/health') {
@@ -1077,6 +1095,14 @@ function refreshCta() {
 }
 setTimeout(refreshCta, 6000);
 setInterval(refreshCta, CTA_REFRESH_MS);
+
+// 7. QQQ 先行与半导体监控：启动 7 秒后刷一次，之后每 30 分钟一次
+const LEADING_REFRESH_MS = 30 * 60 * 1000;
+function refreshLeading() {
+  return getLeading({ force: true }).catch((e) => console.warn('[leading] 刷新失败:', e.message));
+}
+setTimeout(refreshLeading, 7000);
+setInterval(refreshLeading, LEADING_REFRESH_MS);
 
 server.listen(PORT, HOST, () => {
   console.log(`M5+ dashboard: http://${HOST}:${PORT}`);
