@@ -53,7 +53,6 @@ function drawSemiCompareChart(s) {
     { key: 'SOXL', label: 'SOXL（3x 半导体）', shortLabel: 'SOXL', color: '#f5b942', width: 1.6, dash: '4 2', prefix: '$', hist: soxl },
   ], {
     rangeMonths: semiRangeMonths,
-    W: 720,
     H: 240,
     showLegend: true,
     ariaLabel: 'SOXX SOXL QQQ 归一化累计涨跌对比',
