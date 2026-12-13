@@ -207,6 +207,63 @@
       };
       return { d: p.d, v: p.v, m20: avg(20), m60: avg(60) };
     });
+    const renderVolSub = (startDate, endDate) => {
+      const volWrap = $('etfVolWrap');
+      if (!volWrap) return;
+      let vPts = target.hist;
+      if (startDate && endDate) {
+        const f = vPts.filter((p) => p.d >= startDate && p.d <= endDate);
+        if (f.length >= 2) vPts = f;
+      } else if (klineMonths > 0 && vPts.length > 2) {
+        const lastMs = Date.parse(vPts[vPts.length - 1].d + 'T00:00:00Z');
+        const fromMs = lastMs - klineMonths * 30.44 * 86400000;
+        const f = vPts.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
+        if (f.length >= 2) vPts = f;
+      }
+      const W = Math.max(640, Math.round(volWrap.clientWidth || 1000));
+      const H = 104, L = 60, R = 18, T = 14, B = 20;
+      const plotW = W - L - R, plotH = H - T - B, baseY = T + plotH;
+      const maxAmt = Math.max(...vPts.map((p) => p.amtYi || 0), 0.1) * 1.15;
+      const step = plotW / vPts.length;
+      const barW = Math.max(2, Math.min(10, step * 0.68));
+      const Y = (v) => T + (1 - v / maxAmt) * plotH;
+      const xs = [];
+      const bars = vPts.map((p, i) => {
+        const amt = p.amtYi || 0;
+        const up = i > 0 ? p.v >= vPts[i - 1].v : (p.open ? p.v >= p.open : true);
+        const cx = L + step * (i + 0.5);
+        xs.push(cx);
+        const y = Y(amt);
+        const h = Math.max(1, baseY - y);
+        return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="1" fill="${up ? 'rgba(248,113,113,0.72)' : 'rgba(52,211,153,0.72)'}"/>`;
+      }).join('');
+      volWrap.innerHTML = `<div class="etf-vol-head">每日成交额（亿元 · 红涨绿跌） · 峰值 ${maxAmt.toFixed(1)} 亿</div>
+        <div class="liq-chart-box">
+          <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+            <line x1="${L}" x2="${W - R}" y1="${baseY}" y2="${baseY}" stroke="rgba(148,163,184,0.25)"/>
+            <text x="${L - 8}" y="${T + 6}" text-anchor="end" fill="#64748b" font-size="10">${maxAmt.toFixed(1)}亿</text>
+            <text x="${L - 8}" y="${baseY}" text-anchor="end" fill="#64748b" font-size="10">0</text>
+            ${bars}
+            <line class="liq-chart-guide" x1="0" x2="0" y1="${T}" y2="${baseY}" stroke="#94a3b8" stroke-dasharray="3,3" opacity="0"/>
+            <rect class="liq-hit" x="${L}" y="${T}" width="${plotW}" height="${plotH}" fill="transparent"/>
+          </svg>
+          <div class="chart-tip"></div>
+        </div>`;
+      if (window.UIKit && UIKit.bindCrosshair) {
+        UIKit.bindCrosshair(volWrap.querySelector('.liq-chart-box'), {
+          W,
+          xs,
+          onIndex: (i) => {
+            const p = vPts[i];
+            if (!p) return '';
+            const chg = i > 0 && vPts[i - 1].v > 0 ? ((p.v / vPts[i - 1].v) - 1) * 100 : null;
+            const chgHtml = chg != null ? ` <span class="${toneCls(chg)}">${pctStr(chg, 2)}</span>` : '';
+            return `<div class="tt-date">${esc(p.d)}</div><div>成交额：<b>${fmtYi(p.amtYi)}</b></div><div>收盘：¥${fmtP(p.v)}${chgHtml}</div>`;
+          },
+        });
+      }
+    };
+
     renderDetailChart(
       wrap,
       { label: `${target.code} ${target.shortName}`, hist: histWithMa },
@@ -218,42 +275,11 @@
         digits: 3,
         showDailyChg: true,
         height: 240,
+        onBrushChange: (sd, ed) => renderVolSub(sd, ed),
       }
     );
 
-    // 同步渲染下方每日成交额柱状图（红涨绿跌）
-    const volWrap = $('etfVolWrap');
-    if (volWrap) {
-      let vPts = target.hist;
-      if (klineMonths > 0 && vPts.length > 2) {
-        const lastMs = Date.parse(vPts[vPts.length - 1].d + 'T00:00:00Z');
-        const fromMs = lastMs - klineMonths * 30.44 * 86400000;
-        const f = vPts.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
-        if (f.length >= 2) vPts = f;
-      }
-      const W = Math.max(640, Math.round(volWrap.clientWidth || 1000));
-      const H = 96, L = 60, R = 18, T = 14, B = 20;
-      const plotW = W - L - R, plotH = H - T - B, baseY = T + plotH;
-      const maxAmt = Math.max(...vPts.map((p) => p.amtYi || 0), 0.1) * 1.15;
-      const step = plotW / vPts.length;
-      const barW = Math.max(2, Math.min(10, step * 0.68));
-      const Y = (v) => T + (1 - v / maxAmt) * plotH;
-      const bars = vPts.map((p, i) => {
-        const amt = p.amtYi || 0;
-        const up = i > 0 ? p.v >= vPts[i - 1].v : (p.open ? p.v >= p.open : true);
-        const cx = L + step * (i + 0.5);
-        const y = Y(amt);
-        const h = Math.max(1, baseY - y);
-        return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="1" fill="${up ? 'rgba(248,113,113,0.72)' : 'rgba(52,211,153,0.72)'}"/>`;
-      }).join('');
-      volWrap.innerHTML = `<div class="etf-vol-head">每日成交额（亿元 · 红涨绿跌） · 峰值 ${maxAmt.toFixed(1)} 亿</div>
-        <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
-          <line x1="${L}" x2="${W - R}" y1="${baseY}" y2="${baseY}" stroke="rgba(148,163,184,0.25)"/>
-          <text x="${L - 8}" y="${T + 6}" text-anchor="end" fill="#64748b" font-size="10">${maxAmt.toFixed(1)}亿</text>
-          <text x="${L - 8}" y="${baseY}" text-anchor="end" fill="#64748b" font-size="10">0</text>
-          ${bars}
-        </svg>`;
-    }
+    renderVolSub(null, null);
   }
 
   function renderCompare() {

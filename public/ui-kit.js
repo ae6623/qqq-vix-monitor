@@ -411,6 +411,9 @@
         minSpan: 3,
         onChange: (ns, ne) => {
           renderDetailChart(container, item, { ...opts, startIdx: ns, endIdx: ne, showBrush: false });
+          if (typeof opts.onBrushChange === 'function') {
+            opts.onBrushChange(hist[ns]?.d, hist[ne]?.d);
+          }
         },
       });
     }
