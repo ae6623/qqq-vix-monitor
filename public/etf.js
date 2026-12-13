@@ -20,12 +20,32 @@
   const sgztCls = (s) => (/暂停|封闭/.test(s || '') ? 'pause' : /限制/.test(s || '') ? 'limit' : /开放/.test(s || '') ? 'open' : 'neutral');
 
   // 单行不换行；内容超出容器时复制一份做无缝横向滚动，悬停暂停
+  const PIN_COPY_GAP = 32;
   function pinMarquee(el) {
-    if (!el || el.scrollWidth <= el.clientWidth + 1) return;
-    const w = el.scrollWidth;
-    const html = el.innerHTML;
-    el.innerHTML = `<span class="pin-track"><span class="pin-copy">${html}</span><span class="pin-copy" aria-hidden="true">${html}</span></span>`;
-    el.style.setProperty('--pin-dur', `${Math.max(14, Math.round((w + 32) / 45))}s`);
+    if (!el) return;
+    if (el.dataset.raw == null) el.dataset.raw = el.innerHTML;
+    const raw = el.dataset.raw;
+    const box = el.clientWidth;
+    if (!box) return;
+    const copy = el.querySelector('.pin-copy');
+    const w = copy ? copy.offsetWidth - PIN_COPY_GAP : el.scrollWidth;
+    const need = w > box + 1;
+    if (need && !copy) {
+      el.innerHTML = `<span class="pin-track"><span class="pin-copy">${raw}</span><span class="pin-copy" aria-hidden="true">${raw}</span></span>`;
+      el.style.setProperty('--pin-dur', `${Math.max(14, Math.round((w + PIN_COPY_GAP) / 45))}s`);
+    } else if (!need && copy) {
+      el.innerHTML = raw;
+      el.style.removeProperty('--pin-dur');
+    }
+  }
+
+  let pinResizeWatch = null;
+  function watchPinResize(strip) {
+    if (pinResizeWatch || !strip || typeof ResizeObserver !== 'function') return;
+    pinResizeWatch = new ResizeObserver(() => {
+      strip.querySelectorAll('.pin-text').forEach(pinMarquee);
+    });
+    pinResizeWatch.observe(strip);
   }
 
   function renderTicker(etfs, live) {
@@ -120,6 +140,7 @@
         strip.dataset.sig = stripHtml;
         strip.innerHTML = stripHtml;
         strip.querySelectorAll('.pin-text').forEach(pinMarquee);
+        watchPinResize(strip);
       }
     }
     if (meta) {
