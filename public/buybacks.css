@@ -101,12 +101,8 @@
 
 .bb-chart-wrap {
   margin-top: 8px;
-  min-height: 240px;
-}
-
-.bb-chart-wrap .liq-chart-box {
-  max-width: 820px;
-  margin: 0 auto;
+  min-height: 260px;
+  width: 100%;
 }
 
 /* 表格显式列宽，避免继承 .liq-table 默认 4 列宽 */

@@ -103,6 +103,7 @@
     const rangeMonths = tfDays === 90 ? 3 : tfDays === 180 ? 6 : tfDays === 365 ? 12 : 0;
 
     if (window.UIKit && UIKit.renderDetailChart) {
+      const boxW = Math.max(640, Math.round(wrap.clientWidth || 1000));
       UIKit.renderDetailChart(
         wrap,
         { label: '累计买回 ($B)', hist: state.cumHist },
@@ -112,6 +113,8 @@
           qqq: state.qqqHist || null,
           unit: 'B',
           digits: 2,
+          width: boxW,
+          height: 260,
         }
       );
     }

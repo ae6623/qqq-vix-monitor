@@ -171,6 +171,8 @@
       unit = '',
       showMa120 = false,
       showDailyChg = false,
+      width = 640,
+      height = 220,
     } = opts;
 
     const hist = (item?.hist || []).filter((p) => p && p.d != null && Number.isFinite(p.v));
@@ -184,7 +186,7 @@
     let pts = hist.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
     if (pts.length < 2) pts = hist.slice(-2);
 
-    const W = 640, H = 220, L = 60, T = 14, B = 28;
+    const W = Math.max(320, Math.round(width)), H = Math.max(160, Math.round(height)), L = 60, T = 14, B = 28;
     const t0 = Date.parse(pts[0].d + 'T00:00:00Z');
     const t1 = Date.parse(pts[pts.length - 1].d + 'T00:00:00Z');
 
