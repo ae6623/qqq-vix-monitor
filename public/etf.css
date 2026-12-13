@@ -307,3 +307,16 @@
 .rv-chip em { font-style: normal; font-weight: 700; }
 .rv-ok   { color: #34d399; font-weight: 600; }
 .rv-miss { color: #f87171; font-weight: 600; }
+
+.etf-cards-grid {
+  align-items: stretch;
+}
+.etf-cards-grid .etf-card {
+  margin: 0;
+  height: 100%;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+.etf-cards-grid .etf-card.active {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.16);
+}
