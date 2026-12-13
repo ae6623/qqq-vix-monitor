@@ -238,9 +238,29 @@
   padding: 3px 9px;
 }
 .etf-pin-strip .pin-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
   font-size: 13px;
   line-height: 1.65;
   color: var(--text);
+}
+/* 内容超宽时由 etf.js 包出双份 .pin-copy 做无缝滚动 */
+.etf-pin-strip .pin-text > .pin-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: pin-marquee var(--pin-dur, 0s) linear infinite;
+  will-change: transform;
+}
+.etf-pin-strip .pin-text:hover > .pin-track { animation-play-state: paused; }
+.etf-pin-strip .pin-copy {
+  display: inline-block;
+  padding-right: 32px;
+}
+@keyframes pin-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
 }
 .etf-pin-strip .pin-num {
   display: inline-block;
@@ -251,10 +271,10 @@
   margin: 0 2px;
   background: rgba(148, 163, 184, 0.14);
 }
-/* 名称与数值必须同行：整组禁止折行，只在 · 分隔符处换行 */
-.etf-pin-strip .pin-it {
-  display: inline-block;
-  white-space: nowrap;
+.etf-pin-strip .pin-diff {
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .etf-pin-strip .pin-num.up   { color: #f87171; background: rgba(248, 113, 113, 0.15); }
 .etf-pin-strip .pin-num.down { color: #34d399; background: rgba(52, 211, 153, 0.15); }
@@ -445,12 +465,10 @@
   color: var(--text);
 }
 
-/* 窄屏：预判条标签独占一行，正文吃满卡片宽度，避免数字胶囊被拆行 */
+/* 窄屏：标签与滚动行同排，标签固定、正文横向滚动，不换行 */
 @media (max-width: 768px) {
   .etf-pin-row {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    gap: 8px;
   }
 }
 

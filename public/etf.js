@@ -19,6 +19,15 @@
   const premCls = (p) => (p == null ? 'ok' : p >= 10 ? 'danger' : p >= 3 ? 'warn' : 'ok');
   const sgztCls = (s) => (/暂停|封闭/.test(s || '') ? 'pause' : /限制/.test(s || '') ? 'limit' : /开放/.test(s || '') ? 'open' : 'neutral');
 
+  // 单行不换行；内容超出容器时复制一份做无缝横向滚动，悬停暂停
+  function pinMarquee(el) {
+    if (!el || el.scrollWidth <= el.clientWidth + 1) return;
+    const w = el.scrollWidth;
+    const html = el.innerHTML;
+    el.innerHTML = `<span class="pin-track"><span class="pin-copy">${html}</span><span class="pin-copy" aria-hidden="true">${html}</span></span>`;
+    el.style.setProperty('--pin-dur', `${Math.max(14, Math.round((w + 32) / 45))}s`);
+  }
+
   function renderTicker(etfs, live) {
     const el = $('etfTicker');
     if (!el || !Array.isArray(etfs)) return;
@@ -67,42 +76,51 @@
     const fmtS = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
     if (strip) {
       const qCls = fc.qqq1dPct >= 0 ? 'up' : 'down';
+      const tierStyle = (c) => `color:${c};border-color:${c}66;background:${c}1f`;
       const toneColor = fc.tone === 'up' ? '#f87171' : fc.tone === 'down' ? '#34d399' : '#f5b942';
-      const openList = (fc.items || []).map((it, i) =>
-        `<span class="pin-it">${i ? '· ' : ''}${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjEstPct)}">${fmtS(it.estLowPct)}~${fmtS(it.estHighPct)}</span></span>`
-      ).join('');
-      const closeList = (fc.items || []).map((it, i) => {
+      const diffTxt = (v) => (v != null
+        ? ` <span class="pin-diff ${toneCls(v)}">(${fmtS(v)})</span>` : '');
+      const openList = (fc.items || []).map((it) =>
+        `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjEstPct)}">${fmtS(it.estLowPct)}~${fmtS(it.estHighPct)}</span>`
+      ).join(' · ');
+      const closeList = (fc.items || []).map((it) => {
         const diff = (it.adjClosePct != null && it.adjEstPct != null) ? (it.adjClosePct - it.adjEstPct) : null;
-        const diffHtml = diff != null ? ` <span class="${toneCls(diff)}" style="font-size:11.5px;font-weight:700">(${fmtS(diff)})</span>` : '';
-        return `<span class="pin-it">${i ? '· ' : ''}${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjClosePct)}">${fmtS(it.closeLowPct)}~${fmtS(it.closeHighPct)}</span>${diffHtml}</span>`;
-      }).join('');
+        return `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjClosePct)}">${fmtS(it.closeLowPct)}~${fmtS(it.closeHighPct)}</span>${diffTxt(diff)}`;
+      }).join(' · ');
       const live = fc.live;
       let liveRowHtml = '';
       if (live && Array.isArray(live.items)) {
         const lToneColor = live.tone === 'up' ? '#f87171' : live.tone === 'down' ? '#34d399' : '#38bdf8';
         const nqTxt = live.nqPrice != null ? `$${live.nqPrice.toLocaleString('en-US')}` : '--';
-        const liveList = live.items.map((it, i) => {
-          const dHtml = it.deltaVsClose != null ? ` <span class="${toneCls(it.deltaVsClose)}" style="font-size:11.5px;font-weight:700">(${fmtS(it.deltaVsClose)})</span>` : '';
-          return `<span class="pin-it">${i ? '· ' : ''}${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjLivePct)}">${fmtS(it.liveLowPct)}~${fmtS(it.liveHighPct)}</span>${dHtml}</span>`;
-        }).join('');
-        const nqDeltaTxt = live.nqDeltaPct != null ? ` <span class="pin-it">，较隔夜预期差 <span class="pin-num ${toneCls(live.nqDeltaPct)}">${fmtS(live.nqDeltaPct)}</span></span>` : '';
+        const liveList = live.items.map((it) =>
+          `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjLivePct)}">${fmtS(it.liveLowPct)}~${fmtS(it.liveHighPct)}</span>${diffTxt(it.deltaVsClose)}`
+        ).join(' · ');
+        const nqDeltaTxt = live.nqDeltaPct != null
+          ? `，较隔夜预期差 <span class="pin-num ${toneCls(live.nqDeltaPct)}">${fmtS(live.nqDeltaPct)}</span>`
+          : '';
         liveRowHtml = `
         <div class="etf-pin-row">
           <span class="pin-tag live-tag">实时预判</span>
-          <div class="pin-text"><span class="pin-it">纳指期货 <b>NQ=F</b> ${nqTxt} <span class="pin-num ${toneCls(live.nqChgPct)}">${fmtS(live.nqChgPct)}</span></span>${nqDeltaTxt} <span class="pin-it">→ <span class="pin-tier" style="color:${lToneColor};border-color:${lToneColor}66;background:${lToneColor}1f">${esc(live.direction)}</span></span> ｜ ${liveList}</div>
+          <div class="pin-text">纳指期货 <b>NQ=F</b> ${nqTxt} <span class="pin-num ${toneCls(live.nqChgPct)}">${fmtS(live.nqChgPct)}</span>${nqDeltaTxt} → <span class="pin-tier" style="${tierStyle(lToneColor)}">${esc(live.direction)}</span> ｜ ${liveList}</div>
         </div>`;
       }
-      strip.innerHTML = `
+      const stripHtml = `
         <div class="etf-pin-row">
           <span class="pin-tag">开盘预判</span>
-          <div class="pin-text"><span class="pin-it"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span></span> <span class="pin-it">→ <span class="pin-tier" style="color:${toneColor};border-color:${toneColor}66;background:${toneColor}1f">${esc(fc.direction)}</span></span> ｜ ${openList}</div>
+          <div class="pin-text"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span> → <span class="pin-tier" style="${tierStyle(toneColor)}">${esc(fc.direction)}</span> ｜ ${openList}</div>
         </div>
         <div class="etf-pin-row">
           <span class="pin-tag close-tag">收盘预判</span>
-          <div class="pin-text"><span class="pin-it"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span></span> <span class="pin-it">→ <span class="pin-tier" style="color:#f5b942;border-color:rgba(245,185,66,0.45);background:rgba(245,185,66,0.14)">${esc(fc.closeDirection || '震荡')}</span></span> ｜ ${closeList}</div>
+          <div class="pin-text"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span> → <span class="pin-tier" style="${tierStyle('#f5b942')}">${esc(fc.closeDirection || '震荡')}</span> ｜ ${closeList}</div>
         </div>
         ${liveRowHtml}
       `;
+      // 内容未变则不重绘，避免每次轮询都让滚动条从头开始
+      if (strip.dataset.sig !== stripHtml) {
+        strip.dataset.sig = stripHtml;
+        strip.innerHTML = stripHtml;
+        strip.querySelectorAll('.pin-text').forEach(pinMarquee);
+      }
     }
     if (meta) {
       meta.textContent = `当前时段：${fc.windowLabel} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
