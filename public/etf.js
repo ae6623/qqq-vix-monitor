@@ -60,10 +60,22 @@
     if (strip) {
       const qCls = fc.qqq1dPct >= 0 ? 'up' : 'down';
       const toneColor = fc.tone === 'up' ? '#f87171' : fc.tone === 'down' ? '#34d399' : '#f5b942';
-      const quickList = (fc.items || []).map((it) =>
-        `${esc(it.shortName)} 开<span class="pin-num ${toneCls(it.adjEstPct)}">${fmtS(it.estLowPct)}~${fmtS(it.estHighPct)}</span> / 收<span class="pin-num ${toneCls(it.adjClosePct)}">${fmtS(it.closeLowPct)}~${fmtS(it.closeHighPct)}</span>`
+      const openList = (fc.items || []).map((it) =>
+        `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjEstPct)}">${fmtS(it.estLowPct)}~${fmtS(it.estHighPct)}</span>`
       ).join(' · ');
-      strip.innerHTML = `<span class="pin-tag">整体预判</span><div class="pin-text"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span> → 开盘 <span class="pin-tier" style="color:${toneColor};border-color:${toneColor}66;background:${toneColor}1f">${esc(fc.direction)}</span> · 收盘 <span class="pin-tier" style="color:#f5b942;border-color:rgba(245,185,66,0.45);background:rgba(245,185,66,0.14)">${esc(fc.closeDirection || '震荡')}</span> ｜ ${quickList}</div>`;
+      const closeList = (fc.items || []).map((it) =>
+        `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjClosePct)}">${fmtS(it.closeLowPct)}~${fmtS(it.closeHighPct)}</span>`
+      ).join(' · ');
+      strip.innerHTML = `
+        <div class="etf-pin-row">
+          <span class="pin-tag">开盘预判</span>
+          <div class="pin-text"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span> → <span class="pin-tier" style="color:${toneColor};border-color:${toneColor}66;background:${toneColor}1f">${esc(fc.direction)}</span> ｜ ${openList}</div>
+        </div>
+        <div class="etf-pin-row">
+          <span class="pin-tag close-tag">收盘预判</span>
+          <div class="pin-text"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span> → <span class="pin-tier" style="color:#f5b942;border-color:rgba(245,185,66,0.45);background:rgba(245,185,66,0.14)">${esc(fc.closeDirection || '震荡')}</span> ｜ ${closeList}</div>
+        </div>
+      `;
     }
     if (meta) {
       meta.textContent = `当前时段：${fc.windowLabel} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
