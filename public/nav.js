@@ -1,34 +1,70 @@
 'use strict';
 
 /**
- * 全站统一顶部 Tab 导航组件（单一事实来源）
- * 新增/调整 Tab 只需修改下方 TABS 数组，全站 9 个页面自动同步：
- *   1. 自动渲染所有 Tab 并根据当前 pathname 高亮 .active
- *   2. 内置 ?sharecode= 等查询参数保留 + sessionStorage 持久化 + 点击兜底
- *   3. 移动端自动将当前激活 Tab 居中滚入可视区，并维护左右渐隐滚动提示
+ * 全站统一顶部组件（Header + Nav + 版本号 + 页面指标插槽，单一事实来源）
+ * 新增/调整 Tab 或修改头部结构只需改本文件：
+ *   1. 统一渲染 <header class="topbar">（品牌、标题/副标题、版本号、状态灯、更新时间、可选 QQQ 叠加开关、刷新按钮）
+ *   2. 统一渲染 <nav class="top-nav ticker-nav"> 并保留右侧页面指标插槽（各页面 JS 自行注入）
+ *   3. 内置 ?sharecode= 持久化 + 点击兜底 + 移动端激活 Tab 自动居中滚动
  */
 (() => {
-  const APP_VERSION = 'v1.9.0 · 2026-12-14 01:27 · 81293d7';
-  const actions = document.querySelector('.top-actions');
-  if (actions && !document.getElementById('appVer')) {
-    const ver = document.createElement('span');
-    ver.id = 'appVer';
-    ver.className = 'ver-pill';
-    ver.title = '当前部署版本';
-    ver.textContent = APP_VERSION;
-    actions.insertBefore(ver, actions.firstChild);
-  }
+  const APP_VERSION = 'v1.9.0 · 2026-12-14 01:30 · 49e6a71';
 
   const TABS = [
-    { href: '/leading',       label: '纳指监控',   aliases: ['/leading.html'] },
-    { href: '/institutional', label: '机构',       aliases: ['/institutional.html'] },
-    { href: '/',              label: '波动率',     aliases: ['/vol', '/vol.html'] },
-    { href: '/m5',            label: 'M5+ 策略',   aliases: ['/index.html'] },
-    { href: '/liquidity',     label: '全球流动性', aliases: ['/liquidity.html'] },
-    { href: '/cta',           label: 'CTA 动量',   aliases: ['/cta.html'] },
-    { href: '/commodities',   label: '大宗',       aliases: ['/commodities.html'] },
-    { href: '/fed',           label: '美联储',     aliases: ['/fed.html'] },
-    { href: '/buybacks',      label: '美债回购',   aliases: ['/buybacks.html'] },
+    {
+      href: '/leading', label: '纳指监控', aliases: ['/leading.html'],
+      title: '纳指', titleSub: '先行监控',
+      sub: '半导体先行 · 市场广度 · 信用利差 · 美元/实际利率',
+      hasQqq: true, tickerId: 'leadTicker',
+    },
+    {
+      href: '/institutional', label: '机构', aliases: ['/institutional.html'],
+      title: '机构持仓', titleSub: 'Smart Money',
+      sub: 'CFTC 官方周度 TFF 持仓 · 7 大机构风格因子 · 20 条金融/AI 动态',
+      hasQqq: true, tickerId: 'instTicker',
+    },
+    {
+      href: '/', label: '波动率', aliases: ['/vol', '/vol.html'],
+      title: '波动率', titleSub: '实时监控',
+      sub: 'CNN 市场情绪 · VIX / VVIX / VXN · 期限结构 · QQQ 日内',
+      hasQqq: false, tickerId: 'volTicker',
+    },
+    {
+      href: '/m5', label: 'M5+ 策略', aliases: ['/index.html'],
+      title: 'M5+ 策略', titleSub: '风控看板',
+      sub: '2 技术灯 + 3 宏观灯 + 左侧试仓 · 五档仓位 · 利润安全池',
+      hasQqq: false, tickerId: 'ticker', tickerClass: 'ticker-items',
+    },
+    {
+      href: '/liquidity', label: '全球流动性', aliases: ['/liquidity.html'],
+      title: '全球流动性', titleSub: '宏观监控',
+      sub: '美联储净流动性 · SOFR / TGA / ON RRP · 美债收益率曲线 · 信用利差',
+      hasQqq: true, tickerId: 'liqTicker',
+    },
+    {
+      href: '/cta', label: 'CTA 动量', aliases: ['/cta.html'],
+      title: 'CTA 动量', titleSub: '监控',
+      sub: '趋势分 · 突破通道 · 波动目标仓位 · 跨资产',
+      hasQqq: true, tickerId: 'ctaTicker',
+    },
+    {
+      href: '/commodities', label: '大宗', aliases: ['/commodities.html'],
+      title: '大宗商品', titleSub: '贵金属监控',
+      sub: '原油 · 黄金 · 白银 · 铜 · 裂解价差与 QQQ 相关性',
+      hasQqq: true, tickerId: 'commTicker',
+    },
+    {
+      href: '/fed', label: '美联储', aliases: ['/fed.html'],
+      title: '美联储', titleSub: '利率监控',
+      sub: '降息/加息期货定价 · 2Y−EFFR 利差 · 短端预期曲线 · 双重使命（PCE & 就业）',
+      hasQqq: true, tickerId: 'fedTicker',
+    },
+    {
+      href: '/buybacks', label: '美债回购', aliases: ['/buybacks.html'],
+      title: '美债回购', titleSub: '长端监控',
+      sub: '美国财政部 Buybacks · 流动性支持 vs 现金管理 · 10Y–30Y 长端托底 · 一级交易商抛压',
+      hasQqq: true, tickerId: 'bbTicker',
+    },
   ];
 
   const SS_KEY = '__dashboard_share_qs';
@@ -58,15 +94,55 @@
     return Array.isArray(tab.aliases) && tab.aliases.some((a) => normPath(a) === curPath);
   };
 
+  const curTab = TABS.find(isActiveTab) || TABS[0];
+
+  // 1. 统一渲染顶部 <header class="topbar">
+  const header = document.querySelector('header.topbar');
+  if (header) {
+    const qqqBtn = curTab.hasQqq
+      ? `<button class="qqq-toggle" id="qqqToggle" type="button" aria-pressed="true" title="在展开图中叠加 QQQ 累计涨跌（右轴）">
+          <span class="qqq-toggle-track"><span class="qqq-toggle-knob"></span></span>
+          <span>QQQ 叠加</span>
+        </button>`
+      : '';
+    header.innerHTML = `
+      <div class="brand">
+        <img class="brand-mark brand-logo" src="/logo.png" alt="落雨" width="46" height="46">
+        <div>
+          <h1><span class="brand-site">落雨</span><span class="brand-dot"></span>${curTab.title} <span>${curTab.titleSub}</span></h1>
+          <p class="brand-sub">${curTab.sub}</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="ver-pill" id="appVer" title="当前部署版本">${APP_VERSION}</span>
+        <div class="live-pill" id="livePill"><span class="dot"></span><span id="liveText">连接中</span></div>
+        <div class="asof" id="asof">--</div>
+        ${qqqBtn}
+        <button class="refresh-btn" id="refreshBtn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          刷新
+        </button>
+      </div>
+    `;
+  }
+
+  // 2. 统一渲染 <nav class="top-nav ticker-nav">，并确保右侧页面指标插槽存在
+  const ticker = document.querySelector('.ticker');
   const nav = document.querySelector('.top-nav.ticker-nav') || document.querySelector('.top-nav');
   if (!nav) return;
 
-  // 统一渲染全部 Tab（自带当前查询参数与 active 状态）
   nav.innerHTML = TABS.map((tab) => {
     const href = tab.href + (qs || '');
-    const cls = isActiveTab(tab) ? ' class="active"' : '';
+    const cls = tab === curTab ? ' class="active"' : '';
     return `<a href="${href}"${cls}>${tab.label}</a>`;
   }).join('');
+
+  if (ticker && curTab.tickerId && !document.getElementById(curTab.tickerId)) {
+    const slot = document.createElement('div');
+    slot.className = curTab.tickerClass || 'vol-ticker';
+    slot.id = curTab.tickerId;
+    ticker.appendChild(slot);
+  }
 
   // 点击捕获阶段兜底：确保任何时候切 Tab 都带上最新查询参数
   nav.addEventListener('click', (e) => {
