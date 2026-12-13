@@ -485,10 +485,11 @@
   white-space: nowrap;
 }
 
-/* -------- 全站统一置顶策略消息组件（位于 nav 下方） -------- */
+/* -------- 全站统一置顶策略消息组件（位于 nav 下方，与 .ticker/.wrap 同宽对齐） -------- */
 .global-pin-banner {
-  max-width: 1280px;
-  margin: 0 auto 14px;
+  width: calc(100% - 56px);
+  max-width: 1384px;
+  margin: 12px auto 0;
   padding: 11px 16px;
   display: flex;
   align-items: center;
@@ -537,10 +538,10 @@
   border: 1px solid;
   margin-left: 4px;
 }
-@media (max-width: 1320px) {
+@media (max-width: 768px) {
   .global-pin-banner {
-    margin-left: 16px;
-    margin-right: 16px;
+    width: calc(100% - 28px);
+    margin: 10px auto 0;
   }
 }
 @media (max-width: 640px) {
@@ -548,7 +549,6 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
-    margin: 0 12px 12px;
     padding: 10px 12px;
   }
 }
