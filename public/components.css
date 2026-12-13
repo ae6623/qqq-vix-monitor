@@ -614,8 +614,10 @@
   line-height: 1.2 !important;
   font-variant-numeric: tabular-nums;
 }
-.ticker .vol-ticker b {
+.ticker .vol-ticker b:not([class]) {
   color: var(--text, #f1f5f9);
   font-weight: 700;
   margin-right: 4px;
 }
+.ticker .vol-ticker .tkr-up   { color: #f87171 !important; font-weight: 700; }
+.ticker .vol-ticker .tkr-down { color: #34d399 !important; font-weight: 700; }
