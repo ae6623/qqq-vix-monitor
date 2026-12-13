@@ -487,36 +487,50 @@
     panel.hidden = !activeSrCode;
     if (!activeSrCode || !state) return;
     const target = (state.etfs || []).find((e) => e.code === activeSrCode);
-    const list = target?.navHist || [];
+    const list = (target?.flowHist || []).slice(-60);
     if (!target || list.length < 2) {
-      wrap.innerHTML = '<div class="liq-chart-empty">暂无申购/赎回历史记录</div>';
+      wrap.innerHTML = '<div class="liq-chart-empty">暂无每日申购/赎回资金流数据</div>';
       return;
     }
-    if (title) title.textContent = `${target.name}（${target.code}）近 ${list.length} 个交易日申购 / 赎回状态走势`;
+    const fmtFlow = (v) => (v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}亿`);
+    if (title) {
+      title.innerHTML = `${esc(target.name)}（${esc(target.code)}）近 ${list.length} 日净申购 / 净赎回（亿元）`
+        + ` <span style="font-size:12px;font-weight:500;color:#94a3b8;margin-left:8px">总份额 ${target.latestSharesYi != null ? target.latestSharesYi.toFixed(1) + '亿份' : '—'} · 近5日 <b class="${toneCls(target.net5dAmtYi)}">${fmtFlow(target.net5dAmtYi)}</b> · 近20日 <b class="${toneCls(target.net20dAmtYi)}">${fmtFlow(target.net20dAmtYi)}</b></span>`;
+    }
 
     const W = Math.max(640, Math.round(wrap.clientWidth || 1000));
-    const H = 168, L = 64, R = 18, T = 16, B = 28;
+    const H = 190, L = 60, R = 18, T = 16, B = 28;
     const plotW = W - L - R, plotH = H - T - B;
-    const step = plotW / Math.max(1, list.length - 1);
-    const X = (i) => L + i * step;
-    const Y = (v) => T + (1 - v / 2) * plotH;
-    const sgPath = list.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.sgScore).toFixed(1)}`).join(' ');
-    const shPath = list.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.shScore).toFixed(1)}`).join(' ');
-    const yLabels = [[2, '开放/正常'], [1, '限制大额'], [0, '暂停/关闭']];
+    const maxAbs = Math.max(...list.map((p) => Math.abs(p.netAmtYi || 0)), 0.5) * 1.15;
+    const Y = (v) => T + (1 - (v + maxAbs) / (2 * maxAbs)) * plotH;
+    const zeroY = Y(0);
+    const step = plotW / list.length;
+    const barW = Math.max(3, Math.min(14, step * 0.68));
+    const xs = [];
+
+    const bars = list.map((p, i) => {
+      const v = p.netAmtYi || 0;
+      const cx = L + step * (i + 0.5);
+      xs.push(cx);
+      const y = v >= 0 ? Y(v) : zeroY;
+      const h = Math.max(1, Math.abs(Y(v) - zeroY));
+      const fill = v >= 0 ? 'rgba(248,113,113,0.78)' : 'rgba(52,211,153,0.78)';
+      return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${fill}"/>`;
+    }).join('');
 
     wrap.innerHTML = `<div class="liq-chart-box">
       <div class="liq-chart-legend">
-        <span><i style="background:#38bdf8"></i>申购状态</span>
-        <span><i style="background:#34d399"></i>赎回状态</span>
+        <span><i style="background:#f87171"></i>净申购流入（亿元）</span>
+        <span><i style="background:#34d399"></i>净赎回流出（亿元）</span>
       </div>
       <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
-        ${yLabels.map(([v, txt]) => {
-          const y = Y(v).toFixed(1);
-          return `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="rgba(148,163,184,0.14)" stroke-dasharray="3,3"/>
-            <text x="${L - 8}" y="${Number(y) + 3.5}" text-anchor="end" fill="#64748b" font-size="10.5">${txt}</text>`;
-        }).join('')}
-        <path d="${shPath}" fill="none" stroke="#34d399" stroke-width="1.8" opacity="0.75"/>
-        <path d="${sgPath}" fill="none" stroke="#38bdf8" stroke-width="2.2"/>
+        <line x1="${L}" x2="${W - R}" y1="${T}" y2="${T}" stroke="rgba(148,163,184,0.1)" stroke-dasharray="3,3"/>
+        <line x1="${L}" x2="${W - R}" y1="${zeroY.toFixed(1)}" y2="${zeroY.toFixed(1)}" stroke="rgba(148,163,184,0.35)"/>
+        <line x1="${L}" x2="${W - R}" y1="${(T + plotH).toFixed(1)}" y2="${(T + plotH).toFixed(1)}" stroke="rgba(148,163,184,0.1)" stroke-dasharray="3,3"/>
+        <text x="${L - 8}" y="${T + 6}" text-anchor="end" fill="#f87171" font-size="10">+${maxAbs.toFixed(1)}亿</text>
+        <text x="${L - 8}" y="${(zeroY + 3.5).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="10">0</text>
+        <text x="${L - 8}" y="${(T + plotH).toFixed(1)}" text-anchor="end" fill="#34d399" font-size="10">-${maxAbs.toFixed(1)}亿</text>
+        ${bars}
         <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${list[0].d}</text>
         <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${list[list.length - 1].d}</text>
         <line class="liq-chart-guide" x1="0" y1="${T}" x2="0" y2="${T + plotH}" opacity="0"/>
@@ -528,11 +542,14 @@
     if (window.UIKit && UIKit.bindCrosshair) {
       UIKit.bindCrosshair(wrap.querySelector('.liq-chart-box'), {
         W,
-        xs: list.map((_, i) => X(i)),
+        xs,
         onIndex: (i) => {
           const p = list[i];
           if (!p) return '';
-          return `<div class="tt-date">${esc(p.d)}</div><div>申购：<b>${esc(p.sgzt || '—')}</b></div><div>赎回：<b>${esc(p.shzt || '—')}</b></div>`;
+          const type = p.netAmtYi >= 0 ? '净申购' : '净赎回';
+          return `<div class="tt-date">${esc(p.d)}</div>`
+            + `<div>${type}：<b class="${toneCls(p.netAmtYi)}">${fmtFlow(p.netAmtYi)}</b>（${p.netSharesYi >= 0 ? '+' : ''}${p.netSharesYi.toFixed(2)}亿份）</div>`
+            + `<div>当日总份额：${p.sharesYi.toFixed(2)} 亿份</div>`;
         },
       });
     }
