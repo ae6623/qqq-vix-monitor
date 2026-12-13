@@ -5,8 +5,10 @@
 
   let state = null;
   let compareMonths = 6;
-  let premCode = '513100';
+  let premCodes = new Set(['513100', '513300', '159509']);
   let premMonths = 6;
+  let flowCodes = new Set(['513100', '513300', '159509']);
+  let flowMonths = 6;
   let activeCardCode = null;
   let klineMonths = 6;
   let activeSrCode = null;
@@ -197,7 +199,7 @@
       wrap.innerHTML = '<div class="liq-chart-empty">暂无 K 线历史数据</div>';
       return;
     }
-    if (title) title.textContent = `${target.name}（${target.code}）日线走势与成交额${showQqq ? '（叠加 QQQ）' : ''}`;
+    if (title) title.textContent = `${target.name}（${target.code}）日线走势与成交额`;
     // 现场补算 MA20 / MA60
     const histWithMa = target.hist.map((p, i, arr) => {
       const avg = (n) => {
@@ -341,142 +343,147 @@
     });
   }
 
-  function renderPremChart(customRange = null) {
-    const wrap = $('etfPremWrap');
-    const titleEl = $('etfPremTitle');
-    if (titleEl) {
-      titleEl.textContent = (premCode === 'ALL' ? '三只 ETF 场内溢价率 (%) 对比' : '场内溢价率 (%) 历史走势') + (showQqq ? '（叠加 QQQ）' : '');
-    }
+  function renderMultiLineChart({ wrap, seriesList, months, unit, customRange, onBrush }) {
     if (!state || !wrap) return;
-
-    if (premCode === 'ALL') {
-      const etfs = (state.etfs || []).filter((e) => Array.isArray(e.premHist) && e.premHist.length >= 2);
-      if (!etfs.length) {
-        wrap.innerHTML = '<div class="liq-chart-empty">暂无历史溢价率数据</div>';
-        return;
-      }
-      const refHist = etfs[0].premHist;
-      let sIdx = 0, eIdx = refHist.length - 1;
-      if (customRange) {
-        sIdx = Math.max(0, Math.min(refHist.length - 2, customRange.s));
-        eIdx = Math.max(sIdx + 1, Math.min(refHist.length - 1, customRange.e));
-      } else if (premMonths > 0) {
-        const lastMs = Date.parse(refHist[refHist.length - 1].d + 'T00:00:00Z');
-        const fromMs = lastMs - premMonths * 30.44 * 86400000;
-        const found = refHist.findIndex((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
-        sIdx = found >= 0 ? Math.min(found, refHist.length - 2) : 0;
-      }
-      const startD = refHist[sIdx]?.d || '', endD = refHist[eIdx]?.d || '9999-12-31';
-      const winList = etfs.map((e) => ({
-        ...e,
-        pts: e.premHist.filter((p) => p.d >= startD && p.d <= endD),
-      })).filter((e) => e.pts.length >= 2);
-
-      const qWin = showQqq && Array.isArray(state.qqqHist)
-        ? state.qqqHist.filter((p) => p.d >= startD && p.d <= endD)
-        : [];
-      const hasQ = qWin.length >= 2;
-
-      const W = Math.max(640, Math.round(wrap.clientWidth || 1000));
-      const H = 250, L = 56, R = hasQ ? 58 : 18, T = 16, B = 28;
-      const refPts = winList[0].pts;
-      const t0 = Date.parse(refPts[0].d + 'T00:00:00Z');
-      const t1 = Date.parse(refPts[refPts.length - 1].d + 'T00:00:00Z');
-      const allV = winList.flatMap((s) => s.pts.map((p) => p.v));
-      let min = Math.min(...allV), max = Math.max(...allV);
-      if (max === min) { max += 1; min -= 1; }
-      const pad = (max - min) * 0.08; min -= pad; max += pad;
-      const X = (t) => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R);
-      const Y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
-      const pathOf = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
-
-      let qLine = '', qTicks = '', qp = null;
-      if (hasQ) {
-        const base = qWin[0].v;
-        qp = qWin.map((p) => ({ d: p.d, close: p.v, cum: base ? (p.v / base - 1) * 100 : 0 }));
-        let cmin = Math.min(...qp.map((x) => x.cum)), cmax = Math.max(...qp.map((x) => x.cum));
-        if (cmax === cmin) { cmax += 1; cmin -= 1; }
-        const cp = (cmax - cmin) * 0.08; cmin -= cp; cmax += cp;
-        const CY = (v) => T + (1 - (v - cmin) / (cmax - cmin)) * (H - T - B);
-        qLine = qp.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${CY(p.cum).toFixed(1)}`).join(' ');
-        qTicks = [cmax, cmin].map((v) => `<text x="${W - 4}" y="${(CY(v) + 3.5).toFixed(1)}" text-anchor="end" class="liq-chart-cytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`).join('');
-      }
-
-      let stage = wrap.querySelector(':scope > .ui-chart-stage');
-      if (!stage || !customRange) {
-        wrap.innerHTML = '<div class="ui-chart-stage"></div>';
-        stage = wrap.querySelector(':scope > .ui-chart-stage');
-      }
-      stage.innerHTML = `<div class="liq-chart-box">
-        <div class="liq-chart-legend">
-          ${winList.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.shortName)} 溢价率</span>`).join('')}
-          ${hasQ ? '<span><i class="cum"></i>QQQ 累计涨跌（右轴）</span>' : ''}
-        </div>
-        <svg class="liq-chart" viewBox="0 0 ${W} ${H}">
-          ${[max, (max + min) / 2, min].map((v) => {
-            const y = Y(v).toFixed(1);
-            return `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" class="liq-chart-grid"/>
-              <text x="${L - 8}" y="${Number(y) + 3.5}" text-anchor="end" class="liq-chart-ytick">${v.toFixed(1)}%</text>`;
-          }).join('')}
-          ${qLine ? `<path d="${qLine}" class="liq-chart-qqq-cum"/>` : ''}
-          ${winList.map((s) => `<path d="${pathOf(s.pts)}" fill="none" stroke="${s.color}" stroke-width="1.9" opacity="0.95"/>`).join('')}
-          <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${refPts[0].d.slice(0, 7)}</text>
-          <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${refPts[refPts.length - 1].d.slice(0, 7)}</text>
-          ${qTicks}
-          <line class="liq-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>
-          <rect class="liq-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:crosshair"/>
-        </svg>
-        <div class="chart-tip"></div>
-      </div>`;
-
-      const xs = refPts.map((p) => X(Date.parse(p.d + 'T00:00:00Z')));
-      const maps = winList.map((s) => ({ name: s.shortName, color: s.color, m: new Map(s.pts.map((p) => [p.d, p.v])) }));
-      const qMap = qp ? new Map(qp.map((p) => [p.d, p])) : null;
-      if (window.UIKit && UIKit.bindCrosshair) {
-        UIKit.bindCrosshair(stage.querySelector('.liq-chart-box'), {
-          W,
-          xs,
-          onIndex: (i) => {
-            const d = refPts[i].d;
-            const rows = maps.map((mp) => {
-              const v = mp.m.get(d);
-              return v != null ? `<div class="tt-row"><span class="tt-dot" style="background:${mp.color}"></span>${esc(mp.name)}：<b>${v >= 0 ? '+' : ''}${v.toFixed(2)}%</b></div>` : '';
-            }).join('');
-            const qpt = qMap ? qMap.get(d) : null;
-            const qHtml = qpt ? `<div class="tt-row"><span class="tt-dot" style="background:#f87171"></span>QQQ：$${qpt.close.toFixed(2)}（${qpt.cum >= 0 ? '+' : ''}${qpt.cum.toFixed(1)}%）</div>` : '';
-            return `<div class="tt-date">${d}</div>${rows}${qHtml}`;
-          },
-        });
-      }
-      if (!customRange && refHist.length > 4 && window.UIKit && UIKit.mountTimeBrush) {
-        UIKit.mountTimeBrush(wrap, {
-          dates: refHist.map((p) => p.d),
-          startIdx: sIdx,
-          endIdx: eIdx,
-          minSpan: 3,
-          onChange: (ns, ne) => renderPremChart({ s: ns, e: ne }),
-        });
-      }
+    const valid = seriesList.filter((s) => Array.isArray(s.pts) && s.pts.length >= 2);
+    if (!valid.length) {
+      wrap.innerHTML = '<div class="liq-chart-empty">暂无足够历史数据</div>';
       return;
     }
-
-    const target = (state.etfs || []).find((e) => e.code === premCode) || (state.etfs || [])[0];
-    if (!target || !Array.isArray(target.premHist) || target.premHist.length < 2) {
-      wrap.innerHTML = '<div class="liq-chart-empty">暂无历史溢价率数据</div>';
-      return;
+    const refHist = valid[0].pts;
+    let sIdx = 0, eIdx = refHist.length - 1;
+    if (customRange) {
+      sIdx = Math.max(0, Math.min(refHist.length - 2, customRange.s));
+      eIdx = Math.max(sIdx + 1, Math.min(refHist.length - 1, customRange.e));
+    } else if (months > 0) {
+      const lastMs = Date.parse(refHist[refHist.length - 1].d + 'T00:00:00Z');
+      const fromMs = lastMs - months * 30.44 * 86400000;
+      const found = refHist.findIndex((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
+      sIdx = found >= 0 ? Math.min(found, refHist.length - 2) : 0;
     }
-    renderDetailChart(
-      wrap,
-      { label: `${target.code} ${target.shortName} 溢价率`, hist: target.premHist },
-      {
-        rangeMonths: premMonths,
-        overlayQQQ: showQqq,
-        qqq: showQqq ? (state.qqqHist || null) : null,
-        unit: '%',
-        digits: 2,
-        height: 250,
-      }
-    );
+    const startD = refHist[sIdx]?.d || '', endD = refHist[eIdx]?.d || '9999-12-31';
+    const winList = valid.map((s) => ({ ...s, win: s.pts.filter((p) => p.d >= startD && p.d <= endD) })).filter((s) => s.win.length >= 2);
+    if (!winList.length) return;
+
+    const qWin = showQqq && Array.isArray(state.qqqHist) ? state.qqqHist.filter((p) => p.d >= startD && p.d <= endD) : [];
+    const hasQ = qWin.length >= 2;
+    const W = Math.max(640, Math.round(wrap.clientWidth || 1000));
+    const H = 250, L = 56, R = hasQ ? 58 : 18, T = 16, B = 28;
+    const refPts = winList[0].win;
+    const t0 = Date.parse(refPts[0].d + 'T00:00:00Z'), t1 = Date.parse(refPts[refPts.length - 1].d + 'T00:00:00Z');
+    const allV = winList.flatMap((s) => s.win.map((p) => p.v));
+    let min = Math.min(...allV), max = Math.max(...allV);
+    if (max === min) { max += 1; min -= 1; }
+    const pad = (max - min) * 0.08; min -= pad; max += pad;
+    const X = (t) => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R);
+    const Y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
+    const pathOf = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
+
+    let qLine = '', qTicks = '', qp = null;
+    if (hasQ) {
+      const base = qWin[0].v;
+      qp = qWin.map((p) => ({ d: p.d, close: p.v, cum: base ? (p.v / base - 1) * 100 : 0 }));
+      let cmin = Math.min(...qp.map((x) => x.cum)), cmax = Math.max(...qp.map((x) => x.cum));
+      if (cmax === cmin) { cmax += 1; cmin -= 1; }
+      const cp = (cmax - cmin) * 0.08; cmin -= cp; cmax += cp;
+      const CY = (v) => T + (1 - (v - cmin) / (cmax - cmin)) * (H - T - B);
+      qLine = qp.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${CY(p.cum).toFixed(1)}`).join(' ');
+      qTicks = [cmax, cmin].map((v) => `<text x="${W - 4}" y="${(CY(v) + 3.5).toFixed(1)}" text-anchor="end" class="liq-chart-cytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`).join('');
+    }
+
+    let stage = wrap.querySelector(':scope > .ui-chart-stage');
+    if (!stage || !customRange) {
+      wrap.innerHTML = '<div class="ui-chart-stage"></div>';
+      stage = wrap.querySelector(':scope > .ui-chart-stage');
+    }
+    stage.innerHTML = `<div class="liq-chart-box">
+      <div class="liq-chart-legend">
+        ${winList.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.label)}</span>`).join('')}
+        ${hasQ ? '<span><i class="cum"></i>QQQ 累计涨跌（右轴）</span>' : ''}
+      </div>
+      <svg class="liq-chart" viewBox="0 0 ${W} ${H}">
+        ${[max, (max + min) / 2, min].map((v) => {
+          const y = Y(v).toFixed(1);
+          return `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" class="liq-chart-grid"/>
+            <text x="${L - 8}" y="${Number(y) + 3.5}" text-anchor="end" class="liq-chart-ytick">${v.toFixed(1)}${esc(unit)}</text>`;
+        }).join('')}
+        ${qLine ? `<path d="${qLine}" class="liq-chart-qqq-cum"/>` : ''}
+        ${winList.map((s) => `<path d="${pathOf(s.win)}" fill="none" stroke="${s.color}" stroke-width="1.9" opacity="0.95"/>`).join('')}
+        <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${refPts[0].d.slice(0, 7)}</text>
+        <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${refPts[refPts.length - 1].d.slice(0, 7)}</text>
+        ${qTicks}
+        <line class="liq-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>
+        <rect class="liq-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:crosshair"/>
+      </svg>
+      <div class="chart-tip"></div>
+    </div>`;
+
+    const xs = refPts.map((p) => X(Date.parse(p.d + 'T00:00:00Z')));
+    const maps = winList.map((s) => ({ name: s.shortName, color: s.color, m: new Map(s.win.map((p) => [p.d, p.v])) }));
+    const qMap = qp ? new Map(qp.map((p) => [p.d, p])) : null;
+    if (window.UIKit && UIKit.bindCrosshair) {
+      UIKit.bindCrosshair(stage.querySelector('.liq-chart-box'), {
+        W,
+        xs,
+        onIndex: (i) => {
+          const d = refPts[i].d;
+          const rows = maps.map((mp) => {
+            const v = mp.m.get(d);
+            return v != null ? `<div class="tt-row"><span class="tt-dot" style="background:${mp.color}"></span>${esc(mp.name)}：<b>${v >= 0 ? '+' : ''}${v.toFixed(2)}${esc(unit)}</b></div>` : '';
+          }).join('');
+          const qpt = qMap ? qMap.get(d) : null;
+          const qHtml = qpt ? `<div class="tt-row"><span class="tt-dot" style="background:#f87171"></span>QQQ：$${qpt.close.toFixed(2)}（${qpt.cum >= 0 ? '+' : ''}${qpt.cum.toFixed(1)}%）</div>` : '';
+          return `<div class="tt-date">${d}</div>${rows}${qHtml}`;
+        },
+      });
+    }
+    if (!customRange && refHist.length > 4 && window.UIKit && UIKit.mountTimeBrush) {
+      UIKit.mountTimeBrush(wrap, {
+        dates: refHist.map((p) => p.d),
+        startIdx: sIdx,
+        endIdx: eIdx,
+        minSpan: 3,
+        onChange: onBrush,
+      });
+    }
+  }
+
+  function renderPremChart(customRange = null) {
+    const titleEl = $('etfPremTitle');
+    if (titleEl) titleEl.textContent = '场内溢价率 (%) 历史走势';
+    if (!state) return;
+    const list = (state.etfs || []).filter((e) => premCodes.has(e.code)).map((e) => ({
+      shortName: e.shortName,
+      label: `${e.shortName} 溢价率`,
+      color: e.color,
+      pts: e.premHist || [],
+    }));
+    renderMultiLineChart({
+      wrap: $('etfPremWrap'),
+      seriesList: list,
+      months: premMonths,
+      unit: '%',
+      customRange,
+      onBrush: (ns, ne) => renderPremChart({ s: ns, e: ne }),
+    });
+  }
+
+  function renderFlowCompareChart(customRange = null) {
+    if (!state) return;
+    const list = (state.etfs || []).filter((e) => flowCodes.has(e.code)).map((e) => ({
+      shortName: e.shortName,
+      label: `${e.shortName} 净申赎`,
+      color: e.color,
+      pts: (e.flowHist || []).map((f) => ({ d: f.d, v: f.netAmtYi })),
+    }));
+    renderMultiLineChart({
+      wrap: $('etfFlowCompareWrap'),
+      seriesList: list,
+      months: flowMonths,
+      unit: '亿',
+      customRange,
+      onBrush: (ns, ne) => renderFlowCompareChart({ s: ns, e: ne }),
+    });
   }
 
   function renderSrPanel() {
@@ -599,6 +606,7 @@
     renderKlinePanel();
     renderCompare();
     renderPremChart();
+    renderFlowCompareChart();
     renderTable(data.etfs || []);
     renderSrPanel();
   }
@@ -628,6 +636,7 @@
       renderKlinePanel();
       renderCompare();
       renderPremChart();
+      renderFlowCompareChart();
     });
   }
   $('etfCardsGrid').addEventListener('click', (e) => {
@@ -657,12 +666,31 @@
     $('etfCompareRange').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
     renderCompare();
   });
-  $('etfPremCode').addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-code]');
+  const toggleMulti = (set, container, cb) => {
+    container.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-code]');
+      if (!b) return;
+      const code = b.dataset.code;
+      if (set.has(code)) {
+        if (set.size <= 1) return; // 至少保留 1 个
+        set.delete(code);
+      } else {
+        set.add(code);
+      }
+      container.querySelectorAll('button[data-code]').forEach((x) => {
+        x.classList.toggle('active', set.has(x.dataset.code));
+      });
+      cb();
+    });
+  };
+  toggleMulti(premCodes, $('etfPremCode'), () => renderPremChart());
+  toggleMulti(flowCodes, $('etfFlowCode'), () => renderFlowCompareChart());
+  $('etfFlowRange').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-m]');
     if (!b) return;
-    premCode = b.dataset.code;
-    $('etfPremCode').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
-    renderPremChart();
+    flowMonths = Number(b.dataset.m) || 0;
+    $('etfFlowRange').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    renderFlowCompareChart();
   });
   $('etfPremRange').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-m]');
