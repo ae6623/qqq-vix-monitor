@@ -207,6 +207,7 @@
       };
       return { d: p.d, v: p.v, m20: avg(20), m60: avg(60) };
     });
+    let volSync = null;
     const renderVolSub = (startDate, endDate) => {
       const volWrap = $('etfVolWrap');
       if (!volWrap) return;
@@ -249,8 +250,9 @@
           </svg>
           <div class="chart-tip"></div>
         </div>`;
+      const volBox = volWrap.querySelector('.liq-chart-box');
       if (window.UIKit && UIKit.bindCrosshair) {
-        UIKit.bindCrosshair(volWrap.querySelector('.liq-chart-box'), {
+        UIKit.bindCrosshair(volBox, {
           W,
           xs,
           onIndex: (i) => {
@@ -262,22 +264,51 @@
           },
         });
       }
+      volSync = {
+        showAtDate: (d) => {
+          const i = vPts.findIndex((p) => p.d === d);
+          if (i < 0 || !volBox) return;
+          const guide = volBox.querySelector('.liq-chart-guide');
+          const tip = volBox.querySelector('.chart-tip');
+          const svg = volBox.querySelector('svg');
+          if (!guide || !tip || !svg) return;
+          const sx = xs[i];
+          guide.setAttribute('x1', sx.toFixed(1));
+          guide.setAttribute('x2', sx.toFixed(1));
+          guide.setAttribute('opacity', '0.5');
+          const p = vPts[i];
+          const chg = i > 0 && vPts[i - 1].v > 0 ? ((p.v / vPts[i - 1].v) - 1) * 100 : null;
+          const chgHtml = chg != null ? ` <span class="${toneCls(chg)}">${pctStr(chg, 2)}</span>` : '';
+          tip.innerHTML = `<div class="tt-date">${esc(p.d)}</div><div>成交额：<b>${fmtYi(p.amtYi)}</b></div><div>收盘：¥${fmtP(p.v)}${chgHtml}</div>`;
+          tip.classList.add('show');
+          const rectW = svg.getBoundingClientRect().width || W;
+          const tipW = tip.offsetWidth || 150;
+          tip.style.left = Math.max(tipW / 2 + 2, Math.min(rectW - tipW / 2 - 2, (sx / W) * rectW)) + 'px';
+          tip.style.top = '18px';
+        },
+        hide: () => {
+          if (!volBox) return;
+          const guide = volBox.querySelector('.liq-chart-guide');
+          const tip = volBox.querySelector('.chart-tip');
+          if (guide) guide.setAttribute('opacity', '0');
+          if (tip) tip.classList.remove('show');
+        },
+      };
     };
 
-    renderDetailChart(
-      wrap,
-      { label: `${target.code} ${target.shortName}`, hist: histWithMa },
-      {
-        rangeMonths: klineMonths,
-        overlayQQQ: showQqq,
-        qqq: showQqq ? (state.qqqHist || null) : null,
-        unit: '',
-        digits: 3,
-        showDailyChg: true,
-        height: 240,
-        onBrushChange: (sd, ed) => renderVolSub(sd, ed),
-      }
-    );
+    const klineOpts = {
+      rangeMonths: klineMonths,
+      overlayQQQ: showQqq,
+      qqq: showQqq ? (state.qqqHist || null) : null,
+      unit: '',
+      digits: 3,
+      showDailyChg: true,
+      height: 240,
+      onBrushChange: (sd, ed) => renderVolSub(sd, ed),
+      onHoverDate: (d) => { if (volSync) volSync.showAtDate(d); },
+      onLeave: () => { if (volSync) volSync.hide(); },
+    };
+    renderDetailChart(wrap, { label: `${target.code} ${target.shortName}`, hist: histWithMa }, klineOpts);
 
     renderVolSub(null, null);
   }

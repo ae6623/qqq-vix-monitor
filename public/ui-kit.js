@@ -84,7 +84,7 @@
   }
 
   /* -------- 通用 rAF 悬停 + 手机触摸滑动绑定 -------- */
-  function bindCrosshair(box, { W, xs, onIndex }) {
+  function bindCrosshair(box, { W, xs, onIndex, onHoverIndex, onLeave }) {
     const svg = box?.querySelector('svg');
     const hit = box?.querySelector('.liq-hit');
     const guide = box?.querySelector('.liq-chart-guide');
@@ -121,6 +121,7 @@
         tip.innerHTML = onIndex(i);
         tipW = tip.offsetWidth || 165;
       }
+      if (typeof onHoverIndex === 'function') onHoverIndex(i);
       tip.classList.add('show');
       const leftPx = (sx / W) * rect.width;
       tip.style.left = Math.max(tipW / 2 + 2, Math.min(rect.width - tipW / 2 - 2, leftPx)) + 'px';
@@ -135,6 +136,7 @@
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       guide.setAttribute('opacity', '0');
       tip.classList.remove('show');
+      if (typeof onLeave === 'function') onLeave();
     };
 
     hit.addEventListener('mousemove', (e) => schedule(e.clientX, e.clientY), { passive: true });
@@ -399,6 +401,8 @@
           <div class="tt-row"><span class="tt-dot" style="background:#38bdf8"></span>${esc(item.label || item.name)}：${fmtNum(p.v, digits)}${esc(unit)}${chgHtml}</div>
           <div class="tt-row" style="font-size:10.5px">${maHtml}</div>${qHtml}`;
       },
+      onHoverIndex: typeof opts.onHoverDate === 'function' ? (i) => opts.onHoverDate(pts[i]?.d) : undefined,
+      onLeave: opts.onLeave,
     });
 
     if (showBrush && hist.length > 4) {
