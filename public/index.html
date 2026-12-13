@@ -83,19 +83,20 @@
       </div>
 
       <div class="position-row">
-        <div class="pos-label">目标仓位</div>
-        <div class="pos-bar" id="posBar">
-          <div class="pos-seg" data-seg="QQQ">QQQ</div>
-          <div class="pos-seg" data-seg="TQQQ">TQQQ</div>
-          <div class="pos-seg" data-seg="SGOV">SGOV</div>
+        <div class="pos-head">
+          <div class="pos-label">目标仓位 <span class="pos-desc">模型建议的下一交易日配置权重，对照当前持仓决定是否调仓</span></div>
+          <div class="pos-value" id="posValue">100% SGOV</div>
         </div>
-        <div class="pos-value" id="posValue">100% SGOV</div>
+        <div class="pos-bar pos-bar-stacked" id="posBar"></div>
       </div>
+
+      <div class="m5-momentum-row" id="m5MomentumRow"></div>
 
       <div class="verdict-foot">
         <span class="mini-chip" id="chipTech">技术 0/2</span>
         <span class="mini-chip" id="chipMacro">宏观 1/3</span>
         <span class="mini-chip" id="chipGuard">防守模式</span>
+        <span class="mini-chip" id="chipScore">进攻分 --/100</span>
       </div>
       <div class="verdict-reason" id="verdictReason">信号汇总加载中…</div>
     </div>
@@ -250,7 +251,7 @@
   <section class="card tiers-card">
     <div class="card-head">
       <div>
-        <div class="eyebrow">四档仓位 · TIER LADDER</div>
+        <div class="eyebrow">五档仓位 · TIER LADDER</div>
         <h2>条件 → 仓位映射</h2>
       </div>
       <div class="hint">当前档位高亮</div>
@@ -284,6 +285,7 @@
   </footer>
 </main>
 
+<script src="/ui-kit.js"></script>
 <script src="/nav.js"></script>
 <script src="./app.js"></script>
 </body>

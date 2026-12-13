@@ -55,10 +55,11 @@ const CONFIG = {
 };
 
 const TIERS = {
-  1: { id: 1, name: '满血进攻', alloc: '1.5x TQQQ', note: '自有资金 + 50% 融资', color: '#22c55e' },
+  1: { id: 1, name: '满血进攻', alloc: '1.5x TQQQ', note: '自有资金 + 50% 融资', color: '#f87171' },
   2: { id: 2, name: '减速进攻', alloc: '100% TQQQ', note: '还清融资，不借钱', color: '#38bdf8' },
-  3: { id: 3, name: '普通回调', alloc: '100% QQQ', note: '吃反弹，不碰杠杆', color: '#f59e0b' },
-  4: { id: 4, name: '彻底防守', alloc: '100% 现金 / 短债', note: 'SGOV / BIL 吃利息', color: '#ef4444' },
+  3: { id: 3, name: '顺势持股', alloc: '100% QQQ', note: '吃趋势/反弹，不碰杠杆', color: '#f59e0b' },
+  4: { id: 4, name: '左侧试仓', alloc: '30% QQQ + 70% SGOV', note: '无杠杆小仓位博弈超跌修复', color: '#a78bfa' },
+  5: { id: 5, name: '彻底防守', alloc: '100% 现金 / 短债', note: 'SGOV / BIL 吃利息', color: '#34d399' },
 };
 
 const FALLBACK = {
@@ -309,6 +310,21 @@ function smaSeries(rows, key, n) {
   return out;
 }
 
+function calcRsi(rows, key, period = 14) {
+  if (!Array.isArray(rows) || rows.length <= period) return null;
+  let gains = 0, losses = 0;
+  for (let i = rows.length - period; i < rows.length; i++) {
+    const diff = rows[i][key] - rows[i - 1][key];
+    if (diff > 0) gains += diff;
+    else losses -= diff;
+  }
+  const avgGain = gains / period;
+  const avgLoss = losses / period;
+  if (avgLoss === 0) return 100;
+  const rs = avgGain / avgLoss;
+  return round(100 - 100 / (1 + rs), 1);
+}
+
 function rollingVolSeries(rows, key, n) {
   const rets = [null];
   for (let i = 1; i < rows.length; i++) rets.push(Math.log(rows[i][key] / rows[i - 1][key]));
@@ -456,15 +472,78 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
 
   const techOk = t1 && t2;
   const macroCount = [m1, m2, m3].filter(Boolean).length;
+
+  // 短期动量与战术试仓因子（零额外网络请求：复用站内波动率与情绪缓存）
+  const ma20Series = smaSeries(qqqRows, 'adj', 20);
+  const ma20Last = ma20Series[ma20Series.length - 1]?.value || null;
+  const qqqPrev5 = qqqRows[Math.max(0, qqqRows.length - 6)] || qqqPrev;
+  const chg1dPct = round((qqqLast.close / qqqPrev.close - 1) * 100, 2);
+  const chg5dPct = round((qqqLast.close / qqqPrev5.close - 1) * 100, 2);
+  const rsi14 = calcRsi(qqqRows, 'adj', 14);
+
+  const [volSnap, fngSnap] = await Promise.all([
+    getVolState({ force: false }).catch(() => null),
+    getFearGreed({ force: false }).catch(() => null),
+  ]);
+  const vixRatio3m = volSnap?.term?.ratio3m ?? null;
+  const fngScore = fngSnap?.score ?? null;
+
+  const condBounce = chg1dPct >= 1.0 || chg5dPct >= 2.0 || (ma20Last != null && qqqLast.adj > ma20Last);
+  const condFear = (fngScore != null && fngScore <= 30) || (rsi14 != null && rsi14 <= 42);
+  const condVolEase = vixRatio3m != null && vixRatio3m < 1.0;
+  const tacticalHits = [condBounce, condFear, condVolEase].filter(Boolean).length;
+  const tacticalProbe = tacticalHits >= 2 || (chg1dPct >= 1.5 && tacticalHits >= 1);
+
   let tier;
   if (techOk && macroCount === 3) tier = 1;
   else if (techOk && macroCount === 2) tier = 2;
   else if (t1 || macroCount >= 2) tier = 3;
-  else tier = 4;
+  else if (tacticalProbe) tier = 4;
+  else tier = 5;
 
   const tierMeta = TIERS[tier];
-  const targetPosition = tier === 4 ? 'SGOV' : tier === 3 ? 'QQQ' : 'TQQQ';
+  const allocation = tier === 1 ? { qqqPct: 0, tqqqPct: 150, sgovPct: 0 }
+    : tier === 2 ? { qqqPct: 0, tqqqPct: 100, sgovPct: 0 }
+    : tier === 3 ? { qqqPct: 100, tqqqPct: 0, sgovPct: 0 }
+    : tier === 4 ? { qqqPct: 30, tqqqPct: 0, sgovPct: 70 }
+    : { qqqPct: 0, tqqqPct: 0, sgovPct: 100 };
+
+  const targetPosition = tier === 5 ? 'SGOV' : tier === 4 ? 'MIX_30_70' : tier === 3 ? 'QQQ' : 'TQQQ';
   const unchanged = targetPosition === CONFIG.position;
+
+  const convictionScore = Math.min(100, Math.round(
+    (t1 ? 25 : 0) + (t2 ? 20 : 0) + macroCount * 15 + (tacticalHits >= 2 ? 10 : tacticalHits === 1 ? 5 : 0)
+  ));
+
+  const momentum = {
+    chg1dPct,
+    chg5dPct,
+    rsi14,
+    ma20: ma20Last ? round(ma20Last, 2) : null,
+    vsMa20Pct: ma20Last ? round((qqqLast.adj / ma20Last - 1) * 100, 2) : null,
+    vixRatio3m,
+    fngScore,
+    tacticalHits,
+    tacticalProbe,
+    condBounce,
+    condFear,
+    condVolEase,
+  };
+
+  let whyAction = '';
+  if (tier === 4) {
+    const reasons = [];
+    if (condBounce) reasons.push(`QQQ 短期反弹（1日 ${chg1dPct >= 0 ? '+' : ''}${chg1dPct}%）`);
+    if (condFear) reasons.push(fngScore != null && fngScore <= 30 ? `情绪极度恐慌(${Math.round(fngScore)})` : `RSI14偏低(${rsi14})`);
+    if (condVolEase) reasons.push(`VIX期限恢复正价差(${vixRatio3m.toFixed(3)})`);
+    whyAction = `主趋势仍在 MA200 下方且 TQQQ 波动率 ${round(volLast, 1)}% 超红线，严禁碰 3x 杠杆；但满足 ${reasons.join(' + ')}，触发「左侧试仓」：建议 30% QQQ 博弈超跌修复 + 70% SGOV 吃息防守。`;
+  } else if (tier === 5) {
+    whyAction = `QQQ 低于 MA200（${round((qqqLast.adj / maLast - 1) * 100, 1)}%）且宏观仅 ${macroCount}/3 亮灯，同时缺乏有效反弹/恐慌退潮共振，继续 100% SGOV 吃息等待右侧确认。`;
+  } else if (tier === 3) {
+    whyAction = `趋势或宏观已满足顺势条件，但尚未同时满足双技术灯与高宏观友好度，采用 100% 无杠杆 QQQ 持股。`;
+  } else {
+    whyAction = `趋势站上 MA200、TQQQ 波动率受控（≤${CONFIG.volLimit}%）且宏观 ${macroCount}/3 友好，进入${tierMeta.name}区间。`;
+  }
 
   const equity = CONFIG.equity;
   const baseline = CONFIG.baseline;
@@ -491,13 +570,15 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
 
   const shares = {
     qqq: Math.floor(equity / qqqLast.close),
+    qqq30: Math.floor((equity * 0.3) / qqqLast.close),
     tqqq: Math.floor(equity / tqqqLast.close),
     tqqq15x: Math.floor((equity * 1.5) / tqqqLast.close),
     sgov: Math.floor(equity / sgovLast.close),
+    sgov70: Math.floor((equity * 0.7) / sgovLast.close),
   };
 
   const paths = [];
-  if (tier === 4) {
+  if (tier >= 4) {
     paths.push({
       title: '路径 A · 宏观先转绿',
       detail: m1Gap <= m3Gap
@@ -560,8 +641,12 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
     tierName: tierMeta.name,
     target: tierMeta.alloc,
     targetPosition,
+    allocation,
+    convictionScore,
+    whyAction,
+    momentum,
     unchanged,
-    action: unchanged ? '按兵不动' : `次日开盘换仓 → ${tierMeta.alloc}`,
+    action: unchanged ? '按兵不动' : `次日开盘调仓 → ${tierMeta.alloc}`,
     t1, t2, m1, m2, m3,
     paths,
   };
@@ -1104,7 +1189,7 @@ ensureDirs();
     const p = path.join(DATA_DIR, 'state-cache.json');
     if (!fs.existsSync(p)) return;
     const saved = JSON.parse(fs.readFileSync(p, 'utf8'));
-    if (saved && saved.signal) {
+    if (saved && saved.signal && saved.signal.allocation) {
       memoryCache = saved;
       // asOf 是各资产的日期对象，不适合当时间戳，用文件 mtime 更可靠
       memoryCacheAt = fs.statSync(p).mtimeMs;

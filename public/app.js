@@ -73,15 +73,15 @@ function renderTicker(s) {
 
 function renderVerdict(s) {
   const sig = s.signal;
-  const tier = s.tiers[sig.tier];
-  const colorMap = { 1: '#22c55e', 2: '#38bdf8', 3: '#f59e0b', 4: '#ef4444' };
-  const color = colorMap[sig.tier];
+  const tier = s.tiers[sig.tier] || { name: sig.tierName || '--', alloc: sig.target || '--', note: '', color: '#94a3b8' };
+  const colorMap = { 1: '#f87171', 2: '#38bdf8', 3: '#f59e0b', 4: '#a78bfa', 5: '#34d399' };
+  const color = tier.color || colorMap[sig.tier] || '#94a3b8';
 
   $('tierNum').textContent = sig.tier;
   $('tierNum').style.background = `linear-gradient(180deg, #fff, ${color})`;
   $('tierNum').style.webkitBackgroundClip = 'text';
   $('tierName').textContent = tier.name;
-  $('tierAlloc').textContent = tier.alloc + ' · ' + tier.note;
+  $('tierAlloc').textContent = tier.alloc + (tier.note ? ' · ' + tier.note : '');
 
   const badge = $('tierBadge');
   badge.textContent = '档位 ' + sig.tier;
@@ -89,36 +89,76 @@ function renderVerdict(s) {
   badge.style.borderColor = color + '59';
   badge.style.background = color + '1f';
 
-  $('actionValue').textContent = sig.unchanged ? '按兵不动' : `次日开盘：切换到 ${tier.alloc}`;
+  $('actionValue').textContent = sig.unchanged ? '按兵不动' : `次日开盘：调仓至 ${tier.alloc}`;
 
   const posLabel = { SGOV: 'SGOV 短债', QQQ: 'QQQ', TQQQ: 'TQQQ' }[s.ledger.position] || s.ledger.position;
-  let shares = s.levels.shares.sgov;
-  if (sig.targetPosition === 'QQQ') shares = s.levels.shares.qqq;
-  if (sig.targetPosition === 'TQQQ') shares = sig.tier === 1 ? s.levels.shares.tqqq15x : s.levels.shares.tqqq;
+  if (sig.unchanged) {
+    $('actionSub').textContent = `当前持有 100% ${posLabel}，今晚美股开盘无需操作；收盘后重新核对五盏灯与战术因子。`;
+  } else if (sig.targetPosition === 'MIX_30_70') {
+    const q30 = s.levels.shares.qqq30 || Math.floor((s.ledger.equity * 0.3) / (s.quote?.QQQ?.price || 600));
+    const s70 = s.levels.shares.sgov70 || Math.floor((s.ledger.equity * 0.7) / (s.quote?.SGOV?.price || 100));
+    $('actionSub').textContent = `从 ${posLabel} 调仓为 30% QQQ（约 ${q30.toLocaleString('en-US')} 股）+ 70% SGOV（约 ${s70.toLocaleString('en-US')} 股），次日开盘人工执行。`;
+  } else {
+    let shares = s.levels.shares.sgov;
+    if (sig.targetPosition === 'QQQ') shares = s.levels.shares.qqq;
+    if (sig.targetPosition === 'TQQQ') shares = sig.tier === 1 ? s.levels.shares.tqqq15x : s.levels.shares.tqqq;
+    $('actionSub').textContent = `卖出 ${posLabel} → 买入 ${tier.alloc}，按当前净值约 ${shares.toLocaleString('en-US')} 股，次日开盘人工执行。`;
+  }
 
-  $('actionSub').textContent = sig.unchanged
-    ? `当前持有 100% ${posLabel}，今晚美股开盘无需操作；收盘后重新核对五盏灯。`
-    : `卖出 ${posLabel} → 买入 ${tier.alloc}，按当前净值约 ${shares.toLocaleString('en-US')} 股，次日开盘人工执行。`;
+  // 按真实权重渲染堆叠目标仓位条
+  const alloc = sig.allocation || (
+    sig.targetPosition === 'SGOV' ? { qqqPct: 0, tqqqPct: 0, sgovPct: 100 }
+      : sig.targetPosition === 'QQQ' ? { qqqPct: 100, tqqqPct: 0, sgovPct: 0 }
+      : { qqqPct: 0, tqqqPct: sig.tier === 1 ? 150 : 100, sgovPct: 0 }
+  );
+  const segs = [];
+  if (alloc.tqqqPct > 0) segs.push({ cls: 'tqqq', label: `TQQQ ${alloc.tqqqPct}%`, w: Math.min(100, alloc.tqqqPct) });
+  if (alloc.qqqPct > 0) segs.push({ cls: 'qqq', label: `QQQ ${alloc.qqqPct}%`, w: alloc.qqqPct });
+  if (alloc.sgovPct > 0) segs.push({ cls: 'sgov', label: `SGOV ${alloc.sgovPct}%`, w: alloc.sgovPct });
+  const posBar = $('posBar');
+  if (posBar) {
+    posBar.innerHTML = segs.map((sg) =>
+      `<div class="pos-seg-fill ${sg.cls}" style="width:${sg.w}%">${sg.label}</div>`
+    ).join('');
+  }
+  $('posValue').textContent = tier.alloc;
 
-  const seg = { SGOV: 'sgov', QQQ: 'qqq', TQQQ: 'tqqq' }[sig.targetPosition] || 'sgov';
-  document.querySelectorAll('.pos-seg').forEach((el) => {
-    el.className = 'pos-seg';
-    if (el.dataset.seg.toLowerCase() === seg) el.classList.add('on-' + seg);
-  });
-  const pctText = sig.tier === 1 ? '150% TQQQ（含 50% 融资）' : `100% ${sig.targetPosition}`;
-  $('posValue').textContent = pctText;
+  // 短期动量与战术因子诊断条
+  const momEl = $('m5MomentumRow');
+  const m = sig.momentum;
+  if (momEl && m) {
+    const c1 = m.chg1dPct >= 0 ? 'up' : 'down';
+    const c5 = m.chg5dPct >= 0 ? 'up' : 'down';
+    momEl.innerHTML = [
+      `<span class="mom-pill">QQQ 1日 <b class="${c1}">${m.chg1dPct >= 0 ? '+' : ''}${m.chg1dPct.toFixed(2)}%</b></span>`,
+      `<span class="mom-pill">5日 <b class="${c5}">${m.chg5dPct >= 0 ? '+' : ''}${m.chg5dPct.toFixed(2)}%</b></span>`,
+      m.rsi14 != null ? `<span class="mom-pill">RSI(14) <b>${m.rsi14.toFixed(1)}</b></span>` : '',
+      m.vsMa20Pct != null ? `<span class="mom-pill">距MA20 <b class="${m.vsMa20Pct >= 0 ? 'up' : 'down'}">${m.vsMa20Pct >= 0 ? '+' : ''}${m.vsMa20Pct.toFixed(1)}%</b></span>` : '',
+      `<span class="mom-pill">左侧试仓共振 <b>${m.tacticalHits}/3</b></span>`,
+    ].filter(Boolean).join('');
+  }
 
   $('chipTech').textContent = `技术 ${sig.techCount}/2`;
   $('chipMacro').textContent = `宏观 ${sig.macroCount}/3`;
   $('chipTech').className = 'mini-chip ' + (sig.techCount === 2 ? 'ok' : 'warn');
   $('chipMacro').className = 'mini-chip ' + (sig.macroCount >= 2 ? 'ok' : 'warn');
-  $('chipGuard').textContent = sig.tier === 4 ? '防守模式' : sig.tier === 3 ? '观察模式' : '进攻模式';
-  $('chipGuard').className = 'mini-chip ' + (sig.tier === 4 ? 'warn' : 'ok');
+  $('chipGuard').textContent = sig.tier === 5 ? '防守模式' : sig.tier === 4 ? '左侧试仓' : sig.tier === 3 ? '顺势持股' : '进攻模式';
+  $('chipGuard').className = 'mini-chip ' + (sig.tier >= 5 ? 'warn' : 'ok');
+  const scoreEl = $('chipScore');
+  if (scoreEl) {
+    const sc = sig.convictionScore != null ? sig.convictionScore : '--';
+    scoreEl.textContent = `进攻分 ${sc}/100`;
+    scoreEl.className = 'mini-chip ' + (sc >= 60 ? 'ok' : 'warn');
+  }
   const reasonEl = $('verdictReason');
   if (reasonEl) {
-    const tLabel = sig.techCount === 2 ? '趋势全亮（双均线确认）' : sig.techCount === 1 ? '趋势分化（1/2 亮灯）' : '趋势偏弱（0/2 亮灯）';
-    const mLabel = sig.macroCount >= 2 ? `宏观友好（${sig.macroCount}/3 亮灯）` : `宏观偏紧（${sig.macroCount}/3 亮灯）`;
-    reasonEl.textContent = `判定依据：${tLabel} + ${mLabel} → 对应档位 ${sig.tier}（${tier.name} · ${tier.alloc}）。`;
+    if (sig.whyAction) {
+      reasonEl.textContent = `分析师判定：${sig.whyAction}`;
+    } else {
+      const tLabel = sig.techCount === 2 ? '趋势全亮（双均线确认）' : sig.techCount === 1 ? '趋势分化（1/2 亮灯）' : '趋势偏弱（0/2 亮灯）';
+      const mLabel = sig.macroCount >= 2 ? `宏观友好（${sig.macroCount}/3 亮灯）` : `宏观偏紧（${sig.macroCount}/3 亮灯）`;
+      reasonEl.textContent = `判定依据：${tLabel} + ${mLabel} → 对应档位 ${sig.tier}（${tier.name} · ${tier.alloc}）。`;
+    }
   }
 }
 
@@ -302,10 +342,11 @@ function renderTiers(s) {
     1: '技术 2/2 + 宏观 3/3',
     2: '技术 2/2 + 宏观 2/3',
     3: 'QQQ 站上 200 日线 或 宏观 ≥2/3',
-    4: 'QQQ 跌破 200 日线 且 宏观 ≤1/3',
+    4: '未达顺势，但满足短期反弹/恐慌/VIX正价差共振',
+    5: 'QQQ 跌破 200 日线 且 宏观 ≤1/3 且无左侧共振',
   };
-  const colors = { 1: '#22c55e', 2: '#38bdf8', 3: '#f59e0b', 4: '#ef4444' };
-  $('tierLadder').innerHTML = [1, 2, 3, 4].map((id) => {
+  const colors = { 1: '#f87171', 2: '#38bdf8', 3: '#f59e0b', 4: '#a78bfa', 5: '#34d399' };
+  $('tierLadder').innerHTML = [1, 2, 3, 4, 5].filter((id) => s.tiers[id]).map((id) => {
     const t = s.tiers[id];
     const active = s.signal.tier === id;
     return `
