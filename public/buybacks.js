@@ -157,7 +157,7 @@
     };
   }
 
-  function renderPeriodicChart() {
+  function renderPeriodicChart(customRange = null) {
     const panel = $('periodicPanel');
     const wrap = $('periodicChartWrap');
     const statsEl = $('periodicStats');
@@ -168,11 +168,27 @@
     if (!isOpen || !state) return;
 
     const periodic = state.periodic || buildFallbackPeriodic(state);
-    const list = periodic?.[periodicMode] || [];
-    if (!list.length) {
+    const fullList = periodic?.[periodicMode] || [];
+    if (!fullList.length) {
       wrap.innerHTML = '<div class="liq-chart-empty">暂无周期对比数据</div>';
       if (statsEl) statsEl.innerHTML = '';
       return;
+    }
+
+    let sIdx = 0;
+    let eIdx = fullList.length - 1;
+    if (customRange) {
+      sIdx = Math.max(0, Math.min(fullList.length - 2, customRange.s));
+      eIdx = Math.max(sIdx + 1, Math.min(fullList.length - 1, customRange.e));
+    } else if (periodicMode === 'daily' && fullList.length > 24) {
+      sIdx = fullList.length - 24;
+    }
+    const list = fullList.slice(sIdx, eIdx + 1);
+
+    let stage = wrap.querySelector(':scope > .ui-chart-stage');
+    if (!stage || !customRange) {
+      wrap.innerHTML = '<div class="ui-chart-stage"></div>';
+      stage = wrap.querySelector(':scope > .ui-chart-stage');
     }
 
     const W = Math.max(640, Math.round(wrap.clientWidth || 1000));
@@ -238,7 +254,7 @@
         return `<text x="${xs[i].toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748b" font-size="11">${esc(txt)}</text>`;
       }).join('');
 
-      wrap.innerHTML = `<div class="liq-chart-box">
+      stage.innerHTML = `<div class="liq-chart-box">
         <div class="liq-chart-legend">
           <span><i style="background:${strokeColor}"></i>${isLongLine ? '长端 10Y–30Y 占比 (%)' : '一级交易商报价倍数 Offer/Max (×)'}</span>
         </div>
@@ -262,7 +278,7 @@
       </div>`;
 
       if (window.UIKit && UIKit.bindCrosshair) {
-        UIKit.bindCrosshair(wrap.querySelector('.liq-chart-box'), {
+        UIKit.bindCrosshair(stage.querySelector('.liq-chart-box'), {
           W,
           xs,
           onIndex: (i) => {
@@ -273,6 +289,15 @@
               + `<div>Offer/Max：<b>${fmtX(d.avgOtm)}</b> · 成交率 ${fmtPct(d.avgFill)}</div>`
               + `<div>环比 MoM：${fmtSignedPct(d.momPct)} · 同比 YoY：${fmtSignedPct(d.yoyPct)}</div>`;
           },
+        });
+      }
+      if (!customRange && fullList.length > 3 && window.UIKit && UIKit.mountTimeBrush) {
+        UIKit.mountTimeBrush(wrap, {
+          dates: fullList.map((d) => d.key),
+          startIdx: sIdx,
+          endIdx: eIdx,
+          minSpan: 3,
+          onChange: (ns, ne) => renderPeriodicChart({ s: ns, e: ne }),
         });
       }
       return;
@@ -326,7 +351,7 @@
         g += `<rect x="${x.toFixed(1)}" y="${yTot.toFixed(1)}" width="${barW.toFixed(1)}" height="${hShort.toFixed(1)}" rx="3" fill="url(#bbGradShort)"/>`;
       }
       if (d.totalB > 0) {
-        const lbl = dense ? d.totalB.toFixed(1) : `$${d.totalB.toFixed(1)}B`;
+        const lbl = dense ? `${d.totalB.toFixed(1)}B` : `$${d.totalB.toFixed(1)}B`;
         g += `<text x="${cx.toFixed(1)}" y="${(yTot - 5).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="${dense ? '9' : '10.5'}" font-weight="500">${lbl}</text>`;
       }
       return g;
@@ -345,7 +370,7 @@
       return `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748b" font-size="11">${esc(txt)}</text>`;
     }).join('');
 
-    wrap.innerHTML = `<div class="liq-chart-box">
+    stage.innerHTML = `<div class="liq-chart-box">
       <div class="liq-chart-legend">
         <span><i style="background:#38bdf8"></i>短/中端买回 ($B)</span>
         <span><i style="background:#fb7185"></i>长端 10Y–30Y ($B)</span>
@@ -362,7 +387,7 @@
     </div>`;
 
     if (window.UIKit && UIKit.bindCrosshair) {
-      UIKit.bindCrosshair(wrap.querySelector('.liq-chart-box'), {
+      UIKit.bindCrosshair(stage.querySelector('.liq-chart-box'), {
         W,
         xs,
         onIndex: (i) => {
@@ -374,6 +399,15 @@
             + `<div>环比 MoM：${fmtSignedPct(d.momPct)}</div>`
             + `<div>同比 YoY：${fmtSignedPct(d.yoyPct)}</div>`;
         },
+      });
+    }
+    if (!customRange && fullList.length > 3 && window.UIKit && UIKit.mountTimeBrush) {
+      UIKit.mountTimeBrush(wrap, {
+        dates: fullList.map((d) => d.key),
+        startIdx: sIdx,
+        endIdx: eIdx,
+        minSpan: 3,
+        onChange: (ns, ne) => renderPeriodicChart({ s: ns, e: ne }),
       });
     }
   }

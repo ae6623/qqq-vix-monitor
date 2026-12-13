@@ -160,6 +160,98 @@
     hit.addEventListener('touchcancel', () => { touchStart = null; hideTip(); }, { passive: true });
   }
 
+  /* -------- 通用图表底部时间轴缩放带（Time Brush，支持左右拖拽缩放与平移） -------- */
+  function mountTimeBrush(container, { dates, startIdx, endIdx, minSpan = 2, onChange }) {
+    if (!container || !Array.isArray(dates) || dates.length <= minSpan) return;
+    const total = dates.length;
+    let s = Math.max(0, Math.min(total - minSpan, startIdx));
+    let e = Math.max(s + minSpan - 1, Math.min(total - 1, endIdx));
+
+    const el = document.createElement('div');
+    el.className = 'ui-brush';
+    el.innerHTML = `
+      <div class="ui-brush-track">
+        <div class="ui-brush-sel"></div>
+        <div class="ui-brush-handle left" title="向左/右拖动调整起始时间"></div>
+        <div class="ui-brush-handle right" title="向左/右拖动调整结束时间"></div>
+      </div>
+      <div class="ui-brush-meta">
+        <span class="ui-brush-start"></span>
+        <span class="ui-brush-hint">拖动滑块或两端手柄缩放时间区间</span>
+        <span class="ui-brush-end"></span>
+      </div>
+    `;
+    container.appendChild(el);
+
+    const track = el.querySelector('.ui-brush-track');
+    const sel = el.querySelector('.ui-brush-sel');
+    const hL = el.querySelector('.ui-brush-handle.left');
+    const hR = el.querySelector('.ui-brush-handle.right');
+    const lblS = el.querySelector('.ui-brush-start');
+    const lblE = el.querySelector('.ui-brush-end');
+
+    const syncUI = () => {
+      const denom = Math.max(1, total - 1);
+      const pL = (s / denom) * 100;
+      const pR = (e / denom) * 100;
+      sel.style.left = pL.toFixed(2) + '%';
+      sel.style.width = Math.max(2, pR - pL).toFixed(2) + '%';
+      hL.style.left = pL.toFixed(2) + '%';
+      hR.style.left = pR.toFixed(2) + '%';
+      lblS.textContent = dates[s] || '';
+      lblE.textContent = dates[e] || '';
+    };
+    syncUI();
+
+    let dragMode = null, startX = 0, origS = 0, origE = 0, trackW = 1, rafId = 0;
+    const emit = () => {
+      rafId = 0;
+      if (typeof onChange === 'function') onChange(s, e);
+    };
+
+    const onDown = (mode) => (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      dragMode = mode;
+      startX = ev.clientX;
+      origS = s;
+      origE = e;
+      trackW = Math.max(1, track.getBoundingClientRect().width);
+      try { ev.target.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+    };
+
+    const onMove = (ev) => {
+      if (!dragMode) return;
+      const dx = ev.clientX - startX;
+      const dIdx = Math.round((dx / trackW) * (total - 1));
+      let ns = origS, ne = origE;
+      if (dragMode === 'left') {
+        ns = Math.max(0, Math.min(origE - minSpan + 1, origS + dIdx));
+      } else if (dragMode === 'right') {
+        ne = Math.min(total - 1, Math.max(origS + minSpan - 1, origE + dIdx));
+      } else if (dragMode === 'pan') {
+        const span = origE - origS;
+        ns = Math.max(0, Math.min(total - 1 - span, origS + dIdx));
+        ne = ns + span;
+      }
+      if (ns !== s || ne !== e) {
+        s = ns;
+        e = ne;
+        syncUI();
+        if (!rafId) rafId = requestAnimationFrame(emit);
+      }
+    };
+
+    const onUp = () => { dragMode = null; };
+
+    hL.addEventListener('pointerdown', onDown('left'));
+    hR.addEventListener('pointerdown', onDown('right'));
+    sel.addEventListener('pointerdown', onDown('pan'));
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
+  }
+
   /* -------- 公共单序列历史 K 线 + 均线 + 可选右轴 QQQ 叠加 -------- */
   function renderDetailChart(container, item, opts = {}) {
     if (!container) return;
@@ -173,6 +265,9 @@
       showDailyChg = false,
       width = 640,
       height = 220,
+      startIdx: initStartIdx = null,
+      endIdx: initEndIdx = null,
+      showBrush = true,
     } = opts;
 
     const hist = (item?.hist || []).filter((p) => p && p.d != null && Number.isFinite(p.v));
@@ -181,9 +276,18 @@
       return;
     }
 
-    const lastMs = Date.parse(hist[hist.length - 1].d + 'T00:00:00Z');
-    const fromMs = rangeMonths ? lastMs - rangeMonths * 30.44 * 86400000 : -Infinity;
-    let pts = hist.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
+    let sIdx = 0;
+    let eIdx = hist.length - 1;
+    if (initStartIdx != null && initEndIdx != null) {
+      sIdx = Math.max(0, Math.min(hist.length - 2, initStartIdx));
+      eIdx = Math.max(sIdx + 1, Math.min(hist.length - 1, initEndIdx));
+    } else if (rangeMonths) {
+      const lastMs = Date.parse(hist[hist.length - 1].d + 'T00:00:00Z');
+      const fromMs = lastMs - rangeMonths * 30.44 * 86400000;
+      const found = hist.findIndex((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
+      sIdx = found >= 0 ? Math.min(found, hist.length - 2) : 0;
+    }
+    let pts = hist.slice(sIdx, eIdx + 1);
     if (pts.length < 2) pts = hist.slice(-2);
 
     const W = Math.max(320, Math.round(width)), H = Math.max(160, Math.round(height)), L = 60, T = 14, B = 28;
@@ -232,7 +336,13 @@
       qTicks = [cmax, cmin].map((v) => `<text x="${W - 4}" y="${(CY(v) + 3.5).toFixed(1)}" text-anchor="end" class="liq-chart-cytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`).join('');
     }
 
-    container.innerHTML = `<div class="liq-chart-box">
+    let stage = container.querySelector(':scope > .ui-chart-stage');
+    if (!stage) {
+      container.innerHTML = '<div class="ui-chart-stage"></div>';
+      stage = container.querySelector(':scope > .ui-chart-stage');
+    }
+
+    stage.innerHTML = `<div class="liq-chart-box">
       <div class="liq-chart-legend">
         <span><i></i>${esc(item.label || item.name)}</span>
         <span><i style="background:#f5b942"></i>MA20</span>
@@ -260,7 +370,7 @@
       <div class="chart-tip"></div>
     </div>`;
 
-    const box = container.querySelector('.liq-chart-box');
+    const box = stage.querySelector('.liq-chart-box');
     const xs = pts.map((p) => X(Date.parse(p.d + 'T00:00:00Z')));
     const qMap = qp ? new Map(qp.map((p) => [p.d, p])) : null;
     const maList = showMa120
@@ -290,6 +400,20 @@
           <div class="tt-row" style="font-size:10.5px">${maHtml}</div>${qHtml}`;
       },
     });
+
+    if (showBrush && hist.length > 4) {
+      const oldBrush = container.querySelector(':scope > .ui-brush');
+      if (oldBrush) oldBrush.remove();
+      mountTimeBrush(container, {
+        dates: hist.map((p) => p.d),
+        startIdx: sIdx,
+        endIdx: eIdx,
+        minSpan: 3,
+        onChange: (ns, ne) => {
+          renderDetailChart(container, item, { ...opts, startIdx: ns, endIdx: ne, showBrush: false });
+        },
+      });
+    }
   }
 
   /* -------- 公共多序列归一化累计涨跌（%）对比图 -------- */
@@ -355,7 +479,13 @@
       return `<path d="${pathOf(sr.pts)}" fill="none" stroke="${sr.color}" stroke-width="${sr.width || 1.8}"${dash} opacity="0.95"/>`;
     }).join('');
 
-    container.innerHTML = `<div class="liq-chart-box">
+    let stage = container.querySelector(':scope > .ui-chart-stage');
+    if (!stage) {
+      container.innerHTML = '<div class="ui-chart-stage"></div>';
+      stage = container.querySelector(':scope > .ui-chart-stage');
+    }
+
+    stage.innerHTML = `<div class="liq-chart-box">
       ${legendHtml}
       <svg class="liq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">
         ${grids}
@@ -368,7 +498,7 @@
       <div class="chart-tip"></div>
     </div>`;
 
-    const box = container.querySelector('.liq-chart-box');
+    const box = stage.querySelector('.liq-chart-box');
     const xs = refPts.map((p) => X(Date.parse(p.d + 'T00:00:00Z')));
     const maps = seriesList.map((sr) => ({
       label: sr.shortLabel || sr.label,
@@ -394,6 +524,6 @@
 
   global.UIKit = {
     $, esc, fmtNum, pctStr, signedStr, toneCls,
-    renderVerdictCard, renderDetailChart, renderCompareChart, bindCrosshair,
+    renderVerdictCard, renderDetailChart, renderCompareChart, bindCrosshair, mountTimeBrush,
   };
 })(window);
