@@ -102,11 +102,17 @@ function renderNews(s) {
   }
   el.innerHTML = filtered.map((n, idx) => {
     const catCls = n.category === 'AI' ? 'is-ai' : 'is-fin';
+    const zhTitle = n.titleZh || n.title;
+    const showOrig = n.title && n.title !== zhTitle;
     return `<a class="inst-news-item" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">
-      <span class="inst-news-idx">${String(idx + 1).padStart(2, '0')}</span>
-      <span class="inst-news-cat ${catCls}">${esc(n.category)}</span>
-      <span class="inst-news-title">${esc(n.title)}</span>
-      <span class="inst-news-meta">${esc(n.source)} · ${esc(fmtRelTime(n.publishedAt))}</span>
+      <div class="inst-news-top">
+        <span class="inst-news-idx">${String(idx + 1).padStart(2, '0')}</span>
+        <span class="inst-news-cat ${catCls}">${esc(n.category)}</span>
+        <span class="inst-news-title">${esc(zhTitle)}</span>
+        <span class="inst-news-meta">${esc(n.source)} · ${esc(fmtRelTime(n.publishedAt))}</span>
+      </div>
+      ${n.summaryZh ? `<div class="inst-news-summary">${esc(n.summaryZh)}</div>` : ''}
+      ${showOrig ? `<div class="inst-news-orig">${esc(n.title)}</div>` : ''}
     </a>`;
   }).join('');
 }
