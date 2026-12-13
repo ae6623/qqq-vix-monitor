@@ -216,3 +216,94 @@
   color: var(--text);
   border-color: rgba(56, 189, 248, 0.5);
 }
+
+/* 与全局置顶策略条一致的开盘预判条 & 每日复盘条 */
+.etf-pin-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.etf-pin-strip .pin-tag,
+.etf-review-box .pin-tag {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(245, 185, 66, 0.18);
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  border-radius: 7px;
+  padding: 3px 9px;
+}
+.etf-pin-strip .pin-text {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text);
+}
+.etf-pin-strip .pin-num {
+  display: inline-block;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 5px;
+  margin: 0 2px;
+  background: rgba(148, 163, 184, 0.14);
+}
+.etf-pin-strip .pin-num.up   { color: #f87171; background: rgba(248, 113, 113, 0.15); }
+.etf-pin-strip .pin-num.down { color: #34d399; background: rgba(52, 211, 153, 0.15); }
+.etf-pin-strip .pin-tier {
+  display: inline-block;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 7px;
+  border: 1px solid;
+  margin: 0 2px;
+}
+
+.etf-review-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.22);
+}
+.etf-rv-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.etf-review-box .rv-tag {
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+.etf-rv-desc { font-size: 12px; color: var(--muted); }
+.etf-rv-badge {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 7px;
+}
+.etf-rv-badge.ok   { color: #34d399; background: rgba(52, 211, 153, 0.15); border: 1px solid rgba(52, 211, 153, 0.4); }
+.etf-rv-badge.warn { color: #f5b942; background: rgba(245, 185, 66, 0.15); border: 1px solid rgba(245, 185, 66, 0.4); }
+.etf-rv-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rv-chip {
+  font-size: 11.5px;
+  color: var(--muted);
+  background: rgba(15, 23, 42, 0.52);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.rv-chip b { color: var(--text); }
+.rv-chip em { font-style: normal; font-weight: 700; }
+.rv-ok   { color: #34d399; font-weight: 600; }
+.rv-miss { color: #f87171; font-weight: 600; }

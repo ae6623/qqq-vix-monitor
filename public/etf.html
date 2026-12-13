@@ -47,19 +47,15 @@
     <div class="ui-verdict-summary" id="etfSummary">加载中…</div>
   </section>
 
-  <!-- 1.5 0点/9点 隔夜 QQQ 传导与次日开盘预判 -->
+  <!-- 1.5 独立模块：隔夜 QQQ 开盘预判 + 昨日预判复盘 -->
   <section class="card liq-card etf-forecast-card">
-    <div class="card-head etf-fc-head">
-      <div class="etf-fc-title-row">
-        <div class="etf-fc-badge" id="etfFcBadge">--</div>
-        <div>
-          <div class="eyebrow">OVERNIGHT QQQ TRANSMISSION · 00:00 / 09:00 涨跌预判</div>
-          <h2>隔夜 QQQ 传导与场内 ETF 开盘预判策略</h2>
-        </div>
-      </div>
+    <div class="etf-pin-strip" id="etfFcStrip">
+      <span class="pin-tag">开盘预判</span>
+      <div class="pin-text">正在计算隔夜 QQQ 传导预判…</div>
     </div>
     <div class="etf-fc-meta" id="etfFcMeta">加载中…</div>
     <div class="etf-fc-grid" id="etfFcGrid"></div>
+    <div class="etf-review-box" id="etfReviewBox"></div>
   </section>
 
   <!-- 2. 三只核心 ETF 监控卡片 -->

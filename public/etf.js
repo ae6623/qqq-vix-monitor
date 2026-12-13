@@ -49,22 +49,27 @@
     });
   }
 
-  function renderForecast(fc) {
-    const badge = $('etfFcBadge');
+  function renderForecast(fc, rv) {
+    const strip = $('etfFcStrip');
     const meta = $('etfFcMeta');
     const grid = $('etfFcGrid');
+    const rvBox = $('etfReviewBox');
     if (!fc || !grid) return;
-    if (badge) {
-      badge.className = `etf-fc-badge ${fc.tone || 'warn'}`;
-      badge.textContent = `${fc.direction || '--'}（QQQ ${fc.qqq1dPct != null ? (fc.qqq1dPct >= 0 ? '+' : '') + fc.qqq1dPct.toFixed(2) + '%' : '--'}）`;
+
+    const fmtS = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
+    if (strip) {
+      const qCls = fc.qqq1dPct >= 0 ? 'up' : 'down';
+      const toneColor = fc.tone === 'up' ? '#f87171' : fc.tone === 'down' ? '#34d399' : '#f5b942';
+      const quickList = (fc.items || []).map((it) =>
+        `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjEstPct)}">${fmtS(it.estLowPct)}~${fmtS(it.estHighPct)}</span>`
+      ).join(' · ');
+      strip.innerHTML = `<span class="pin-tag">开盘预判</span><div class="pin-text"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span> → <span class="pin-tier" style="color:${toneColor};border-color:${toneColor}66;background:${toneColor}1f">${esc(fc.direction)}</span> ｜ ${quickList}</div>`;
     }
     if (meta) {
-      meta.textContent = `当前时段：${fc.windowLabel} · 美股 QQQ 最新收盘 (${fc.qqqDate || '--'}) $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
+      meta.textContent = `当前时段：${fc.windowLabel} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
     }
     grid.innerHTML = (fc.items || []).map((it) => {
-      const hasRange = it.estLowPct != null && it.estHighPct != null;
-      const fmtS = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
-      const estTxt = hasRange ? `${fmtS(it.estLowPct)} ~ ${fmtS(it.estHighPct)}` : (it.adjEstPct != null ? fmtS(it.adjEstPct) : '—');
+      const estTxt = it.estLowPct != null && it.estHighPct != null ? `${fmtS(it.estLowPct)} ~ ${fmtS(it.estHighPct)}` : fmtS(it.adjEstPct);
       return `
       <div class="etf-fc-item">
         <div class="etf-fc-top">
@@ -76,6 +81,24 @@
       </div>
     `;
     }).join('');
+
+    if (rvBox && rv && Array.isArray(rv.items) && rv.items.length) {
+      const badgeCls = rv.allHit ? 'ok' : 'warn';
+      const badgeTxt = rv.allHit ? `✅ 昨日预判全命中 (${rv.hitCount}/${rv.totalCount})` : `复盘命中 ${rv.hitCount}/${rv.totalCount}`;
+      const rowsHtml = rv.items.map((x) => {
+        const hitIcon = x.hit === true ? '<span class="rv-ok">✅ 命中</span>' : x.hit === false ? '<span class="rv-miss">❌ 偏差</span>' : '—';
+        const rate = x.tot5 > 0 ? `${x.win5}/${x.tot5}` : '--';
+        return `<span class="rv-chip"><b>${esc(x.shortName)}</b> 预判${esc(x.predDir)} → 实盘开 <em class="${toneCls(x.actualOpenPct)}">${fmtS(x.actualOpenPct)}</em> / 收 <em class="${toneCls(x.actualClosePct)}">${fmtS(x.actualClosePct)}</em> · ${hitIcon}（近5日 ${rate}）</span>`;
+      }).join('');
+      rvBox.innerHTML = `
+        <div class="etf-rv-head">
+          <span class="pin-tag rv-tag">每日复盘</span>
+          <span class="etf-rv-desc">校验 <b>${esc(rv.cnDate)}</b> A 股实盘（依据前晚 ${esc(rv.usDate)} QQQ ${fmtS(rv.usChgPct)}）</span>
+          <span class="etf-rv-badge ${badgeCls}">${badgeTxt}</span>
+        </div>
+        <div class="etf-rv-list">${rowsHtml}</div>
+      `;
+    }
   }
 
   function renderCards(etfs) {
@@ -234,7 +257,7 @@
     }
     renderTicker(data.etfs || []);
     renderVerdict(data.verdict);
-    renderForecast(data.forecast);
+    renderForecast(data.forecast, data.review);
     renderCards(data.etfs || []);
     renderKlinePanel();
     renderCompare();
