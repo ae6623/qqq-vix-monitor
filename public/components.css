@@ -604,3 +604,18 @@
 .ticker .vol-ticker .up   { color: #f87171 !important; font-style: normal; font-weight: 600; }
 .ticker .vol-ticker .down { color: #34d399 !important; font-style: normal; font-weight: 600; }
 .ticker .vol-ticker .warn { color: #f5b942 !important; font-style: normal; font-weight: 600; }
+
+/* 统一全站跑马灯文字与数字字号，切换 Tab 不再忽大忽小 */
+.ticker .vol-ticker,
+.ticker .vol-ticker span,
+.ticker .vol-ticker b,
+.ticker .vol-ticker em {
+  font-size: 12.5px !important;
+  line-height: 1.2 !important;
+  font-variant-numeric: tabular-nums;
+}
+.ticker .vol-ticker b {
+  color: var(--text, #f1f5f9);
+  font-weight: 700;
+  margin-right: 4px;
+}
