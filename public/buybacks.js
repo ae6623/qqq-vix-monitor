@@ -42,7 +42,7 @@
     const data = v ? {
       verdict: v.label,
       tone: v.tone,
-      summary: v.summary,
+      conclusion: v.summary,
       indicators: (v.dims || []).map((d) => ({
         title: d.name,
         status: d.conclusion,
@@ -100,27 +100,20 @@
       wrap.innerHTML = '<p style="color:#94a3b8;padding:24px 0;">暂无累计买回历史数据</p>';
       return;
     }
-    let series = state.cumHist;
-    if (tfDays > 0) {
-      const cutoff = new Date(Date.now() - tfDays * 86400000).toISOString().slice(0, 10);
-      const filtered = series.filter((p) => p.d >= cutoff);
-      if (filtered.length >= 2) series = filtered;
-    }
-    const qqqOverlay = showQqq && Array.isArray(state.qqqHist) && state.qqqHist.length
-      ? state.qqqHist
-      : null;
+    const rangeMonths = tfDays === 90 ? 3 : tfDays === 180 ? 6 : tfDays === 365 ? 12 : 0;
 
     if (window.UIKit && UIKit.renderDetailChart) {
-      UIKit.renderDetailChart(wrap, {
-        hist: series,
-        unit: '$B',
-        label: '累计买回',
-        color: '#38bdf8',
-        overlay: qqqOverlay,
-        overlayLabel: 'QQQ',
-        overlayColor: '#f5b942',
-        height: 250,
-      });
+      UIKit.renderDetailChart(
+        wrap,
+        { label: '累计买回 ($B)', hist: state.cumHist },
+        {
+          rangeMonths,
+          overlayQQQ: showQqq,
+          qqq: state.qqqHist || null,
+          unit: 'B',
+          digits: 2,
+        }
+      );
     }
   }
 
