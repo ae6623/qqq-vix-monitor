@@ -63,9 +63,11 @@
       const openList = (fc.items || []).map((it) =>
         `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjEstPct)}">${fmtS(it.estLowPct)}~${fmtS(it.estHighPct)}</span>`
       ).join(' · ');
-      const closeList = (fc.items || []).map((it) =>
-        `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjClosePct)}">${fmtS(it.closeLowPct)}~${fmtS(it.closeHighPct)}</span>`
-      ).join(' · ');
+      const closeList = (fc.items || []).map((it) => {
+        const diff = (it.adjClosePct != null && it.adjEstPct != null) ? (it.adjClosePct - it.adjEstPct) : null;
+        const diffHtml = diff != null ? ` <span class="${toneCls(diff)}" style="font-size:11.5px;font-weight:700">(${fmtS(diff)})</span>` : '';
+        return `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjClosePct)}">${fmtS(it.closeLowPct)}~${fmtS(it.closeHighPct)}</span>${diffHtml}`;
+      }).join(' · ');
       strip.innerHTML = `
         <div class="etf-pin-row">
           <span class="pin-tag">开盘预判</span>
@@ -96,7 +98,7 @@
           </div>
           <div class="etf-fc-box">
             <span class="k">收盘预判 (15:00)</span>
-            <span class="v ${toneCls(it.adjClosePct)}">${closeTxt}</span>
+            <span class="v ${toneCls(it.adjClosePct)}">${closeTxt}${it.adjClosePct != null && it.adjEstPct != null ? ` <em class="${toneCls(it.adjClosePct - it.adjEstPct)}" style="font-style:normal;font-size:11px">(${fmtS(it.adjClosePct - it.adjEstPct)})</em>` : ''}</span>
           </div>
         </div>
         <p class="etf-fc-note">${esc(it.note)}</p>
