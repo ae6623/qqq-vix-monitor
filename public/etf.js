@@ -68,6 +68,21 @@
         const diffHtml = diff != null ? ` <span class="${toneCls(diff)}" style="font-size:11.5px;font-weight:700">(${fmtS(diff)})</span>` : '';
         return `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjClosePct)}">${fmtS(it.closeLowPct)}~${fmtS(it.closeHighPct)}</span>${diffHtml}`;
       }).join(' · ');
+      const live = fc.live;
+      let liveRowHtml = '';
+      if (live && Array.isArray(live.items)) {
+        const lToneColor = live.tone === 'up' ? '#f87171' : live.tone === 'down' ? '#34d399' : '#38bdf8';
+        const nqTxt = live.nqPrice != null ? `$${live.nqPrice.toLocaleString('en-US')}` : '--';
+        const liveList = live.items.map((it) => {
+          const dHtml = it.deltaVsClose != null ? ` <span class="${toneCls(it.deltaVsClose)}" style="font-size:11.5px;font-weight:700">(${fmtS(it.deltaVsClose)})</span>` : '';
+          return `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjLivePct)}">${fmtS(it.liveLowPct)}~${fmtS(it.liveHighPct)}</span>${dHtml}`;
+        }).join(' · ');
+        liveRowHtml = `
+        <div class="etf-pin-row">
+          <span class="pin-tag live-tag">实时预判</span>
+          <div class="pin-text">纳指期货 <b>NQ=F</b> ${nqTxt} <span class="pin-num ${toneCls(live.nqChgPct)}">${fmtS(live.nqChgPct)}</span> → <span class="pin-tier" style="color:${lToneColor};border-color:${lToneColor}66;background:${lToneColor}1f">${esc(live.direction)}</span> ｜ ${liveList}</div>
+        </div>`;
+      }
       strip.innerHTML = `
         <div class="etf-pin-row">
           <span class="pin-tag">开盘预判</span>
@@ -77,6 +92,7 @@
           <span class="pin-tag close-tag">收盘预判</span>
           <div class="pin-text"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span> → <span class="pin-tier" style="color:#f5b942;border-color:rgba(245,185,66,0.45);background:rgba(245,185,66,0.14)">${esc(fc.closeDirection || '震荡')}</span> ｜ ${closeList}</div>
         </div>
+        ${liveRowHtml}
       `;
     }
     if (meta) {

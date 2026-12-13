@@ -400,3 +400,9 @@
   background: rgba(167, 139, 250, 0.16);
   border-color: rgba(167, 139, 250, 0.45);
 }
+
+.etf-pin-strip .live-tag {
+  color: #6ee7b7;
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.45);
+}
