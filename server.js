@@ -1093,6 +1093,61 @@ const server = http.createServer(async (req, res) => {
       return { pageStatus: r.status, trStatus: r2.status, body: (await r2.text()).slice(0, 160) };
     });
 
+    // 8. Bing 加完整浏览器指纹（伪装成真实浏览器会话）
+    await probe('bing_stealth', async () => {
+      const r = await fetch('https://cn.bing.com/translator', {
+        headers: {
+          'User-Agent': UA,
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+          'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+          'Accept-Encoding': 'gzip, deflate, br',
+          'sec-ch-ua': '"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"',
+          'sec-ch-ua-mobile': '?0',
+          'sec-ch-ua-platform': '"Windows"',
+          'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Site': 'none', 'Sec-Fetch-User': '?1',
+          'Upgrade-Insecure-Requests': '1',
+        },
+      });
+      const html = await r.text();
+      const ig = /IG:"([^"]+)"/.exec(html);
+      const abp = /params_AbusePreventionHelper\s*=\s*\[(\d+),\s*"([^"]+)"/.exec(html);
+      if (!ig || !abp) return { pageStatus: r.status, noToken: true };
+      const cookies = typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : [];
+      const cookie = cookies.map((c) => String(c).split(';')[0]).filter(Boolean).join('; ');
+      const body = new URLSearchParams({ fromLang: 'en', to: 'zh-Hans', text: TEXT, token: abp[2], key: abp[1] });
+      const r2 = await fetch(`https://cn.bing.com/ttranslatev3?isVertical=1&IG=${encodeURIComponent(ig[1])}&IID=translator.5023.1`, {
+        method: 'POST',
+        headers: {
+          'User-Agent': UA,
+          Accept: '*/*',
+          'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',
+          Referer: 'https://cn.bing.com/translator',
+          Origin: 'https://cn.bing.com',
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'Sec-Fetch-Dest': 'empty', 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Site': 'same-origin',
+          'X-Requested-With': 'XMLHttpRequest',
+          ...(cookie ? { Cookie: cookie } : {}),
+        },
+        body: body.toString(),
+      });
+      return { pageStatus: r.status, trStatus: r2.status, body: (await r2.text()).slice(0, 200) };
+    });
+
+    // 9. 中文金融资讯 RSS 源（从根上避开翻译）
+    const cnFeeds = {
+      wallstreetcn: 'https://api-one.wallstcn.com/apiv1/content/lives?channel=global-channel&limit=20',
+      cls: 'https://www.cls.cn/api/sw?app=CailianpressWeb&os=web&sv=7.7.5&type=telegram',
+      sina: 'https://feed.mix.sina.com.cn/api/roll/get?pageid=155&lid=1686&num=20&page=1',
+      eastmoney: 'https://newsapi.eastmoney.com/kuaixun/v1/getlist_102_ajaxResult_50_1_.html',
+    };
+    for (const [name, u] of Object.entries(cnFeeds)) {
+      await probe('cn_' + name, async () => {
+        const r = await fetch(u, { headers: { 'User-Agent': UA, Referer: 'https://www.google.com/' } });
+        const t = await r.text();
+        return { status: r.status, len: t.length, hasZh: /[\u4e00-\u9fa5]/.test(t), head: t.slice(0, 120) };
+      });
+    }
+
     return send(res, 200, JSON.stringify(out));
   }
 
