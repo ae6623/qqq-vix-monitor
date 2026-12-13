@@ -15,7 +15,7 @@
       href: '/leading', label: '纳指监控', aliases: ['/leading.html'],
       title: '纳指', titleSub: '先行监控',
       sub: '半导体先行 · 市场广度 · 信用利差 · 美元/实际利率',
-      hasQqq: true, tickerId: 'leadTicker',
+      hasQqq: true, tickerId: 'leadingTicker',
     },
     {
       href: '/institutional', label: '机构', aliases: ['/institutional.html'],
