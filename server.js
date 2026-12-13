@@ -1001,6 +1001,30 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === '/api/_diag-llm') {
+    const out = { platform: process.platform };
+    // 探测云端是否存在可用的 LLM 网关 / 环境变量
+    out.env = Object.keys(process.env).filter((k) => /LLM|OPENAI|MODEL|AI_|GPT|CLAUDE|DEEPSEEK|QWEN|API_KEY|TOKEN/i.test(k));
+    out.hasSkillSidecar = !!process.env.WORKBUDDY_LLM_ENDPOINT;
+    const candidates = [
+      'https://api.deepseek.com/v1/models',
+      'https://dashscope.aliyuncs.com',
+      'https://open.bigmodel.cn',
+      'https://ark.cn-beijing.volces.com',
+    ];
+    out.probe = {};
+    for (const u of candidates) {
+      try {
+        const t0 = Date.now();
+        const r = await fetch(u, { method: 'GET', signal: AbortSignal.timeout(8000) });
+        out.probe[u] = { status: r.status, ms: Date.now() - t0 };
+      } catch (e) {
+        out.probe[u] = { err: String(e && e.message || e).slice(0, 60) };
+      }
+    }
+    return send(res, 200, JSON.stringify(out));
+  }
+
   if (url.pathname === '/api/_diag-translate2') {
     const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
     const out = { platform: process.platform, node: process.version, proxyEnv: process.env.HTTPS_PROXY || process.env.https_proxy || null, srcs: {} };
