@@ -1,0 +1,135 @@
+/* 机构持仓与金融/AI 动态页专有样式（判定卡与标签已由 components.css 提供） */
+
+.inst-asof-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.08);
+  white-space: nowrap;
+}
+
+.inst-sub-line {
+  margin-top: 3px;
+  font-size: 11px;
+  color: #64748b;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.inst-sub-line b.up, .liq-val.up { color: #f87171; }
+.inst-sub-line b.down, .liq-val.down { color: #34d399; }
+
+/* CFTC 5 列表格列宽 */
+.liq-table.inst-cot-table { table-layout: auto; min-width: 720px; }
+.liq-table.inst-cot-table thead th:nth-child(1) { width: 20%; min-width: 155px; }
+.liq-table.inst-cot-table thead th:nth-child(2) { width: 21%; }
+.liq-table.inst-cot-table thead th:nth-child(3) { width: 21%; }
+.liq-table.inst-cot-table thead th:nth-child(4) { width: 11%; }
+.liq-table.inst-cot-table thead th:nth-child(5) { width: 27%; }
+.liq-table.inst-cot-table .liq-name { max-width: none; white-space: nowrap; }
+
+/* 因子 6 列表格列宽 */
+.liq-table.inst-factor-table { table-layout: auto; min-width: 720px; }
+.liq-table.inst-factor-table thead th:nth-child(1) { width: 23%; min-width: 175px; }
+.liq-table.inst-factor-table thead th:nth-child(2) { width: 10%; }
+.liq-table.inst-factor-table thead th:nth-child(3) { width: 10%; }
+.liq-table.inst-factor-table thead th:nth-child(4) { width: 16%; }
+.liq-table.inst-factor-table thead th:nth-child(5) { width: 13%; }
+.liq-table.inst-factor-table thead th:nth-child(6) { width: 28%; }
+.liq-table.inst-factor-table .liq-name { max-width: none; white-space: nowrap; }
+
+/* 20 条金融与 AI 动态列表 */
+.inst-news-head { align-items: center; }
+.inst-news-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(15, 23, 40, 0.55);
+}
+.inst-news-tabs button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.inst-news-tabs button.on {
+  background: rgba(56, 189, 248, 0.16);
+  color: #f1f5f9;
+}
+
+.inst-news-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid rgba(148, 163, 184, 0.1);
+}
+.inst-news-item {
+  display: grid;
+  grid-template-columns: 26px 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  text-decoration: none;
+  color: #e2e8f0;
+  transition: background 0.12s ease;
+}
+.inst-news-item:hover { background: rgba(56, 189, 248, 0.06); }
+.inst-news-idx {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+.inst-news-cat {
+  display: inline-block;
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.inst-news-cat.is-fin {
+  color: #f5b942;
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  background: rgba(245, 185, 66, 0.12);
+}
+.inst-news-cat.is-ai {
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.12);
+}
+.inst-news-title {
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.5;
+  color: #e2e8f0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.inst-news-meta {
+  font-size: 11px;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .inst-news-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .inst-news-item {
+    grid-template-columns: 24px 44px minmax(0, 1fr);
+    row-gap: 4px;
+  }
+  .inst-news-meta {
+    grid-column: 2 / -1;
+    font-size: 10.5px;
+  }
+}

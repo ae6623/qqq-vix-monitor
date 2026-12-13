@@ -484,7 +484,7 @@ function detailHtml(item) {
     ? [[3, '3M'], [6, '6M'], [12, '1Y'], [0, '全部']]
       .map(([r, label]) => `<button type="button" data-r="${r}" class="${rangeMonths === r ? 'on' : ''}">${label}</button>`).join('')
     : '';
-  const chart = hasHist ? chartSvg(item) : '<div class="liq-chart-empty">暂无足够历史数据</div>';
+  const chart = '<div class="ui-detail-chart-host"></div>';
   const distTone = item.distMa60Pct == null ? '' : item.distMa60Pct > 0 ? 'up' : item.distMa60Pct < 0 ? 'down' : '';
   const d20Tone = item.distMa20Pct == null ? '' : item.distMa20Pct > 0 ? 'up' : item.distMa20Pct < 0 ? 'down' : '';
   const f5Tone = item.flow5d == null ? '' : item.flow5d > 0 ? 'up' : item.flow5d < 0 ? 'down' : '';
@@ -540,8 +540,17 @@ function insertDetail() {
   const tr = document.querySelector(`tr.liq-row[data-key="${selectedKey}"]`);
   if (!tr) return;
   tr.insertAdjacentHTML('afterend', detailHtml(item));
-  const box = tr.nextElementSibling?.querySelector('.liq-chart-box');
-  if (box) attachChartHover(box, item);
+  const host = tr.nextElementSibling?.querySelector('.ui-detail-chart-host');
+  if (host && window.UIKit) {
+    window.UIKit.renderDetailChart(host, item, {
+      rangeMonths,
+      overlayQQQ,
+      qqq: snapshot.qqq,
+      digits: priceDigits(item.close),
+      showMa120: true,
+      showDailyChg: true,
+    });
+  }
 }
 
 function selectRow(key) {

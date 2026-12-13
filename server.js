@@ -16,6 +16,7 @@ const { getCta } = require('./lib/cta');
 const { getLeading } = require('./lib/leading');
 const { getCommodities } = require('./lib/commodities');
 const { getFed } = require('./lib/fed');
+const { getInstitutional } = require('./lib/institutional');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 const execFileAsync = promisify(execFile);
@@ -370,6 +371,7 @@ let ctaJson = { key: '', body: '' };
 let leadingJson = { key: '', body: '' };
 let commJson = { key: '', body: '' };
 let fedJson = { key: '', body: '' };
+let instJson = { key: '', body: '' };
 const fetchBackoff = new Map();
 
 function rawFetchedAt() {
@@ -999,6 +1001,18 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === '/api/institutional') {
+    try {
+      const force = url.searchParams.get('refresh') === '1';
+      const out = await getInstitutional({ force });
+      const key = `${out.generatedAt}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+      if (instJson.key !== key) instJson = { key, body: JSON.stringify(out) };
+      return send(res, 200, instJson.body);
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+    }
+  }
+
   if (url.pathname === '/api/cache/stats') {
     return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats() }));
   }
@@ -1029,6 +1043,10 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/fed' || url.pathname === '/fed/') {
     return serveFile(res, path.join(PUBLIC_DIR, 'fed.html'));
+  }
+
+  if (url.pathname === '/institutional' || url.pathname === '/institutional/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'institutional.html'));
   }
 
   if (url.pathname === '/api/health') {
@@ -1155,6 +1173,14 @@ function refreshFed() {
 }
 setTimeout(refreshFed, 9000);
 setInterval(refreshFed, FED_REFRESH_MS);
+
+// 10. 机构持仓与金融/AI动态：启动 10 秒后刷一次，之后每 30 分钟一次
+const INST_REFRESH_MS = 30 * 60 * 1000;
+function refreshInst() {
+  return getInstitutional({ force: true }).catch((e) => console.warn('[institutional] 刷新失败:', e.message));
+}
+setTimeout(refreshInst, 10000);
+setInterval(refreshInst, INST_REFRESH_MS);
 
 server.listen(PORT, HOST, () => {
   console.log(`M5+ dashboard: http://${HOST}:${PORT}`);
