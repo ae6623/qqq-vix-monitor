@@ -7,6 +7,7 @@ let selectedCotKey = null;
 let selectedFactorKey = null;
 let detailRangeMonths = 12;
 let newsFilter = 'all';
+let selectedNewsIdx = null;
 let overlayQQQ = true;
 try { overlayQQQ = localStorage.getItem('instOverlayQQQ') !== '0'; } catch { /* 忽略 */ }
 
@@ -94,26 +95,34 @@ function renderFactors(s) {
 function renderNews(s) {
   const el = $('instNewsList');
   if (!el) return;
-  const all = s.news || [];
+  const all = (s.news || []).filter((n) => (n.contentZh || n.summaryZh || '').trim().length >= 15);
   const filtered = newsFilter === 'all' ? all : all.filter((n) => n.category === newsFilter);
   if (!filtered.length) {
-    el.innerHTML = '<div class="liq-loading">暂无最新动态</div>';
+    el.innerHTML = '<div class="liq-loading">暂无有正文内容的最新动态</div>';
     return;
   }
   el.innerHTML = filtered.map((n, idx) => {
     const catCls = n.category === 'AI' ? 'is-ai' : 'is-fin';
     const zhTitle = n.titleZh || n.title;
+    const bodyZh = n.contentZh || n.summaryZh || '';
+    const isOpen = selectedNewsIdx === n.link;
     const showOrig = n.title && n.title !== zhTitle;
-    return `<a class="inst-news-item" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">
+    return `<div class="inst-news-item${isOpen ? ' open' : ''}" data-news="${esc(n.link)}" role="button" tabindex="0" aria-expanded="${isOpen ? 'true' : 'false'}">
       <div class="inst-news-top">
+        <span class="inst-news-caret">${isOpen ? '▾' : '▸'}</span>
         <span class="inst-news-idx">${String(idx + 1).padStart(2, '0')}</span>
         <span class="inst-news-cat ${catCls}">${esc(n.category)}</span>
         <span class="inst-news-title">${esc(zhTitle)}</span>
         <span class="inst-news-meta">${esc(n.source)} · ${esc(fmtRelTime(n.publishedAt))}</span>
       </div>
-      ${n.summaryZh ? `<div class="inst-news-summary">${esc(n.summaryZh)}</div>` : ''}
-      ${showOrig ? `<div class="inst-news-orig">${esc(n.title)}</div>` : ''}
-    </a>`;
+      ${isOpen ? `<div class="inst-news-body">
+        <div class="inst-news-content">${esc(bodyZh)}</div>
+        ${showOrig ? `<div class="inst-news-orig">原文标题：${esc(n.title)}</div>` : ''}
+        <div class="inst-news-actions">
+          <a class="inst-news-ext" href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">查看英文原文 ↗</a>
+        </div>
+      </div>` : ''}
+    </div>`;
   }).join('');
 }
 
@@ -225,7 +234,16 @@ document.addEventListener('click', (e) => {
   const ntab = e.target.closest('#instNewsTabs button');
   if (ntab) {
     newsFilter = ntab.dataset.cat;
+    selectedNewsIdx = null;
     document.querySelectorAll('#instNewsTabs button').forEach((b) => b.classList.toggle('on', b === ntab));
+    if (snapshot) renderNews(snapshot);
+    return;
+  }
+  if (e.target.closest('.inst-news-ext')) return;
+  const newsRow = e.target.closest('.inst-news-item');
+  if (newsRow) {
+    const id = newsRow.dataset.news;
+    selectedNewsIdx = selectedNewsIdx === id ? null : id;
     if (snapshot) renderNews(snapshot);
     return;
   }
