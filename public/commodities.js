@@ -183,7 +183,7 @@ function renderTicker(s) {
     cl ? `<span class="tkr-item">WTI <b>$${fmtNum(cl.close, 2)}</b> <span class="tkr-chg ${cl.chg20dPct >= 0 ? 'tkr-up' : 'tkr-down'}">20日 ${pctStr(cl.chg20dPct, 1)}</span></span>` : '',
     gc ? `<span class="tkr-item">黄金 <b>$${fmtNum(gc.close, 1)}</b> <span class="tkr-chg ${gc.chg20dPct >= 0 ? 'tkr-up' : 'tkr-down'}">20日 ${pctStr(gc.chg20dPct, 1)}</span></span>` : '',
     si ? `<span class="tkr-item">白银 <b>$${fmtNum(si.close, 2)}</b> <span class="tkr-chg ${si.chg20dPct >= 0 ? 'tkr-up' : 'tkr-down'}">20日 ${pctStr(si.chg20dPct, 1)}</span></span>` : '',
-    hg ? `<span class="tkr-item">铜 <b>$${fmtNum(hg.close, 3)}</b></span>` : '',
+    hg ? `<span class="tkr-item">铜 <b>$${fmtNum(hg.close, 3)}</b> <span class="tkr-chg ${hg.chg20dPct >= 0 ? 'tkr-up' : 'tkr-down'}">20日 ${pctStr(hg.chg20dPct, 1)}</span></span>` : '',
   ].filter(Boolean).join('');
 }
 

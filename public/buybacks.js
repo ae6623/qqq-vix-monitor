@@ -27,15 +27,18 @@
   function renderTicker(s) {
     const el = $('bbTicker');
     if (!el) return;
+    const tone = (v) => (v == null || v === 0 ? '' : v > 0 ? 'tkr-up' : 'tkr-down');
     const d30 = s.dgs30;
-    const y30Text = d30 && d30.latest != null
-      ? `${d30.latest.toFixed(2)}%${d30.d20bp != null ? ` (${d30.d20bp >= 0 ? '+' : ''}${d30.d20bp}bp)` : ''}`
-      : '—';
+    const y30Val = d30 && d30.latest != null ? `${d30.latest.toFixed(2)}%` : '—';
+    const y30Chg = d30 && d30.d20bp != null
+      ? `<span class="tkr-chg ${tone(d30.d20bp)}">(${d30.d20bp >= 0 ? '+' : ''}${d30.d20bp}bp)</span>`
+      : '';
+    const paceDiff = s.last30dB != null && s.prev30dB != null ? s.last30dB - s.prev30dB : null;
     el.innerHTML = [
-      `<span><b>累计买回</b> ${esc(fmtB(s.totalAcceptedB))}</span>`,
-      `<span><b>近30日</b> ${esc(fmtB(s.last30dB))} (${s.last30dOps || 0}次)</span>`,
-      `<span><b>长端占比</b> ${esc(fmtPct(s.longEndSharePct))}</span>`,
-      `<span><b>30Y美债</b> ${esc(y30Text)}</span>`,
+      `<span class="tkr-item">累计买回 <b>${esc(fmtB(s.totalAcceptedB))}</b></span>`,
+      `<span class="tkr-item">近30日 <b class="${tone(paceDiff)}">${esc(fmtB(s.last30dB))}</b> <span class="tkr-chg">(${s.last30dOps || 0}次)</span></span>`,
+      `<span class="tkr-item">长端占比 <b>${esc(fmtPct(s.longEndSharePct))}</b></span>`,
+      `<span class="tkr-item">30Y美债 <b>${esc(y30Val)}</b> ${y30Chg}</span>`,
     ].join('');
   }
 

@@ -126,7 +126,7 @@ function renderRegime(s) {
     <div class="cta-stat">
       <div class="cta-stat-label">突破通道</div>
       <div class="cta-stat-value">20日 <span class="up">↑${sum.breakoutsUp ?? 0}</span> · <span class="down">↓${sum.breakoutsDown ?? 0}</span></div>
-      <div class="cta-stat-sub">55日 ↑${boUp} · ↓${boDown}</div>
+      <div class="cta-stat-sub">55日 <span class="up">↑${boUp}</span> · <span class="down">↓${boDown}</span></div>
     </div>
     <div class="cta-stat">
       <div class="cta-stat-label">宏观背景</div>
@@ -189,10 +189,10 @@ function renderTicker(s) {
   const hy = s.macro?.hyOas;
   const hyTone = hy && hy.change != null ? (hy.change > 0 ? 'tkr-up' : hy.change < 0 ? 'tkr-down' : '') : '';
   const parts = [
-    `<span class="tkr-item">平均趋势分 <b>${score == null ? '--' : (score > 0 ? '+' : '') + fmtNum(score, 2)}</b> <span class="tkr-chg ${scoreTone}">${sum.regime || '--'}</span></span>`,
+    `<span class="tkr-item">平均趋势分 <b class="${scoreTone}">${score == null ? '--' : (score > 0 ? '+' : '') + fmtNum(score, 2)}</b> <span class="tkr-chg ${scoreTone}">${sum.regime || '--'}</span></span>`,
     `<span class="tkr-item">权益 CTA 5日流向 <b class="${sum.equityFlow5d > 0 ? 'tkr-up' : sum.equityFlow5d < 0 ? 'tkr-down' : ''}">${signedStr(sum.equityFlow5d, 2)}</b> <span class="tkr-chg">${sum.qqqRegime || '--'}</span></span>`,
     `<span class="tkr-item">多头 <b class="tkr-up">${sum.longs ?? '--'}</b> · 空头 <b class="tkr-down">${sum.shorts ?? '--'}</b></span>`,
-    `<span class="tkr-item">20日突破 <b>↑${sum.breakoutsUp ?? 0} · ↓${sum.breakoutsDown ?? 0}</b></span>`,
+    `<span class="tkr-item">20日突破 <b class="tkr-up">↑${sum.breakoutsUp ?? 0}</b> · <b class="tkr-down">↓${sum.breakoutsDown ?? 0}</b></span>`,
     hy
       ? `<span class="tkr-item">HY OAS <b>${fmtNum(hy.latest, 2)}%</b> <span class="tkr-chg ${hyTone}">${hy.change == null ? '--' : (hy.change > 0 ? '+' : '') + fmtNum(hy.change * 100, 0) + 'bp'}</span></span>`
       : '',

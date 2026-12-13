@@ -236,7 +236,7 @@ function renderTicker(s) {
   el.innerHTML = [
     `<span class="tkr-item">政策判定 <b>${s.verdict?.verdict || '--'}</b></span>`,
     p.effr != null ? `<span class="tkr-item">EFFR <b>${fmtNum(p.effr, 2)}%</b></span>` : '',
-    p.zqImplied != null ? `<span class="tkr-item">ZQ隐含 <b>${fmtNum(p.zqImplied, 3)}%</b> (${p.zqDiffBp > 0 ? '+' : ''}${p.zqDiffBp}bp)</span>` : '',
+    p.zqImplied != null ? `<span class="tkr-item">ZQ隐含 <b>${fmtNum(p.zqImplied, 3)}%</b> <span class="tkr-chg ${p.zqDiffBp > 0 ? 'tkr-up' : p.zqDiffBp < 0 ? 'tkr-down' : ''}">(${p.zqDiffBp > 0 ? '+' : ''}${p.zqDiffBp}bp)</span></span>` : '',
     p.spread2yBp != null ? `<span class="tkr-item">2Y−EFFR <b class="${p.spread2yBp <= -12 ? 'tkr-up' : 'tkr-down'}">${p.spread2yBp > 0 ? '+' : ''}${p.spread2yBp}bp</b></span>` : '',
   ].filter(Boolean).join('');
 }
