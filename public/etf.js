@@ -77,10 +77,11 @@
           const dHtml = it.deltaVsClose != null ? ` <span class="${toneCls(it.deltaVsClose)}" style="font-size:11.5px;font-weight:700">(${fmtS(it.deltaVsClose)})</span>` : '';
           return `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjLivePct)}">${fmtS(it.liveLowPct)}~${fmtS(it.liveHighPct)}</span>${dHtml}`;
         }).join(' · ');
+        const nqDeltaTxt = live.nqDeltaPct != null ? `，较隔夜预期差 <span class="pin-num ${toneCls(live.nqDeltaPct)}">${fmtS(live.nqDeltaPct)}</span>` : '';
         liveRowHtml = `
         <div class="etf-pin-row">
           <span class="pin-tag live-tag">实时预判</span>
-          <div class="pin-text">纳指期货 <b>NQ=F</b> ${nqTxt} <span class="pin-num ${toneCls(live.nqChgPct)}">${fmtS(live.nqChgPct)}</span> → <span class="pin-tier" style="color:${lToneColor};border-color:${lToneColor}66;background:${lToneColor}1f">${esc(live.direction)}</span> ｜ ${liveList}</div>
+          <div class="pin-text">纳指期货 <b>NQ=F</b> ${nqTxt} <span class="pin-num ${toneCls(live.nqChgPct)}">${fmtS(live.nqChgPct)}</span>${nqDeltaTxt} → <span class="pin-tier" style="color:${lToneColor};border-color:${lToneColor}66;background:${lToneColor}1f">${esc(live.direction)}</span> ｜ ${liveList}</div>
         </div>`;
       }
       strip.innerHTML = `
@@ -190,7 +191,7 @@
       wrap.innerHTML = '<div class="liq-chart-empty">暂无 K 线历史数据</div>';
       return;
     }
-    if (title) title.textContent = `${target.name}（${target.code}）日线走势与 QQQ 叠加`;
+    if (title) title.textContent = `${target.name}（${target.code}）日线走势与成交额${showQqq ? '（叠加 QQQ）' : ''}`;
     // 现场补算 MA20 / MA60
     const histWithMa = target.hist.map((p, i, arr) => {
       const avg = (n) => {
@@ -207,17 +208,53 @@
       {
         rangeMonths: klineMonths,
         overlayQQQ: showQqq,
-        qqq: state.qqqHist || null,
+        qqq: showQqq ? (state.qqqHist || null) : null,
         unit: '',
         digits: 3,
         showDailyChg: true,
-        height: 260,
+        height: 240,
       }
     );
+
+    // 同步渲染下方每日成交额柱状图（红涨绿跌）
+    const volWrap = $('etfVolWrap');
+    if (volWrap) {
+      let vPts = target.hist;
+      if (klineMonths > 0 && vPts.length > 2) {
+        const lastMs = Date.parse(vPts[vPts.length - 1].d + 'T00:00:00Z');
+        const fromMs = lastMs - klineMonths * 30.44 * 86400000;
+        const f = vPts.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
+        if (f.length >= 2) vPts = f;
+      }
+      const W = Math.max(640, Math.round(volWrap.clientWidth || 1000));
+      const H = 96, L = 60, R = 18, T = 14, B = 20;
+      const plotW = W - L - R, plotH = H - T - B, baseY = T + plotH;
+      const maxAmt = Math.max(...vPts.map((p) => p.amtYi || 0), 0.1) * 1.15;
+      const step = plotW / vPts.length;
+      const barW = Math.max(2, Math.min(10, step * 0.68));
+      const Y = (v) => T + (1 - v / maxAmt) * plotH;
+      const bars = vPts.map((p, i) => {
+        const amt = p.amtYi || 0;
+        const up = i > 0 ? p.v >= vPts[i - 1].v : (p.open ? p.v >= p.open : true);
+        const cx = L + step * (i + 0.5);
+        const y = Y(amt);
+        const h = Math.max(1, baseY - y);
+        return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="1" fill="${up ? 'rgba(248,113,113,0.72)' : 'rgba(52,211,153,0.72)'}"/>`;
+      }).join('');
+      volWrap.innerHTML = `<div class="etf-vol-head">每日成交额（亿元 · 红涨绿跌） · 峰值 ${maxAmt.toFixed(1)} 亿</div>
+        <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+          <line x1="${L}" x2="${W - R}" y1="${baseY}" y2="${baseY}" stroke="rgba(148,163,184,0.25)"/>
+          <text x="${L - 8}" y="${T + 6}" text-anchor="end" fill="#64748b" font-size="10">${maxAmt.toFixed(1)}亿</text>
+          <text x="${L - 8}" y="${baseY}" text-anchor="end" fill="#64748b" font-size="10">0</text>
+          ${bars}
+        </svg>`;
+    }
   }
 
   function renderCompare() {
     const wrap = $('etfCompareWrap');
+    const titleEl = $('etfCompareTitle');
+    if (titleEl) titleEl.textContent = showQqq ? '三只纳指 ETF vs QQQ 归一化累计涨跌对比' : '三只纳指 ETF 归一化累计涨跌对比';
     if (!state || !wrap) return;
     const series = [];
     if (showQqq && Array.isArray(state.qqqHist) && state.qqqHist.length >= 2) {
@@ -238,6 +275,8 @@
 
   function renderPremChart() {
     const wrap = $('etfPremWrap');
+    const titleEl = $('etfPremTitle');
+    if (titleEl) titleEl.textContent = showQqq ? '场内溢价率 (%) 走势（叠加 QQQ）' : '场内溢价率 (%) 历史走势';
     if (!state || !wrap) return;
     const target = (state.etfs || []).find((e) => e.code === premCode) || (state.etfs || [])[0];
     if (!target || !Array.isArray(target.premHist) || target.premHist.length < 2) {

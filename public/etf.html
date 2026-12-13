@@ -88,6 +88,7 @@
       </div>
     </div>
     <div id="etfKlineWrap" class="etf-chart-wrap"></div>
+    <div id="etfVolWrap" class="etf-vol-wrap"></div>
   </section>
 
   <!-- 3. 三只 ETF vs QQQ 归一化累计涨跌对比图 -->
@@ -95,7 +96,7 @@
     <div class="card-head">
       <div>
         <div class="eyebrow">RELATIVE PERFORMANCE · ETF VS QQQ</div>
-        <h2>三只纳指 ETF vs QQQ 归一化累计涨跌对比</h2>
+        <h2 id="etfCompareTitle">三只纳指 ETF 归一化累计涨跌对比</h2>
       </div>
       <div class="liq-range" id="etfCompareRange">
         <button type="button" data-m="3">3M</button>
@@ -114,7 +115,7 @@
     <div class="card-head">
       <div>
         <div class="eyebrow">PREMIUM RATE TRACKING · 场内溢价率历史曲线</div>
-        <h2>场内溢价率 (%) 走势与 QQQ 叠加</h2>
+        <h2 id="etfPremTitle">场内溢价率 (%) 历史走势</h2>
       </div>
       <div class="etf-ctrl-group">
         <div class="liq-range" id="etfPremCode">
