@@ -1133,21 +1133,29 @@ const server = http.createServer(async (req, res) => {
       return { pageStatus: r.status, trStatus: r2.status, body: (await r2.text()).slice(0, 200) };
     });
 
-    // 9. 中文金融资讯 RSS 源（从根上避开翻译）
-    const cnFeeds = {
-      wallstreetcn: 'https://api-one.wallstcn.com/apiv1/content/lives?channel=global-channel&limit=20',
-      cls: 'https://www.cls.cn/api/sw?app=CailianpressWeb&os=web&sv=7.7.5&type=telegram',
-      sina: 'https://feed.mix.sina.com.cn/api/roll/get?pageid=155&lid=1686&num=20&page=1',
-      eastmoney: 'https://newsapi.eastmoney.com/kuaixun/v1/getlist_102_ajaxResult_50_1_.html',
+    // 10. Google 各域名逐一测试（关键：translate.google.com 与 translate.googleapis.com 可能不同）
+    const gDomains = {
+      g_api: 'translate.googleapis.com',
+      g_web: 'translate.google.com',
+      g_hk: 'translate.google.com.hk',
+      g_cn: 'translate.google.cn',
     };
-    for (const [name, u] of Object.entries(cnFeeds)) {
-      await probe('cn_' + name, async () => {
-        const r = await fetch(u, { headers: { 'User-Agent': UA, Referer: 'https://www.google.com/' } });
+    for (const [name, host] of Object.entries(gDomains)) {
+      await probe(name, async () => {
+        const u = `https://${host}/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q=${encodeURIComponent(TEXT)}`;
+        const r = await fetch(u, { headers: { 'User-Agent': UA, Accept: '*/*' } });
         const t = await r.text();
         return { status: r.status, len: t.length, hasZh: /[\u4e00-\u9fa5]/.test(t), head: t.slice(0, 120) };
       });
     }
 
+    // 11. 中文金融源质量对比（华尔街见闻美股频道 / 财联社 / 富途）
+    await probe('wscn_us', async () => {
+      const r = await fetch('https://api-one-wscn.awtmt.com/apiv1/content/lives?channel=us-stock-channel&limit=20', { headers: { 'User-Agent': UA } });
+      const j = await r.json();
+      const items = (j.data && j.data.items) || [];
+      return { status: r.status, count: items.length, sample: String((items[0] || {}).content_text || '').slice(0, 80) };
+    });
     return send(res, 200, JSON.stringify(out));
   }
 
