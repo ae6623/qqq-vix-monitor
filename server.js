@@ -17,6 +17,7 @@ const { getLeading } = require('./lib/leading');
 const { getCommodities } = require('./lib/commodities');
 const { getFed } = require('./lib/fed');
 const { getInstitutional } = require('./lib/institutional');
+const { getBuybacks } = require('./lib/buybacks');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 const execFileAsync = promisify(execFile);
@@ -874,6 +875,8 @@ function send(res, status, body, type) {
   res.end(body);
 }
 
+let buybacksJson = { key: '', body: '' };
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
@@ -1013,6 +1016,18 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === '/api/buybacks') {
+    try {
+      const force = url.searchParams.get('refresh') === '1';
+      const out = await getBuybacks({ force });
+      const key = `${out.updatedAt}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+      if (buybacksJson.key !== key) buybacksJson = { key, body: JSON.stringify(out) };
+      return send(res, 200, buybacksJson.body);
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+    }
+  }
+
   if (url.pathname === '/api/cache/stats') {
     return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats() }));
   }
@@ -1047,6 +1062,10 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/institutional' || url.pathname === '/institutional/') {
     return serveFile(res, path.join(PUBLIC_DIR, 'institutional.html'));
+  }
+
+  if (url.pathname === '/buybacks' || url.pathname === '/buybacks/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'buybacks.html'));
   }
 
   if (url.pathname === '/api/health') {
@@ -1181,6 +1200,14 @@ function refreshInst() {
 }
 setTimeout(refreshInst, 10000);
 setInterval(refreshInst, INST_REFRESH_MS);
+
+// 11. 美债回购长端监控：启动 11 秒后刷一次，之后每 30 分钟一次
+const BUYBACKS_REFRESH_MS = 30 * 60 * 1000;
+function refreshBuybacks() {
+  return getBuybacks({ force: true }).catch((e) => console.warn('[buybacks] 刷新失败:', e.message));
+}
+setTimeout(refreshBuybacks, 11000);
+setInterval(refreshBuybacks, BUYBACKS_REFRESH_MS);
 
 server.listen(PORT, HOST, () => {
   console.log(`M5+ dashboard: http://${HOST}:${PORT}`);

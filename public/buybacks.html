@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>美债回购 · 长端流动性监控</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M16 44 V26 M26 44 V20 M38 44 V28 M48 44 V18' stroke='%2338bdf8' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/components.css">
+<link rel="stylesheet" href="/vol.css">
+<link rel="stylesheet" href="/liquidity.css">
+<link rel="stylesheet" href="/buybacks.css">
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-mark brand-logo" src="/logo.png" alt="落雨" width="46" height="46">
+    <div>
+      <h1><span class="brand-site">落雨</span><span class="brand-dot"></span>美债回购 <span>长端监控</span></h1>
+      <p class="brand-sub">美国财政部 Buybacks · 流动性支持 vs 现金管理 · 10Y–30Y 长端托底 · 一级交易商抛压</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <div class="live-pill" id="livePill"><span class="dot"></span><span id="liveText">连接中</span></div>
+    <div class="asof" id="asof">--</div>
+    <button class="qqq-toggle" id="qqqToggle" type="button" aria-pressed="true" title="在累计买回图中叠加 QQQ（右轴）">
+      <span class="qqq-toggle-track"><span class="qqq-toggle-knob"></span></span>
+      <span>QQQ 叠加</span>
+    </button>
+    <button class="refresh-btn" id="refreshBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      刷新
+    </button>
+  </div>
+</header>
+
+<div class="ticker">
+  <nav class="top-nav ticker-nav">
+    <a href="/leading">纳指监控</a>
+    <a href="/institutional">机构</a>
+    <a href="/">波动率</a>
+    <a href="/m5">M5+ 策略</a>
+    <a href="/liquidity">全球流动性</a>
+    <a href="/cta">CTA 动量</a>
+    <a href="/commodities">大宗</a>
+    <a href="/fed">美联储</a>
+    <a href="/buybacks" class="active">美债回购</a>
+  </nav>
+  <div class="ticker-items">
+    <div class="ticker-item"><span class="k">累计买回</span><span class="v" id="tkTotal">--</span></div>
+    <div class="ticker-item"><span class="k">近30日</span><span class="v" id="tk30d">--</span></div>
+    <div class="ticker-item"><span class="k">长端占比</span><span class="v" id="tkLong">--</span></div>
+    <div class="ticker-item"><span class="k">30Y美债</span><span class="v" id="tk30y">--</span></div>
+  </div>
+</div>
+
+<main class="container">
+  <div class="err-banner" id="errBanner" hidden></div>
+
+  <!-- 1. 四维综合判定 -->
+  <section class="card ui-verdict-card bb-verdict-section">
+    <div class="ui-verdict-head">
+      <div>
+        <div class="section-eyebrow">TREASURY BUYBACKS · LONG-END LIQUIDITY VERDICT</div>
+        <h2>美债回购与长端托底综合判定</h2>
+      </div>
+      <div class="ui-verdict-badge-wrap">
+        <div class="ui-verdict-badge" id="bbBadge">加载中</div>
+        <div class="ui-verdict-score" id="bbScore">--</div>
+      </div>
+    </div>
+    <div class="ui-verdict-grid" id="bbGrid"></div>
+    <p class="ui-verdict-summary" id="bbSummary"></p>
+  </section>
+
+  <!-- 2. 核心 KPI 卡片 -->
+  <section class="bb-kpi-grid" id="kpiGrid"></section>
+
+  <!-- 3. 累计买回 vs QQQ 交互曲线 -->
+  <section class="card bb-chart-section">
+    <div class="section-head bb-chart-head">
+      <div>
+        <div class="section-eyebrow">CUMULATIVE TREASURY BUYBACKS · VS QQQ</div>
+        <h2>财政部累计买回金额 ($B) 走势</h2>
+      </div>
+      <div class="bb-tf-group" id="tfGroup">
+        <button type="button" class="bb-tf-btn" data-days="90">3M</button>
+        <button type="button" class="bb-tf-btn" data-days="180">6M</button>
+        <button type="button" class="bb-tf-btn active" data-days="365">1Y</button>
+        <button type="button" class="bb-tf-btn" data-days="0">全部</button>
+      </div>
+    </div>
+    <div id="cumChartWrap" class="bb-chart-wrap"></div>
+  </section>
+
+  <!-- 4. 期限桶分布表 -->
+  <section class="card">
+    <div class="section-head">
+      <div>
+        <div class="section-eyebrow">MATURITY BUCKETS · DURATION BREAKDOWN</div>
+        <h2>按期限桶统计（长端 10Y–30Y 高亮）</h2>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table class="liq-table bb-buckets-table">
+        <thead>
+          <tr>
+            <th>期限桶</th>
+            <th>券种</th>
+            <th>操作次数</th>
+            <th>累计买回 ($B)</th>
+            <th>占比</th>
+            <th>平均成交率</th>
+            <th>平均 Offer/Max</th>
+          </tr>
+        </thead>
+        <tbody id="bucketsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 5. 近期买回操作明细 -->
+  <section class="card">
+    <div class="section-head bb-ops-head">
+      <div>
+        <div class="section-eyebrow">RECENT OPERATIONS · LATEST 30 RESULTS</div>
+        <h2>近期美债回购操作明细</h2>
+      </div>
+      <div class="bb-filter-group" id="opsFilterGroup">
+        <button type="button" class="bb-filter-btn active" data-filter="all">全部</button>
+        <button type="button" class="bb-filter-btn" data-filter="liq">流动性支持</button>
+        <button type="button" class="bb-filter-btn" data-filter="cash">现金管理</button>
+        <button type="button" class="bb-filter-btn" data-filter="long">仅长端 10Y–30Y</button>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table class="liq-table bb-ops-table">
+        <thead>
+          <tr>
+            <th>日期</th>
+            <th>类型</th>
+            <th>期限桶</th>
+            <th>上限 ($B)</th>
+            <th>报价 ($B)</th>
+            <th>实际买回 ($B)</th>
+            <th>成交率</th>
+            <th>Offer/Max</th>
+          </tr>
+        </thead>
+        <tbody id="opsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="foot">
+    数据源：美国财政部 Fiscal Data Buybacks API（与 tftc.io/treasury-buybacks 同源）· FRED (DGS10 / DGS30) · Yahoo Finance (QQQ) · 30 分钟缓存
+  </footer>
+</main>
+
+<script src="/ui-kit.js"></script>
+<script src="/nav.js"></script>
+<script src="/buybacks.js"></script>
+</body>
+</html>

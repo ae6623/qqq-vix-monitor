@@ -43,6 +43,7 @@
 | 大宗监控快照 | 30 分钟 | kv(`commodities`) + 内存 | Yahoo `QQQ`/`CL=F`/`BZ=F`/`RB=F`/`HO=F`/`NG=F`/`GC=F`/`SI=F`/`PL=F`/`PA=F`/`HG=F`/`DX-Y.NYB` 2 年日线（4 路并发闸门）+ FRED `DFII10`；1D/5D/20D/YTD、14日 RSI、52周区间、金银比/金油比/铜金比/Brent−WTI/3-2-1 裂解价差（含 2 年分位与 Z-Score）服务端派生；启动 8s 预热，服务端每 30 分钟 force 刷新 |
 | 美联储监控快照 | 30 分钟 | kv(`fed`) + 内存 | FRED `DFF`/`DFEDTARL`/`DFEDTARU`/`SOFR`/`IORB`/`DGS1MO`/`DGS3MO`/`DGS6MO`/`DGS1`/`DGS2`/`DGS10`/`T5YIE`/`T10YIE`/`T5YIFR`/`CPIAUCSL`/`CPILFESL`/`PCEPILFE`/`PPIFIS`/`PAYEMS`/`CES0500000003`/`ICSA`/`UNRATE`（3 路并发闸门）+ Yahoo `ZQ=F`/`QQQ`；四维政策路径判定、期货隐含利率与短端预期曲线服务端派生；启动 9s 预热，服务端每 30 分钟 force 刷新 |
 | 机构监控快照 | 30 分钟 | kv(`institutional`) + 内存 | CFTC 官方 TFF Open Data API（`209742`/`13874A`/`043602`/`1170E1` 近 55 周资管/对冲基金持仓）+ Yahoo 风格因子（`XLK`/`XLU`/`SPLV`/`SPHB`/`MTUM`/`QUAL`/`RSP`/`HYG`/`IEF`/`AIQ`/`SPY`/`QQQ`）+ 4 源 RSS 聚合 20 条金融/AI 动态（Yahoo Finance/CNBC/TechCrunch AI/VentureBeat AI）；启动 10s 预热，服务端每 30 分钟 force 刷新 |
+| 美债回购快照 | 30 分钟 | kv(`buybacks`) + 内存 | 美国财政部 Fiscal Data Buybacks API（近 2 年全量 Results 记录，与 tftc.io/treasury-buybacks 同源）+ FRED `DGS10`/`DGS30` + Yahoo `QQQ`；四维长端托底判定、累计买回曲线、期限桶分布与近期 30 次明细服务端派生；启动 11s 预热，服务端每 30 分钟 force 刷新 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 
