@@ -1001,6 +1001,61 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === '/api/_diag-translate2') {
+    const out = { platform: process.platform, node: process.version, proxyEnv: process.env.HTTPS_PROXY || process.env.https_proxy || null };
+    try {
+      const t0 = Date.now();
+      const r = await fetch('https://cn.bing.com/translator', {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36' },
+      });
+      out.pageStatus = r.status;
+      out.pageMs = Date.now() - t0;
+      const html = await r.text();
+      out.pageLen = html.length;
+      const ig = /IG:"([^"]+)"/.exec(html);
+      const abp = /params_AbusePreventionHelper\s*=\s*\[(\d+),\s*"([^"]+)"/.exec(html);
+      out.hasIG = !!ig;
+      out.hasABP = !!abp;
+      if (ig && abp) {
+        const cookies = typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : [];
+        const cookie = cookies.map((c) => String(c).split(';')[0]).filter(Boolean).join('; ');
+        const body = new URLSearchParams({ fromLang: 'auto-detect', to: 'zh-Hans', text: 'The Federal Reserve held rates steady.', token: abp[2], key: abp[1] });
+        const t1 = Date.now();
+        const r2 = await fetch(`https://cn.bing.com/ttranslatev3?isVertical=1&IG=${encodeURIComponent(ig[1])}&IID=translator.5023.1`, {
+          method: 'POST',
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            Referer: 'https://cn.bing.com/translator',
+            Origin: 'https://cn.bing.com',
+            'Content-Type': 'application/x-www-form-urlencoded',
+            ...(cookie ? { Cookie: cookie } : {}),
+          },
+          body: body.toString(),
+        });
+        out.trStatus = r2.status;
+        out.trMs = Date.now() - t1;
+        out.trBody = (await r2.text()).slice(0, 300);
+      }
+    } catch (e) {
+      out.err = String(e && e.message || e);
+      out.errCode = e && (e.cause && e.cause.code || e.code);
+    }
+    return send(res, 200, JSON.stringify(out));
+  }
+
+  if (url.pathname === '/api/_diag-translate-lib') {
+    const out = { platform: process.platform, proxyEnv: process.env.HTTPS_PROXY || null };
+    try {
+      const { translateEnToZh } = require('./lib/translate');
+      const t0 = Date.now();
+      out.result = await translateEnToZh('The Federal Reserve held rates steady at its December meeting.');
+      out.ms = Date.now() - t0;
+    } catch (e) {
+      out.err = String(e && e.message || e);
+    }
+    return send(res, 200, JSON.stringify(out));
+  }
+
   if (url.pathname === '/api/institutional') {
     try {
       const force = url.searchParams.get('refresh') === '1';
