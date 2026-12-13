@@ -160,6 +160,23 @@ function renderVerdict(s) {
       reasonEl.textContent = `判定依据：${tLabel} + ${mLabel} → 对应档位 ${sig.tier}（${tier.name} · ${tier.alloc}）。`;
     }
   }
+
+  // 顶部策略公式置顶条（高亮日期、关键数字与输出档位）
+  const pinEl = $('m5PinBanner');
+  if (pinEl) {
+    const asOfDate = s.asOf?.qqq || '--';
+    const d1 = m ? `${m.chg1dPct >= 0 ? '+' : ''}${m.chg1dPct.toFixed(2)}%` : '--';
+    const d1Cls = m && m.chg1dPct >= 0 ? 'up' : 'down';
+    const fngTxt = m && m.fngScore != null ? Math.round(m.fngScore) : '--';
+    const vixTxt = m && m.vixRatio3m != null ? m.vixRatio3m.toFixed(3) : '--';
+    let formulaHtml = '';
+    if (sig.tier === 4 && m) {
+      formulaHtml = `<b>${esc(asOfDate)}</b> QQQ 反弹 <span class="pin-num ${d1Cls}">${d1}</span> + CNN 极度恐慌 <span class="pin-num warn">${fngTxt}</span> + VIX 期限正价差 <span class="pin-num sky">${vixTxt}</span>，<b>${m.tacticalHits} 项共振</b>（<span class="pin-num accent">${m.tacticalHits}/3</span>）→ 输出 <span class="pin-tier" style="color:${color};border-color:${color}66;background:${color}1f">档位 4 · ${esc(tier.name)}（${esc(tier.alloc)}）</span>`;
+    } else {
+      formulaHtml = `<b>${esc(asOfDate)}</b> 技术灯 <span class="pin-num sky">${sig.techCount}/2</span> + 宏观灯 <span class="pin-num warn">${sig.macroCount}/3</span> + QQQ 1日 <span class="pin-num ${d1Cls}">${d1}</span> → 输出 <span class="pin-tier" style="color:${color};border-color:${color}66;background:${color}1f">档位 ${sig.tier} · ${esc(tier.name)}（${esc(tier.alloc)}）</span>`;
+    }
+    pinEl.innerHTML = `<span class="pin-tag">策略置顶</span><div class="pin-text">${formulaHtml}</div>`;
+  }
 }
 
 const BULB_SVG = '<svg class="bulb" viewBox="0 0 24 24" aria-hidden="true">'
