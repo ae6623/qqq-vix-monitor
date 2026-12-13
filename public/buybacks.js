@@ -23,16 +23,18 @@
   }
 
   function renderTicker(s) {
-    $('tkTotal').textContent = fmtB(s.totalAcceptedB);
-    $('tk30d').textContent = `${fmtB(s.last30dB)} (${s.last30dOps}次)`;
-    $('tkLong').textContent = fmtPct(s.longEndSharePct);
+    const el = $('bbTicker');
+    if (!el) return;
     const d30 = s.dgs30;
-    if (d30 && d30.latest != null) {
-      const bp = d30.d20bp != null ? ` (${d30.d20bp >= 0 ? '+' : ''}${d30.d20bp}bp)` : '';
-      $('tk30y').textContent = `${d30.latest.toFixed(2)}%${bp}`;
-    } else {
-      $('tk30y').textContent = '—';
-    }
+    const y30Text = d30 && d30.latest != null
+      ? `${d30.latest.toFixed(2)}%${d30.d20bp != null ? ` (${d30.d20bp >= 0 ? '+' : ''}${d30.d20bp}bp)` : ''}`
+      : '—';
+    el.innerHTML = [
+      `<span><b>累计买回</b> ${esc(fmtB(s.totalAcceptedB))}</span>`,
+      `<span><b>近30日</b> ${esc(fmtB(s.last30dB))} (${s.last30dOps || 0}次)</span>`,
+      `<span><b>长端占比</b> ${esc(fmtPct(s.longEndSharePct))}</span>`,
+      `<span><b>30Y美债</b> ${esc(y30Text)}</span>`,
+    ].join('');
   }
 
   function renderVerdict(v) {
@@ -241,18 +243,18 @@
   });
 
   $('tfGroup').addEventListener('click', (e) => {
-    const btn = e.target.closest('.bb-tf-btn');
+    const btn = e.target.closest('button[data-days]');
     if (!btn) return;
     tfDays = Number(btn.dataset.days) || 0;
-    $('tfGroup').querySelectorAll('.bb-tf-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    $('tfGroup').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
     renderChart();
   });
 
   $('opsFilterGroup').addEventListener('click', (e) => {
-    const btn = e.target.closest('.bb-filter-btn');
+    const btn = e.target.closest('button[data-filter]');
     if (!btn) return;
     opsFilter = btn.dataset.filter || 'all';
-    $('opsFilterGroup').querySelectorAll('.bb-filter-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    $('opsFilterGroup').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
     renderOps();
   });
 

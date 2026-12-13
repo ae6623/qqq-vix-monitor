@@ -49,62 +49,66 @@
     <a href="/fed">美联储</a>
     <a href="/buybacks" class="active">美债回购</a>
   </nav>
-  <div class="ticker-items">
-    <div class="ticker-item"><span class="k">累计买回</span><span class="v" id="tkTotal">--</span></div>
-    <div class="ticker-item"><span class="k">近30日</span><span class="v" id="tk30d">--</span></div>
-    <div class="ticker-item"><span class="k">长端占比</span><span class="v" id="tkLong">--</span></div>
-    <div class="ticker-item"><span class="k">30Y美债</span><span class="v" id="tk30y">--</span></div>
+  <div class="vol-ticker" id="bbTicker">
+    <span class="sk" style="width:76px;height:13px"></span>
+    <span class="sk" style="width:66px;height:13px"></span>
+    <span class="sk" style="width:70px;height:13px"></span>
+    <span class="sk" style="width:86px;height:13px"></span>
   </div>
 </div>
 
-<main class="container">
+<main class="wrap liq-wrap bb-wrap">
   <div class="err-banner" id="errBanner" hidden></div>
 
   <!-- 1. 四维综合判定 -->
-  <section class="card ui-verdict-card bb-verdict-section">
+  <section class="card liq-card ui-verdict-card">
     <div class="ui-verdict-head">
       <div>
-        <div class="section-eyebrow">TREASURY BUYBACKS · LONG-END LIQUIDITY VERDICT</div>
+        <div class="eyebrow">TREASURY BUYBACKS · LONG-END LIQUIDITY VERDICT</div>
         <h2>美债回购与长端托底综合判定</h2>
       </div>
       <div class="ui-verdict-badge-wrap">
-        <div class="ui-verdict-badge" id="bbBadge">加载中</div>
-        <div class="ui-verdict-score" id="bbScore">--</div>
+        <div class="ui-verdict-badge" id="bbBadge">--</div>
+        <div class="ui-verdict-score" id="bbScore">综合得分 --</div>
       </div>
     </div>
-    <div class="ui-verdict-grid" id="bbGrid"></div>
-    <p class="ui-verdict-summary" id="bbSummary"></p>
+    <div class="ui-verdict-grid" id="bbGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+    <div class="ui-verdict-summary" id="bbSummary">加载中…</div>
   </section>
 
-  <!-- 2. 核心 KPI 卡片 -->
-  <section class="bb-kpi-grid" id="kpiGrid"></section>
-
-  <!-- 3. 累计买回 vs QQQ 交互曲线 -->
-  <section class="card bb-chart-section">
-    <div class="section-head bb-chart-head">
+  <!-- 2. 核心 KPI + 累计买回 vs QQQ 交互曲线 -->
+  <section class="card liq-card">
+    <div class="card-head">
       <div>
-        <div class="section-eyebrow">CUMULATIVE TREASURY BUYBACKS · VS QQQ</div>
-        <h2>财政部累计买回金额 ($B) 走势</h2>
+        <div class="eyebrow">CUMULATIVE TREASURY BUYBACKS · VS QQQ</div>
+        <h2>财政部累计买回金额 ($B) 走势与核心指标</h2>
       </div>
-      <div class="bb-tf-group" id="tfGroup">
-        <button type="button" class="bb-tf-btn" data-days="90">3M</button>
-        <button type="button" class="bb-tf-btn" data-days="180">6M</button>
-        <button type="button" class="bb-tf-btn active" data-days="365">1Y</button>
-        <button type="button" class="bb-tf-btn" data-days="0">全部</button>
+      <div class="liq-range" id="tfGroup">
+        <button type="button" data-days="90">3M</button>
+        <button type="button" data-days="180">6M</button>
+        <button type="button" class="active" data-days="365">1Y</button>
+        <button type="button" data-days="0">全部</button>
       </div>
     </div>
-    <div id="cumChartWrap" class="bb-chart-wrap"></div>
+    <div class="bb-kpi-grid" id="kpiGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+    <div id="cumChartWrap" class="bb-chart-wrap">
+      <div class="liq-loading">加载中…</div>
+    </div>
   </section>
 
-  <!-- 4. 期限桶分布表 -->
-  <section class="card">
-    <div class="section-head">
+  <!-- 3. 期限桶分布表 -->
+  <section class="card liq-card">
+    <div class="card-head">
       <div>
-        <div class="section-eyebrow">MATURITY BUCKETS · DURATION BREAKDOWN</div>
+        <div class="eyebrow">MATURITY BUCKETS · DURATION BREAKDOWN</div>
         <h2>按期限桶统计（长端 10Y–30Y 高亮）</h2>
       </div>
     </div>
-    <div class="table-scroll">
+    <div class="liq-table-wrap">
       <table class="liq-table bb-buckets-table">
         <thead>
           <tr>
@@ -117,26 +121,28 @@
             <th>平均 Offer/Max</th>
           </tr>
         </thead>
-        <tbody id="bucketsBody"></tbody>
+        <tbody id="bucketsBody">
+          <tr><td colspan="7" class="liq-loading">加载中…</td></tr>
+        </tbody>
       </table>
     </div>
   </section>
 
-  <!-- 5. 近期买回操作明细 -->
-  <section class="card">
-    <div class="section-head bb-ops-head">
+  <!-- 4. 近期买回操作明细 -->
+  <section class="card liq-card">
+    <div class="card-head">
       <div>
-        <div class="section-eyebrow">RECENT OPERATIONS · LATEST 30 RESULTS</div>
+        <div class="eyebrow">RECENT OPERATIONS · LATEST 30 RESULTS</div>
         <h2>近期美债回购操作明细</h2>
       </div>
-      <div class="bb-filter-group" id="opsFilterGroup">
-        <button type="button" class="bb-filter-btn active" data-filter="all">全部</button>
-        <button type="button" class="bb-filter-btn" data-filter="liq">流动性支持</button>
-        <button type="button" class="bb-filter-btn" data-filter="cash">现金管理</button>
-        <button type="button" class="bb-filter-btn" data-filter="long">仅长端 10Y–30Y</button>
+      <div class="liq-range" id="opsFilterGroup">
+        <button type="button" class="active" data-filter="all">全部</button>
+        <button type="button" data-filter="liq">流动性支持</button>
+        <button type="button" data-filter="cash">现金管理</button>
+        <button type="button" data-filter="long">仅长端 10Y–30Y</button>
       </div>
     </div>
-    <div class="table-scroll">
+    <div class="liq-table-wrap">
       <table class="liq-table bb-ops-table">
         <thead>
           <tr>
@@ -150,14 +156,15 @@
             <th>Offer/Max</th>
           </tr>
         </thead>
-        <tbody id="opsBody"></tbody>
+        <tbody id="opsBody">
+          <tr><td colspan="8" class="liq-loading">加载中…</td></tr>
+        </tbody>
       </table>
     </div>
+    <div class="liq-split">
+      数据源：美国财政部 Fiscal Data Buybacks API（与 tftc.io/treasury-buybacks 同源）· FRED (DGS10 / DGS30) · Yahoo Finance (QQQ) · 30 分钟缓存
+    </div>
   </section>
-
-  <footer class="foot">
-    数据源：美国财政部 Fiscal Data Buybacks API（与 tftc.io/treasury-buybacks 同源）· FRED (DGS10 / DGS30) · Yahoo Finance (QQQ) · 30 分钟缓存
-  </footer>
 </main>
 
 <script src="/ui-kit.js"></script>
