@@ -184,30 +184,55 @@
     }
 
     const W = Math.max(640, Math.round(wrap.clientWidth || 1000));
-    const H = 220, L = 56, R = 18, T = 16, B = 28;
+    const H = 228, L = 54, R = 18, T = 22, B = 28;
     const plotW = W - L - R;
     const plotH = H - T - B;
-    const maxV = Math.max(...list.map((d) => d.totalB), 1) * 1.12;
+    const maxV = Math.max(...list.map((d) => d.totalB), 1) * 1.15;
     const step = plotW / list.length;
-    const barW = Math.max(6, Math.min(42, step * 0.58));
+    const barW = Math.max(8, Math.min(36, step * 0.52));
     const Y = (v) => T + (1 - v / maxV) * plotH;
+    const baseY = T + plotH;
+
+    const defs = `<defs>
+      <linearGradient id="bbGradShort" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.88"/>
+        <stop offset="100%" stop-color="#0284c7" stop-opacity="0.35"/>
+      </linearGradient>
+      <linearGradient id="bbGradLong" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#fb7185" stop-opacity="0.92"/>
+        <stop offset="100%" stop-color="#e11d48" stop-opacity="0.38"/>
+      </linearGradient>
+    </defs>`;
 
     const xs = [];
+    const showValLabels = list.length <= 14;
     const bars = list.map((d, i) => {
       const cx = L + step * (i + 0.5);
       xs.push(cx);
       const x = cx - barW / 2;
       const yTot = Y(d.totalB);
-      const hTot = Math.max(1, T + plotH - yTot);
       const yLong = Y(d.longB);
-      const hLong = Math.max(0, T + plotH - yLong);
-      return `<rect x="${x.toFixed(1)}" y="${yTot.toFixed(1)}" width="${barW.toFixed(1)}" height="${hTot.toFixed(1)}" rx="3" fill="rgba(56,189,248,0.45)" stroke="#38bdf8" stroke-width="1"/>`
-        + (hLong > 0.5 ? `<rect x="${x.toFixed(1)}" y="${yLong.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLong.toFixed(1)}" rx="2" fill="rgba(248,113,113,0.75)"/>` : '');
+      const hLong = Math.max(0, baseY - yLong);
+      const nonLongB = Math.max(0, d.totalB - d.longB);
+      const hShort = nonLongB > 0 ? Math.max(1, yLong - yTot) : 0;
+
+      let g = '';
+      // 底层：长端 10Y–30Y；上层：非长端（真正堆叠，互不遮挡、无违和描边）
+      if (hLong > 0.5) {
+        g += `<rect x="${x.toFixed(1)}" y="${yLong.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLong.toFixed(1)}" rx="3" fill="url(#bbGradLong)"/>`;
+      }
+      if (hShort > 0.5) {
+        g += `<rect x="${x.toFixed(1)}" y="${yTot.toFixed(1)}" width="${barW.toFixed(1)}" height="${hShort.toFixed(1)}" rx="3" fill="url(#bbGradShort)"/>`;
+      }
+      if (showValLabels && d.totalB > 0) {
+        g += `<text x="${cx.toFixed(1)}" y="${(yTot - 5).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="500">$${d.totalB.toFixed(1)}B</text>`;
+      }
+      return g;
     }).join('');
 
-    const yTicks = [maxV, maxV / 2, 0].map((v) =>
-      `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-dasharray="3,3"/>`
-      + `<text x="${L - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="11">$${v.toFixed(0)}B</text>`
+    const yTicks = [maxV, maxV / 2, 0].map((v, idx) =>
+      `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${idx === 2 ? 'rgba(148,163,184,0.28)' : 'rgba(148,163,184,0.1)'}" ${idx === 2 ? '' : 'stroke-dasharray="3,3"'}/>`
+      + `<text x="${L - 8}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="11">$${v.toFixed(0)}B</text>`
     ).join('');
 
     const labelStep = Math.max(1, Math.ceil(list.length / 8));
@@ -215,19 +240,20 @@
       if (i % labelStep !== 0 && i !== list.length - 1) return '';
       const cx = L + step * (i + 0.5);
       const txt = periodicMode === 'daily' ? d.key.slice(5) : d.key;
-      return `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="11">${esc(txt)}</text>`;
+      return `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748b" font-size="11">${esc(txt)}</text>`;
     }).join('');
 
     wrap.innerHTML = `<div class="liq-chart-box">
       <div class="liq-chart-legend">
-        <span><i style="background:#38bdf8"></i>总买回 ($B)</span>
-        <span><i style="background:#f87171"></i>其中长端 10Y–30Y ($B)</span>
+        <span><i style="background:#38bdf8"></i>短/中端买回 ($B)</span>
+        <span><i style="background:#fb7185"></i>长端 10Y–30Y ($B)</span>
       </div>
       <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+        ${defs}
         ${yTicks}
         ${bars}
         ${xTicks}
-        <line class="liq-chart-guide" x1="0" x2="0" y1="${T}" y2="${T + plotH}" stroke="#94a3b8" stroke-dasharray="3,3" opacity="0"/>
+        <line class="liq-chart-guide" x1="0" x2="0" y1="${T}" y2="${baseY}" stroke="#94a3b8" stroke-dasharray="3,3" opacity="0"/>
         <rect class="liq-hit" x="${L}" y="${T}" width="${plotW}" height="${plotH}" fill="transparent"/>
       </svg>
       <div class="chart-tip"></div>
