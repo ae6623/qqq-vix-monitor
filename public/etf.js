@@ -112,10 +112,12 @@
           <div class="etf-fc-box">
             <span class="k">开盘预判 (09:30)</span>
             <span class="v ${toneCls(it.adjEstPct)}">${openTxt}</span>
+            <span class="k">预计开盘溢价 ${it.estOpenPremPct != null ? fmtS(it.estOpenPremPct) : '—'}</span>
           </div>
           <div class="etf-fc-box">
             <span class="k">收盘预判 (15:00)</span>
             <span class="v ${toneCls(it.adjClosePct)}">${closeTxt}${it.adjClosePct != null && it.adjEstPct != null ? ` <em class="${toneCls(it.adjClosePct - it.adjEstPct)}" style="font-style:normal;font-size:11px">(${fmtS(it.adjClosePct - it.adjEstPct)})</em>` : ''}</span>
+            <span class="k">预计收盘溢价 ${it.estClosePremPct != null ? fmtS(it.estClosePremPct) : '—'}</span>
           </div>
         </div>
         <p class="etf-fc-note">${esc(it.note)}</p>
@@ -129,7 +131,10 @@
       const rowsHtml = rv.items.map((x) => {
         const hitIcon = x.hit === true ? '<span class="rv-ok">✅ 命中</span>' : x.hit === false ? '<span class="rv-miss">❌ 偏差</span>' : '—';
         const rate = x.tot5 > 0 ? `${x.win5}/${x.tot5}` : '--';
-        return `<span class="rv-chip"><b>${esc(x.shortName)}</b> 预判${esc(x.predDir)} → 实盘开 <em class="${toneCls(x.actualOpenPct)}">${fmtS(x.actualOpenPct)}</em> / 收 <em class="${toneCls(x.actualClosePct)}">${fmtS(x.actualClosePct)}</em> · ${hitIcon}（近5日 ${rate}）</span>`;
+        const premTxt = x.openPremPct != null && x.closePremPct != null
+          ? ` ｜ 溢价 ${x.openPremPct.toFixed(1)}%→${x.closePremPct.toFixed(1)}% (<em class="${toneCls(x.premIntradayChg)}">${fmtS(x.premIntradayChg)}</em>)`
+          : '';
+        return `<span class="rv-chip"><b>${esc(x.shortName)}</b> 预判${esc(x.predDir)} → 实盘开 <em class="${toneCls(x.actualOpenPct)}">${fmtS(x.actualOpenPct)}</em> / 收 <em class="${toneCls(x.actualClosePct)}">${fmtS(x.actualClosePct)}</em>${premTxt} · ${hitIcon}（近5日 ${rate}）</span>`;
       }).join('');
       rvBox.innerHTML = `
         <div class="etf-rv-head">
