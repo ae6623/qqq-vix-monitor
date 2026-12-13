@@ -287,8 +287,8 @@
   padding: 2px 9px;
   border-radius: 7px;
 }
-.etf-rv-badge.ok   { color: #34d399; background: rgba(52, 211, 153, 0.15); border: 1px solid rgba(52, 211, 153, 0.4); }
-.etf-rv-badge.warn { color: #f5b942; background: rgba(245, 185, 66, 0.15); border: 1px solid rgba(245, 185, 66, 0.4); }
+.etf-rv-badge.ok   { color: #f5b942; background: rgba(245, 185, 66, 0.15); border: 1px solid rgba(245, 185, 66, 0.45); }
+.etf-rv-badge.warn { color: #f5b942; background: rgba(248, 113, 113, 0.14); border: 1px solid rgba(248, 113, 113, 0.4); }
 .etf-rv-list {
   display: flex;
   flex-wrap: wrap;
@@ -305,8 +305,8 @@
 }
 .rv-chip b { color: var(--text); }
 .rv-chip em { font-style: normal; font-weight: 700; }
-.rv-ok   { color: #34d399; font-weight: 600; }
-.rv-miss { color: #f87171; font-weight: 600; }
+.rv-ok   { color: #f5b942; font-weight: 600; }
+.rv-miss { color: #f5b942; font-weight: 600; }
 
 .etf-cards-grid {
   align-items: stretch;
