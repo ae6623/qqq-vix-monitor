@@ -552,3 +552,26 @@
     padding: 10px 12px;
   }
 }
+
+/* -------- 全站右侧实时行情条：固定单行高度 + 横向滚动不换行 -------- */
+.ticker .vol-ticker {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 16px;
+  white-space: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.ticker .vol-ticker::-webkit-scrollbar {
+  display: none;
+}
+.ticker .vol-ticker > span {
+  flex: none;
+  white-space: nowrap;
+}
