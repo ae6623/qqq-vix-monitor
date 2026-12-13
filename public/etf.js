@@ -59,16 +59,21 @@
     if (meta) {
       meta.textContent = `当前时段：${fc.windowLabel} · 美股 QQQ 最新收盘 (${fc.qqqDate || '--'}) $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
     }
-    grid.innerHTML = (fc.items || []).map((it) => `
+    grid.innerHTML = (fc.items || []).map((it) => {
+      const hasRange = it.estLowPct != null && it.estHighPct != null;
+      const fmtS = (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
+      const estTxt = hasRange ? `${fmtS(it.estLowPct)} ~ ${fmtS(it.estHighPct)}` : (it.adjEstPct != null ? fmtS(it.adjEstPct) : '—');
+      return `
       <div class="etf-fc-item">
         <div class="etf-fc-top">
           <strong>${esc(it.code)} ${esc(it.shortName)}</strong>
-          <span class="etf-fc-est ${toneCls(it.adjEstPct)}">预判 ${it.adjEstPct != null ? (it.adjEstPct >= 0 ? '+' : '') + it.adjEstPct.toFixed(2) + '%' : '—'}</span>
+          <span class="etf-fc-est ${toneCls(it.adjEstPct)}">预判 ${estTxt}</span>
         </div>
         <div class="etf-fc-act">策略建议：<b>${esc(it.action)}</b></div>
         <p class="etf-fc-note">${esc(it.note)}</p>
       </div>
-    `).join('');
+    `;
+    }).join('');
   }
 
   function renderCards(etfs) {

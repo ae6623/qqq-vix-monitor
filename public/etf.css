@@ -178,3 +178,10 @@
 @media (max-width: 960px) {
   .etf-fc-grid { grid-template-columns: 1fr; }
 }
+
+.etf-fc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
