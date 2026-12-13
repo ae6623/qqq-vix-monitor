@@ -7,6 +7,8 @@
   let compareMonths = 6;
   let premCode = '513100';
   let premMonths = 6;
+  let activeCardCode = null;
+  let klineMonths = 6;
   let showQqq = true;
 
   const fmtP = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(3));
@@ -82,8 +84,9 @@
     grid.innerHTML = etfs.map((e) => {
       const pCls = premCls(e.premiumPct);
       const pStr = e.premiumPct != null ? `溢价 ${e.premiumPct >= 0 ? '+' : ''}${e.premiumPct.toFixed(2)}%` : '溢价 —';
+      const isAct = activeCardCode === e.code;
       return `
-        <div class="card liq-card etf-card">
+        <div class="card liq-card etf-card${isAct ? ' active' : ''}" data-code="${esc(e.code)}" title="点击展开/收起 K 线走势图">
           <div class="etf-card-head">
             <div>
               <div class="etf-card-title">${esc(e.name)}</div>
@@ -94,6 +97,7 @@
           <div class="etf-price-row">
             <span class="etf-price">¥${fmtP(e.price)}</span>
             <span class="etf-chg ${toneCls(e.chgPct)}">${pctStr(e.chgPct, 2)}</span>
+            <span class="etf-kline-hint">${isAct ? '收起 K 线 ▴' : '点击看 K 线 ▾'}</span>
           </div>
           <div class="etf-meta-grid">
             <div class="etf-meta-item"><span class="k">参考净值 IOPV</span><span class="v">¥${fmtP(e.iopv)}</span></div>
@@ -109,6 +113,44 @@
         </div>
       `;
     }).join('');
+  }
+
+  function renderKlinePanel() {
+    const panel = $('etfKlinePanel');
+    const wrap = $('etfKlineWrap');
+    const title = $('etfKlineTitle');
+    if (!panel || !wrap) return;
+    panel.hidden = !activeCardCode;
+    if (!activeCardCode || !state) return;
+    const target = (state.etfs || []).find((e) => e.code === activeCardCode);
+    if (!target || !Array.isArray(target.hist) || target.hist.length < 2) {
+      wrap.innerHTML = '<div class="liq-chart-empty">暂无 K 线历史数据</div>';
+      return;
+    }
+    if (title) title.textContent = `${target.name}（${target.code}）日线走势与 QQQ 叠加`;
+    // 现场补算 MA20 / MA60
+    const histWithMa = target.hist.map((p, i, arr) => {
+      const avg = (n) => {
+        if (i + 1 < n) return null;
+        let sum = 0;
+        for (let k = i - n + 1; k <= i; k++) sum += arr[k].v;
+        return Math.round((sum / n) * 10000) / 10000;
+      };
+      return { d: p.d, v: p.v, m20: avg(20), m60: avg(60) };
+    });
+    renderDetailChart(
+      wrap,
+      { label: `${target.code} ${target.shortName}`, hist: histWithMa },
+      {
+        rangeMonths: klineMonths,
+        overlayQQQ: showQqq,
+        qqq: state.qqqHist || null,
+        unit: '',
+        digits: 3,
+        showDailyChg: true,
+        height: 260,
+      }
+    );
   }
 
   function renderCompare() {
@@ -194,6 +236,7 @@
     renderVerdict(data.verdict);
     renderForecast(data.forecast);
     renderCards(data.etfs || []);
+    renderKlinePanel();
     renderCompare();
     renderPremChart();
     renderTable(data.etfs || []);
@@ -221,10 +264,31 @@
     $('qqqToggle').addEventListener('click', () => {
       showQqq = !showQqq;
       $('qqqToggle').setAttribute('aria-pressed', String(showQqq));
+      renderKlinePanel();
       renderCompare();
       renderPremChart();
     });
   }
+  $('etfCardsGrid').addEventListener('click', (e) => {
+    const card = e.target.closest('.etf-card[data-code]');
+    if (!card) return;
+    const code = card.dataset.code;
+    activeCardCode = activeCardCode === code ? null : code;
+    if (state) renderCards(state.etfs || []);
+    renderKlinePanel();
+  });
+  $('etfKlineClose').addEventListener('click', () => {
+    activeCardCode = null;
+    if (state) renderCards(state.etfs || []);
+    renderKlinePanel();
+  });
+  $('etfKlineRange').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-m]');
+    if (!b) return;
+    klineMonths = Number(b.dataset.m) || 0;
+    $('etfKlineRange').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    renderKlinePanel();
+  });
   $('etfCompareRange').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-m]');
     if (!b) return;

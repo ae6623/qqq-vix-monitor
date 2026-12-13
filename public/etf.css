@@ -185,3 +185,34 @@
   gap: 12px;
   flex-wrap: wrap;
 }
+
+.etf-card {
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+.etf-card:hover,
+.etf-card.active {
+  border-color: rgba(56, 189, 248, 0.6);
+  background: rgba(56, 189, 248, 0.05);
+}
+.etf-kline-hint {
+  font-size: 11px;
+  color: #38bdf8;
+  margin-left: auto;
+}
+.etf-kline-panel {
+  border-color: rgba(56, 189, 248, 0.35);
+}
+.etf-kline-close {
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.etf-kline-close:hover {
+  color: var(--text);
+  border-color: rgba(56, 189, 248, 0.5);
+}
