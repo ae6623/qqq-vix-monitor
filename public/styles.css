@@ -798,3 +798,18 @@ h1 span { color: var(--muted); font-weight: 500; }
 .mom-pill b { color: var(--text, #f1f5f9); font-weight: 600; }
 .mom-pill b.up { color: #f87171; }
 .mom-pill b.down { color: #34d399; }
+
+/* 五档仓位阶梯桌面端一行 5 列对齐 */
+.tier-ladder {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (max-width: 1080px) {
+  .tier-ladder {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .tier-ladder {
+    grid-template-columns: 1fr;
+  }
+}

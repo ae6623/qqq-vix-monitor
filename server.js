@@ -578,6 +578,14 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
   };
 
   const paths = [];
+  if (tier === 4) {
+    paths.push({
+      title: '左侧风控 · 试仓回撤保护',
+      detail: '若 QQQ 短期反弹失效且共振掉回 ≤1/3，立即退出 30% 试仓回守 100% SGOV',
+      result: '严控左侧试仓回撤，绝不硬扛主跌浪',
+      active: true,
+    });
+  }
   if (tier >= 4) {
     paths.push({
       title: '路径 A · 宏观先转绿',
