@@ -425,6 +425,9 @@
       H = 250,
       showLegend = false,
       ariaLabel = '归一化累计涨跌对比图',
+      startIdx: initStartIdx = null,
+      endIdx: initEndIdx = null,
+      showBrush = true,
     } = opts;
     const W = Math.max(640, Math.round(optW || container.clientWidth || 740));
 
@@ -434,12 +437,23 @@
       return;
     }
 
-    const refHist = valid[0].hist;
-    const lastMs = Date.parse(refHist[refHist.length - 1].d + 'T00:00:00Z');
-    const fromMs = rangeMonths ? lastMs - rangeMonths * 30.44 * 86400000 : -Infinity;
+    const refHist = valid[0].hist.filter((p) => p && p.d != null && Number.isFinite(p.v));
+    let sIdx = 0;
+    let eIdx = refHist.length - 1;
+    if (initStartIdx != null && initEndIdx != null) {
+      sIdx = Math.max(0, Math.min(refHist.length - 2, initStartIdx));
+      eIdx = Math.max(sIdx + 1, Math.min(refHist.length - 1, initEndIdx));
+    } else if (rangeMonths) {
+      const lastMs = Date.parse(refHist[refHist.length - 1].d + 'T00:00:00Z');
+      const fromMs = lastMs - rangeMonths * 30.44 * 86400000;
+      const found = refHist.findIndex((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
+      sIdx = found >= 0 ? Math.min(found, refHist.length - 2) : 0;
+    }
+    const startDate = refHist[sIdx]?.d || '';
+    const endDate = refHist[eIdx]?.d || '9999-12-31';
 
     const seriesList = valid.map((s) => {
-      const win = s.hist.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs && Number.isFinite(p.v));
+      const win = s.hist.filter((p) => p && p.d >= startDate && p.d <= endDate && Number.isFinite(p.v));
       if (win.length < 2) return null;
       const base = win[0].v;
       const pts = win.map((p) => ({ d: p.d, close: p.v, pct: base ? (p.v / base - 1) * 100 : 0 }));
@@ -521,6 +535,20 @@
         return `<div class="tt-date">${d}</div>${rowsHtml}`;
       },
     });
+
+    if (showBrush && refHist.length > 4) {
+      const oldBrush = container.querySelector(':scope > .ui-brush');
+      if (oldBrush) oldBrush.remove();
+      mountTimeBrush(container, {
+        dates: refHist.map((p) => p.d),
+        startIdx: sIdx,
+        endIdx: eIdx,
+        minSpan: 3,
+        onChange: (ns, ne) => {
+          renderCompareChart(container, rawSeries, { ...opts, startIdx: ns, endIdx: ne, showBrush: false });
+        },
+      });
+    }
   }
 
   global.UIKit = {
