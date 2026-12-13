@@ -115,6 +115,11 @@ async function curlGet(url, { timeout = 30, proxy, headers } = {}) {
       const res = await fetch(url, { headers: hdrs, signal: ac.signal, redirect: 'follow' });
       if (!res.ok) throw new Error('HTTP ' + res.status + ' for ' + url);
       return await res.text();
+    } catch (e) {
+      if (e && e.name === 'AbortError') {
+        throw new Error(`请求超时 (${timeout}s): ${new URL(url).hostname}`);
+      }
+      throw e;
     } finally {
       clearTimeout(timer);
     }
@@ -426,7 +431,7 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
   )));
 
   const stale = yahooTexts.concat(fredTexts).some((x) => x.stale);
-  const errors = yahooTexts.concat(fredTexts).map((x) => x.error).filter(Boolean);
+  const errors = [...new Set(yahooTexts.concat(fredTexts).map((x) => x.error).filter(Boolean))];
 
   const yahoo = {};
   names.forEach((s, i) => {
