@@ -9,6 +9,8 @@
   let tfDays = 365;
   let showQqq = true;
   let opsFilter = 'all';
+  let periodicOpen = false;
+  let periodicMode = 'monthly';
 
   function fmtB(v) {
     return v == null || !Number.isFinite(v) ? '—' : `$${v.toFixed(2)}B`;
@@ -85,13 +87,113 @@
         sub: `平均成交率 ${fmtPct(s.avgFillPct)} · 10Y ${s.dgs10?.latest != null ? s.dgs10.latest.toFixed(2) + '%' : '—'} / 30Y ${s.dgs30?.latest != null ? s.dgs30.latest.toFixed(2) + '%' : '—'}`,
       },
     ];
-    $('kpiGrid').innerHTML = cards.map((c) => `
-      <div class="bb-kpi-card">
-        <div class="bb-kpi-label">${esc(c.label)}</div>
+    $('kpiGrid').innerHTML = cards.map((c, idx) => `
+      <div class="bb-kpi-card${periodicOpen ? ' active' : ''}" data-kpi="${idx}" title="点击展开/收起 日/月/年 同比环比对比图">
+        <div class="bb-kpi-top">
+          <div class="bb-kpi-label">${esc(c.label)}</div>
+          <span class="bb-kpi-hint">${periodicOpen ? '收起对比 ▴' : '同比/环比 ▾'}</span>
+        </div>
         <div class="bb-kpi-val">${esc(c.val)}</div>
         <div class="bb-kpi-sub">${esc(c.sub)}</div>
       </div>
     `).join('');
+  }
+
+  function fmtSignedPct(v) {
+    if (v == null || !Number.isFinite(v)) return '—';
+    const cls = v > 0 ? 'bb-up' : v < 0 ? 'bb-down' : '';
+    return `<span class="${cls}">${v > 0 ? '+' : ''}${v.toFixed(1)}%</span>`;
+  }
+
+  function renderPeriodicChart() {
+    const panel = $('periodicPanel');
+    const wrap = $('periodicChartWrap');
+    const statsEl = $('periodicStats');
+    if (!panel || !wrap) return;
+    panel.hidden = !periodicOpen;
+    if (!periodicOpen || !state || !state.periodic) return;
+
+    const list = state.periodic[periodicMode] || [];
+    if (!list.length) {
+      wrap.innerHTML = '<div class="liq-chart-empty">暂无周期对比数据</div>';
+      if (statsEl) statsEl.innerHTML = '';
+      return;
+    }
+
+    const latest = list[list.length - 1];
+    if (statsEl) {
+      statsEl.innerHTML = [
+        `<span>最新(${esc(latest.key)}): <b>${fmtB(latest.totalB)}</b></span>`,
+        `<span>环比 ${fmtSignedPct(latest.momPct)}</span>`,
+        `<span>同比 ${fmtSignedPct(latest.yoyPct)}</span>`,
+      ].join(' · ');
+    }
+
+    const W = Math.max(640, Math.round(wrap.clientWidth || 1000));
+    const H = 220, L = 56, R = 18, T = 16, B = 28;
+    const plotW = W - L - R;
+    const plotH = H - T - B;
+    const maxV = Math.max(...list.map((d) => d.totalB), 1) * 1.12;
+    const step = plotW / list.length;
+    const barW = Math.max(6, Math.min(42, step * 0.58));
+    const Y = (v) => T + (1 - v / maxV) * plotH;
+
+    const xs = [];
+    const bars = list.map((d, i) => {
+      const cx = L + step * (i + 0.5);
+      xs.push(cx);
+      const x = cx - barW / 2;
+      const yTot = Y(d.totalB);
+      const hTot = Math.max(1, T + plotH - yTot);
+      const yLong = Y(d.longB);
+      const hLong = Math.max(0, T + plotH - yLong);
+      return `<rect x="${x.toFixed(1)}" y="${yTot.toFixed(1)}" width="${barW.toFixed(1)}" height="${hTot.toFixed(1)}" rx="3" fill="rgba(56,189,248,0.45)" stroke="#38bdf8" stroke-width="1"/>`
+        + (hLong > 0.5 ? `<rect x="${x.toFixed(1)}" y="${yLong.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLong.toFixed(1)}" rx="2" fill="rgba(248,113,113,0.75)"/>` : '');
+    }).join('');
+
+    const yTicks = [maxV, maxV / 2, 0].map((v) =>
+      `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="rgba(148,163,184,0.12)" stroke-dasharray="3,3"/>`
+      + `<text x="${L - 6}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" fill="#94a3b8" font-size="11">$${v.toFixed(0)}B</text>`
+    ).join('');
+
+    const labelStep = Math.max(1, Math.ceil(list.length / 8));
+    const xTicks = list.map((d, i) => {
+      if (i % labelStep !== 0 && i !== list.length - 1) return '';
+      const cx = L + step * (i + 0.5);
+      const txt = periodicMode === 'daily' ? d.key.slice(5) : d.key;
+      return `<text x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="11">${esc(txt)}</text>`;
+    }).join('');
+
+    wrap.innerHTML = `<div class="liq-chart-box">
+      <div class="liq-chart-legend">
+        <span><i style="background:#38bdf8"></i>总买回 ($B)</span>
+        <span><i style="background:#f87171"></i>其中长端 10Y–30Y ($B)</span>
+      </div>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+        ${yTicks}
+        ${bars}
+        ${xTicks}
+        <line class="liq-chart-guide" x1="0" x2="0" y1="${T}" y2="${T + plotH}" stroke="#94a3b8" stroke-dasharray="3,3" opacity="0"/>
+        <rect class="liq-hit" x="${L}" y="${T}" width="${plotW}" height="${plotH}" fill="transparent"/>
+      </svg>
+      <div class="chart-tip"></div>
+    </div>`;
+
+    if (window.UIKit && UIKit.bindCrosshair) {
+      UIKit.bindCrosshair(wrap.querySelector('.liq-chart-box'), {
+        W,
+        xs,
+        onIndex: (i) => {
+          const d = list[i];
+          if (!d) return '';
+          return `<div><b>${esc(d.key)}</b> (${d.ops}次)</div>`
+            + `<div>总买回：<b>${fmtB(d.totalB)}</b></div>`
+            + `<div>长端 10Y–30Y：${fmtB(d.longB)} (${fmtPct(d.longPct)})</div>`
+            + `<div>环比 MoM：${fmtSignedPct(d.momPct)}</div>`
+            + `<div>同比 YoY：${fmtSignedPct(d.yoyPct)}</div>`;
+        },
+      });
+    }
   }
 
   function renderChart() {
@@ -204,6 +306,7 @@
     renderTicker(data.summary || {});
     renderVerdict(data.verdict);
     renderKpis(data.summary || {});
+    renderPeriodicChart();
     renderChart();
     renderBuckets(data.buckets || []);
     renderOps();
@@ -230,6 +333,27 @@
 
   // 事件绑定
   $('refreshBtn').addEventListener('click', () => load(true));
+
+  $('kpiGrid').addEventListener('click', (e) => {
+    if (!e.target.closest('.bb-kpi-card')) return;
+    periodicOpen = !periodicOpen;
+    if (state) renderKpis(state.summary || {});
+    renderPeriodicChart();
+  });
+
+  $('periodicClose').addEventListener('click', () => {
+    periodicOpen = false;
+    if (state) renderKpis(state.summary || {});
+    renderPeriodicChart();
+  });
+
+  $('periodicRange').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-mode]');
+    if (!btn) return;
+    periodicMode = btn.dataset.mode || 'monthly';
+    $('periodicRange').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b === btn));
+    renderPeriodicChart();
+  });
 
   const qqqToggle = $('qqqToggle');
   qqqToggle.addEventListener('click', () => {

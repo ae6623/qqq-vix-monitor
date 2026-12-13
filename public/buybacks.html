@@ -109,6 +109,24 @@
     <div class="bb-kpi-grid" id="kpiGrid">
       <div class="liq-loading">加载中…</div>
     </div>
+    <!-- 点击 KPI 卡片展开：日 / 月 / 年 同比环比对比图 -->
+    <div class="bb-periodic-panel" id="periodicPanel" hidden>
+      <div class="bb-periodic-head">
+        <div class="bb-periodic-title">
+          <span>周期买回规模对比（总买回 vs 长端 10Y–30Y）</span>
+          <span class="bb-periodic-stats" id="periodicStats"></span>
+        </div>
+        <div class="bb-periodic-actions">
+          <div class="liq-range" id="periodicRange">
+            <button type="button" data-mode="daily">按日</button>
+            <button type="button" class="active" data-mode="monthly">按月</button>
+            <button type="button" data-mode="yearly">按年</button>
+          </div>
+          <button type="button" class="bb-periodic-close" id="periodicClose" title="收起">收起 ▴</button>
+        </div>
+      </div>
+      <div id="periodicChartWrap" class="bb-periodic-chart"></div>
+    </div>
     <div id="cumChartWrap" class="bb-chart-wrap">
       <div class="liq-loading">加载中…</div>
     </div>
