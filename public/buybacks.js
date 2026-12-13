@@ -161,6 +161,7 @@
     const panel = $('periodicPanel');
     const wrap = $('periodicChartWrap');
     const statsEl = $('periodicStats');
+    const titleSpan = panel?.querySelector('.bb-periodic-title > span:first-child');
     if (!panel || !wrap) return;
     const isOpen = activeKpiIdx !== null;
     panel.hidden = !isOpen;
@@ -174,7 +175,113 @@
       return;
     }
 
+    const W = Math.max(640, Math.round(wrap.clientWidth || 1000));
+    const H = 228, L = 54, R = 18, T = 24, B = 28;
+    const plotW = W - L - R;
+    const plotH = H - T - B;
+    const baseY = T + plotH;
     const latest = list[list.length - 1];
+
+    // 卡 2（长端占比）→ 面积折线图；卡 3（Offer/Max）→ 抛压折线图；卡 0/1 → 堆叠柱状图
+    const isLongLine = activeKpiIdx === 2;
+    const isOtmLine = activeKpiIdx === 3;
+
+    if (isLongLine || isOtmLine) {
+      const vals = list.map((d) => (isLongLine ? (d.longPct ?? 0) : (d.avgOtm ?? 0)));
+      const maxV = isLongLine ? 100 : Math.max(5, Math.ceil(Math.max(...vals, 4) * 1.15));
+      const Y = (v) => T + (1 - v / maxV) * plotH;
+      const step = list.length > 1 ? plotW / (list.length - 1) : plotW;
+      const xs = list.map((_, i) => (list.length > 1 ? L + step * i : L + plotW / 2));
+      const strokeColor = isLongLine ? '#fb7185' : '#f5b942';
+      const gradId = isLongLine ? 'bbAreaLong' : 'bbAreaOtm';
+
+      if (titleSpan) {
+        titleSpan.textContent = isLongLine
+          ? '长端 (10Y–30Y) 买回占比走势（面积折线）'
+          : '一级交易商抛压 Offer/Max 走势（折线）';
+      }
+      if (statsEl) {
+        if (isLongLine) {
+          statsEl.innerHTML = `<span>最新(${esc(latest.key)}): <b>${fmtPct(latest.longPct)}</b></span> · <span>长端 ${fmtB(latest.longB)} / 总计 ${fmtB(latest.totalB)}</span>`;
+        } else {
+          statsEl.innerHTML = `<span>最新(${esc(latest.key)}): <b>${fmtX(latest.avgOtm)}</b></span> · <span>平均成交率 ${fmtPct(latest.avgFill)}</span>`;
+        }
+      }
+
+      const linePath = xs.map((x, i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${Y(vals[i]).toFixed(1)}`).join(' ');
+      const areaPath = `${linePath} L${xs[xs.length - 1].toFixed(1)},${baseY} L${xs[0].toFixed(1)},${baseY} Z`;
+
+      // 参考警戒线
+      const refVal = isLongLine ? 40 : 4.0;
+      const refLabel = isLongLine ? '40% 积极托底线' : '4.0× 抛压警戒线';
+      const refY = Y(refVal);
+      const refLine = `<line x1="${L}" x2="${W - R}" y1="${refY.toFixed(1)}" y2="${refY.toFixed(1)}" stroke="${strokeColor}" stroke-opacity="0.45" stroke-dasharray="4,4"/>`
+        + `<text x="${W - R - 4}" y="${(refY - 5).toFixed(1)}" text-anchor="end" fill="${strokeColor}" font-size="10">${refLabel}</text>`;
+
+      const dots = xs.map((x, i) => {
+        const y = Y(vals[i]);
+        const lbl = isLongLine ? `${vals[i].toFixed(0)}%` : `${vals[i].toFixed(1)}×`;
+        const showLbl = list.length <= 15 || i === list.length - 1 || i % 3 === 0;
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="${strokeColor}" stroke="#0b1220" stroke-width="1.2"/>`
+          + (showLbl ? `<text x="${x.toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="9.5">${lbl}</text>` : '');
+      }).join('');
+
+      const yTicks = [maxV, maxV / 2, 0].map((v, idx) =>
+        `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${idx === 2 ? 'rgba(148,163,184,0.28)' : 'rgba(148,163,184,0.1)'}" ${idx === 2 ? '' : 'stroke-dasharray="3,3"'}/>`
+        + `<text x="${L - 8}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="11">${isLongLine ? v.toFixed(0) + '%' : v.toFixed(1) + '×'}</text>`
+      ).join('');
+
+      const labelStep = Math.max(1, Math.ceil(list.length / 8));
+      const xTicks = list.map((d, i) => {
+        if (i % labelStep !== 0 && i !== list.length - 1) return '';
+        const txt = periodicMode === 'daily' ? d.key.slice(5) : d.key;
+        return `<text x="${xs[i].toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748b" font-size="11">${esc(txt)}</text>`;
+      }).join('');
+
+      wrap.innerHTML = `<div class="liq-chart-box">
+        <div class="liq-chart-legend">
+          <span><i style="background:${strokeColor}"></i>${isLongLine ? '长端 10Y–30Y 占比 (%)' : '一级交易商报价倍数 Offer/Max (×)'}</span>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+          <defs>
+            <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02"/>
+            </linearGradient>
+          </defs>
+          ${yTicks}
+          ${refLine}
+          <path d="${areaPath}" fill="url(#${gradId})"/>
+          <path d="${linePath}" fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linejoin="round"/>
+          ${dots}
+          ${xTicks}
+          <line class="liq-chart-guide" x1="0" x2="0" y1="${T}" y2="${baseY}" stroke="#94a3b8" stroke-dasharray="3,3" opacity="0"/>
+          <rect class="liq-hit" x="${L}" y="${T}" width="${plotW}" height="${plotH}" fill="transparent"/>
+        </svg>
+        <div class="chart-tip"></div>
+      </div>`;
+
+      if (window.UIKit && UIKit.bindCrosshair) {
+        UIKit.bindCrosshair(wrap.querySelector('.liq-chart-box'), {
+          W,
+          xs,
+          onIndex: (i) => {
+            const d = list[i];
+            if (!d) return '';
+            return `<div><b>${esc(d.key)}</b> (${d.ops}次)</div>`
+              + `<div>长端占比：<b>${fmtPct(d.longPct)}</b> (${fmtB(d.longB)} / ${fmtB(d.totalB)})</div>`
+              + `<div>Offer/Max：<b>${fmtX(d.avgOtm)}</b> · 成交率 ${fmtPct(d.avgFill)}</div>`
+              + `<div>环比 MoM：${fmtSignedPct(d.momPct)} · 同比 YoY：${fmtSignedPct(d.yoyPct)}</div>`;
+          },
+        });
+      }
+      return;
+    }
+
+    // 卡 0 / 卡 1：周期买回规模堆叠柱状图（每根柱子都标数字）
+    if (titleSpan) {
+      titleSpan.textContent = '周期买回规模对比（总买回 vs 长端 10Y–30Y）';
+    }
     if (statsEl) {
       statsEl.innerHTML = [
         `<span>最新(${esc(latest.key)}): <b>${fmtB(latest.totalB)}</b></span>`,
@@ -183,15 +290,10 @@
       ].join(' · ');
     }
 
-    const W = Math.max(640, Math.round(wrap.clientWidth || 1000));
-    const H = 228, L = 54, R = 18, T = 22, B = 28;
-    const plotW = W - L - R;
-    const plotH = H - T - B;
-    const maxV = Math.max(...list.map((d) => d.totalB), 1) * 1.15;
+    const maxV = Math.max(...list.map((d) => d.totalB), 1) * 1.18;
     const step = plotW / list.length;
     const barW = Math.max(8, Math.min(36, step * 0.52));
     const Y = (v) => T + (1 - v / maxV) * plotH;
-    const baseY = T + plotH;
 
     const defs = `<defs>
       <linearGradient id="bbGradShort" x1="0" y1="0" x2="0" y2="1">
@@ -205,7 +307,7 @@
     </defs>`;
 
     const xs = [];
-    const showValLabels = list.length <= 14;
+    const dense = list.length > 14;
     const bars = list.map((d, i) => {
       const cx = L + step * (i + 0.5);
       xs.push(cx);
@@ -217,15 +319,15 @@
       const hShort = nonLongB > 0 ? Math.max(1, yLong - yTot) : 0;
 
       let g = '';
-      // 底层：长端 10Y–30Y；上层：非长端（真正堆叠，互不遮挡、无违和描边）
       if (hLong > 0.5) {
         g += `<rect x="${x.toFixed(1)}" y="${yLong.toFixed(1)}" width="${barW.toFixed(1)}" height="${hLong.toFixed(1)}" rx="3" fill="url(#bbGradLong)"/>`;
       }
       if (hShort > 0.5) {
         g += `<rect x="${x.toFixed(1)}" y="${yTot.toFixed(1)}" width="${barW.toFixed(1)}" height="${hShort.toFixed(1)}" rx="3" fill="url(#bbGradShort)"/>`;
       }
-      if (showValLabels && d.totalB > 0) {
-        g += `<text x="${cx.toFixed(1)}" y="${(yTot - 5).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-weight="500">$${d.totalB.toFixed(1)}B</text>`;
+      if (d.totalB > 0) {
+        const lbl = dense ? d.totalB.toFixed(1) : `$${d.totalB.toFixed(1)}B`;
+        g += `<text x="${cx.toFixed(1)}" y="${(yTot - 5).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="${dense ? '9' : '10.5'}" font-weight="500">${lbl}</text>`;
       }
       return g;
     }).join('');
