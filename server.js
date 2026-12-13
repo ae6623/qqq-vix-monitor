@@ -17,7 +17,7 @@ const { getLeading } = require('./lib/leading');
 const { getCommodities } = require('./lib/commodities');
 const { getFed } = require('./lib/fed');
 const { getInstitutional } = require('./lib/institutional');
-const { getBuybacks } = require('./lib/buybacks');
+const { getBuybacks, warmupBuybacks } = require('./lib/buybacks');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 const execFileAsync = promisify(execFile);
@@ -1201,12 +1201,14 @@ function refreshInst() {
 setTimeout(refreshInst, 10000);
 setInterval(refreshInst, INST_REFRESH_MS);
 
-// 11. 美债回购长端监控：启动 11 秒后刷一次，之后每 30 分钟一次
+// 11. 美债回购长端监控：启动即从 SQLite 预热内存（0ms），无缓存时立即后台采集，之后每 30 分钟一次
 const BUYBACKS_REFRESH_MS = 30 * 60 * 1000;
 function refreshBuybacks() {
   return getBuybacks({ force: true }).catch((e) => console.warn('[buybacks] 刷新失败:', e.message));
 }
-setTimeout(refreshBuybacks, 11000);
+const bbWarmed = warmupBuybacks();
+console.log(`[cache] 美债回购 SQLite 预热=${bbWarmed ? 'yes' : 'no'}`);
+setTimeout(refreshBuybacks, bbWarmed ? 11000 : 1000);
 setInterval(refreshBuybacks, BUYBACKS_REFRESH_MS);
 
 server.listen(PORT, HOST, () => {
