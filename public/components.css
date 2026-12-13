@@ -575,3 +575,25 @@
   flex: none;
   white-space: nowrap;
 }
+
+@keyframes ui-marquee {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.ticker .vol-ticker {
+  overflow: hidden;
+}
+.ui-marquee-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 22px;
+  width: max-content;
+  animation: ui-marquee 28s linear infinite;
+}
+.ticker .vol-ticker:hover .ui-marquee-track {
+  animation-play-state: paused;
+}
+.ui-marquee-track > span {
+  flex: none;
+  white-space: nowrap;
+}

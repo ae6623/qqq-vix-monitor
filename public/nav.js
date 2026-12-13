@@ -150,6 +150,22 @@
     ticker.appendChild(slot);
   }
 
+  // 右侧实时行情条：自动包裹为无缝交易所跑马灯（悬停暂停）
+  const tickerEl = curTab.tickerId ? document.getElementById(curTab.tickerId) : null;
+  if (tickerEl && tickerEl.classList.contains('vol-ticker')) {
+    let wrapping = false;
+    const wrapMarquee = () => {
+      if (wrapping) return;
+      if (!tickerEl.children.length || tickerEl.querySelector('.ui-marquee-track') || tickerEl.querySelector('.sk')) return;
+      wrapping = true;
+      const html = tickerEl.innerHTML;
+      tickerEl.innerHTML = `<div class="ui-marquee-track">${html}${html}</div>`;
+      wrapping = false;
+    };
+    wrapMarquee();
+    new MutationObserver(wrapMarquee).observe(tickerEl, { childList: true });
+  }
+
   // 点击捕获阶段兜底：确保任何时候切 Tab 都带上最新查询参数
   nav.addEventListener('click', (e) => {
     const a = e.target && e.target.closest ? e.target.closest('a[href^="/"]') : null;
