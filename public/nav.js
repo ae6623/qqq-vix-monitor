@@ -8,7 +8,7 @@
  *   3. 移动端自动将当前激活 Tab 居中滚入可视区，并维护左右渐隐滚动提示
  */
 (() => {
-  const APP_VERSION = 'v2026.12.14 01:26';
+  const APP_VERSION = 'v1.9.0 · 2026-12-14 01:27 · 81293d7';
   const actions = document.querySelector('.top-actions');
   if (actions && !document.getElementById('appVer')) {
     const ver = document.createElement('span');
