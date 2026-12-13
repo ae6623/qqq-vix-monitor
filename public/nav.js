@@ -8,6 +8,17 @@
  *   3. 移动端自动将当前激活 Tab 居中滚入可视区，并维护左右渐隐滚动提示
  */
 (() => {
+  const APP_VERSION = 'v2026.12.14 01:26';
+  const actions = document.querySelector('.top-actions');
+  if (actions && !document.getElementById('appVer')) {
+    const ver = document.createElement('span');
+    ver.id = 'appVer';
+    ver.className = 'ver-pill';
+    ver.title = '当前部署版本';
+    ver.textContent = APP_VERSION;
+    actions.insertBefore(ver, actions.firstChild);
+  }
+
   const TABS = [
     { href: '/leading',       label: '纳指监控',   aliases: ['/leading.html'] },
     { href: '/institutional', label: '机构',       aliases: ['/institutional.html'] },
