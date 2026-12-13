@@ -263,7 +263,7 @@
       unit = '',
       showMa120 = false,
       showDailyChg = false,
-      width = 640,
+      width = null,
       height = 220,
       startIdx: initStartIdx = null,
       endIdx: initEndIdx = null,
@@ -290,7 +290,7 @@
     let pts = hist.slice(sIdx, eIdx + 1);
     if (pts.length < 2) pts = hist.slice(-2);
 
-    const W = Math.max(320, Math.round(width)), H = Math.max(160, Math.round(height)), L = 60, T = 14, B = 28;
+    const W = Math.max(640, Math.round(width || container.clientWidth || 640)), H = Math.max(160, Math.round(height)), L = 60, T = 14, B = 28;
     const t0 = Date.parse(pts[0].d + 'T00:00:00Z');
     const t1 = Date.parse(pts[pts.length - 1].d + 'T00:00:00Z');
 
@@ -421,11 +421,12 @@
     if (!container) return;
     const {
       rangeMonths = 6,
-      W = 740,
+      W: optW = null,
       H = 250,
       showLegend = false,
       ariaLabel = '归一化累计涨跌对比图',
     } = opts;
+    const W = Math.max(640, Math.round(optW || container.clientWidth || 740));
 
     const valid = (rawSeries || []).filter((s) => Array.isArray(s.hist) && s.hist.length >= 2);
     if (!valid.length) {
