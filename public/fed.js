@@ -64,7 +64,7 @@ function drawCurveChart(s) {
     return;
   }
   const effr = s.policy?.effr;
-  const W = 520, H = 210, L = 48, R = 18, T = 16, B = 28;
+  const W = Math.max(520, Math.round(wrap.clientWidth || 520)), H = 210, L = 48, R = 18, T = 16, B = 28;
   const vals = pts.map((p) => p.v);
   if (effr != null) vals.push(effr);
   let min = Math.min(...vals), max = Math.max(...vals);
@@ -109,7 +109,7 @@ function drawCompareChart(s) {
   const dWin = f(dgs2), eWin = f(effr), qWin = f(qqq);
   if (dWin.length < 2) return;
 
-  const W = 540, H = 210, L = 48, R = qWin.length >= 2 ? 52 : 18, T = 16, B = 28;
+  const W = Math.max(540, Math.round(wrap.clientWidth || 540)), H = 210, L = 48, R = qWin.length >= 2 ? 52 : 18, T = 16, B = 28;
   const t0 = Date.parse(dWin[0].d + 'T00:00:00Z');
   const t1 = Date.parse(dWin[dWin.length - 1].d + 'T00:00:00Z');
   const vals = [...dWin.map((p) => p.v), ...eWin.map((p) => p.v)];
