@@ -240,27 +240,9 @@
 .etf-pin-strip .pin-text {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
   font-size: 12.5px;
   line-height: 1.65;
   color: var(--text);
-}
-/* 内容超宽时由 etf.js 包出双份 .pin-copy 做无缝滚动 */
-.etf-pin-strip .pin-text > .pin-track {
-  display: inline-flex;
-  white-space: nowrap;
-  animation: pin-marquee var(--pin-dur, 0s) linear infinite;
-  will-change: transform;
-}
-.etf-pin-strip .pin-text:hover > .pin-track { animation-play-state: paused; }
-.etf-pin-strip .pin-copy {
-  display: inline-block;
-  padding-right: 32px;
-}
-@keyframes pin-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
 }
 .etf-pin-strip .pin-num {
   display: inline-block;

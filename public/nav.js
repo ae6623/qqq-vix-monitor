@@ -235,6 +235,9 @@
           formulaHtml = `<b>${asOfDate}</b> 技术灯 <span class="pin-num sky">${sig.techCount}/2</span> + 宏观灯 <span class="pin-num warn">${sig.macroCount}/3</span> + QQQ 1日 <span class="pin-num ${d1Cls}">${d1}</span> → 输出 <span class="pin-tier" style="color:${color};border-color:${color}66;background:${color}1f">档位 ${sig.tier} · ${tier.name}（${tier.alloc}）</span>`;
         }
         pin.innerHTML = `<span class="pin-tag">策略置顶</span><div class="pin-text">${formulaHtml}</div>`;
+        if (window.UIKit && window.UIKit.mountPinMarquee) {
+          window.UIKit.mountPinMarquee(pin.querySelector('.pin-text'), formulaHtml);
+        }
       })
       .catch(() => {});
   }
