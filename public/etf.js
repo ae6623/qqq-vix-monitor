@@ -68,38 +68,38 @@
     if (strip) {
       const qCls = fc.qqq1dPct >= 0 ? 'up' : 'down';
       const toneColor = fc.tone === 'up' ? '#f87171' : fc.tone === 'down' ? '#34d399' : '#f5b942';
-      const openList = (fc.items || []).map((it) =>
-        `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjEstPct)}">${fmtS(it.estLowPct)}~${fmtS(it.estHighPct)}</span>`
-      ).join(' · ');
-      const closeList = (fc.items || []).map((it) => {
+      const openList = (fc.items || []).map((it, i) =>
+        `<span class="pin-it">${i ? '· ' : ''}${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjEstPct)}">${fmtS(it.estLowPct)}~${fmtS(it.estHighPct)}</span></span>`
+      ).join('');
+      const closeList = (fc.items || []).map((it, i) => {
         const diff = (it.adjClosePct != null && it.adjEstPct != null) ? (it.adjClosePct - it.adjEstPct) : null;
         const diffHtml = diff != null ? ` <span class="${toneCls(diff)}" style="font-size:11.5px;font-weight:700">(${fmtS(diff)})</span>` : '';
-        return `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjClosePct)}">${fmtS(it.closeLowPct)}~${fmtS(it.closeHighPct)}</span>${diffHtml}`;
-      }).join(' · ');
+        return `<span class="pin-it">${i ? '· ' : ''}${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjClosePct)}">${fmtS(it.closeLowPct)}~${fmtS(it.closeHighPct)}</span>${diffHtml}</span>`;
+      }).join('');
       const live = fc.live;
       let liveRowHtml = '';
       if (live && Array.isArray(live.items)) {
         const lToneColor = live.tone === 'up' ? '#f87171' : live.tone === 'down' ? '#34d399' : '#38bdf8';
         const nqTxt = live.nqPrice != null ? `$${live.nqPrice.toLocaleString('en-US')}` : '--';
-        const liveList = live.items.map((it) => {
+        const liveList = live.items.map((it, i) => {
           const dHtml = it.deltaVsClose != null ? ` <span class="${toneCls(it.deltaVsClose)}" style="font-size:11.5px;font-weight:700">(${fmtS(it.deltaVsClose)})</span>` : '';
-          return `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjLivePct)}">${fmtS(it.liveLowPct)}~${fmtS(it.liveHighPct)}</span>${dHtml}`;
-        }).join(' · ');
-        const nqDeltaTxt = live.nqDeltaPct != null ? `，较隔夜预期差 <span class="pin-num ${toneCls(live.nqDeltaPct)}">${fmtS(live.nqDeltaPct)}</span>` : '';
+          return `<span class="pin-it">${i ? '· ' : ''}${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjLivePct)}">${fmtS(it.liveLowPct)}~${fmtS(it.liveHighPct)}</span>${dHtml}</span>`;
+        }).join('');
+        const nqDeltaTxt = live.nqDeltaPct != null ? ` <span class="pin-it">，较隔夜预期差 <span class="pin-num ${toneCls(live.nqDeltaPct)}">${fmtS(live.nqDeltaPct)}</span></span>` : '';
         liveRowHtml = `
         <div class="etf-pin-row">
           <span class="pin-tag live-tag">实时预判</span>
-          <div class="pin-text">纳指期货 <b>NQ=F</b> ${nqTxt} <span class="pin-num ${toneCls(live.nqChgPct)}">${fmtS(live.nqChgPct)}</span>${nqDeltaTxt} → <span class="pin-tier" style="color:${lToneColor};border-color:${lToneColor}66;background:${lToneColor}1f">${esc(live.direction)}</span> ｜ ${liveList}</div>
+          <div class="pin-text"><span class="pin-it">纳指期货 <b>NQ=F</b> ${nqTxt} <span class="pin-num ${toneCls(live.nqChgPct)}">${fmtS(live.nqChgPct)}</span></span>${nqDeltaTxt} <span class="pin-it">→ <span class="pin-tier" style="color:${lToneColor};border-color:${lToneColor}66;background:${lToneColor}1f">${esc(live.direction)}</span></span> ｜ ${liveList}</div>
         </div>`;
       }
       strip.innerHTML = `
         <div class="etf-pin-row">
           <span class="pin-tag">开盘预判</span>
-          <div class="pin-text"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span> → <span class="pin-tier" style="color:${toneColor};border-color:${toneColor}66;background:${toneColor}1f">${esc(fc.direction)}</span> ｜ ${openList}</div>
+          <div class="pin-text"><span class="pin-it"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span></span> <span class="pin-it">→ <span class="pin-tier" style="color:${toneColor};border-color:${toneColor}66;background:${toneColor}1f">${esc(fc.direction)}</span></span> ｜ ${openList}</div>
         </div>
         <div class="etf-pin-row">
           <span class="pin-tag close-tag">收盘预判</span>
-          <div class="pin-text"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span> → <span class="pin-tier" style="color:#f5b942;border-color:rgba(245,185,66,0.45);background:rgba(245,185,66,0.14)">${esc(fc.closeDirection || '震荡')}</span> ｜ ${closeList}</div>
+          <div class="pin-text"><span class="pin-it"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span></span> <span class="pin-it">→ <span class="pin-tier" style="color:#f5b942;border-color:rgba(245,185,66,0.45);background:rgba(245,185,66,0.14)">${esc(fc.closeDirection || '震荡')}</span></span> ｜ ${closeList}</div>
         </div>
         ${liveRowHtml}
       `;

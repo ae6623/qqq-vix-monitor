@@ -251,6 +251,11 @@
   margin: 0 2px;
   background: rgba(148, 163, 184, 0.14);
 }
+/* 名称与数值必须同行：整组禁止折行，只在 · 分隔符处换行 */
+.etf-pin-strip .pin-it {
+  display: inline-block;
+  white-space: nowrap;
+}
 .etf-pin-strip .pin-num.up   { color: #f87171; background: rgba(248, 113, 113, 0.15); }
 .etf-pin-strip .pin-num.down { color: #34d399; background: rgba(52, 211, 153, 0.15); }
 .etf-pin-strip .pin-tier {
@@ -438,4 +443,20 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
+}
+
+/* 窄屏：预判条标签独占一行，正文吃满卡片宽度，避免数字胶囊被拆行 */
+@media (max-width: 768px) {
+  .etf-pin-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+}
+
+/* 窄屏：开盘 / 收盘双栏降为单列，避免数值被挤成两行 */
+@media (max-width: 560px) {
+  .etf-fc-dual {
+    grid-template-columns: 1fr;
+  }
 }

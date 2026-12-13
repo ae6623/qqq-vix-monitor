@@ -115,6 +115,10 @@
 @media (max-width: 980px) {
   .comm-ratios-grid { grid-template-columns: 1fr; }
 }
+@media (max-width: 640px) {
+  /* 表格单元格仅 ~125px，两列小格按 11px 排会把 YTD 涨跌裁掉 */
+  .comm-perf-grid { font-size: 10px; gap: 2px 6px; }
+}
 @media (max-width: 560px) {
   .comm-overlay-head { flex-direction: column; align-items: flex-start; gap: 8px; }
 }

@@ -268,7 +268,7 @@ function renderLevels(s) {
   const m = sig.momentum || {};
   const q30Shares = L.shares.qqq30 || Math.floor((s.ledger.equity * 0.3) / (q.close || 600));
   const rows = [
-    `<div class="level-row head"><span>标的</span><span>方向</span><span>触发条件</span><span>当前</span><span>距离</span></div>`,
+    `<div class="level-row head"><span>标的</span><span>方向</span><span>触发条件</span><span class="now">当前</span><span>距离</span></div>`,
     levelRow('QQQ 30%', sig.tier === 4 ? '已触发' : '试仓', sig.tier === 4 ? 'buy' : 'off', '左侧共振 ≥2/3（反弹/恐慌/VIX正价差）', `共振 ${m.tacticalHits ?? '--'}/3`, sig.tier === 4 ? '档位 4' : '待触发'),
     levelRow('QQQ 100%', sig.tier === 3 ? '已触发' : '加满', sig.tier <= 3 ? 'buy' : 'off', `收盘 ≥ ${fmtPrice(L.qqqEntry)} 或宏观 ≥2/3`, fmtPrice(q.close), q.distancePct > 0 ? `+${q.distancePct.toFixed(1)}%` : '已站上'),
     levelRow('QQQ 清仓', '卖出', 'sell', `收盘 < ${fmtPrice(L.qqqExit)} 且宏观 ≤1/3 且无共振`, '—', '档位 5'),
