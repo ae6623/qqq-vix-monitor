@@ -39,5 +39,5 @@
 
 - [x] 更新 `docs/REQ-2026-12-13-机构新闻翻译线上失效修复.md`
 - [x] 更新 `openspec/changes/institutional-news-zh-fix/{proposal,tasks}.md`
-- [ ] 语义化提交并 push
-- [ ] 部署并线上验证 `/institutional` 新闻为中文
+- [x] 语义化提交并 push（a698e39）
+- [x] 部署并线上验证 `/institutional` 新闻为中文（20/20 标题 + 20/20 正文，含缓存访问）
