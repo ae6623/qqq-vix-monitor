@@ -6,10 +6,10 @@
 
 ## 导航（强制）
 
-九页共用同一条顶部导航，顺序固定：
+十页共用同一条顶部导航（由 `public/nav.js` 单一配置源渲染），顺序固定：
 
 ```
-纳指监控（/leading） → 机构（/institutional） → 波动率（/） → M5+ 策略（/m5） → 全球流动性（/liquidity） → CTA 动量（/cta） → 大宗（/commodities） → 美联储（/fed） → 美债回购（/buybacks）
+纳指监控（/leading） → 纳指ETF（/etf） → 机构（/institutional） → 波动率（/） → M5+ 策略（/m5） → 全球流动性（/liquidity） → CTA 动量（/cta） → 大宗（/commodities） → 美联储（/fed） → 美债回购（/buybacks）
 ```
 
 当前页必须带 `class="active"`。新增页面插在尾部，禁止调整已有顺序。

@@ -1,0 +1,180 @@
+/* 纳指 ETF 监控页专用样式（通用样式全部复用 styles.css / components.css / liquidity.css） */
+
+.etf-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.etf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.etf-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.etf-card-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.etf-card-code {
+  font-size: 12px;
+  color: var(--muted-2);
+  margin-top: 2px;
+}
+
+.etf-prem-badge {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.etf-prem-badge.danger { background: rgba(248, 113, 113, 0.16); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.4); }
+.etf-prem-badge.warn   { background: rgba(245, 185, 66, 0.16); color: #f5b942; border: 1px solid rgba(245, 185, 66, 0.4); }
+.etf-prem-badge.ok     { background: rgba(52, 211, 153, 0.16); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.4); }
+
+.etf-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.etf-price {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.etf-chg {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.etf-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.etf-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.etf-meta-item .k { color: var(--muted-2); font-size: 11px; }
+.etf-meta-item .v { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.etf-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.etf-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.etf-tag.pause { background: rgba(248, 113, 113, 0.14); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.35); }
+.etf-tag.limit { background: rgba(245, 185, 66, 0.14); color: #f5b942; border: 1px solid rgba(245, 185, 66, 0.35); }
+.etf-tag.open  { background: rgba(52, 211, 153, 0.14); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.35); }
+.etf-tag.neutral { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.25); }
+
+.etf-ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.etf-chart-wrap {
+  width: 100%;
+  min-height: 240px;
+}
+
+.etf-wrap .liq-range button.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.65);
+  color: #38bdf8;
+  font-weight: 600;
+}
+
+/* 8 列表格显式列宽 */
+.liq-table.etf-table { min-width: 820px; }
+.liq-table.etf-table thead th:nth-child(1) { width: 15%; }
+.liq-table.etf-table thead th:nth-child(2) { width: 12%; }
+.liq-table.etf-table thead th:nth-child(3) { width: 13%; }
+.liq-table.etf-table thead th:nth-child(4) { width: 11%; }
+.liq-table.etf-table thead th:nth-child(5) { width: 13%; }
+.liq-table.etf-table thead th:nth-child(6) { width: 11%; }
+.liq-table.etf-table thead th:nth-child(7) { width: 11%; }
+.liq-table.etf-table thead th:nth-child(8) { width: 14%; }
+
+@media (max-width: 960px) {
+  .etf-cards-grid { grid-template-columns: 1fr; }
+}
+
+/* 0点/9点 隔夜 QQQ 传导预判卡 */
+.etf-forecast-card {
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgba(245, 185, 66, 0.08), transparent 60%),
+    var(--card);
+  border-color: rgba(245, 185, 66, 0.22);
+}
+.etf-fc-badge {
+  padding: 5px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.etf-fc-badge.up   { color: #f87171; background: rgba(248, 113, 113, 0.14); border: 1px solid rgba(248, 113, 113, 0.4); }
+.etf-fc-badge.down { color: #34d399; background: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.4); }
+.etf-fc-badge.warn { color: #f5b942; background: rgba(245, 185, 66, 0.14); border: 1px solid rgba(245, 185, 66, 0.4); }
+.etf-fc-meta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.etf-fc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.etf-fc-item {
+  background: rgba(15, 23, 42, 0.52);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 12px 14px;
+}
+.etf-fc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.etf-fc-est { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.etf-fc-act { font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+.etf-fc-act b { color: var(--text); }
+.etf-fc-note { margin: 0; font-size: 11.5px; line-height: 1.55; color: var(--muted-2); }
+@media (max-width: 960px) {
+  .etf-fc-grid { grid-template-columns: 1fr; }
+}

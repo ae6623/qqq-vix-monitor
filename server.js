@@ -18,6 +18,7 @@ const { getCommodities } = require('./lib/commodities');
 const { getFed } = require('./lib/fed');
 const { getInstitutional } = require('./lib/institutional');
 const { getBuybacks, warmupBuybacks } = require('./lib/buybacks');
+const { getEtf, warmupEtf } = require('./lib/etf');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 const execFileAsync = promisify(execFile);
@@ -974,6 +975,7 @@ function send(res, status, body, type) {
 }
 
 let buybacksJson = { key: '', body: '' };
+let etfJson = { key: '', body: '' };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -1126,6 +1128,18 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === '/api/etf') {
+    try {
+      const force = url.searchParams.get('refresh') === '1';
+      const out = await getEtf({ force });
+      const key = `${out.updatedAt}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+      if (etfJson.key !== key) etfJson = { key, body: JSON.stringify(out) };
+      return send(res, 200, etfJson.body);
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+    }
+  }
+
   if (url.pathname === '/api/cache/stats') {
     return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats() }));
   }
@@ -1164,6 +1178,10 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/buybacks' || url.pathname === '/buybacks/') {
     return serveFile(res, path.join(PUBLIC_DIR, 'buybacks.html'));
+  }
+
+  if (url.pathname === '/etf' || url.pathname === '/etf/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'etf.html'));
   }
 
   if (url.pathname === '/api/health') {
@@ -1308,6 +1326,16 @@ const bbWarmed = warmupBuybacks();
 console.log(`[cache] 美债回购 SQLite 预热=${bbWarmed ? 'yes' : 'no'}`);
 setTimeout(refreshBuybacks, bbWarmed ? 11000 : 1000);
 setInterval(refreshBuybacks, BUYBACKS_REFRESH_MS);
+
+// 12. 纳指 ETF 监控（513100/513300/159509）：启动即从 SQLite 预热，之后每 30 分钟一次
+const ETF_REFRESH_MS = 30 * 60 * 1000;
+function refreshEtf() {
+  return getEtf({ force: true }).catch((e) => console.warn('[etf] 刷新失败:', e.message));
+}
+const etfWarmed = warmupEtf();
+console.log(`[cache] 纳指ETF SQLite 预热=${etfWarmed ? 'yes' : 'no'}`);
+setTimeout(refreshEtf, etfWarmed ? 12000 : 1500);
+setInterval(refreshEtf, ETF_REFRESH_MS);
 
 server.listen(PORT, HOST, () => {
   console.log(`M5+ dashboard: http://${HOST}:${PORT}`);

@@ -8,7 +8,7 @@
  *   3. 内置 ?sharecode= 持久化 + 点击兜底 + 移动端激活 Tab 自动居中滚动
  */
 (() => {
-  const APP_VERSION = 'v1.9.0 · 2026-12-14 01:30 · 49e6a71';
+  const APP_VERSION = 'v1.10.0 · 2026-12-14 01:45 · 46f749a';
 
   const TABS = [
     {
@@ -16,6 +16,12 @@
       title: '纳指', titleSub: '先行监控',
       sub: '半导体先行 · 市场广度 · 信用利差 · 美元/实际利率',
       hasQqq: true, tickerId: 'leadingTicker',
+    },
+    {
+      href: '/etf', label: '纳指ETF', aliases: ['/etf.html'],
+      title: '纳指 ETF', titleSub: '溢价与申赎监控',
+      sub: '国泰 513100 · 华夏 513300 · 景顺纳指科技 159509 · 实时溢价 / 申赎限购 / 成交拥挤度 / QQQ 叠加',
+      hasQqq: true, tickerId: 'etfTicker',
     },
     {
       href: '/institutional', label: '机构', aliases: ['/institutional.html'],

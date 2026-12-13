@@ -1,0 +1,246 @@
+'use strict';
+
+(function () {
+  const { $, esc, pctStr, toneCls, renderVerdictCard, renderCompareChart, renderDetailChart } = window.UIKit;
+
+  let state = null;
+  let compareMonths = 6;
+  let premCode = '513100';
+  let premMonths = 6;
+  let showQqq = true;
+
+  const fmtP = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(3));
+  const fmtYi = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(2)}亿`);
+  const premCls = (p) => (p == null ? 'ok' : p >= 10 ? 'danger' : p >= 3 ? 'warn' : 'ok');
+  const sgztCls = (s) => (/暂停|封闭/.test(s || '') ? 'pause' : /限制/.test(s || '') ? 'limit' : /开放/.test(s || '') ? 'open' : 'neutral');
+
+  function renderTicker(etfs) {
+    const el = $('etfTicker');
+    if (!el || !Array.isArray(etfs)) return;
+    el.innerHTML = etfs.map((e) => {
+      const pTxt = e.premiumPct != null ? `溢价 ${e.premiumPct >= 0 ? '+' : ''}${e.premiumPct.toFixed(2)}%` : '溢价 --';
+      return `<span><b>${esc(e.shortName)}</b> ${fmtP(e.price)} <em class="${toneCls(e.chgPct)}">${pctStr(e.chgPct, 2)}</em> · ${esc(pTxt)}</span>`;
+    }).join('');
+  }
+
+  function renderVerdict(v) {
+    const data = v ? {
+      verdict: v.label,
+      tone: v.tone,
+      conclusion: v.summary,
+      indicators: (v.dims || []).map((d) => ({
+        title: d.name,
+        status: d.conclusion,
+        tone: d.tone,
+        metric: d.value,
+        rule: d.detail,
+      })),
+    } : null;
+    renderVerdictCard({
+      badgeId: 'etfBadge',
+      scoreId: 'etfScore',
+      gridId: 'etfGrid',
+      summaryId: 'etfSummary',
+      prefix: 'ui-verdict',
+      data,
+      scoreText: v ? `综合得分 ${v.score >= 0 ? '+' : ''}${v.score} / 4` : '--',
+    });
+  }
+
+  function renderForecast(fc) {
+    const badge = $('etfFcBadge');
+    const meta = $('etfFcMeta');
+    const grid = $('etfFcGrid');
+    if (!fc || !grid) return;
+    if (badge) {
+      badge.className = `etf-fc-badge ${fc.tone || 'warn'}`;
+      badge.textContent = `${fc.direction || '--'}（QQQ ${fc.qqq1dPct != null ? (fc.qqq1dPct >= 0 ? '+' : '') + fc.qqq1dPct.toFixed(2) + '%' : '--'}）`;
+    }
+    if (meta) {
+      meta.textContent = `当前时段：${fc.windowLabel} · 美股 QQQ 最新收盘 (${fc.qqqDate || '--'}) $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
+    }
+    grid.innerHTML = (fc.items || []).map((it) => `
+      <div class="etf-fc-item">
+        <div class="etf-fc-top">
+          <strong>${esc(it.code)} ${esc(it.shortName)}</strong>
+          <span class="etf-fc-est ${toneCls(it.adjEstPct)}">预判 ${it.adjEstPct != null ? (it.adjEstPct >= 0 ? '+' : '') + it.adjEstPct.toFixed(2) + '%' : '—'}</span>
+        </div>
+        <div class="etf-fc-act">策略建议：<b>${esc(it.action)}</b></div>
+        <p class="etf-fc-note">${esc(it.note)}</p>
+      </div>
+    `).join('');
+  }
+
+  function renderCards(etfs) {
+    const grid = $('etfCardsGrid');
+    if (!grid || !Array.isArray(etfs)) return;
+    grid.innerHTML = etfs.map((e) => {
+      const pCls = premCls(e.premiumPct);
+      const pStr = e.premiumPct != null ? `溢价 ${e.premiumPct >= 0 ? '+' : ''}${e.premiumPct.toFixed(2)}%` : '溢价 —';
+      return `
+        <div class="card liq-card etf-card">
+          <div class="etf-card-head">
+            <div>
+              <div class="etf-card-title">${esc(e.name)}</div>
+              <div class="etf-card-code">${esc(e.code)} · ${esc(e.benchmark)}</div>
+            </div>
+            <span class="etf-prem-badge ${pCls}">${esc(pStr)}</span>
+          </div>
+          <div class="etf-price-row">
+            <span class="etf-price">¥${fmtP(e.price)}</span>
+            <span class="etf-chg ${toneCls(e.chgPct)}">${pctStr(e.chgPct, 2)}</span>
+          </div>
+          <div class="etf-meta-grid">
+            <div class="etf-meta-item"><span class="k">参考净值 IOPV</span><span class="v">¥${fmtP(e.iopv)}</span></div>
+            <div class="etf-meta-item"><span class="k">官方净值 (${esc(e.navDate || '--')})</span><span class="v">¥${fmtP(e.nav)}</span></div>
+            <div class="etf-meta-item"><span class="k">成交额 / 20日均</span><span class="v">${fmtYi(e.turnoverYi)} / ${fmtYi(e.avg20AmtYi)}</span></div>
+            <div class="etf-meta-item"><span class="k">换手率 / 量比</span><span class="v">${e.turnoverRate != null ? e.turnoverRate.toFixed(2) + '%' : '—'} / ${e.volRatio != null ? e.volRatio.toFixed(2) + '×' : '—'}</span></div>
+          </div>
+          <div class="etf-status-row">
+            <span class="etf-tag ${sgztCls(e.sgzt)}">申购：${esc(e.sgzt || '—')}</span>
+            <span class="etf-tag neutral">赎回：${esc(e.shzt || '—')}</span>
+            <span class="etf-tag neutral">近30日暂停 ${e.paused30d} 天</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderCompare() {
+    const wrap = $('etfCompareWrap');
+    if (!state || !wrap) return;
+    const series = [];
+    if (showQqq && Array.isArray(state.qqqHist) && state.qqqHist.length >= 2) {
+      series.push({ key: 'QQQ', label: 'QQQ（纳指100）', shortLabel: 'QQQ', color: '#f87171', width: 2.0, prefix: '$', hist: state.qqqHist });
+    }
+    for (const e of state.etfs || []) {
+      if (Array.isArray(e.hist) && e.hist.length >= 2) {
+        series.push({ key: e.code, label: `${e.code} ${e.shortName}`, shortLabel: e.shortName, color: e.color, width: 1.8, prefix: '¥', hist: e.hist });
+      }
+    }
+    renderCompareChart(wrap, series, {
+      rangeMonths: compareMonths,
+      H: 250,
+      showLegend: true,
+      ariaLabel: '三只纳指ETF与QQQ归一化累计涨跌对比',
+    });
+  }
+
+  function renderPremChart() {
+    const wrap = $('etfPremWrap');
+    if (!state || !wrap) return;
+    const target = (state.etfs || []).find((e) => e.code === premCode) || (state.etfs || [])[0];
+    if (!target || !Array.isArray(target.premHist) || target.premHist.length < 2) {
+      wrap.innerHTML = '<div class="liq-chart-empty">暂无历史溢价率数据</div>';
+      return;
+    }
+    renderDetailChart(
+      wrap,
+      { label: `${target.code} ${target.shortName} 溢价率`, hist: target.premHist },
+      {
+        rangeMonths: premMonths,
+        overlayQQQ: showQqq,
+        qqq: state.qqqHist || null,
+        unit: '%',
+        digits: 2,
+        height: 250,
+      }
+    );
+  }
+
+  function renderTable(etfs) {
+    const body = $('etfTableBody');
+    if (!body || !Array.isArray(etfs)) return;
+    body.innerHTML = etfs.map((e) => `
+      <tr>
+        <td><strong>${esc(e.name)}</strong><div style="font-size:11px;color:#64748b">${esc(e.code)} · ${esc(e.benchmark)}</div></td>
+        <td><strong>¥${fmtP(e.price)}</strong><div class="${toneCls(e.chgPct)}" style="font-size:11px">${pctStr(e.chgPct, 2)}</div></td>
+        <td>¥${fmtP(e.iopv)}<div style="font-size:11px;color:#64748b">净值 ¥${fmtP(e.nav)}</div></td>
+        <td><span class="etf-prem-badge ${premCls(e.premiumPct)}">${e.premiumPct != null ? (e.premiumPct >= 0 ? '+' : '') + e.premiumPct.toFixed(2) + '%' : '—'}</span></td>
+        <td><strong>${fmtYi(e.turnoverYi)}</strong><div style="font-size:11px;color:#64748b">20日均 ${fmtYi(e.avg20AmtYi)} (${e.amtMultiple != null ? e.amtMultiple.toFixed(2) + '×' : '—'})</div></td>
+        <td>${e.turnoverRate != null ? e.turnoverRate.toFixed(2) + '%' : '—'}<div style="font-size:11px;color:#64748b">量比 ${e.volRatio != null ? e.volRatio.toFixed(2) + '×' : '—'}</div></td>
+        <td><span class="etf-tag ${sgztCls(e.sgzt)}">${esc(e.sgzt || '—')}</span></td>
+        <td>${esc(e.shzt || '—')}<div style="font-size:11px;color:#64748b">近30日暂停 ${e.paused30d} 天 / 限购 ${e.limited30d} 天</div></td>
+      </tr>
+    `).join('');
+  }
+
+  function renderAll(data) {
+    state = data;
+    const livePill = $('livePill');
+    const liveText = $('liveText');
+    if (livePill && liveText) {
+      livePill.className = data.stale ? 'live-pill stale' : 'live-pill ok';
+      liveText.textContent = data.stale ? '缓存回退' : (data.cached ? '缓存命中' : '实时');
+    }
+    if (data.updatedAt && $('asof')) {
+      $('asof').textContent = `更新 ${new Date(data.updatedAt).toLocaleTimeString('zh-CN', { hour12: false })}`;
+    }
+    const errBanner = $('errBanner');
+    if (errBanner) {
+      if (Array.isArray(data.errors) && data.errors.length) {
+        errBanner.hidden = false;
+        errBanner.textContent = '部分数据源异常：' + data.errors.join(' | ');
+      } else {
+        errBanner.hidden = true;
+      }
+    }
+    renderTicker(data.etfs || []);
+    renderVerdict(data.verdict);
+    renderForecast(data.forecast);
+    renderCards(data.etfs || []);
+    renderCompare();
+    renderPremChart();
+    renderTable(data.etfs || []);
+  }
+
+  async function load(force = false) {
+    const btn = $('refreshBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await fetch('/api/etf' + (force ? '?refresh=1' : ''));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      renderAll(data);
+    } catch (e) {
+      const errBanner = $('errBanner');
+      if (errBanner) { errBanner.hidden = false; errBanner.textContent = '加载失败：' + (e.message || e); }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  if ($('refreshBtn')) $('refreshBtn').addEventListener('click', () => load(true));
+  if ($('qqqToggle')) {
+    $('qqqToggle').addEventListener('click', () => {
+      showQqq = !showQqq;
+      $('qqqToggle').setAttribute('aria-pressed', String(showQqq));
+      renderCompare();
+      renderPremChart();
+    });
+  }
+  $('etfCompareRange').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-m]');
+    if (!b) return;
+    compareMonths = Number(b.dataset.m) || 0;
+    $('etfCompareRange').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    renderCompare();
+  });
+  $('etfPremCode').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-code]');
+    if (!b) return;
+    premCode = b.dataset.code;
+    $('etfPremCode').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    renderPremChart();
+  });
+  $('etfPremRange').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-m]');
+    if (!b) return;
+    premMonths = Number(b.dataset.m) || 0;
+    $('etfPremRange').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    renderPremChart();
+  });
+
+  load(false);
+})();
