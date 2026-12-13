@@ -217,18 +217,14 @@
   border-color: rgba(56, 189, 248, 0.5);
 }
 
-/* 与全局置顶策略条一致的开盘预判条 & 每日复盘条 */
+/* 开盘 / 收盘 / 实时预判表格（场景 × 标的） */
 .etf-pin-strip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   padding-bottom: 10px;
   margin-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
 .etf-pin-strip .pin-tag,
 .etf-review-box .pin-tag {
-  flex: none;
   font-size: 11px;
   font-weight: 700;
   color: #fde68a;
@@ -237,13 +233,56 @@
   border-radius: 7px;
   padding: 3px 9px;
 }
-.etf-pin-strip .pin-text {
-  flex: 1;
-  min-width: 0;
+.etf-fc-table {
+  display: flex;
+  flex-direction: column;
+}
+.fc-row {
+  display: grid;
+  grid-template-columns: 84px minmax(150px, 1.05fr) minmax(120px, 0.9fr) repeat(3, minmax(98px, 1fr));
+  align-items: center;
+  gap: 6px 12px;
+  padding: 9px 2px;
+  border-top: 1px solid var(--line);
   font-size: 12.5px;
-  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+.fc-head {
+  border-top: 0;
+  padding: 0 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-2);
+}
+.fc-head em {
+  font-style: normal;
+  font-weight: 500;
+}
+.fc-scene .pin-tag {
+  display: inline-block;
+  white-space: nowrap;
+}
+.fc-basis {
+  color: var(--muted);
+}
+.fc-basis b {
   color: var(--text);
 }
+.fc-val {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.fc-delta {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+.fc-delta.up { color: #f87171; }
+.fc-delta.down { color: #34d399; }
 .etf-pin-strip .pin-num {
   display: inline-block;
   font-weight: 700;
@@ -252,11 +291,6 @@
   border-radius: 5px;
   margin: 0 2px;
   background: rgba(148, 163, 184, 0.14);
-}
-.etf-pin-strip .pin-diff {
-  font-size: 11.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 .etf-pin-strip .pin-num.up   { color: #f87171; background: rgba(248, 113, 113, 0.15); }
 .etf-pin-strip .pin-num.down { color: #34d399; background: rgba(52, 211, 153, 0.15); }
@@ -267,6 +301,7 @@
   border-radius: 7px;
   border: 1px solid;
   margin: 0 2px;
+  font-size: 12px;
 }
 
 .etf-review-box {
@@ -392,16 +427,6 @@
   border-top: 1px solid rgba(56, 189, 248, 0.22);
 }
 
-.etf-pin-strip {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-}
-.etf-pin-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
 .etf-pin-strip .close-tag {
   color: #c4b5fd;
   background: rgba(167, 139, 250, 0.16);
@@ -412,6 +437,35 @@
   color: #6ee7b7;
   background: rgba(52, 211, 153, 0.16);
   border-color: rgba(52, 211, 153, 0.45);
+}
+
+/* 窄屏：表格降为分组列表（场景 + 方向一行，依据一行，三只标的各占一行） */
+@media (max-width: 880px) {
+  .fc-head { display: none; }
+  .fc-row {
+    grid-template-columns: auto 1fr;
+    gap: 4px 10px;
+    padding: 12px 2px;
+  }
+  .fc-scene { grid-column: 1; grid-row: 1; }
+  .fc-dir { grid-column: 2; grid-row: 1; justify-self: end; }
+  .fc-basis { grid-column: 1 / -1; grid-row: 2; }
+  .fc-val {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 0;
+    border-top: 1px dashed rgba(148, 163, 184, 0.12);
+  }
+  .fc-val::before {
+    content: attr(data-fund);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .fc-val .pin-num { margin: 0 0 0 auto; padding: 0 5px; font-size: 11.5px; }
+  .fc-delta { font-size: 10.5px; }
 }
 
 /* ETF 每日成交额副图 */
@@ -445,13 +499,6 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
-}
-
-/* 窄屏：标签与滚动行同排，标签固定、正文横向滚动，不换行 */
-@media (max-width: 768px) {
-  .etf-pin-row {
-    gap: 8px;
-  }
 }
 
 /* 窄屏：开盘 / 收盘双栏降为单列，避免数值被挤成两行 */

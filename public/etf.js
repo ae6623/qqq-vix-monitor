@@ -1,7 +1,7 @@
 'use strict';
 
 (function () {
-  const { $, esc, pctStr, toneCls, mountPinMarquee, renderVerdictCard, renderCompareChart, renderDetailChart } = window.UIKit;
+  const { $, esc, pctStr, toneCls, renderVerdictCard, renderCompareChart, renderDetailChart } = window.UIKit;
 
   let state = null;
   let compareMonths = 6;
@@ -69,48 +69,50 @@
       const qCls = fc.qqq1dPct >= 0 ? 'up' : 'down';
       const tierStyle = (c) => `color:${c};border-color:${c}66;background:${c}1f`;
       const toneColor = fc.tone === 'up' ? '#f87171' : fc.tone === 'down' ? '#34d399' : '#f5b942';
-      const diffTxt = (v) => (v != null
-        ? ` <span class="pin-diff ${toneCls(v)}">(${fmtS(v)})</span>` : '');
-      const openList = (fc.items || []).map((it) =>
-        `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjEstPct)}">${fmtS(it.estLowPct)}~${fmtS(it.estHighPct)}</span>`
-      ).join(' · ');
-      const closeList = (fc.items || []).map((it) => {
-        const diff = (it.adjClosePct != null && it.adjEstPct != null) ? (it.adjClosePct - it.adjEstPct) : null;
-        return `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjClosePct)}">${fmtS(it.closeLowPct)}~${fmtS(it.closeHighPct)}</span>${diffTxt(diff)}`;
-      }).join(' · ');
-      const live = fc.live;
-      let liveRowHtml = '';
-      if (live && Array.isArray(live.items)) {
-        const lToneColor = live.tone === 'up' ? '#f87171' : live.tone === 'down' ? '#34d399' : '#38bdf8';
-        const nqTxt = live.nqPrice != null ? `$${live.nqPrice.toLocaleString('en-US')}` : '--';
-        const liveList = live.items.map((it) =>
-          `${esc(it.shortName)} <span class="pin-num ${toneCls(it.adjLivePct)}">${fmtS(it.liveLowPct)}~${fmtS(it.liveHighPct)}</span>${diffTxt(it.deltaVsClose)}`
-        ).join(' · ');
-        const nqDeltaTxt = live.nqDeltaPct != null
-          ? `，较隔夜预期差 <span class="pin-num ${toneCls(live.nqDeltaPct)}">${fmtS(live.nqDeltaPct)}</span>`
-          : '';
-        liveRowHtml = `
-        <div class="etf-pin-row">
-          <span class="pin-tag live-tag">实时预判</span>
-          <div class="pin-text">纳指期货 <b>NQ=F</b> ${nqTxt} <span class="pin-num ${toneCls(live.nqChgPct)}">${fmtS(live.nqChgPct)}</span>${nqDeltaTxt} → <span class="pin-tier" style="${tierStyle(lToneColor)}">${esc(live.direction)}</span> ｜ ${liveList}</div>
+      const rangeTxt = (lo, hi) => (lo != null && hi != null ? `${fmtS(lo)}~${fmtS(hi)}` : fmtS(lo));
+      const deltaTxt = (v, label) => (v != null
+        ? `<em class="fc-delta ${toneCls(v)}">${label} ${fmtS(v)}</em>` : '');
+      const mkRow = ({ sceneCls, scene, basis, dir, dirColor, items, cell }) => `
+        <div class="fc-row">
+          <span class="fc-scene"><span class="pin-tag ${sceneCls}">${scene}</span></span>
+          <span class="fc-basis">${basis}</span>
+          <span class="fc-dir"><span class="pin-tier" style="${tierStyle(dirColor)}">${esc(dir || '--')}</span></span>
+          ${items.map((it) => `<span class="fc-val" data-fund="${esc(it.shortName)}">${cell(it)}</span>`).join('')}
         </div>`;
+      const head = `
+        <div class="fc-row fc-head">
+          <span>场景</span><span>依据 / 触发</span><span>方向判断</span>
+          ${(fc.items || []).map((it) => `<span>${esc(it.shortName)} <em>${esc(it.code)}</em></span>`).join('')}
+        </div>`;
+      const qqqBasis = `<b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span>`;
+      let rows = mkRow({
+        scene: '开盘预判', basis: qqqBasis, dir: fc.direction, dirColor: toneColor, items: fc.items || [],
+        cell: (it) => `<span class="pin-num ${toneCls(it.adjEstPct)}">${rangeTxt(it.estLowPct, it.estHighPct)}</span>`,
+      });
+      rows += mkRow({
+        sceneCls: 'close-tag', scene: '收盘预判', basis: qqqBasis, dir: fc.closeDirection || '震荡', dirColor: '#f5b942',
+        items: fc.items || [],
+        cell: (it) => `<span class="pin-num ${toneCls(it.adjClosePct)}">${rangeTxt(it.closeLowPct, it.closeHighPct)}</span>`
+          + deltaTxt(it.adjClosePct != null && it.adjEstPct != null ? it.adjClosePct - it.adjEstPct : null, '较开盘'),
+      });
+      const live = fc.live;
+      if (live && Array.isArray(live.items)) {
+        const nqTxt = live.nqPrice != null ? `NQ=F $${live.nqPrice.toLocaleString('en-US')}` : 'NQ=F';
+        const liveBasis = `${nqTxt} <span class="pin-num ${toneCls(live.nqChgPct)}">${fmtS(live.nqChgPct)}</span>`
+          + deltaTxt(live.nqDeltaPct, '较隔夜预期');
+        const liveColor = live.tone === 'up' ? '#f87171' : live.tone === 'down' ? '#34d399' : '#38bdf8';
+        rows += mkRow({
+          sceneCls: 'live-tag', scene: '实时预判', basis: liveBasis, dir: live.direction, dirColor: liveColor,
+          items: live.items,
+          cell: (it) => `<span class="pin-num ${toneCls(it.adjLivePct)}">${rangeTxt(it.liveLowPct, it.liveHighPct)}</span>`
+            + deltaTxt(it.deltaVsClose, '较收盘'),
+        });
       }
-      const stripHtml = `
-        <div class="etf-pin-row">
-          <span class="pin-tag">开盘预判</span>
-          <div class="pin-text"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span> → <span class="pin-tier" style="${tierStyle(toneColor)}">${esc(fc.direction)}</span> ｜ ${openList}</div>
-        </div>
-        <div class="etf-pin-row">
-          <span class="pin-tag close-tag">收盘预判</span>
-          <div class="pin-text"><b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span> → <span class="pin-tier" style="${tierStyle('#f5b942')}">${esc(fc.closeDirection || '震荡')}</span> ｜ ${closeList}</div>
-        </div>
-        ${liveRowHtml}
-      `;
-      // 内容未变则不重绘，避免每次轮询都让滚动条从头开始
+      const stripHtml = `<div class="etf-fc-table">${head}${rows}</div>`;
+      // 内容未变则不重绘，避免每次轮询闪烁
       if (strip.dataset.sig !== stripHtml) {
         strip.dataset.sig = stripHtml;
         strip.innerHTML = stripHtml;
-        strip.querySelectorAll('.pin-text').forEach((el) => mountPinMarquee(el));
       }
     }
     if (meta) {
