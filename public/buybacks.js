@@ -9,7 +9,7 @@
   let tfDays = 365;
   let showQqq = true;
   let opsFilter = 'all';
-  let periodicOpen = false;
+  let activeKpiIdx = null;
   let periodicMode = 'monthly';
 
   function fmtB(v) {
@@ -87,16 +87,19 @@
         sub: `平均成交率 ${fmtPct(s.avgFillPct)} · 10Y ${s.dgs10?.latest != null ? s.dgs10.latest.toFixed(2) + '%' : '—'} / 30Y ${s.dgs30?.latest != null ? s.dgs30.latest.toFixed(2) + '%' : '—'}`,
       },
     ];
-    $('kpiGrid').innerHTML = cards.map((c, idx) => `
-      <div class="bb-kpi-card${periodicOpen ? ' active' : ''}" data-kpi="${idx}" title="点击展开/收起 日/月/年 同比环比对比图">
+    $('kpiGrid').innerHTML = cards.map((c, idx) => {
+      const isAct = activeKpiIdx === idx;
+      return `
+      <div class="bb-kpi-card${isAct ? ' active' : ''}" data-kpi="${idx}" title="点击展开/收起 日/月/年 同比环比对比图">
         <div class="bb-kpi-top">
           <div class="bb-kpi-label">${esc(c.label)}</div>
-          <span class="bb-kpi-hint">${periodicOpen ? '收起对比 ▴' : '同比/环比 ▾'}</span>
+          <span class="bb-kpi-hint">${isAct ? '收起对比 ▴' : '同比/环比 ▾'}</span>
         </div>
         <div class="bb-kpi-val">${esc(c.val)}</div>
         <div class="bb-kpi-sub">${esc(c.sub)}</div>
       </div>
-    `).join('');
+    `;
+    }).join('');
   }
 
   function fmtSignedPct(v) {
@@ -105,15 +108,66 @@
     return `<span class="${cls}">${v > 0 ? '+' : ''}${v.toFixed(1)}%</span>`;
   }
 
+  function buildFallbackPeriodic(st) {
+    // 兜底：若命中旧缓存缺少 periodic 字段，直接从 operations 现场聚合，绝不空白
+    const ops = Array.isArray(st?.operations) ? st.operations : [];
+    if (!ops.length) return null;
+    const r2 = (n) => Math.round(n * 100) / 100;
+    const pct = (c, p) => (p && p > 0 ? r2(((c - p) / p) * 100) : null);
+    const agg = (fn) => {
+      const m = new Map();
+      for (const o of ops) {
+        if (!o.date) continue;
+        const k = fn(o.date);
+        if (!m.has(k)) m.set(k, { key: k, totalB: 0, longB: 0, ops: 0 });
+        const r = m.get(k);
+        r.totalB += o.acceptedB || 0;
+        if (o.isLongEnd) r.longB += o.acceptedB || 0;
+        r.ops += 1;
+      }
+      return [...m.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
+    };
+    const mk = (arr, isMonth) => {
+      const mp = new Map(arr.map((x) => [x.key, x]));
+      return arr.map((r, i) => {
+        const prev = i > 0 ? arr[i - 1] : null;
+        let yoy = null;
+        if (isMonth) {
+          const [y, mo] = r.key.split('-');
+          const yr = mp.get(`${Number(y) - 1}-${mo}`);
+          if (yr) yoy = pct(r.totalB, yr.totalB);
+        } else if (r.key.length === 4 && prev) {
+          yoy = pct(r.totalB, prev.totalB);
+        }
+        return {
+          key: r.key,
+          totalB: r2(r.totalB),
+          longB: r2(r.longB),
+          longPct: r.totalB > 0 ? r2((r.longB / r.totalB) * 100) : 0,
+          ops: r.ops,
+          momPct: prev ? pct(r.totalB, prev.totalB) : null,
+          yoyPct: yoy,
+        };
+      });
+    };
+    return {
+      daily: mk(agg((d) => d), false),
+      monthly: mk(agg((d) => d.slice(0, 7)), true),
+      yearly: mk(agg((d) => d.slice(0, 4)), false),
+    };
+  }
+
   function renderPeriodicChart() {
     const panel = $('periodicPanel');
     const wrap = $('periodicChartWrap');
     const statsEl = $('periodicStats');
     if (!panel || !wrap) return;
-    panel.hidden = !periodicOpen;
-    if (!periodicOpen || !state || !state.periodic) return;
+    const isOpen = activeKpiIdx !== null;
+    panel.hidden = !isOpen;
+    if (!isOpen || !state) return;
 
-    const list = state.periodic[periodicMode] || [];
+    const periodic = state.periodic || buildFallbackPeriodic(state);
+    const list = periodic?.[periodicMode] || [];
     if (!list.length) {
       wrap.innerHTML = '<div class="liq-chart-empty">暂无周期对比数据</div>';
       if (statsEl) statsEl.innerHTML = '';
@@ -335,14 +389,25 @@
   $('refreshBtn').addEventListener('click', () => load(true));
 
   $('kpiGrid').addEventListener('click', (e) => {
-    if (!e.target.closest('.bb-kpi-card')) return;
-    periodicOpen = !periodicOpen;
+    const card = e.target.closest('.bb-kpi-card');
+    if (!card) return;
+    const idx = Number(card.dataset.kpi);
+    if (activeKpiIdx === idx) {
+      activeKpiIdx = null;
+    } else {
+      activeKpiIdx = idx;
+      // 按所点卡片自动切换最匹配的默认周期
+      periodicMode = idx === 0 ? 'yearly' : idx === 3 ? 'daily' : 'monthly';
+      $('periodicRange').querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mode === periodicMode);
+      });
+    }
     if (state) renderKpis(state.summary || {});
     renderPeriodicChart();
   });
 
   $('periodicClose').addEventListener('click', () => {
-    periodicOpen = false;
+    activeKpiIdx = null;
     if (state) renderKpis(state.summary || {});
     renderPeriodicChart();
   });
