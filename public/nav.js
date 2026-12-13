@@ -184,4 +184,36 @@
 
   nav.addEventListener('scroll', syncFade, { passive: true });
   window.addEventListener('resize', syncFade, { passive: true });
+
+  // 3. 全站统一置顶策略消息组件（位于 .ticker / nav 正下方）
+  if (ticker && !document.getElementById('globalPinBanner')) {
+    const pin = document.createElement('section');
+    pin.id = 'globalPinBanner';
+    pin.className = 'card global-pin-banner';
+    pin.innerHTML = '<span class="pin-tag">策略置顶</span><div class="pin-text">正在同步最新 M5+ 策略共振公式…</div>';
+    ticker.insertAdjacentElement('afterend', pin);
+
+    fetch('/api/state')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((s) => {
+        if (!s || !s.signal) return;
+        const sig = s.signal;
+        const tier = (s.tiers && s.tiers[sig.tier]) || { name: sig.tierName || '--', alloc: sig.target || '--', color: '#a78bfa' };
+        const color = tier.color || '#a78bfa';
+        const m = sig.momentum;
+        const asOfDate = (s.asOf && s.asOf.qqq) || '--';
+        const d1 = m ? `${m.chg1dPct >= 0 ? '+' : ''}${m.chg1dPct.toFixed(2)}%` : '--';
+        const d1Cls = m && m.chg1dPct >= 0 ? 'up' : 'down';
+        const fngTxt = m && m.fngScore != null ? Math.round(m.fngScore) : '--';
+        const vixTxt = m && m.vixRatio3m != null ? m.vixRatio3m.toFixed(3) : '--';
+        let formulaHtml = '';
+        if (sig.tier === 4 && m) {
+          formulaHtml = `<b>${asOfDate}</b> QQQ 反弹 <span class="pin-num ${d1Cls}">${d1}</span> + CNN 极度恐慌 <span class="pin-num warn">${fngTxt}</span> + VIX 期限正价差 <span class="pin-num sky">${vixTxt}</span>，<b>${m.tacticalHits} 项共振</b>（<span class="pin-num accent">${m.tacticalHits}/3</span>）→ 输出 <span class="pin-tier" style="color:${color};border-color:${color}66;background:${color}1f">档位 4 · ${tier.name}（${tier.alloc}）</span>`;
+        } else {
+          formulaHtml = `<b>${asOfDate}</b> 技术灯 <span class="pin-num sky">${sig.techCount}/2</span> + 宏观灯 <span class="pin-num warn">${sig.macroCount}/3</span> + QQQ 1日 <span class="pin-num ${d1Cls}">${d1}</span> → 输出 <span class="pin-tier" style="color:${color};border-color:${color}66;background:${color}1f">档位 ${sig.tier} · ${tier.name}（${tier.alloc}）</span>`;
+        }
+        pin.innerHTML = `<span class="pin-tag">策略置顶</span><div class="pin-text">${formulaHtml}</div>`;
+      })
+      .catch(() => {});
+  }
 })();
