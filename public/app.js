@@ -248,12 +248,15 @@ function renderLevels(s) {
   const q = s.market.qqq;
   const v = s.market.tqqq;
   const sig = s.signal;
+  const m = sig.momentum || {};
+  const q30Shares = L.shares.qqq30 || Math.floor((s.ledger.equity * 0.3) / (q.close || 600));
   const rows = [
     `<div class="level-row head"><span>标的</span><span>方向</span><span>触发条件</span><span>当前</span><span>距离</span></div>`,
-    levelRow('QQQ', '买入', 'buy', `收盘 ≥ ${fmtPrice(L.qqqEntry)}`, fmtPrice(q.close), `+${q.distancePct.toFixed(1)}%`),
-    levelRow('QQQ', '卖出', 'sell', `收盘 < ${fmtPrice(L.qqqExit)} 且宏观 ≤1/3`, '—', '防守'),
-    levelRow('TQQQ', '买入', v.vol30 <= L.tqqqVolLimit ? 'buy' : 'off', `波动率 ≤ ${L.tqqqVolLimit}% 且档位 1/2`, `${v.vol30.toFixed(1)}%`, `差 ${L.volGap.toFixed(1)}pp`),
-    levelRow('SGOV', sig.tier === 4 ? '持有' : '待命', sig.tier === 4 ? 'hold' : 'off', '档位 4 / 现金模式', fmtPrice(s.quote.SGOV.price), sig.tier === 4 ? '已持有' : '待命'),
+    levelRow('QQQ 30%', sig.tier === 4 ? '已触发' : '试仓', sig.tier === 4 ? 'buy' : 'off', '左侧共振 ≥2/3（反弹/恐慌/VIX正价差）', `共振 ${m.tacticalHits ?? '--'}/3`, sig.tier === 4 ? '档位 4' : '待触发'),
+    levelRow('QQQ 100%', sig.tier === 3 ? '已触发' : '加满', sig.tier <= 3 ? 'buy' : 'off', `收盘 ≥ ${fmtPrice(L.qqqEntry)} 或宏观 ≥2/3`, fmtPrice(q.close), q.distancePct > 0 ? `+${q.distancePct.toFixed(1)}%` : '已站上'),
+    levelRow('QQQ 清仓', '卖出', 'sell', `收盘 < ${fmtPrice(L.qqqExit)} 且宏观 ≤1/3 且无共振`, '—', '档位 5'),
+    levelRow('TQQQ', '杠杆', v.vol30 <= L.tqqqVolLimit && sig.tier <= 2 ? 'buy' : 'off', `波动率 ≤ ${L.tqqqVolLimit}% 且档位 1/2`, `${v.vol30.toFixed(1)}%`, L.volGap > 0 ? `差 ${L.volGap.toFixed(1)}pp` : '已达标'),
+    levelRow('SGOV', sig.tier === 5 ? '100%持有' : sig.tier === 4 ? '70%底仓' : '待命', sig.tier >= 4 ? 'hold' : 'off', '档位 4 (70%) / 档位 5 (100%)', fmtPrice(s.quote.SGOV.price), sig.tier === 5 ? '彻底防守' : sig.tier === 4 ? '试仓底仓' : '待命'),
     levelRow('安全池', '抽取', 'sell', `净值 ≥ ${fmtMoney(L.profitTakeEquity)}`, fmtMoney(s.ledger.equity), `+${((L.profitTakeEquity / s.ledger.equity - 1) * 100).toFixed(1)}%`),
     levelRow('安全池', '补仓', 'buy', `净值 ≤ ${fmtMoney(L.refillEquity)}`, fmtMoney(s.ledger.equity), `需再跌 ${((1 - L.refillEquity / s.ledger.equity) * 100).toFixed(1)}%`),
   ];
@@ -262,8 +265,8 @@ function renderLevels(s) {
   const nowProfit = Math.max(0, (s.ledger.equity - s.ledger.baseline) * s.config.profitTakeShare);
   $('levelCallouts').innerHTML = `
     <div class="callout">
-      <div class="k">按净值可买（QQQ / TQQQ / 1.5x）</div>
-      <div class="v">${s.levels.shares.qqq.toLocaleString('en-US')} / ${s.levels.shares.tqqq.toLocaleString('en-US')} / ${s.levels.shares.tqqq15x.toLocaleString('en-US')}</div>
+      <div class="k">按净值可买（QQQ 30% / 100% / TQQQ）</div>
+      <div class="v">${q30Shares.toLocaleString('en-US')} / ${s.levels.shares.qqq.toLocaleString('en-US')} / ${s.levels.shares.tqqq.toLocaleString('en-US')}</div>
       <div class="s">股数按最新收盘价折算</div>
     </div>
     <div class="callout">
