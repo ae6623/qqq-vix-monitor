@@ -19,13 +19,18 @@
   const premCls = (p) => (p == null ? 'ok' : p >= 10 ? 'danger' : p >= 3 ? 'warn' : 'ok');
   const sgztCls = (s) => (/暂停|封闭/.test(s || '') ? 'pause' : /限制/.test(s || '') ? 'limit' : /开放/.test(s || '') ? 'open' : 'neutral');
 
-  function renderTicker(etfs) {
+  function renderTicker(etfs, live) {
     const el = $('etfTicker');
     if (!el || !Array.isArray(etfs)) return;
-    el.innerHTML = etfs.map((e) => {
+    const parts = [];
+    if (live && live.nqPrice != null) {
+      parts.push(`<span><b>纳指期货</b> $${live.nqPrice.toLocaleString('en-US')} <em class="${toneCls(live.nqChgPct)}">${pctStr(live.nqChgPct, 2)}</em></span>`);
+    }
+    for (const e of etfs) {
       const pTxt = e.premiumPct != null ? `溢价 ${e.premiumPct >= 0 ? '+' : ''}${e.premiumPct.toFixed(2)}%` : '溢价 --';
-      return `<span><b>${esc(e.shortName)}</b> ${fmtP(e.price)} <em class="${toneCls(e.chgPct)}">${pctStr(e.chgPct, 2)}</em> · ${esc(pTxt)}</span>`;
-    }).join('');
+      parts.push(`<span><b>${esc(e.shortName)}</b> ${fmtP(e.price)} <em class="${toneCls(e.chgPct)}">${pctStr(e.chgPct, 2)}</em> · ${esc(pTxt)}</span>`);
+    }
+    el.innerHTML = parts.join('');
   }
 
   function renderVerdict(v) {
@@ -599,7 +604,7 @@
         errBanner.hidden = true;
       }
     }
-    renderTicker(data.etfs || []);
+    renderTicker(data.etfs || [], data.forecast?.live);
     renderVerdict(data.verdict);
     renderForecast(data.forecast, data.review);
     renderCards(data.etfs || []);
