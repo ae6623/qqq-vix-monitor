@@ -1,76 +1,5 @@
-/* 美联储降息 / 加息监控页 */
+/* 美联储利率监控页专有样式（判定卡与标签已由 components.css 统一提供） */
 
-.fed-verdict-card {
-  background:
-    radial-gradient(120% 160% at 0% 0%, rgba(56, 189, 248, 0.1), transparent 62%),
-    var(--card);
-  border: 1px solid rgba(56, 189, 248, 0.22);
-}
-.fed-verdict-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
-.fed-verdict-badge {
-  flex: none;
-  padding: 9px 16px;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--muted);
-  border: 1px solid var(--line-strong);
-  background: rgba(148, 163, 184, 0.08);
-  white-space: nowrap;
-}
-.fed-verdict-badge.up { color: #f87171; border-color: rgba(248, 113, 113, 0.5); background: rgba(248, 113, 113, 0.14); }
-.fed-verdict-badge.down { color: #34d399; border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.14); }
-.fed-verdict-badge.warn { color: #f5b942; border-color: rgba(245, 185, 66, 0.5); background: rgba(245, 185, 66, 0.14); }
-
-.fed-verdict-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 14px;
-}
-.fed-verdict-item {
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 10px;
-  padding: 10px 12px;
-  background: rgba(148, 163, 184, 0.05);
-  min-width: 0;
-}
-.fed-verdict-item.up { border-color: rgba(248, 113, 113, 0.28); background: rgba(248, 113, 113, 0.05); }
-.fed-verdict-item.down { border-color: rgba(52, 211, 153, 0.28); background: rgba(52, 211, 153, 0.05); }
-.fed-verdict-item.warn { border-color: rgba(245, 185, 66, 0.3); background: rgba(245, 185, 66, 0.05); }
-.fed-verdict-item-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.fed-verdict-item-title { font-size: 11.5px; font-weight: 600; color: #cbd5e1; }
-.fed-verdict-pill {
-  flex: none;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--muted-2);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: rgba(148, 163, 184, 0.08);
-  white-space: nowrap;
-}
-.fed-verdict-pill.up { color: #f87171; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
-.fed-verdict-pill.down { color: #34d399; border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.12); }
-.fed-verdict-pill.warn { color: #f5b942; border-color: rgba(245, 185, 66, 0.45); background: rgba(245, 185, 66, 0.12); }
-.fed-verdict-metric { margin-top: 7px; font-size: 12.5px; font-weight: 650; color: #e2e8f0; line-height: 1.5; font-variant-numeric: tabular-nums; }
-.fed-verdict-rule { margin-top: 4px; font-size: 10.5px; color: #64748b; line-height: 1.5; }
-.fed-verdict-summary {
-  margin-top: 12px;
-  padding: 9px 12px;
-  border-radius: 8px;
-  border-left: 3px solid rgba(148, 163, 184, 0.45);
-  background: rgba(148, 163, 184, 0.06);
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: #cbd5e1;
-}
-.fed-verdict-summary.up { border-left-color: #f87171; background: rgba(248, 113, 113, 0.07); }
-.fed-verdict-summary.down { border-left-color: #34d399; background: rgba(52, 211, 153, 0.07); }
-.fed-verdict-summary.warn { border-left-color: #f5b942; background: rgba(245, 185, 66, 0.07); }
-
-/* 定价 KPI 卡与双图 */
 .fed-kpi-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -107,30 +36,7 @@
 .fed-chart-title { font-size: 13px; font-weight: 700; color: #e2e8f0; }
 .fed-chart-sub { font-size: 11px; color: #64748b; margin-top: 2px; margin-bottom: 8px; }
 
-.fed-cat-tag {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  color: #cbd5e1;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: rgba(148, 163, 184, 0.08);
-  white-space: nowrap;
-}
-
-@media (max-width: 980px) {
-  .fed-verdict-grid,
-  .fed-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .fed-charts-2col { grid-template-columns: 1fr; }
-}
-@media (max-width: 560px) {
-  .fed-verdict-head,
-  .fed-chart-head-row { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .fed-verdict-grid,
-  .fed-kpi-grid { grid-template-columns: 1fr; gap: 8px; }
-}
-
-/* 覆盖 .liq-table 默认 4 列百分比，合理分配 6 列宽度 */
+/* 6 列表格列宽 */
 .liq-table.fed-table thead th:nth-child(1) { width: 23%; min-width: 175px; }
 .liq-table.fed-table thead th:nth-child(2) { width: 10%; }
 .liq-table.fed-table thead th:nth-child(3) { width: 10%; }
@@ -138,3 +44,12 @@
 .liq-table.fed-table thead th:nth-child(5) { width: 13%; }
 .liq-table.fed-table thead th:nth-child(6) { width: 28%; }
 .liq-table.fed-table .liq-name { max-width: none; white-space: nowrap; }
+
+@media (max-width: 980px) {
+  .fed-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fed-charts-2col { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .fed-chart-head-row { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .fed-kpi-grid { grid-template-columns: 1fr; gap: 8px; }
+}

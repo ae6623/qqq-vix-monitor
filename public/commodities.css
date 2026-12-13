@@ -1,74 +1,4 @@
-/* 大宗商品、贵金属与纳指叠加页 */
-
-.comm-verdict-card {
-  background:
-    radial-gradient(120% 160% at 0% 0%, rgba(245, 185, 66, 0.1), transparent 62%),
-    var(--card);
-  border: 1px solid rgba(245, 185, 66, 0.22);
-}
-.comm-verdict-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
-.comm-verdict-badge {
-  flex: none;
-  padding: 9px 16px;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--muted);
-  border: 1px solid var(--line-strong);
-  background: rgba(148, 163, 184, 0.08);
-  white-space: nowrap;
-}
-.comm-verdict-badge.up { color: #f87171; border-color: rgba(248, 113, 113, 0.5); background: rgba(248, 113, 113, 0.14); }
-.comm-verdict-badge.down { color: #34d399; border-color: rgba(52, 211, 153, 0.5); background: rgba(52, 211, 153, 0.14); }
-.comm-verdict-badge.warn { color: #f5b942; border-color: rgba(245, 185, 66, 0.5); background: rgba(245, 185, 66, 0.14); }
-
-.comm-verdict-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 14px;
-}
-.comm-verdict-item {
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  border-radius: 10px;
-  padding: 10px 12px;
-  background: rgba(148, 163, 184, 0.05);
-  min-width: 0;
-}
-.comm-verdict-item.up { border-color: rgba(248, 113, 113, 0.28); background: rgba(248, 113, 113, 0.05); }
-.comm-verdict-item.down { border-color: rgba(52, 211, 153, 0.28); background: rgba(52, 211, 153, 0.05); }
-.comm-verdict-item.warn { border-color: rgba(245, 185, 66, 0.3); background: rgba(245, 185, 66, 0.05); }
-.comm-verdict-item-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.comm-verdict-item-title { font-size: 11.5px; font-weight: 600; color: #cbd5e1; }
-.comm-verdict-pill {
-  flex: none;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--muted-2);
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: rgba(148, 163, 184, 0.08);
-  white-space: nowrap;
-}
-.comm-verdict-pill.up { color: #f87171; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
-.comm-verdict-pill.down { color: #34d399; border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.12); }
-.comm-verdict-pill.warn { color: #f5b942; border-color: rgba(245, 185, 66, 0.45); background: rgba(245, 185, 66, 0.12); }
-.comm-verdict-metric { margin-top: 7px; font-size: 12.5px; font-weight: 650; color: #e2e8f0; line-height: 1.5; font-variant-numeric: tabular-nums; }
-.comm-verdict-rule { margin-top: 4px; font-size: 10.5px; color: #64748b; line-height: 1.5; }
-.comm-verdict-summary {
-  margin-top: 12px;
-  padding: 9px 12px;
-  border-radius: 8px;
-  border-left: 3px solid rgba(148, 163, 184, 0.45);
-  background: rgba(148, 163, 184, 0.06);
-  font-size: 12.5px;
-  line-height: 1.65;
-  color: #cbd5e1;
-}
-.comm-verdict-summary.up { border-left-color: #f87171; background: rgba(248, 113, 113, 0.07); }
-.comm-verdict-summary.down { border-left-color: #34d399; background: rgba(52, 211, 153, 0.07); }
-.comm-verdict-summary.warn { border-left-color: #f5b942; background: rgba(245, 185, 66, 0.07); }
+/* 大宗商品页专有样式（判定卡与标签已由 components.css 统一提供） */
 
 .comm-series-pills {
   display: flex;
@@ -97,7 +27,6 @@
   font-weight: 600;
 }
 .comm-chart-wrap { margin-top: 10px; }
-.liq-chart-grid.is-zero { stroke: rgba(226, 232, 240, 0.25); stroke-dasharray: 3 3; }
 
 .comm-ratios-grid {
   display: grid;
@@ -133,28 +62,6 @@
 }
 .comm-ratio-range { margin-top: 4px; font-size: 10.5px; color: #64748b; }
 .comm-ratio-interp { margin-top: 6px; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
-
-.comm-cat-tag {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  color: #cbd5e1;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: rgba(148, 163, 184, 0.08);
-  white-space: nowrap;
-}
-
-@media (max-width: 980px) {
-  .comm-verdict-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .comm-ratios-grid { grid-template-columns: 1fr; }
-}
-@media (max-width: 560px) {
-  .comm-verdict-head,
-  .comm-overlay-head { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .comm-verdict-grid { grid-template-columns: 1fr; gap: 8px; }
-}
-
 
 .comm-perf-grid {
   display: grid;
@@ -193,7 +100,7 @@
   white-space: nowrap;
 }
 
-/* 覆盖 .liq-table 默认 4 列百分比，合理分配 7 列宽度 */
+/* 7 列表格列宽 */
 .liq-table.comm-table { table-layout: auto; }
 .liq-table.comm-table thead th:nth-child(1) { width: 19%; min-width: 150px; }
 .liq-table.comm-table thead th:nth-child(2) { width: 11%; }
@@ -204,3 +111,10 @@
 .liq-table.comm-table thead th:nth-child(7) { width: 12%; }
 .liq-table.comm-table .liq-name { max-width: none; white-space: nowrap; }
 .liq-table.comm-table .liq-code { white-space: nowrap; }
+
+@media (max-width: 980px) {
+  .comm-ratios-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .comm-overlay-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+}

@@ -1,21 +1,6 @@
 'use strict';
 
-const $ = (id) => document.getElementById(id);
-
-function fmtNum(n, d = 2) {
-  if (n == null || Number.isNaN(n)) return '--';
-  return Number(n).toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d });
-}
-
-function pctStr(v, d = 2) {
-  if (v == null || Number.isNaN(v)) return '--';
-  return `${v > 0 ? '+' : ''}${fmtNum(v, d)}%`;
-}
-
-function toneCls(v) {
-  if (v == null || v === 0) return '';
-  return v > 0 ? 'up' : 'down';
-}
+const { $, fmtNum, pctStr, toneCls, renderVerdictCard, renderDetailChart, bindCrosshair } = window.UIKit;
 
 let snapshot = null;
 let selectedKey = null;
@@ -25,31 +10,13 @@ let overlayQQQ = true;
 try { overlayQQQ = localStorage.getItem('fedOverlayQQQ') !== '0'; } catch { /* 忽略 */ }
 
 function renderVerdict(s) {
-  const badge = $('fedVerdictBadge');
-  const grid = $('fedVerdictGrid');
-  const summaryEl = $('fedVerdictSummary');
-  if (!badge || !grid || !summaryEl) return;
-  const v = s.verdict;
-  if (!v) {
-    badge.className = 'fed-verdict-badge';
-    badge.textContent = '数据不足';
-    return;
-  }
-  badge.className = 'fed-verdict-badge' + (v.tone ? ' ' + v.tone : '');
-  badge.textContent = v.verdict || '--';
-  grid.innerHTML = (v.indicators || []).map((it) => {
-    const t = it.tone || 'flat';
-    return `<div class="fed-verdict-item ${t}">
-      <div class="fed-verdict-item-head">
-        <span class="fed-verdict-item-title">${it.title || ''}</span>
-        <span class="fed-verdict-pill ${t}">${it.status || '--'}</span>
-      </div>
-      <div class="fed-verdict-metric">${it.metric || '--'}</div>
-      <div class="fed-verdict-rule">${it.rule || ''}</div>
-    </div>`;
-  }).join('');
-  summaryEl.className = 'fed-verdict-summary' + (v.tone ? ' ' + v.tone : '');
-  summaryEl.textContent = v.conclusion || '';
+  renderVerdictCard({
+    badgeId: 'fedVerdictBadge',
+    gridId: 'fedVerdictGrid',
+    summaryId: 'fedVerdictSummary',
+    prefix: 'fed-verdict',
+    data: s.verdict,
+  });
 }
 
 function renderKpis(s) {
@@ -190,82 +157,22 @@ function drawCompareChart(s) {
     <div class="chart-tip"></div>
   </div>`;
 
-  // 鼠标悬停 + 触摸滑动十字准星
-  const box = wrap.querySelector('.liq-chart-box');
-  const svg = box?.querySelector('svg');
-  const hit = box?.querySelector('.liq-hit');
-  const guide = box?.querySelector('.liq-chart-guide');
-  const tip = box?.querySelector('.chart-tip');
-  if (!svg || !hit || !guide || !tip) return;
-
   const xs = dWin.map((p) => X(Date.parse(p.d + 'T00:00:00Z')));
   const eMap = new Map(eWin.map((p) => [p.d, p.v]));
   const qMap = new Map(qp.map((p) => [p.d, p]));
-  let rect = null;
-  const refreshRect = () => { rect = svg.getBoundingClientRect(); };
-  refreshRect();
-  window.addEventListener('scroll', refreshRect, { passive: true });
-  window.addEventListener('resize', refreshRect);
-  svg.addEventListener('mouseenter', refreshRect);
-
-  let rafId = 0, px = 0, py = 0, lastD = '', tipW = 165;
-  const renderTip = () => {
-    rafId = 0;
-    if (!rect || !rect.width) return;
-    const mx = (px - rect.left) * (W / rect.width);
-    let lo = 0, hi = xs.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (xs[mid] < mx) lo = mid + 1;
-      else hi = mid;
-    }
-    let i = lo;
-    if (i > 0 && Math.abs(xs[i - 1] - mx) < Math.abs(xs[i] - mx)) i--;
-    const p = dWin[i];
-    const sx = xs[i];
-    guide.setAttribute('x1', sx.toFixed(1));
-    guide.setAttribute('x2', sx.toFixed(1));
-    guide.setAttribute('opacity', '0.5');
-
-    if (p.d !== lastD) {
-      lastD = p.d;
+  bindCrosshair(wrap.querySelector('.liq-chart-box'), {
+    W,
+    xs,
+    onIndex: (i) => {
+      const p = dWin[i];
       const ev = eMap.get(p.d);
       const qpt = qMap.get(p.d);
-      tip.innerHTML = `<div class="tt-date">${p.d}</div>
+      return `<div class="tt-date">${p.d}</div>
         <div class="tt-row"><span class="tt-dot" style="background:#38bdf8"></span>2Y 美债：${fmtNum(p.v, 2)}%</div>
         ${ev != null ? `<div class="tt-row"><span class="tt-dot" style="background:#f5b942"></span>EFFR：${fmtNum(ev, 2)}%</div>` : ''}
         ${qpt ? `<div class="tt-row"><span class="tt-dot" style="background:#f87171"></span>QQQ：$${fmtNum(qpt.close, 2)}（${pctStr(qpt.cum, 1)}）</div>` : ''}`;
-      tipW = tip.offsetWidth || 165;
-    }
-    tip.classList.add('show');
-    const leftPx = (sx / W) * rect.width;
-    tip.style.left = Math.max(tipW / 2 + 2, Math.min(rect.width - tipW / 2 - 2, leftPx)) + 'px';
-    tip.style.top = Math.max(34, Math.min(rect.height - 8, py - rect.top - 8)) + 'px';
-  };
-  const schedule = (x, y) => { px = x; py = y; if (!rafId) rafId = requestAnimationFrame(renderTip); };
-  const hideTip = () => {
-    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-    guide.setAttribute('opacity', '0');
-    tip.classList.remove('show');
-  };
-  hit.addEventListener('mousemove', (e) => schedule(e.clientX, e.clientY), { passive: true });
-  hit.addEventListener('mouseleave', hideTip);
-  let touchStart = null;
-  hit.addEventListener('touchstart', (ev) => {
-    const t = ev.touches[0];
-    if (!t) return;
-    touchStart = { x: t.clientX, y: t.clientY };
-    refreshRect();
-    schedule(t.clientX, t.clientY);
-  }, { passive: true });
-  hit.addEventListener('touchmove', (ev) => {
-    const t = ev.touches[0];
-    if (!t || !touchStart) return;
-    if (Math.abs(t.clientX - touchStart.x) > Math.abs(t.clientY - touchStart.y) && Math.abs(t.clientX - touchStart.x) > 6) ev.preventDefault();
-    schedule(t.clientX, t.clientY);
-  }, { passive: false });
-  hit.addEventListener('touchend', () => { touchStart = null; hideTip(); }, { passive: true });
-  hit.addEventListener('touchcancel', () => { touchStart = null; hideTip(); }, { passive: true });
+    },
+  });
 }
 
 function renderTable(s) {
@@ -291,174 +198,6 @@ function renderTable(s) {
   }).join('');
 }
 
-function detailChartGeom(item) {
-  const hist = (item.hist || []).filter((p) => p && p.d != null && Number.isFinite(p.v));
-  if (hist.length < 2) return null;
-  const lastMs = Date.parse(hist[hist.length - 1].d + 'T00:00:00Z');
-  const fromMs = detailRangeMonths ? lastMs - detailRangeMonths * 30.44 * 86400000 : -Infinity;
-  let pts = hist.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
-  if (pts.length < 2) pts = hist.slice(-2);
-
-  const W = 640, H = 220, L = 60, T = 14, B = 28;
-  const t0 = Date.parse(pts[0].d + 'T00:00:00Z');
-  const t1 = Date.parse(pts[pts.length - 1].d + 'T00:00:00Z');
-  const qSrc = overlayQQQ && snapshot?.qqq ? snapshot.qqq : null;
-  const qIn = qSrc ? qSrc.filter((p) => {
-    const t = Date.parse(p.d + 'T00:00:00Z');
-    return Number.isFinite(p.v) && t >= t0 && t <= t1;
-  }) : null;
-  const hasQ = !!(qIn && qIn.length >= 2);
-  const R = hasQ ? 58 : 18;
-
-  const vals = [];
-  for (const p of pts) for (const k of ['v', 'm20', 'm60']) if (Number.isFinite(p[k])) vals.push(p[k]);
-  let min = Math.min(...vals), max = Math.max(...vals);
-  if (max === min) { max += 0.5; min -= 0.5; }
-  const pad = (max - min) * 0.08;
-  min -= pad; max += pad;
-
-  const X = (t) => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R);
-  const Y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
-  let qp = null, cmin = 0, cmax = 0, CY = null;
-  if (hasQ) {
-    const base = qIn[0].v;
-    qp = qIn.map((p) => ({ d: p.d, close: p.v, cum: base ? (p.v / base - 1) * 100 : 0 }));
-    cmin = Math.min(...qp.map((x) => x.cum));
-    cmax = Math.max(...qp.map((x) => x.cum));
-    if (cmax === cmin) { cmax += 1; cmin -= 1; }
-    const cp = (cmax - cmin) * 0.08; cmin -= cp; cmax += cp;
-    CY = (v) => T + (1 - (v - cmin) / (cmax - cmin)) * (H - T - B);
-    for (const p of qp) p.x = X(Date.parse(p.d + 'T00:00:00Z'));
-  }
-  return { item, pts, W, H, L, R, T, B, min, max, X, Y, hasQ, qp, cmin, cmax, CY };
-}
-
-function detailChartSvg(item) {
-  const g = detailChartGeom(item);
-  if (!g) return '<div class="liq-chart-empty">暂无足够历史数据</div>';
-  const { pts, W, H, L, R, T, B, min, max, X, Y, hasQ, qp, cmin, cmax, CY } = g;
-  const d = item.key === 'ZQ_IMPLIED' ? 3 : item.key === 'ICSA' || item.key === 'UNRATE' ? 1 : 2;
-  const lineOf = (key) => {
-    let pStr = '', pen = false;
-    for (const p of pts) {
-      const v = p[key];
-      if (!Number.isFinite(v)) { pen = false; continue; }
-      pStr += `${pen ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${Y(v).toFixed(1)}`;
-      pen = true;
-    }
-    return pStr;
-  };
-  const qLine = hasQ ? qp.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${CY(p.cum).toFixed(1)}`).join(' ') : '';
-  const qTicks = hasQ
-    ? [cmax, cmin].map((v) => `<text x="${W - 4}" y="${(CY(v) + 3.5).toFixed(1)}" text-anchor="end" class="liq-chart-cytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`).join('')
-    : '';
-
-  return `<div class="liq-chart-box">
-    <div class="liq-chart-legend">
-      <span><i></i>${item.label}</span>
-      <span><i style="background:#f5b942"></i>MA20</span>
-      <span><i style="background:#a78bfa"></i>MA60</span>
-      ${hasQ ? '<span><i class="cum"></i>QQQ 累计涨跌（右轴）</span>' : ''}
-    </div>
-    <svg class="liq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${item.label} 历史曲线">
-      ${[max, (max + min) / 2, min].map((v) => {
-        const y = Y(v).toFixed(1);
-        return `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" class="liq-chart-grid"/>
-          <text x="${L - 8}" y="${Number(y) + 3.5}" text-anchor="end" class="liq-chart-ytick">${fmtNum(v, d)}</text>`;
-      }).join('')}
-      ${qLine ? `<path d="${qLine}" class="liq-chart-qqq-cum"/>` : ''}
-      <path d="${lineOf('m60')}" fill="none" stroke="#a78bfa" stroke-width="1.2" opacity="0.85"/>
-      <path d="${lineOf('m20')}" fill="none" stroke="#f5b942" stroke-width="1.2" opacity="0.85"/>
-      <path d="${lineOf('v')}" class="liq-chart-line"/>
-      <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${pts[0].d.slice(0, 7)}</text>
-      <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${pts[pts.length - 1].d.slice(0, 7)}</text>
-      ${qTicks}
-      <line class="liq-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>
-      <rect class="liq-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:crosshair"/>
-    </svg>
-    <div class="chart-tip"></div>
-  </div>`;
-}
-
-function attachDetailHover(box, item) {
-  const g = detailChartGeom(item);
-  const svg = box?.querySelector('svg');
-  const hit = box?.querySelector('.liq-hit');
-  const guide = box?.querySelector('.liq-chart-guide');
-  const tip = box?.querySelector('.chart-tip');
-  if (!g || !svg || !hit || !guide || !tip) return;
-
-  const unit = item.key === 'ICSA' || item.key === 'NFP' ? 'K' : '%';
-  const d = item.key === 'ZQ_IMPLIED' ? 3 : item.key === 'ICSA' || item.key === 'UNRATE' ? 1 : item.key === 'NFP' ? 0 : 2;
-  const xs = g.pts.map((p) => g.X(Date.parse(p.d + 'T00:00:00Z')));
-  const qMap = g.qp ? new Map(g.qp.map((p) => [p.d, p])) : null;
-  let rect = null;
-  const refreshRect = () => { rect = svg.getBoundingClientRect(); };
-  refreshRect();
-  window.addEventListener('scroll', refreshRect, { passive: true });
-  window.addEventListener('resize', refreshRect);
-  svg.addEventListener('mouseenter', refreshRect);
-
-  let rafId = 0, px = 0, py = 0, lastD = '', tipW = 165;
-  const renderTip = () => {
-    rafId = 0;
-    if (!rect || !rect.width) return;
-    const mx = (px - rect.left) * (g.W / rect.width);
-    let lo = 0, hi = xs.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (xs[mid] < mx) lo = mid + 1;
-      else hi = mid;
-    }
-    let i = lo;
-    if (i > 0 && Math.abs(xs[i - 1] - mx) < Math.abs(xs[i] - mx)) i--;
-    const p = g.pts[i];
-    const sx = xs[i];
-    guide.setAttribute('x1', sx.toFixed(1));
-    guide.setAttribute('x2', sx.toFixed(1));
-    guide.setAttribute('opacity', '0.5');
-
-    if (p.d !== lastD) {
-      lastD = p.d;
-      const qp = qMap ? qMap.get(p.d) : null;
-      const qHtml = qp ? `<div class="tt-row"><span class="tt-dot" style="background:#f87171"></span>QQQ：$${fmtNum(qp.close, 2)}（${pctStr(qp.cum, 1)} 累计）</div>` : '';
-      const maHtml = ['m20', 'm60'].map((k, idx) => Number.isFinite(p[k]) ? `<span style="color:${['#f5b942', '#a78bfa'][idx]};margin-right:8px">MA${[20, 60][idx]} ${fmtNum(p[k], d)}${unit}</span>` : '').join('');
-      tip.innerHTML = `<div class="tt-date">${p.d}</div>
-        <div class="tt-row"><span class="tt-dot" style="background:#38bdf8"></span>${item.label}：${fmtNum(p.v, d)}${unit}</div>
-        <div class="tt-row" style="font-size:10.5px">${maHtml}</div>${qHtml}`;
-      tipW = tip.offsetWidth || 165;
-    }
-    tip.classList.add('show');
-    const leftPx = (sx / g.W) * rect.width;
-    tip.style.left = Math.max(tipW / 2 + 2, Math.min(rect.width - tipW / 2 - 2, leftPx)) + 'px';
-    tip.style.top = Math.max(34, Math.min(rect.height - 8, py - rect.top - 8)) + 'px';
-  };
-  const schedule = (x, y) => { px = x; py = y; if (!rafId) rafId = requestAnimationFrame(renderTip); };
-  const hideTip = () => {
-    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-    guide.setAttribute('opacity', '0');
-    tip.classList.remove('show');
-  };
-  hit.addEventListener('mousemove', (e) => schedule(e.clientX, e.clientY), { passive: true });
-  hit.addEventListener('mouseleave', hideTip);
-  let touchStart = null;
-  hit.addEventListener('touchstart', (ev) => {
-    const t = ev.touches[0];
-    if (!t) return;
-    touchStart = { x: t.clientX, y: t.clientY };
-    refreshRect();
-    schedule(t.clientX, t.clientY);
-  }, { passive: true });
-  hit.addEventListener('touchmove', (ev) => {
-    const t = ev.touches[0];
-    if (!t || !touchStart) return;
-    if (Math.abs(t.clientX - touchStart.x) > Math.abs(t.clientY - touchStart.y) && Math.abs(t.clientX - touchStart.x) > 6) ev.preventDefault();
-    schedule(t.clientX, t.clientY);
-  }, { passive: false });
-  hit.addEventListener('touchend', () => { touchStart = null; hideTip(); }, { passive: true });
-  hit.addEventListener('touchcancel', () => { touchStart = null; hideTip(); }, { passive: true });
-}
-
 function insertDetail() {
   document.querySelectorAll('.liq-detail-row').forEach((el) => el.remove());
   if (!selectedKey || !snapshot) return;
@@ -477,11 +216,17 @@ function insertDetail() {
         </div>
         <div class="liq-range">${ranges}</div>
       </div>
-      ${detailChartSvg(item)}
+      <div class="ui-detail-chart-host"></div>
     </div>
   </td></tr>`);
-  const box = tr.nextElementSibling?.querySelector('.liq-chart-box');
-  if (box) attachDetailHover(box, item);
+  const host = tr.nextElementSibling?.querySelector('.ui-detail-chart-host');
+  renderDetailChart(host, item, {
+    rangeMonths: detailRangeMonths,
+    overlayQQQ,
+    qqq: snapshot.qqq,
+    digits: item.key === 'ZQ_IMPLIED' ? 3 : item.key === 'ICSA' || item.key === 'UNRATE' ? 1 : item.key === 'NFP' ? 0 : 2,
+    unit: item.key === 'ICSA' || item.key === 'NFP' ? 'K' : '%',
+  });
 }
 
 function renderTicker(s) {

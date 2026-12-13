@@ -1,0 +1,410 @@
+/* 全站公共组件样式表（components.css）
+ * 统一：四维判定卡、分类标签、交互图表基础、移动端 7-Tab 独立导航行与渐隐滚动提示
+ */
+
+/* -------- 1. 统一四维顶部判定卡 -------- */
+.ui-verdict-card,
+.vol-verdict-card,
+.cta-verdict-card,
+.lead-verdict-card,
+.comm-verdict-card,
+.fed-verdict-card {
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgba(56, 189, 248, 0.09), transparent 62%),
+    var(--card);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+}
+.vol-verdict-card { margin-bottom: 18px; }
+.comm-verdict-card {
+  background:
+    radial-gradient(120% 160% at 0% 0%, rgba(245, 185, 66, 0.09), transparent 62%),
+    var(--card);
+  border-color: rgba(245, 185, 66, 0.22);
+}
+
+.ui-verdict-head,
+.vol-verdict-head,
+.cta-verdict-head,
+.lead-verdict-head,
+.comm-verdict-head,
+.fed-verdict-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.ui-verdict-badge-wrap,
+.cta-verdict-badge-wrap,
+.lead-verdict-badge-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+}
+
+.ui-verdict-badge,
+.vol-verdict-badge,
+.cta-verdict-badge,
+.lead-verdict-badge,
+.comm-verdict-badge,
+.fed-verdict-badge {
+  flex: none;
+  padding: 9px 16px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  background: rgba(148, 163, 184, 0.08);
+  white-space: nowrap;
+}
+.ui-verdict-badge.up,
+.vol-verdict-badge.up,
+.cta-verdict-badge.up,
+.lead-verdict-badge.up,
+.comm-verdict-badge.up,
+.fed-verdict-badge.up {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.5);
+  background: rgba(248, 113, 113, 0.14);
+}
+.ui-verdict-badge.down,
+.vol-verdict-badge.down,
+.cta-verdict-badge.down,
+.lead-verdict-badge.down,
+.comm-verdict-badge.down,
+.fed-verdict-badge.down {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.5);
+  background: rgba(52, 211, 153, 0.14);
+}
+.ui-verdict-badge.warn,
+.vol-verdict-badge.warn,
+.cta-verdict-badge.warn,
+.lead-verdict-badge.warn,
+.comm-verdict-badge.warn,
+.fed-verdict-badge.warn {
+  color: #f5b942;
+  border-color: rgba(245, 185, 66, 0.5);
+  background: rgba(245, 185, 66, 0.14);
+}
+
+.ui-verdict-score,
+.cta-verdict-score,
+.lead-verdict-score {
+  font-size: 11px;
+  color: var(--muted-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-verdict-grid,
+.vol-verdict-grid,
+.cta-verdict-grid,
+.lead-verdict-grid,
+.comm-verdict-grid,
+.fed-verdict-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ui-verdict-item,
+.vol-verdict-item,
+.cta-verdict-item,
+.lead-verdict-item,
+.comm-verdict-item,
+.fed-verdict-item {
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: rgba(148, 163, 184, 0.05);
+  min-width: 0;
+}
+.ui-verdict-item.up,
+.vol-verdict-item.up,
+.cta-verdict-item.up,
+.lead-verdict-item.up,
+.comm-verdict-item.up,
+.fed-verdict-item.up {
+  border-color: rgba(248, 113, 113, 0.28);
+  background: rgba(248, 113, 113, 0.05);
+}
+.ui-verdict-item.down,
+.vol-verdict-item.down,
+.cta-verdict-item.down,
+.lead-verdict-item.down,
+.comm-verdict-item.down,
+.fed-verdict-item.down {
+  border-color: rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.05);
+}
+.ui-verdict-item.warn,
+.vol-verdict-item.warn,
+.cta-verdict-item.warn,
+.lead-verdict-item.warn,
+.comm-verdict-item.warn,
+.fed-verdict-item.warn {
+  border-color: rgba(245, 185, 66, 0.3);
+  background: rgba(245, 185, 66, 0.05);
+}
+
+.ui-verdict-item-head,
+.vol-verdict-item-head,
+.cta-verdict-item-head,
+.lead-verdict-item-head,
+.comm-verdict-item-head,
+.fed-verdict-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.ui-verdict-item-title,
+.vol-verdict-item-title,
+.cta-verdict-item-title,
+.lead-verdict-item-title,
+.comm-verdict-item-title,
+.fed-verdict-item-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.ui-verdict-pill,
+.vol-verdict-pill,
+.cta-verdict-pill,
+.lead-verdict-pill,
+.comm-verdict-pill,
+.fed-verdict-pill {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted-2);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.08);
+  white-space: nowrap;
+}
+.ui-verdict-pill.up,
+.vol-verdict-pill.up,
+.cta-verdict-pill.up,
+.lead-verdict-pill.up,
+.comm-verdict-pill.up,
+.fed-verdict-pill.up {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.12);
+}
+.ui-verdict-pill.down,
+.vol-verdict-pill.down,
+.cta-verdict-pill.down,
+.lead-verdict-pill.down,
+.comm-verdict-pill.down,
+.fed-verdict-pill.down {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.12);
+}
+.ui-verdict-pill.warn,
+.vol-verdict-pill.warn,
+.cta-verdict-pill.warn,
+.lead-verdict-pill.warn,
+.comm-verdict-pill.warn,
+.fed-verdict-pill.warn {
+  color: #f5b942;
+  border-color: rgba(245, 185, 66, 0.45);
+  background: rgba(245, 185, 66, 0.12);
+}
+
+.ui-verdict-metric,
+.vol-verdict-metric,
+.cta-verdict-metric,
+.lead-verdict-metric,
+.comm-verdict-metric,
+.fed-verdict-metric {
+  margin-top: 7px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #e2e8f0;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-verdict-rule,
+.vol-verdict-rule,
+.cta-verdict-rule,
+.lead-verdict-rule,
+.comm-verdict-rule,
+.fed-verdict-rule {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.ui-verdict-summary,
+.vol-verdict-summary,
+.cta-verdict-summary,
+.lead-verdict-summary,
+.comm-verdict-summary,
+.fed-verdict-summary {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border-left: 3px solid rgba(148, 163, 184, 0.45);
+  background: rgba(148, 163, 184, 0.06);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #cbd5e1;
+}
+.ui-verdict-summary.up,
+.vol-verdict-summary.up,
+.cta-verdict-summary.up,
+.lead-verdict-summary.up,
+.comm-verdict-summary.up,
+.fed-verdict-summary.up {
+  border-left-color: #f87171;
+  background: rgba(248, 113, 113, 0.07);
+}
+.ui-verdict-summary.down,
+.vol-verdict-summary.down,
+.cta-verdict-summary.down,
+.lead-verdict-summary.down,
+.comm-verdict-summary.down,
+.fed-verdict-summary.down {
+  border-left-color: #34d399;
+  background: rgba(52, 211, 153, 0.07);
+}
+.ui-verdict-summary.warn,
+.vol-verdict-summary.warn,
+.cta-verdict-summary.warn,
+.lead-verdict-summary.warn,
+.comm-verdict-summary.warn,
+.fed-verdict-summary.warn {
+  border-left-color: #f5b942;
+  background: rgba(245, 185, 66, 0.07);
+}
+
+/* -------- 2. 统一分类标签与图表零轴 -------- */
+.ui-cat-tag,
+.lead-cat-tag,
+.comm-cat-tag,
+.fed-cat-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.08);
+  white-space: nowrap;
+}
+
+.liq-chart-grid.is-zero {
+  stroke: rgba(226, 232, 240, 0.25);
+  stroke-dasharray: 3 3;
+}
+
+/* -------- 3. 响应式：判定卡 4 -> 2 -> 1 列 -------- */
+@media (max-width: 980px) {
+  .ui-verdict-grid,
+  .vol-verdict-grid,
+  .cta-verdict-grid,
+  .lead-verdict-grid,
+  .comm-verdict-grid,
+  .fed-verdict-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .ui-verdict-head,
+  .vol-verdict-head,
+  .cta-verdict-head,
+  .lead-verdict-head,
+  .comm-verdict-head,
+  .fed-verdict-head {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .ui-verdict-badge-wrap,
+  .cta-verdict-badge-wrap,
+  .lead-verdict-badge-wrap {
+    align-items: flex-start;
+  }
+  .ui-verdict-badge,
+  .vol-verdict-badge,
+  .cta-verdict-badge,
+  .lead-verdict-badge,
+  .comm-verdict-badge,
+  .fed-verdict-badge {
+    align-self: flex-start;
+  }
+  .ui-verdict-grid,
+  .vol-verdict-grid,
+  .cta-verdict-grid,
+  .lead-verdict-grid,
+  .comm-verdict-grid,
+  .fed-verdict-grid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+/* -------- 4. 移动端顶部 7-Tab 导航独立整行 + 渐隐滚动提示 -------- */
+.ticker-nav {
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.ticker-nav::-webkit-scrollbar { display: none; }
+.ticker-nav a { flex: none; white-space: nowrap; }
+
+@media (max-width: 768px) {
+  .ticker {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    padding: 4px 14px 6px !important;
+    overflow: hidden;
+  }
+  .ticker-nav {
+    width: 100%;
+    max-width: 100%;
+    padding: 4px;
+    gap: 4px;
+    scroll-behavior: smooth;
+  }
+  .ticker-nav a {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  /* 左右可滚动渐隐遮罩提示（由 nav.js 动态控制） */
+  .ticker-nav.can-scroll-right {
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+  }
+  .ticker-nav.can-scroll-left {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 12%, #000 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 12%, #000 100%);
+  }
+  .ticker-nav.can-scroll-left.can-scroll-right {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
+  }
+  .ticker .vol-ticker,
+  .ticker .ticker-items {
+    width: 100%;
+    flex: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ticker .vol-ticker::-webkit-scrollbar,
+  .ticker .ticker-items::-webkit-scrollbar { display: none; }
+}

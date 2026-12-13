@@ -62,40 +62,16 @@ try { overlayQQQ = localStorage.getItem('ctaOverlayQQQ') !== '0'; } catch { /* �
 /* -------- 顶部：CTA 多空趋势判断 -------- */
 
 function renderVerdict(s) {
-  const badge = $('ctaVerdictBadge');
-  const scoreEl = $('ctaVerdictScore');
-  const grid = $('ctaVerdictGrid');
-  const summaryEl = $('ctaVerdictSummary');
-  if (!badge || !grid || !summaryEl) return;
-  const j = s.trendJudgment;
-  if (!j) {
-    badge.className = 'cta-verdict-badge';
-    badge.textContent = '数据不足';
-    if (scoreEl) scoreEl.textContent = '方向票 --';
-    grid.innerHTML = '<div class="liq-loading">暂无判定数据</div>';
-    summaryEl.textContent = '';
-    return;
-  }
-  badge.className = 'cta-verdict-badge' + (j.tone ? ' ' + j.tone : '');
-  badge.textContent = j.verdict || '--';
-  if (scoreEl) {
-    const ds = j.dirScore;
-    scoreEl.textContent = ds == null ? '方向票 --' : `方向票 ${ds > 0 ? '+' : ''}${ds} / 3`;
-  }
-  const items = Array.isArray(j.indicators) ? j.indicators : [];
-  grid.innerHTML = items.map((it) => {
-    const t = it.tone || 'flat';
-    return `<div class="cta-verdict-item ${t}">
-      <div class="cta-verdict-item-head">
-        <span class="cta-verdict-item-title">${it.title || ''}</span>
-        <span class="cta-verdict-pill ${t}">${it.status || '--'}</span>
-      </div>
-      <div class="cta-verdict-metric">${it.metric || '--'}</div>
-      <div class="cta-verdict-rule">${it.rule || ''}</div>
-    </div>`;
-  }).join('');
-  summaryEl.className = 'cta-verdict-summary' + (j.tone ? ' ' + j.tone : '');
-  summaryEl.textContent = j.conclusion || '';
+  const ds = s.trendJudgment?.dirScore;
+  window.UIKit.renderVerdictCard({
+    badgeId: 'ctaVerdictBadge',
+    scoreId: 'ctaVerdictScore',
+    gridId: 'ctaVerdictGrid',
+    summaryId: 'ctaVerdictSummary',
+    prefix: 'cta-verdict',
+    data: s.trendJudgment,
+    scoreText: ds == null ? '方向票 --' : `方向票 ${ds > 0 ? '+' : ''}${ds} / 3`,
+  });
 }
 
 /* -------- 顶部趋势温度 -------- */

@@ -494,34 +494,13 @@ function renderTicker(s) {
 }
 
 function renderVolVerdict(s) {
-  const badge = $('volVerdictBadge');
-  const grid = $('volVerdictGrid');
-  const summaryEl = $('volVerdictSummary');
-  if (!badge || !grid || !summaryEl) return;
-  const v = s.verdict;
-  if (!v) {
-    badge.className = 'vol-verdict-badge';
-    badge.textContent = '数据不足';
-    grid.innerHTML = '<div class="vol-verdict-loading">暂无判定数据</div>';
-    summaryEl.textContent = '';
-    return;
-  }
-  badge.className = 'vol-verdict-badge' + (v.tone ? ' ' + v.tone : '');
-  badge.textContent = v.answer || '--';
-  const items = Array.isArray(v.indicators) ? v.indicators : [];
-  grid.innerHTML = items.map((it) => {
-    const t = it.tone || 'flat';
-    return `<div class="vol-verdict-item ${t}">
-      <div class="vol-verdict-item-head">
-        <span class="vol-verdict-item-title">${it.title || ''}</span>
-        <span class="vol-verdict-pill ${t}">${it.status || '--'}</span>
-      </div>
-      <div class="vol-verdict-metric">${it.metric || '--'}</div>
-      <div class="vol-verdict-rule">${it.rule || ''}</div>
-    </div>`;
-  }).join('');
-  summaryEl.className = 'vol-verdict-summary' + (v.tone ? ' ' + v.tone : '');
-  summaryEl.textContent = v.conclusion || '';
+  window.UIKit.renderVerdictCard({
+    badgeId: 'volVerdictBadge',
+    gridId: 'volVerdictGrid',
+    summaryId: 'volVerdictSummary',
+    prefix: 'vol-verdict',
+    data: s.verdict,
+  });
 }
 
 function renderAll(s) {

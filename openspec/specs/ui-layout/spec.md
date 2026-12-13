@@ -14,7 +14,12 @@
 
 当前页必须带 `class="active"`。新增页面插在尾部，禁止调整已有顺序。
 
-**查询参数不得丢失**：线上通过 `?sharecode=` 分享访问，顶部 tab 跳转必须原样带上当前 `location.search`（由 `public/nav.js` 在四页统一处理），禁止硬编码裸 `/`、`/m5`、`/liquidity`、`/cta` 导致分享链接失效。
+**查询参数不得丢失**：线上通过 `?sharecode=` 分享访问，顶部 tab 跳转必须原样带上当前 `location.search`（由 `public/nav.js` 在七页统一处理），禁止硬编码裸路径导致分享链接失效。
+
+**移动端 7-Tab 导航与公共组件（强制）**：
+- `≤ 768px` 移动端 `.ticker` 采用纵向两行排布：`.ticker-nav` 独占首行整宽横向滑动，行情条独占第二行，避免 Tab 被挤压。
+- `public/nav.js` 加载后自动将 `.top-nav a.active` 居中滚动进可视区，并动态维护 `.can-scroll-left` / `.can-scroll-right` 左右渐隐遮罩提示。
+- 全站四维判定卡、分类标签、可滑动历史 K 线图与多序列归一化对比图统一由 `public/components.css` 与 `public/ui-kit.js`（`window.UIKit`）提供，新增页面禁止再复制粘贴判定卡 CSS 或手写无滑动交互的静态 SVG 图。
 
 ## 区块顺序（强制）
 
