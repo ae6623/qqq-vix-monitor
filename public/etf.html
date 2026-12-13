@@ -122,6 +122,7 @@
           <button type="button" class="active" data-code="513100">513100 国泰</button>
           <button type="button" data-code="513300">513300 华夏</button>
           <button type="button" data-code="159509">159509 纳指科技</button>
+          <button type="button" data-code="ALL">三者对比</button>
         </div>
         <div class="liq-range" id="etfPremRange">
           <button type="button" data-m="3">3M</button>
@@ -162,6 +163,14 @@
           <tr><td colspan="8" class="liq-loading">加载中…</td></tr>
         </tbody>
       </table>
+    </div>
+    <!-- 点击表格行展开：每日申购 / 赎回状态折线图 -->
+    <div class="etf-sr-panel" id="etfSrPanel" hidden>
+      <div class="etf-sr-head">
+        <span id="etfSrTitle">申购 / 赎回状态每日走势</span>
+        <button type="button" class="etf-kline-close" id="etfSrClose">收起 ▴</button>
+      </div>
+      <div id="etfSrWrap" class="etf-sr-wrap"></div>
     </div>
     <div class="liq-split">
       数据源：东方财富实时行情与 IOPV（国内直连）· 东财天天基金官方净值与申赎状态（F10）· Yahoo Finance（QQQ）· 30 分钟缓存
