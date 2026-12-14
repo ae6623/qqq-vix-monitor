@@ -204,7 +204,12 @@
       wrap.innerHTML = '<div class="liq-chart-empty">暂无 K 线历史数据</div>';
       return;
     }
-    if (title) title.textContent = `${target.name}（${target.symbol} · ${target.pillar}）日线走势`;
+    if (title) {
+      const relTxt = target.relQqq20dPct != null ? pctStr(target.relQqq20dPct, 1) : '--';
+      title.innerHTML = `${esc(target.name)}（${esc(target.symbol)} · ${esc(target.pillar)}）日线走势`
+        + ` <span class="lh-score-pill ${target.tone}" style="margin-left:8px;vertical-align:middle">离火分 ${target.score}/100</span>`
+        + ` <span style="font-size:12px;font-weight:500;color:#94a3b8;margin-left:6px">六大均分 ${state.fireIndex ?? '--'}/100 · 相对QQQ 20日 <b class="${toneCls(target.relQqq20dPct)}">${relTxt}</b></span>`;
+    }
     renderDetailChart(
       wrap,
       { label: `${target.symbol} ${target.name}`, hist: target.hist },
