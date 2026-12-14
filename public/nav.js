@@ -9,7 +9,7 @@
  *   4. 内置 ?sharecode= 持久化 + 点击兜底 + 移动端激活 Tab 自动居中滚动
  */
 (() => {
-  const APP_VERSION = 'v1.11.0 · 2026-12-14 10:12 · 0a05d3d';
+  const APP_VERSION = 'v1.12.0 · 2026-12-14 12:21 · 93ef04c';
 
   const TABS = [
     {

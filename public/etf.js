@@ -69,7 +69,9 @@
       const qCls = fc.qqq1dPct >= 0 ? 'up' : 'down';
       const tierStyle = (c) => `color:${c};border-color:${c}66;background:${c}1f`;
       const toneColor = fc.tone === 'up' ? '#f87171' : fc.tone === 'down' ? '#34d399' : '#f5b942';
-      const rangeTxt = (lo, hi) => (lo != null && hi != null ? `${fmtS(lo)}~${fmtS(hi)}` : fmtS(lo));
+      const rangeTxt = (lo, hi) => (lo != null && hi != null
+        ? (Math.abs(hi - lo) < 0.02 ? fmtS(lo) : `${fmtS(lo)}~${fmtS(hi)}`)
+        : fmtS(lo));
       const deltaTxt = (v, label) => (v != null
         ? `<em class="fc-delta ${toneCls(v)}">${label} ${fmtS(v)}</em>` : '');
       const mkRow = ({ sceneCls, scene, basis, dir, dirColor, items, cell }) => `
@@ -98,14 +100,20 @@
       const live = fc.live;
       if (live && Array.isArray(live.items)) {
         const nqTxt = live.nqPrice != null ? `NQ=F $${live.nqPrice.toLocaleString('en-US')}` : 'NQ=F';
-        const liveBasis = `${nqTxt} <span class="pin-num ${toneCls(live.nqChgPct)}">${fmtS(live.nqChgPct)}</span>`
-          + deltaTxt(live.nqDeltaPct, '较隔夜预期');
+        const liveBasis = (live.nqPrice != null
+          ? `${nqTxt} <span class="pin-num ${toneCls(live.nqChgPct)}">${fmtS(live.nqChgPct)}</span>` + deltaTxt(live.nqDeltaPct, '较隔夜预期')
+          : '<span class="pin-num">NQ=F 数据暂缺</span>')
+          + (live.spotAvgChgPct != null
+            ? ` · 场内${live.phaseLabel || '实时'} <span class="pin-num ${toneCls(live.spotAvgChgPct)}">${fmtS(live.spotAvgChgPct)}</span>`
+            : '');
         const liveColor = live.tone === 'up' ? '#f87171' : live.tone === 'down' ? '#34d399' : '#38bdf8';
         rows += mkRow({
           sceneCls: 'live-tag', scene: '实时预判', basis: liveBasis, dir: live.direction, dirColor: liveColor,
           items: live.items,
           cell: (it) => `<span class="pin-num ${toneCls(it.adjLivePct)}">${rangeTxt(it.liveLowPct, it.liveHighPct)}</span>`
-            + deltaTxt(it.deltaVsClose, '较收盘'),
+            + (it.anchor === 'spot' && it.etfChgPct != null
+              ? `<em class="fc-delta" style="color:var(--muted-2)">现 ${fmtS(it.etfChgPct)}</em>` : '')
+            + deltaTxt(it.deltaVsClose, live.phase === 'post' ? '预判误差' : '较收盘'),
         });
       }
       const stripHtml = `<div class="etf-fc-table">${head}${rows}</div>`;
