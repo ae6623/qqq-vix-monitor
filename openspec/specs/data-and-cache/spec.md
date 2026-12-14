@@ -45,6 +45,7 @@
 | 机构监控快照 | 30 分钟 | kv(`institutional`) + 内存 | CFTC 官方 TFF Open Data API（`209742`/`13874A`/`043602`/`1170E1` 近 55 周资管/对冲基金持仓）+ Yahoo 风格因子（`XLK`/`XLU`/`SPLV`/`SPHB`/`MTUM`/`QUAL`/`RSP`/`HYG`/`IEF`/`AIQ`/`SPY`/`QQQ`）+ 4 源 RSS 聚合 20 条金融/AI 动态（Yahoo Finance/CNBC/TechCrunch AI/VentureBeat AI）；启动 10s 预热，服务端每 30 分钟 force 刷新 |
 | 美债回购快照 | 30 分钟 | kv(`buybacks`) + 内存 | 美国财政部 Fiscal Data Buybacks API（近 2 年全量 Results 记录，与 tftc.io/treasury-buybacks 同源）+ FRED `DGS10`/`DGS30` + Yahoo `QQQ`；四维长端托底判定、累计买回曲线、期限桶分布与近期 30 次明细服务端派生；启动 11s 预热，服务端每 30 分钟 force 刷新 |
 | 纳指ETF快照 | 30 分钟 | kv(`etf`) + 内存 | 东方财富国内直连实时行情+IOPV（`513100`/`513300`/`159509`）、日K线与成交量、天天基金 F10 官方净值与申赎状态（分页 `pageSize=20×6`）+ Yahoo `QQQ`；实时溢价率、历史溢价曲线、00:00/09:00 隔夜 QQQ 传导预判与四维判定服务端派生；启动同步 SQLite 预热，每 30 分钟刷新 |
+| 九紫离火快照 | 30 分钟 | kv(`lihuo`) + 内存 | Node 原生 `Intl` 农历 + 干支/建除十二神/水命五行生克择日 + Yahoo `NVDA`/`SOXX`/`ICLN`/`XLU`/`META`/`BTC-USD`/`QQQ` 1 年日线；离火强弱总指数、六大支柱打分、水火既济卦象与未来 5 日择日服务端派生；启动同步 SQLite 预热，每 30 分钟刷新 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 

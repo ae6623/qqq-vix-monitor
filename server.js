@@ -19,6 +19,7 @@ const { getFed } = require('./lib/fed');
 const { getInstitutional } = require('./lib/institutional');
 const { getBuybacks, warmupBuybacks } = require('./lib/buybacks');
 const { getEtf, warmupEtf } = require('./lib/etf');
+const { getLihuo, warmupLihuo } = require('./lib/lihuo');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 const execFileAsync = promisify(execFile);
@@ -998,6 +999,7 @@ function send(res, status, body, type) {
 
 let buybacksJson = { key: '', body: '' };
 let etfJson = { key: '', body: '' };
+let lihuoJson = { key: '', body: '' };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -1162,6 +1164,18 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === '/api/lihuo') {
+    try {
+      const force = url.searchParams.get('refresh') === '1';
+      const out = await getLihuo({ force });
+      const key = `${out.updatedAt}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+      if (lihuoJson.key !== key) lihuoJson = { key, body: JSON.stringify(out) };
+      return send(res, 200, lihuoJson.body);
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+    }
+  }
+
   if (url.pathname === '/api/cache/stats') {
     return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats() }));
   }
@@ -1204,6 +1218,10 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/etf' || url.pathname === '/etf/') {
     return serveFile(res, path.join(PUBLIC_DIR, 'etf.html'));
+  }
+
+  if (url.pathname === '/lihuo' || url.pathname === '/lihuo/') {
+    return serveFile(res, path.join(PUBLIC_DIR, 'lihuo.html'));
   }
 
   if (url.pathname === '/api/health') {
@@ -1358,6 +1376,16 @@ const etfWarmed = warmupEtf();
 console.log(`[cache] 纳指ETF SQLite 预热=${etfWarmed ? 'yes' : 'no'}`);
 setTimeout(refreshEtf, etfWarmed ? 12000 : 1500);
 setInterval(refreshEtf, ETF_REFRESH_MS);
+
+// 13. 九紫离火监控（水命专属）：启动即从 SQLite 预热，之后每 30 分钟一次
+const LIHUO_REFRESH_MS = 30 * 60 * 1000;
+function refreshLihuo() {
+  return getLihuo({ force: true }).catch((e) => console.warn('[lihuo] 刷新失败:', e.message));
+}
+const lihuoWarmed = warmupLihuo();
+console.log(`[cache] 九紫离火 SQLite 预热=${lihuoWarmed ? 'yes' : 'no'}`);
+setTimeout(refreshLihuo, lihuoWarmed ? 13000 : 2000);
+setInterval(refreshLihuo, LIHUO_REFRESH_MS);
 
 server.listen(PORT, HOST, () => {
   console.log(`M5+ dashboard: http://${HOST}:${PORT}`);

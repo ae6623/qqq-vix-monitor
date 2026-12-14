@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>九紫离火 · 水命专属监控</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Cpath d='M16 44 V26 M26 44 V20 M38 44 V28 M48 44 V18' stroke='%23a78bfa' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/components.css">
+<link rel="stylesheet" href="/vol.css">
+<link rel="stylesheet" href="/liquidity.css">
+<link rel="stylesheet" href="/lihuo.css">
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar"></header>
+
+<div class="ticker">
+  <nav class="top-nav ticker-nav"></nav>
+  <div class="vol-ticker" id="lihuoTicker">
+    <span class="sk" style="width:86px;height:13px"></span>
+    <span class="sk" style="width:86px;height:13px"></span>
+    <span class="sk" style="width:86px;height:13px"></span>
+  </div>
+</div>
+
+<main class="wrap liq-wrap lh-wrap">
+  <div class="err-banner" id="errBanner" hidden></div>
+
+  <!-- 1. 水命专属 · 九紫离火四维综合判定 -->
+  <section class="card liq-card ui-verdict-card lh-verdict-card">
+    <div class="ui-verdict-head">
+      <div>
+        <div class="eyebrow">JIUZI LIHUO · 水命（坎水 ☵）× 离火运（离卦 ☲）四维断卦</div>
+        <h2>今日水火既济判定与离火强弱总览</h2>
+      </div>
+      <div class="ui-verdict-badge-wrap">
+        <div class="ui-verdict-badge" id="lhBadge">--</div>
+        <div class="ui-verdict-score" id="lhScore">离火指数 -- / 100</div>
+      </div>
+    </div>
+    <div class="ui-verdict-grid" id="lhGrid">
+      <div class="liq-loading">推演中…</div>
+    </div>
+    <div class="ui-verdict-summary" id="lhSummary">推演中…</div>
+  </section>
+
+  <!-- 2. 今日阴历 · 干支 · 黄道吉日与水命择时 -->
+  <section class="card liq-card lh-almanac-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">CHINESE ALMANAC &amp; TIMING · 阴历干支 / 黄道吉日 / 水命择时</div>
+        <h2>今日阴历黄历与水命交易吉时</h2>
+      </div>
+      <div class="lh-alm-badge" id="lhAlmBadge">--</div>
+    </div>
+    <div class="lh-alm-grid" id="lhAlmGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+    <div class="lh-5day-strip" id="lh5DayStrip"></div>
+  </section>
+
+  <!-- 3. 九紫离火六大支柱强弱卡片（点击展开 K 线 + QQQ 叠加） -->
+  <section class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">SIX PILLARS OF LIHUO · 离火六大核心资产强弱（点击卡片展开 K 线）</div>
+        <h2>九紫离火当令强弱监控</h2>
+      </div>
+    </div>
+    <div class="lh-assets-grid" id="lhAssetsGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+    <!-- 点击任意离火卡片展开 K 线图（支持叠加 QQQ + 时间轴缩放） -->
+    <div class="lh-kline-panel" id="lhKlinePanel" hidden>
+      <div class="lh-kline-head">
+        <div>
+          <div class="eyebrow">LIHUO ASSET K-LINE · MA20 / MA60</div>
+          <h3 id="lhKlineTitle">资产日线走势</h3>
+        </div>
+        <div class="lh-ctrl-group">
+          <div class="liq-range" id="lhKlineRange">
+            <button type="button" data-m="3">3M</button>
+            <button type="button" class="active" data-m="6">6M</button>
+            <button type="button" data-m="12">1Y</button>
+            <button type="button" data-m="0">全部</button>
+          </div>
+          <button type="button" class="lh-close-btn" id="lhKlineClose">收起 ▴</button>
+        </div>
+      </div>
+      <div id="lhKlineWrap" class="lh-chart-wrap"></div>
+    </div>
+  </section>
+
+  <!-- 4. 离火六大支柱归一化强弱对比图 -->
+  <section class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">RELATIVE STRENGTH · 离火支柱归一化累计涨跌对比</div>
+        <h2 id="lhCompareTitle">离火核心资产归一化强弱对比</h2>
+      </div>
+      <div class="liq-range" id="lhCompareRange">
+        <button type="button" data-m="3">3M</button>
+        <button type="button" class="active" data-m="6">6M</button>
+        <button type="button" data-m="12">1Y</button>
+        <button type="button" data-m="0">全部</button>
+      </div>
+    </div>
+    <div id="lhCompareWrap" class="lh-chart-wrap">
+      <div class="liq-loading">加载中…</div>
+    </div>
+    <div class="liq-split">
+      易理声明：九紫离火运与水命（坎水）五行择日系传统文化视角与美股科技周期共振参考，实盘决策请结合 M5+ 风控与波动率信号。
+    </div>
+  </section>
+</main>
+
+<script src="/ui-kit.js"></script>
+<script src="/nav.js"></script>
+<script src="/lihuo.js"></script>
+</body>
+</html>

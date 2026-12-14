@@ -72,6 +72,12 @@
       sub: '美国财政部 Buybacks · 流动性支持 vs 现金管理 · 10Y–30Y 长端托底 · 一级交易商抛压',
       hasQqq: true, tickerId: 'bbTicker',
     },
+    {
+      href: '/lihuo', label: '九紫离火', aliases: ['/lihuo.html'],
+      title: '九紫离火', titleSub: '水命专属监控',
+      sub: '下元九运离卦 ☲ · 坎水命格水火既济择日 · 今日农历干支与黄道吉时 · 六大离火资产强弱',
+      hasQqq: true, tickerId: 'lihuoTicker',
+    },
   ];
 
   const SS_KEY = '__dashboard_share_qs';
