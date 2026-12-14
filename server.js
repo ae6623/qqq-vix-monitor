@@ -1132,14 +1132,16 @@ const server = http.createServer(async (req, res) => {
     try {
       const force = url.searchParams.get('refresh') === '1';
       const out = await getInstitutional({ force });
-      const key = `${out.generatedAt}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+      // 指纹需包含新闻译文状态，否则缓存自愈补译后 body 仍是旧的
+      const newsZh = (out.news || []).reduce(
+        (n, it) => n + (/[\u4e00-\u9fa5]/.test(String(it.titleZh || '')) ? 1 : 0), 0);
+      const key = `${out.generatedAt}|${out.cached}|${out.stale}|${newsZh}|${(out.errors || []).join(';')}`;
       if (instJson.key !== key) instJson = { key, body: JSON.stringify(out) };
       return send(res, 200, instJson.body);
     } catch (e) {
       return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
     }
   }
-
   if (url.pathname === '/api/buybacks') {
     try {
       const force = url.searchParams.get('refresh') === '1';
