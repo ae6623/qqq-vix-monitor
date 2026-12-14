@@ -21,6 +21,10 @@
 - `public/nav.js` 加载后自动将 `.top-nav a.active` 居中滚动进可视区，并动态维护 `.can-scroll-left` / `.can-scroll-right` 左右渐隐遮罩提示。
 - 全站四维判定卡、分类标签、可滑动历史 K 线图与多序列归一化对比图统一由 `public/components.css` 与 `public/ui-kit.js`（`window.UIKit`）提供，新增页面禁止再复制粘贴判定卡 CSS 或手写无滑动交互的静态 SVG 图。
 
+## 页脚（强制）
+
+十页共用同一条底部页脚，由 `public/nav.js` 统一注入 `<footer class="site-foot">`，内容为部署版本号胶囊 `#appVer`（`APP_VERSION` = 版本 · 时间 · 基线 commit）。新增页面**不需要也不允许**手写版本号或重复页脚；顶栏不再展示版本号（小屏曾直接隐藏，无法用于部署核对）。版本号变更只改 `public/nav.js` 一处。
+
 ## 区块顺序（强制）
 
 波动率页（`/`）自上而下必须是：

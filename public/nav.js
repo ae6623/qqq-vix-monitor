@@ -1,14 +1,15 @@
 'use strict';
 
 /**
- * 全站统一顶部组件（Header + Nav + 版本号 + 页面指标插槽，单一事实来源）
- * 新增/调整 Tab 或修改头部结构只需改本文件：
- *   1. 统一渲染 <header class="topbar">（品牌、标题/副标题、版本号、状态灯、更新时间、可选 QQQ 叠加开关、刷新按钮）
+ * 全站统一顶部 + 底部组件（Header + Nav + 页脚版本号 + 页面指标插槽，单一事实来源）
+ * 新增/调整 Tab 或修改公共结构只需改本文件：
+ *   1. 统一渲染 <header class="topbar">（品牌、标题/副标题、状态灯、更新时间、可选 QQQ 叠加开关、刷新按钮）
  *   2. 统一渲染 <nav class="top-nav ticker-nav"> 并保留右侧页面指标插槽（各页面 JS 自行注入）
- *   3. 内置 ?sharecode= 持久化 + 点击兜底 + 移动端激活 Tab 自动居中滚动
+ *   3. 统一渲染页面底部 <footer class="site-foot">（部署版本号），所有页面自动显示
+ *   4. 内置 ?sharecode= 持久化 + 点击兜底 + 移动端激活 Tab 自动居中滚动
  */
 (() => {
-  const APP_VERSION = 'v1.10.0 · 2026-12-14 01:45 · 46f749a';
+  const APP_VERSION = 'v1.11.0 · 2026-12-14 10:12 · 0a05d3d';
 
   const TABS = [
     {
@@ -120,7 +121,6 @@
         </div>
       </div>
       <div class="top-actions">
-        <span class="ver-pill" id="appVer" title="当前部署版本">${APP_VERSION}</span>
         <div class="live-pill" id="livePill"><span class="dot"></span><span id="liveText">连接中</span></div>
         <div class="asof" id="asof">--</div>
         ${qqqBtn}
@@ -132,7 +132,13 @@
     `;
   }
 
-  // 2. 统一渲染 <nav class="top-nav ticker-nav">，并确保右侧页面指标插槽存在
+  // 2. 页面底部统一页脚：部署版本号（所有页面自动显示，禁止各页手写）
+  const siteFoot = document.createElement('footer');
+  siteFoot.className = 'site-foot';
+  siteFoot.innerHTML = `<span class="ver-pill" id="appVer" title="当前部署版本">${APP_VERSION}</span>`;
+  document.body.appendChild(siteFoot);
+
+  // 3. 统一渲染 <nav class="top-nav ticker-nav">，并确保右侧页面指标插槽存在
   const ticker = document.querySelector('.ticker');
   const nav = document.querySelector('.top-nav.ticker-nav') || document.querySelector('.top-nav');
   if (!nav) return;
@@ -207,7 +213,7 @@
   nav.addEventListener('scroll', syncFade, { passive: true });
   window.addEventListener('resize', syncFade, { passive: true });
 
-  // 3. 全站统一置顶策略消息组件（位于 .ticker / nav 正下方）
+  // 4. 全站统一置顶策略消息组件（位于 .ticker / nav 正下方）
   if (ticker && !document.getElementById('globalPinBanner')) {
     const pin = document.createElement('section');
     pin.id = 'globalPinBanner';

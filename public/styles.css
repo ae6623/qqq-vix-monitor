@@ -744,10 +744,6 @@ h1 span { color: var(--muted); font-weight: 500; }
   .top-nav a { padding: 5px 8px; font-size: 10.5px; }
 }
 
-/* 小屏：版本号胶囊与状态/开关/刷新无法单行共存，隐藏版本号避免刷新按钮被挤到第二行 */
-@media (max-width: 600px) {
-  .topbar .ver-pill { display: none; }
-}
 
 
 .verdict-reason {
