@@ -104,6 +104,11 @@
     '火旺耗水 · 财多身弱': '火势过猛会蒸发消耗水气，代表行情过热追高容易被套（财多身弱），宜留足现金/SGOV 控仓防回撤。',
     '土克水 · 官杀压身': '土来克水，代表盘面易受政策/情绪压制而反复震荡，宜以守为攻、轻仓观察。',
     '水生木 · 食伤生财': '水生木、木再生火，代表资金通过成长/传媒分支间接联动离火，适合轻仓波段、快进快出。',
+    '火气休囚': '离火板块当前普遍低于均线、动能偏弱，代表火运暂时休整，不宜重仓追涨，宜等企稳。',
+    '火运当令': '离火板块处于强势主升期，AI/芯片领涨，水命可借势取财。',
+    '离火暂歇 · 坎水蓄势待发': '离火指数偏低而水命得助，宜留足现金（SGOV）蓄势，分批轻仓低吸核心龙头。',
+    '水火既济 · 稳中求财': '水能驾驭火、仓位与风控平衡，进退有度，适合稳健配置。',
+    '亥水当令助水命': '21:00–23:00 为亥水时，恰逢美股开盘，五行水气最旺，最利水命投资者冷静下单。',
   };
 
   function renderVerdict(v) {
@@ -128,15 +133,15 @@
       data,
       scoreText: v ? `离火指数 ${v.fireIndex} / 100 · ${v.hexagram}` : '--',
     });
-    // 为「水助水 · 比劫帮身」等五行术语挂上悬停/点击白话解释
+    // 为命理专业词挂上虚线下划线 + 纯 CSS 悬停浮层（不弹框）
     const grid = $('lhGrid');
     if (grid) {
       grid.querySelectorAll('.ui-verdict-pill').forEach((pill) => {
         const txt = pill.textContent.trim();
         if (TERM_TIPS[txt]) {
-          pill.title = TERM_TIPS[txt];
+          pill.setAttribute('data-tip', TERM_TIPS[txt]);
+          pill.setAttribute('tabindex', '0');
           pill.classList.add('lh-has-tip');
-          pill.onclick = () => alert(`${txt}\n\n${TERM_TIPS[txt]}`);
         }
       });
     }
