@@ -258,3 +258,9 @@
   line-height: 1.65;
   font-weight: 500;
 }
+
+.lh-has-tip {
+  cursor: help;
+  text-decoration: underline dotted rgba(196, 181, 253, 0.7);
+  text-underline-offset: 3px;
+}

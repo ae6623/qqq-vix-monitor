@@ -98,6 +98,14 @@
     }
   }
 
+  const TERM_TIPS = {
+    '水助水 · 比劫帮身': '水日遇水命，如同朋友/同辈相助，自身能量充足，能稳稳驾驭离火行情（水火既济），适合顺势持股或分批低吸。',
+    '金生水 · 印星护身': '金能生水，代表有贵人/现金流/防御垫护身，水命身旺可担大财，是逢低布局 AI/半导体的上佳吉日。',
+    '火旺耗水 · 财多身弱': '火势过猛会蒸发消耗水气，代表行情过热追高容易被套（财多身弱），宜留足现金/SGOV 控仓防回撤。',
+    '土克水 · 官杀压身': '土来克水，代表盘面易受政策/情绪压制而反复震荡，宜以守为攻、轻仓观察。',
+    '水生木 · 食伤生财': '水生木、木再生火，代表资金通过成长/传媒分支间接联动离火，适合轻仓波段、快进快出。',
+  };
+
   function renderVerdict(v) {
     const data = v ? {
       verdict: v.label,
@@ -120,6 +128,18 @@
       data,
       scoreText: v ? `离火指数 ${v.fireIndex} / 100 · ${v.hexagram}` : '--',
     });
+    // 为「水助水 · 比劫帮身」等五行术语挂上悬停/点击白话解释
+    const grid = $('lhGrid');
+    if (grid) {
+      grid.querySelectorAll('.ui-verdict-pill').forEach((pill) => {
+        const txt = pill.textContent.trim();
+        if (TERM_TIPS[txt]) {
+          pill.title = TERM_TIPS[txt];
+          pill.classList.add('lh-has-tip');
+          pill.onclick = () => alert(`${txt}\n\n${TERM_TIPS[txt]}`);
+        }
+      });
+    }
   }
 
   function renderAlmanac(a, next5) {
