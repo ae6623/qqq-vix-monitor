@@ -212,3 +212,22 @@
   font-weight: 700;
   color: #cbd5e1;
 }
+
+.lh-wx-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 14px;
+  align-items: center;
+}
+.lh-radar-wrap {
+  background: rgba(15, 23, 42, 0.52);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 960px) {
+  .lh-wx-grid { grid-template-columns: 1fr; }
+}

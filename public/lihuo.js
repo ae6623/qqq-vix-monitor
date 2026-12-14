@@ -50,6 +50,42 @@
       showLegend: true,
       ariaLabel: '九紫离火对水木金火土五行强弱趋势图',
     });
+
+    // 五行五角星雷达图（中心：九紫离火）
+    const radarWrap = $('lhRadarWrap');
+    if (radarWrap && list.length === 5) {
+      const order = ['火', '土', '金', '水', '木'];
+      const ordered = order.map((k) => list.find((x) => x.key === k) || { key: k, score: 50, color: '#94a3b8' });
+      const W = 280, H = 260, cx = 140, cy = 132, R = 86;
+      const pt = (idx, ratio) => {
+        const ang = (-90 + idx * 72) * (Math.PI / 180);
+        return [cx + R * ratio * Math.cos(ang), cy + R * ratio * Math.sin(ang)];
+      };
+      const rings = [0.33, 0.66, 1.0].map((r) => {
+        const pts = [0, 1, 2, 3, 4].map((i) => pt(i, r).map((v) => v.toFixed(1)).join(',')).join(' ');
+        return `<polygon points="${pts}" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="1"/>`;
+      }).join('');
+      const spokes = [0, 1, 2, 3, 4].map((i) => {
+        const [x, y] = pt(i, 1);
+        return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="rgba(148,163,184,0.18)" stroke-width="1"/>`;
+      }).join('');
+      const dataPts = ordered.map((w, i) => pt(i, Math.max(0.12, (w.score || 0) / 100)).map((v) => v.toFixed(1)).join(',')).join(' ');
+      const dotsAndLabels = ordered.map((w, i) => {
+        const [dx, dy] = pt(i, Math.max(0.12, (w.score || 0) / 100));
+        const [lx, ly] = pt(i, 1.24);
+        return `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="4" fill="${w.color}" stroke="#0b1220" stroke-width="1.5"/>`
+          + `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" fill="${w.color}" font-size="12" font-weight="700">${esc(w.key)} ${w.score}</text>`;
+      }).join('');
+
+      radarWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="金木水火土五行雷达图">
+        ${rings}
+        ${spokes}
+        <polygon points="${dataPts}" fill="rgba(248,113,113,0.22)" stroke="#f87171" stroke-width="2" stroke-linejoin="round"/>
+        ${dotsAndLabels}
+        <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">九紫离火</text>
+        <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#c4b5fd" font-size="11" font-weight="600">${state.fireIndex ?? '--'}/100</text>
+      </svg>`;
+    }
   }
 
   function renderVerdict(v) {
