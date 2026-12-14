@@ -63,7 +63,10 @@
 - **新增数据源若遇 403/418/429，先排查请求头，不要先改 TTL**：TTL 只决定缓存多久回源，不决定回源能否成功。
 - FRED `api.stlouisfed.org` 必须带 `api_key`（环境变量 `FRED_API_KEY` 可覆盖默认值）；`RRPONTSYD`/`WRESBAL` 单位是十亿美元，`WALCL`/`WTREGEN`/`WSHOBL` 是百万美元。
 - **代理可选，默认直连**：服务端不得内置任何代理默认值（尤其禁止把开发机的 `http://127.0.0.1:7897` 写死），因为线上部署访问不到开发机，写死会导致一切采集失败。代理只在运维显式设置 `HTTPS_PROXY` / `HTTP_PROXY`（含小写）时才启用：先走代理，失败自动回退直连。FRED `fetchFred()` 仍内置 3 次重试（间隔 0.8/1.6s）应对偶发 `schannel` 握手失败与直连超时。
-- **上游错误信息必须短**：`execFile` 抛出的原始 `message` 包含整条 curl 命令与长 URL，禁止直接透传到页面。统一只输出 `主机名 + curl 退出码`（如 `query1.finance.yahoo.com curl 7`）；配置了代理且失败时追加「（代理 … 与直连均失败）」。
+- **上游错误信息必须短**：`execFile` 抛出的原始 `message` 包含整条 curl 命令与长 URL，禁止直接透传到页面。统一只输出 `主机名 + curl 退出码`（如 `query1.finance.yahoo.com curl 7`）；配置了代理且失败时追加「（代理 … 与直连均失败）」。上游返回 HTML（拦截页）时报「返回 HTML（疑似被网络拦截）」，禁止把 HTML 片段写进 errors。
+- **curl 基座统一 `-4`**：部分网络/本机的 IPv6 出口「连上即断」（`curl (56)` / Node `UND_ERR_SOCKET`），三个 curl 基座（server.js / liquidity / vol-data）一律强制 IPv4；云端沙箱走 fetch 不受影响。
+- **东财 K 线（push2his）访问约束**：`push2his.eastmoney.com` 对 Node/OpenSSL 握手直接断连、并发突发会触发 WAF 断连（spot 域名 `push2.eastmoney.com` 不受影响）。所有东财请求走 `curlGet`（Windows 为 schannel），`lib/etf.js` 的 `fetchJson` 内置 3 次退避重试，K 线请求全局串行（`push2hisSerial`），禁止并发直怼。
+- **纳指 ETF 兜底序列**：QQQ 日线 Yahoo → 东财 `105.QQQ`（`fetchQqqDaily`）；纳指期货 Yahoo `NQ=F` → 东财 `103.NQ00Y`（`fetchNqDaily`）。QQQ 两源都失败时沿用上次 `qqqHist` 并在 errors 标注「沿用上次缓存」，禁止清空 20 日偏离 / 预判基准等派生区。
 - Yahoo `DX-Y.NYB` 需浏览器 UA + `Accept: application/json` + `Referer: https://finance.yahoo.com/`，否则易 429。
 - MOVE 取 Yahoo `^MOVE`（同样需浏览器头；配置了代理则走代理），日线收盘，单位点；Yahoo 无 CDX / 单名 CDS 行情。
 - FRED 观测可能包含未来日期（如 IORB 预发布），入库前必须截断到「今天」。

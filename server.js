@@ -144,7 +144,8 @@ async function curlGet(url, { timeout = 30, proxy, headers } = {}) {
       clearTimeout(timer);
     }
   }
-  const base = ['-sS', '--compressed', '-m', String(timeout), '-A', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'];
+  // -4：本机/部分部署网络的 IPv6 出口会「连上就断开」（curl 56），强制 IPv4
+  const base = ['-sS', '-4', '--compressed', '-m', String(timeout), '-A', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'];
   for (const h of headers || []) base.push('-H', h);
   const run = (p) => curlExec(p ? [...base, '-x', p, url] : [...base, url]);
   try {
