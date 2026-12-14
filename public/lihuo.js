@@ -56,7 +56,7 @@
     if (radarWrap && list.length === 5) {
       const order = ['火', '土', '金', '水', '木'];
       const ordered = order.map((k) => list.find((x) => x.key === k) || { key: k, score: 50, color: '#94a3b8' });
-      const W = 280, H = 260, cx = 140, cy = 132, R = 86;
+      const W = 400, H = 290, cx = 200, cy = 148, R = 102;
       const pt = (idx, ratio) => {
         const ang = (-90 + idx * 72) * (Math.PI / 180);
         return [cx + R * ratio * Math.cos(ang), cy + R * ratio * Math.sin(ang)];
@@ -73,18 +73,28 @@
       const dotsAndLabels = ordered.map((w, i) => {
         const [dx, dy] = pt(i, Math.max(0.12, (w.score || 0) / 100));
         const [lx, ly] = pt(i, 1.24);
-        return `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="4" fill="${w.color}" stroke="#0b1220" stroke-width="1.5"/>`
-          + `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" fill="${w.color}" font-size="12" font-weight="700">${esc(w.key)} ${w.score}</text>`;
+        return `<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="4.5" fill="${w.color}" stroke="#0b1220" stroke-width="1.5"/>`
+          + `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" fill="${w.color}" font-size="13" font-weight="700">${esc(w.key)} ${w.score}</text>`;
       }).join('');
+
+      const strongest = [...ordered].sort((a, b) => b.score - a.score)[0];
+      const favorMap = {
+        '火': 'AI 算力 / 芯片（离火主升，水命顺势取财）',
+        '木': 'AI 视觉 / 成长传媒（木生火，利好纳指成长与内容应用）',
+        '金': '硬件 / 半导体设备（金生水，最利水命身旺取财）',
+        '土': '电车 / 实业基建（土克水，水命宜控仓稳守）',
+        '水': '纳指大盘 / 现金流（水旺助身，水火既济最稳健）',
+      };
 
       radarWrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="金木水火土五行雷达图">
         ${rings}
         ${spokes}
-        <polygon points="${dataPts}" fill="rgba(248,113,113,0.22)" stroke="#f87171" stroke-width="2" stroke-linejoin="round"/>
+        <polygon points="${dataPts}" fill="rgba(248,113,113,0.22)" stroke="#f87171" stroke-width="2.2" stroke-linejoin="round"/>
         ${dotsAndLabels}
-        <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#f1f5f9" font-size="13" font-weight="700">九紫离火</text>
-        <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#c4b5fd" font-size="11" font-weight="600">${state.fireIndex ?? '--'}/100</text>
-      </svg>`;
+        <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#f1f5f9" font-size="14" font-weight="700">九紫离火</text>
+        <text x="${cx}" y="${cy + 15}" text-anchor="middle" fill="#c4b5fd" font-size="12" font-weight="600">${state.fireIndex ?? '--'}/100</text>
+      </svg>
+      <div class="lh-radar-note">当前 <b style="color:${strongest.color}">${esc(strongest.key)}（${strongest.score}/100）</b> 最突出，区块向「${esc(strongest.key)}」延伸 → 利好：<b>${favorMap[strongest.key] || '--'}</b></div>`;
     }
   }
 
