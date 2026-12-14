@@ -253,4 +253,30 @@
       })
       .catch(() => {});
   }
+
+  // 4. 全站统一底部：名词词典与分析说明模块（自动注入到 main 末尾）
+  const mainEl = document.querySelector('main');
+  if (mainEl && !document.getElementById('globalGlossary')) {
+    const GLOSSARY = [
+      { k: '九紫离火与水命（离火分）', v: '离火分 0–100 衡量 AI/芯片/算力等离火资产强弱。水命（坎水）水克火为财：离火分高代表财气旺、行情强，并非对水不好；只有在「火极旺 + 当日火燥无金水护身」时才需防「财多身弱」追高被套，金生水/水助水日反而是借势取财良机。' },
+      { k: '水火既济 vs 火水未济', v: '「水火既济」指水（仓位/现金/风控）能驾驭火（离火行情），进退有度；「火水未济」指火势过燥或脱离均线，此时应留足 SGOV 现金（金生水）等待回调。' },
+      { k: '场内溢价率 & Offer/Max', v: 'QDII ETF 溢价率 = (场内价/IOPV − 1)，超过 10% 需防套利或情绪退潮「杀溢价」；美债回购 Offer/Max（报价/上限倍数）≥4× 代表一级交易商抛压偏重。' },
+      { k: 'VIX 期限结构（正价差/倒挂）', v: 'VIX/VIX3M < 1.0 为正价差（远期高于近期），代表市场恐慌未失控、利于美股反弹；≥1.0 为倒挂，代表短期突发风险。' },
+      { k: 'M5+ 五档风控 & 左侧试仓', v: 'MA200 下方或 TQQQ 波动率 >90% 时严禁碰 3x 杠杆；但当 QQQ 反弹 + 极度恐慌 + VIX 正价差共振时，触发档位 4「左侧试仓」（30% QQQ + 70% SGOV）。' },
+      { k: '红涨绿跌与 CTA 趋势分', v: '全站统一采用 A 股配色习惯（涨/多头/利好=红，跌/空头/偏弱=绿）；CTA 趋势分综合多周期均线，正分偏多、负分偏空。' },
+    ];
+    const sec = document.createElement('section');
+    sec.id = 'globalGlossary';
+    sec.className = 'global-glossary';
+    sec.innerHTML = `
+      <div class="global-glossary-head">
+        <h3>指标说明与核心名词词典（全站通用）</h3>
+        <span>当前页：${curTab.label}</span>
+      </div>
+      <div class="global-glossary-grid">
+        ${GLOSSARY.map((g) => `<div class="gg-item"><b>${g.k}</b><p>${g.v}</p></div>`).join('')}
+      </div>
+    `;
+    mainEl.appendChild(sec);
+  }
 })();
