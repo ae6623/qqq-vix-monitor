@@ -1,0 +1,38 @@
+version: 1
+
+repowiki:
+  template: architecture
+  notes:
+    - text: "面向接手维护的工程师写作，用中文。每个结论都要能对上具体文件（server.js、lib/*.js、public/*.js），写清『为什么这么做』和『放弃了什么方案』。"
+    - text: "硬约束必须逐页贯彻：零 npm 依赖（package.json 无 dependencies）、无构建工具、无前端框架；服务端 CommonJS + 原生 http + node:sqlite（失败降级 JSON）；前端原生 JS，DOM 查询用 const $ = (id) => document.getElementById(id)。"
+    - text: "业务口径：涨红 #f87171、跌绿 #34d399；所有上游请求必须走 api-cache 三层缓存，禁止在请求处理函数里直接调采集函数；上游失败返回旧数据并标 stale: true，不抛 500；服务端必须禁用本机默认代理直连上游。"
+    - text: "ETF 实时预判的口径以 openspec/specs/data-and-cache/spec.md 为准：必须同时消费纳指期货增量与三只 ETF 场内实价，按 A 股交易进度 w 加权；不得只参考期货。"
+    - text: "页面区块顺序、卡片顺序、评级口径以 openspec/specs/ui-layout/spec.md 为准；版本号统一放全站页脚（public/nav.js 的 APP_VERSION）。"
+  documents:
+    - title: "项目总览"
+      goal: "说明这个项目是什么（美股波动率与 M5+ 策略监控看板）、10 个页面各自回答什么问题、技术栈与硬约束（零依赖/无构建/无框架）、顶层目录结构，以及本地启动与首次部署的方式。写清为什么刻意选择零依赖。"
+      template: architecture
+    - title: "架构设计"
+      goal: "解释 server.js 的启动流程、静态资源分发与 /api/* 路由表，api-cache 三层缓存（MemCache 序列化结果 → SQLite kv → 上游回源）、mem-cache 单飞合并、db.js 的 SQLite→JSON 降级、seed.js 的种子恢复逻辑，以及启动预热为什么不能带 force。"
+      parent: "项目总览"
+      template: architecture
+    - title: "数据源与缓存策略"
+      goal: "按 lib/ 模块逐个说明数据域：vol-core、vol-data、fear-greed、liquidity、cta、leading、commodities、fed、institutional、buybacks、etf 的上游来源、TTL 分级（日线 12h / 30min / 10min 等）、陈旧数据标记与限流。并与 openspec/specs/data-and-cache/spec.md 的 TTL 表对齐，指出新增数据源必须登记。"
+      parent: "项目总览"
+    - title: "页面与导航"
+      goal: "说明 public/nav.js 的 TABS 如何驱动全站 10 个页面导航与右侧交易所跑马灯行情条、ui-kit.js 提供的共享组件、components.css/styles.css 的分层，以及 APP_VERSION 页脚版本号的更新约定。列出每个页面（/ /m5 /etf /leading /institutional /liquidity /cta /commodities /fed /buybacks）对应的 html/js/css 文件。"
+      parent: "项目总览"
+    - title: "纳指 ETF 监控模块"
+      goal: "深入 lib/etf.js 与 public/etf.js：现货/日线/QQQ/NQ=F 的采集链路与降级顺序、溢价率与申购赎回监控、三只 ETF（513100/513300/159509）卡片与 K 线联动，重点讲实时预判算法——A 股时段相位 liveSession、进度 w 加权公式『实时区间 = w × 场内实时涨跌 + (1 − w) × (收盘预判区间 + 期货增量修正)』、收盘/非交易日/期货缺失三种退化路径。"
+      parent: "项目总览"
+    - title: "波动率与 M5+ 策略"
+      goal: "解释首页与 /m5 页的核心算法：^VIX9D/^VIX/^VIX3M/^VIX6M 期限结构与 contango/backwardation 判读、恐惧贪婪指数、M5+ 策略状态与告警（vol-alerts）的生成口径，以及这些结论如何合成页面顶部的总体判断。"
+      parent: "项目总览"
+    - title: "开发与部署流程"
+      goal: "复述 AGENTS.md 的强制流程：git pull --rebase → docs/REQ-YYYY-MM-DD-<主题>.md → openspec/changes/<id>/{proposal,tasks}.md（proposal 必须写放弃的方案）→ 实现 → 双视口真实浏览器验收（1440×900 与 390×844）→ 勾选 tasks 并沉淀 specs → 语义化 commit → push main。附禁止操作清单（提交 data/*.db、fallback 三件套、force push、--no-verify）与常见陷阱表（Windows taskkill、缓存时间戳、WAL checkpoint 等）。"
+      parent: "项目总览"
+
+knowledgecard:
+  notes:
+    - text: "模块边界：lib/ 下一个数据域一个模块（采集 + 缓存读写 + 降级），页面文件 public/<page>.{html,js,css} 与导航项一一对应；共享能力只允许放在 nav.js / ui-kit.js，不允许各页面重复实现。"
+    - text: "代码约定卡片聚焦：CommonJS、$ 取值助手、esc() 转义用户输入、rAF 合并 hover、涨红跌绿配色、上游不直连（必须过缓存层）这些会在评审中反复检查的规则。"
