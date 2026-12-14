@@ -7,6 +7,7 @@
   let activeSymbol = null;
   let klineMonths = 6;
   let compareMonths = 6;
+  let wxMonths = 6;
   let showQqq = true;
 
   function renderTicker(s) {
@@ -22,6 +23,33 @@
       parts.push(`<span><b>${esc(it.symbol)}</b> $${it.price != null ? it.price.toFixed(2) : '--'} <em class="${toneCls(it.chg1dPct)}">${pctStr(it.chg1dPct, 2)}</em></span>`);
     }
     el.innerHTML = parts.join('');
+  }
+
+  function renderWuxingChart() {
+    const pillsEl = $('lhWxPills');
+    const wrap = $('lhWxChartWrap');
+    if (!state || !wrap) return;
+    const list = state.wuxingSeries || [];
+    if (pillsEl) {
+      pillsEl.innerHTML = list.map((w) =>
+        `<span class="lh-wx-pill" style="border-color:${w.color}55;background:${w.color}14"><i style="background:${w.color}"></i><b>${esc(w.label)}</b> <em>${w.score}/100</em></span>`
+      ).join('');
+    }
+    const valid = list.filter((w) => Array.isArray(w.hist) && w.hist.length >= 2).map((w) => ({
+      key: w.key,
+      label: w.label,
+      shortLabel: w.shortLabel,
+      color: w.color,
+      width: w.key === '火' || w.key === '水' ? 2.1 : 1.6,
+      prefix: '$',
+      hist: w.hist,
+    }));
+    renderCompareChart(wrap, valid, {
+      rangeMonths: wxMonths,
+      H: 240,
+      showLegend: true,
+      ariaLabel: '九紫离火对水木金火土五行强弱趋势图',
+    });
   }
 
   function renderVerdict(v) {
@@ -189,6 +217,7 @@
       }
     }
     renderTicker(data);
+    renderWuxingChart();
     renderVerdict(data.verdict);
     renderAlmanac(data.almanac, data.next5Days);
     renderAssets(data.assets || []);
@@ -248,6 +277,13 @@
     compareMonths = Number(b.dataset.m) || 0;
     $('lhCompareRange').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
     renderCompare();
+  });
+  $('lhWxRange').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-m]');
+    if (!b) return;
+    wxMonths = Number(b.dataset.m) || 0;
+    $('lhWxRange').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    renderWuxingChart();
   });
 
   load(false);
