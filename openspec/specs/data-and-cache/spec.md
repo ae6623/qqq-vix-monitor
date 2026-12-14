@@ -66,7 +66,7 @@
 - **上游错误信息必须短**：`execFile` 抛出的原始 `message` 包含整条 curl 命令与长 URL，禁止直接透传到页面。统一只输出 `主机名 + curl 退出码`（如 `query1.finance.yahoo.com curl 7`）；配置了代理且失败时追加「（代理 … 与直连均失败）」。上游返回 HTML（拦截页）时报「返回 HTML（疑似被网络拦截）」，禁止把 HTML 片段写进 errors。
 - **curl 基座统一 `-4`**：部分网络/本机的 IPv6 出口「连上即断」（`curl (56)` / Node `UND_ERR_SOCKET`），三个 curl 基座（server.js / liquidity / vol-data）一律强制 IPv4；云端沙箱走 fetch 不受影响。
 - **东财 K 线（push2his）访问约束**：`push2his.eastmoney.com` 对 Node/OpenSSL 握手直接断连、并发突发会触发 WAF 断连（spot 域名 `push2.eastmoney.com` 不受影响），部分部署网络还会整体回 502。所有东财请求走 `curlGet`（全平台优先 curl，容器无 curl 时才回退 Node fetch）；`lib/etf.js` 的 `fetchJson` 内置 3 次退避重试，K 线请求全局串行（`push2hisSerial`），禁止并发直怼。
-- **纳指 ETF 兜底序列**：QQQ 日线 Yahoo → 东财 `105.QQQ`（`fetchQqqDaily`）；纳指期货 Yahoo `NQ=F` → 东财 `103.NQ00Y`（`fetchNqDaily`）；ETF 实时行情 东财 ulist → 腾讯 `qt.gtimg.cn`（无 IOPV，溢价自动回退官方净值）；ETF 日 K 东财 → 腾讯 `fqkline`（无成交额/换手率，相关派生字段置 null）。同一数据 东财失败但腾讯成功时不进 errors（数据真实可用）；两源都失败才记 errors 并保留前缀。QQQ 两源都失败时沿用上次 `qqqHist` 并在 errors 标注「沿用上次缓存」，禁止清空 20 日偏离 / 预判基准等派生区。
+- **纳指 ETF 兜底序列**：QQQ 日线 Yahoo → 东财 `105.QQQ`（`fetchQqqDaily`）；纳指期货 Yahoo `NQ=F` → 东财 `103.NQ00Y`（`fetchNqDaily`）；ETF 实时行情 东财 ulist → 腾讯 `qt.gtimg.cn`（无 IOPV，溢价自动回退官方净值）；ETF 日 K 东财 → 腾讯 `fqkline`（无成交额/换手率，相关派生字段置 null）。同一数据 东财失败但腾讯成功时不进 errors（数据真实可用）；两源都失败才记 errors 并保留前缀。腾讯 K 线并发会返回 HTML 拦截页：必须串行并留 300ms 间隔、单只失败退避重试一次；两源都失败时若已有上次快照 K 线则静默沿用（`console.warn` 记账，不占页面横幅），无历史数据才报错。QQQ 两源都失败时沿用上次 `qqqHist` 并在 errors 标注「沿用上次缓存」，禁止清空 20 日偏离 / 预判基准等派生区。东财 `JSON.parse` 失败统一报「东财返回空响应或非 JSON」，腾讯返回 HTML 统一报「返回 HTML 拦截页」，禁止把上游载荷片段透传到页面。
 - Yahoo `DX-Y.NYB` 需浏览器 UA + `Accept: application/json` + `Referer: https://finance.yahoo.com/`，否则易 429。
 - MOVE 取 Yahoo `^MOVE`（同样需浏览器头；配置了代理则走代理），日线收盘，单位点；Yahoo 无 CDX / 单名 CDS 行情。
 - FRED 观测可能包含未来日期（如 IORB 预发布），入库前必须截断到「今天」。

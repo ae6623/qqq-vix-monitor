@@ -12,3 +12,8 @@
 - [x] 实测东财限流时：K 线静默切腾讯 320 根、QQQ 沿用缓存 740 点
 - [x] 浏览器 1440×900 / 390×844：无异常横幅、无横向溢出、0 console error
 - [x] commit + push main（线上需重新部署后生效）
+- [x] 线上部署后复核：`Spot`/`513300 K线` 恢复；`513100 K线` 因腾讯并发返回 HTML 拦截页失败
+- [x] 腾讯 K 线串行（`tencentSerial`，300ms 间隔）+ 单只退避重试一次
+- [x] 腾讯 K 线两源都失败时静默沿用上次快照 `hist`（`console.warn` 记账，不进 errors）；无历史才报错
+- [x] 报错清洗：腾讯 HTML →「返回 HTML 拦截页」；东财空体/非 JSON →「东财返回空响应或非 JSON」
+- [x] 本地回归：三只 ETF `hist` 均 320 根，errors 无 HTML/命令行文本
