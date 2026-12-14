@@ -399,7 +399,7 @@
           .join('');
         return `<div class="tt-date">${p.d}</div>
           <div class="tt-row"><span class="tt-dot" style="background:#38bdf8"></span>${esc(item.label || item.name)}：${fmtNum(p.v, digits)}${esc(unit)}${chgHtml}</div>
-          <div class="tt-row" style="font-size:10.5px">${maHtml}</div>${qHtml}`;
+          <div class="tt-row" style="font-size:10.5px">${maHtml}</div>${qHtml}${p.extra ? `<div class="tt-row">${p.extra}</div>` : ''}`;
       },
       onHoverIndex: typeof opts.onHoverDate === 'function' ? (i) => opts.onHoverDate(pts[i]?.d) : undefined,
       onLeave: opts.onLeave,

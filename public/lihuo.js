@@ -210,9 +210,21 @@
         + ` <span class="lh-score-pill ${target.tone}" style="margin-left:8px;vertical-align:middle">离火分 ${target.score}/100</span>`
         + ` <span style="font-size:12px;font-weight:500;color:#94a3b8;margin-left:6px">六大均分 ${state.fireIndex ?? '--'}/100 · 相对QQQ 20日 <b class="${toneCls(target.relQqq20dPct)}">${relTxt}</b></span>`;
     }
+    const histWithScore = target.hist.map((p, i, arr) => {
+      let sc = 50;
+      if (p.m20 != null) sc += p.v > p.m20 ? 15 : -12;
+      if (p.m60 != null) sc += p.v > p.m60 ? 15 : -12;
+      if (i >= 20 && arr[i - 20]?.v > 0) {
+        const chg20 = ((p.v / arr[i - 20].v) - 1) * 100;
+        sc += Math.max(-15, Math.min(15, chg20 * 1.1));
+      }
+      sc = Math.max(5, Math.min(98, Math.round(sc)));
+      const col = sc >= 68 ? '#f87171' : sc < 45 ? '#34d399' : '#f5b942';
+      return { ...p, extra: `<span class="tt-dot" style="background:${col}"></span>当日离火分：<b style="color:${col}">${sc}/100</b>` };
+    });
     renderDetailChart(
       wrap,
-      { label: `${target.symbol} ${target.name}`, hist: target.hist },
+      { label: `${target.symbol} ${target.name}`, hist: histWithScore },
       {
         rangeMonths: klineMonths,
         overlayQQQ: showQqq,
