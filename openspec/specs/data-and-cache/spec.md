@@ -62,9 +62,10 @@
   ```
 - **新增数据源若遇 403/418/429，先排查请求头，不要先改 TTL**：TTL 只决定缓存多久回源，不决定回源能否成功。
 - FRED `api.stlouisfed.org` 必须带 `api_key`（环境变量 `FRED_API_KEY` 可覆盖默认值）；`RRPONTSYD`/`WRESBAL` 单位是十亿美元，`WALCL`/`WTREGEN`/`WSHOBL` 是百万美元。
-- **FRED 必须走本机代理**（`HTTPS_PROXY` / `http://127.0.0.1:7897`）：部分网络环境直连 20s 超时；代理下偶发 `schannel` 握手失败，`fetchFred()` 内置 3 次重试（间隔 0.8/1.6s）。
-- Yahoo `DX-Y.NYB` 需浏览器 UA + `Accept: application/json` + `Referer: https://finance.yahoo.com/`，并走本机代理，否则易 429。
-- MOVE 取 Yahoo `^MOVE`（同样需代理 + 浏览器头），日线收盘，单位点；Yahoo 无 CDX / 单名 CDS 行情。
+- **代理可选，默认直连**：服务端不得内置任何代理默认值（尤其禁止把开发机的 `http://127.0.0.1:7897` 写死），因为线上部署访问不到开发机，写死会导致一切采集失败。代理只在运维显式设置 `HTTPS_PROXY` / `HTTP_PROXY`（含小写）时才启用：先走代理，失败自动回退直连。FRED `fetchFred()` 仍内置 3 次重试（间隔 0.8/1.6s）应对偶发 `schannel` 握手失败与直连超时。
+- **上游错误信息必须短**：`execFile` 抛出的原始 `message` 包含整条 curl 命令与长 URL，禁止直接透传到页面。统一只输出 `主机名 + curl 退出码`（如 `query1.finance.yahoo.com curl 7`）；配置了代理且失败时追加「（代理 … 与直连均失败）」。
+- Yahoo `DX-Y.NYB` 需浏览器 UA + `Accept: application/json` + `Referer: https://finance.yahoo.com/`，否则易 429。
+- MOVE 取 Yahoo `^MOVE`（同样需浏览器头；配置了代理则走代理），日线收盘，单位点；Yahoo 无 CDX / 单名 CDS 行情。
 - FRED 观测可能包含未来日期（如 IORB 预发布），入库前必须截断到「今天」。
 - FRED 对同源突发并发敏感：`lib/liquidity.js` 内置 3 路并发闸门，禁止无限制 `Promise.all` 直怼 20+ 条序列，否则会成批超时并回退 stale。
 - EURIBOR 3M 日度定盘走东财数据中心 `datacenter-web.eastmoney.com`（`RPT_IMP_INTRESTRATEN`，`CURRENCY_CODE=EUR`、`INDICATOR_ID=203`），与 EMMI 定盘一致；ECB SDW 与 FRED 均无该日频序列。
@@ -74,9 +75,9 @@
 - **CDS 公开抓源**：美国主权 5Y 走 `worldgovernmentbonds.com`——GET 页面提取内嵌 `jsGlobalVars`，再 POST 回 `vars.ENDPOINT`，**必须带 `Origin: https://www.worldgovernmentbonds.com`**（缺 Origin 返回 403 `invalid origin`）与 `Referer`；页面上的 CDS 数值是异步占位符，禁止用正则在 HTML 里取数。Oracle 5Y 走 `api.investing.com/api/financialdata/historical/1253236`，**必须带 `domain-id: www`**。两者都是日度收盘、单位 bp，周末重复值需剔除。CDX IG / 机构定制篮子无免维护免费源，改用 AUTO_PROXY 估算（见下节），不再保持 `❓`；抓取失败时整行回退 `❓`，不保留旧值伪装实时。
 - `/api/liquidity` 响应体已达 ~300KB（含 CDS 与 QQQ 日线），服务端按 `generatedAt|cached|stale|errors` 缓存 `JSON.stringify` 结果，避免每次请求重复序列化。
 - **日本国债收益率**走财务省（MOF）英文 CSV：`historical/jgbcme_all.csv`（全历史，可能滞后约一个月）与 `jgbcme.csv`（当月增量）**按日期合并**，取第 10 列（10Y）与第 7 列（2Y）；单文件过期不代表源失效，禁止只读当月文件就判失败。两者都失败才回退 `❓`。
-- USD/JPY 取 Yahoo `JPY=X` 日线收盘（同样需代理 + 浏览器头）；周涨跌用最近两个收盘的百分比变化，不用 bp。
+- USD/JPY 取 Yahoo `JPY=X` 日线收盘（同样需浏览器头；代理可选）；周涨跌用最近两个收盘的百分比变化，不用 bp。
 - 美日利差只在美债与 JGB **同日都有观测**时计算，禁止跨日配对；JGB 缺失时对应行回退 `❓`，Carry 信号不输出伪造数值。
-- **CTA 品种日线**：Yahoo chart `ES=F`/`NQ=F`/`ZB=F`/`CL=F`/`GC=F`/`DX-Y.NYB`/`JPY=X` 与 `QQQ`，range 2y、interval 1d；必须走本机代理（直连返回 HTML 验证页 200），`fetchYahooOhlc()` 对 curl 失败与非 JSON 做 3 次退避重试（0.8s / 1.6s）；少于 130 个收盘点判数据不足。
+- **CTA 品种日线**：Yahoo chart `ES=F`/`NQ=F`/`ZB=F`/`CL=F`/`GC=F`/`DX-Y.NYB`/`JPY=X` 与 `QQQ`，range 2y、interval 1d；默认直连（本机开发环境直连可能返回 HTML 验证页 200，此时可显式配置 `HTTPS_PROXY` 走代理，失败自动回退直连），`fetchYahooOhlc()` 对 curl 失败与非 JSON 做 3 次退避重试（0.8s / 1.6s）；少于 130 个收盘点判数据不足。
 - **CTA 派生指标**：趋势分 = 收盘价相对 20/60/120 日均线各 ±1（−3 ~ +3）；bias 阈值 ±2；突破基于前 N 日 high/low（不含当日）；波动权重 `clip(12 ÷ 年化波动率, 0.2, 1.5)`；全部在服务端计算，前端禁止重算。
 - **CTA 有效仓位与流向**：逐日重算 `pos[k] = (scoreAt(k) / 3) × weightAt(k)`，`scoreAt/weightAt` 必须使用该日截面（当日均线与截至当日的 20 日年化波动，复用 `calcAnnVol`），禁止用今日权重套历史；`flow1d = pos[t] − pos[t−1]`、`flow5d = pos[t] − pos[t−5]`；动作阈值 `±0.25`（强力）/ `±0.06`（温和）；驱动归因 `|Δscore5d| ≥ 2` 优先、其次 `|Δweight5d| ≥ 0.08`。
 - **CTA QQQ 联动**：`qqqLinkage` 由 QQQ 日线按日期查找计算，1 日 / 5 日涨跌用最近收盘；`corr20d` = 近 20 个交易日「逐日仓位变化 vs QQQ 当日涨跌」的 Pearson，样本 < 5 或任一方零方差时返回 `null`（禁止输出伪 0）；`regime` 四象限只对权益品种（`assetClass === '股指'`，ES / NQ）输出，其余品种恒为 `null`；汇总 `equityFlow5d` 只对 ES + NQ 的 `flow5d` 取均值，阈值 `±0.06` 与 QQQ `±0.5%`。

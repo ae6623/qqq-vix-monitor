@@ -30,9 +30,11 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const DATA_DIR = path.join(ROOT, 'data');
 const CACHE_TTL_MS = 2 * 60 * 1000;
 const IS_WIN = process.platform === 'win32';
+// 代理只认显式环境变量：服务端部署环境访问不到开发机的 127.0.0.1:7897，
+// 未配置时一律直连。
 const PROXY = process.env.HTTPS_PROXY || process.env.https_proxy
   || process.env.HTTP_PROXY || process.env.http_proxy
-  || (IS_WIN ? 'http://127.0.0.1:7897' : '');
+  || '';
 
 const CONFIG = {
   baseline: 350000,
@@ -102,6 +104,23 @@ function mean(arr) {
   return arr.reduce((a, b) => a + b, 0) / arr.length;
 }
 
+function hostOf(url) {
+  try { return new URL(url).hostname; } catch { return 'upstream'; }
+}
+
+async function curlExec(args) {
+  try {
+    const { stdout } = await execFileAsync('curl', args, {
+      maxBuffer: 32 * 1024 * 1024,
+      windowsHide: true,
+    });
+    return stdout;
+  } catch (e) {
+    // execFile 的 message 带整条 curl 命令（含长 URL），只保留退出码
+    throw new Error(e.code != null ? `curl ${e.code}` : '网络连接失败');
+  }
+}
+
 async function curlGet(url, { timeout = 30, proxy, headers } = {}) {
   // Cloud sandbox: use Node's built-in fetch (no curl/proxy dependency).
   if (!IS_WIN) {
@@ -125,15 +144,20 @@ async function curlGet(url, { timeout = 30, proxy, headers } = {}) {
       clearTimeout(timer);
     }
   }
-  const args = ['-sS', '--compressed', '-m', String(timeout), '-A', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'];
-  if (proxy) args.push('-x', proxy);
-  for (const h of headers || []) args.push('-H', h);
-  args.push(url);
-  const { stdout } = await execFileAsync('curl', args, {
-    maxBuffer: 32 * 1024 * 1024,
-    windowsHide: true,
-  });
-  return stdout;
+  const base = ['-sS', '--compressed', '-m', String(timeout), '-A', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36'];
+  for (const h of headers || []) base.push('-H', h);
+  const run = (p) => curlExec(p ? [...base, '-x', p, url] : [...base, url]);
+  try {
+    return await run(proxy);
+  } catch (e) {
+    if (!proxy) throw new Error(`${hostOf(url)} ${e.message}`);
+    // 显式配置的代理不可达时回退直连
+    try {
+      return await run(undefined);
+    } catch (e2) {
+      throw new Error(`${hostOf(url)} ${e2.message}（代理 ${proxy} 与直连均失败）`);
+    }
+  }
 }
 
 function validateYahoo(text) {
@@ -163,13 +187,8 @@ async function fetchYahoo(symbol) {
   for (const host of hosts) {
     const url = `https://${host}.finance.yahoo.com/v8/finance/chart/${symbol}?range=2y&interval=1d`;
     try {
-      return validateYahoo(await curlGet(url, { proxy: PROXY, timeout: netTimeout, headers }));
-    } catch (e) {
-      lastErr = e;
-    }
-    if (!IS_WIN) break;
-    try {
-      return validateYahoo(await curlGet(url, { timeout: netTimeout, headers }));
+      // 未配置代理时直连；配置了代理则先代理、失败自动回退直连
+      return validateYahoo(await curlGet(url, { proxy: PROXY || undefined, timeout: netTimeout, headers }));
     } catch (e) {
       lastErr = e;
     }
@@ -189,12 +208,14 @@ async function fetchFred(seriesId) {
       lastErr = e;
     }
   }
-  if (!IS_WIN) throw lastErr;
-  try {
-    return validateFred(await curlGet(url, { timeout: netTimeout, proxy: PROXY }));
-  } catch (e) {
-    throw lastErr || e;
+  if (PROXY && IS_WIN) {
+    try {
+      return validateFred(await curlGet(url, { timeout: netTimeout, proxy: PROXY }));
+    } catch {
+      // 保留直连的原始错误，代理失败不覆盖
+    }
   }
+  throw lastErr;
 }
 
 function rawPath(name) {
