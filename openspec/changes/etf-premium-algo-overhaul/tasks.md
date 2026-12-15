@@ -5,18 +5,19 @@
 - [x] 逐条核实 GPT 6.3 六个问题（对照 `lib/etf.js`）
 - [x] 写优化文档 `docs/REQ-2026-12-15-纳指ETF杀溢价算法审查与优化.md`（含优先级、放弃方案、验收标准）
 - [x] 建 openspec change（proposal + tasks）
-- [ ] 更新 `docs/README.md` 索引
+- [x] 更新 `docs/README.md` 索引
 
 ## Phase 1 — P0 口径修正与可信度
 
-- [ ] P0-1 溢价三口径分离：`premiumPct` 仅真实东财 IOPV；回退输出 `navPremiumPct` + `iopvSource`；`premHist` 改「官方净值溢价（事后口径）」并加前视说明；15:00 后写入 `etf-daily-snapshots-v1` 每日快照
-- [ ] P0-2 数据质量状态：解析 `f124`，输出 `quality`（quoteAt/iopvAt/navDate/quoteSource/iopvSource/usableForForecast/warnings）；不可用时预判 `paused`；前端警示条与来源小字
-- [ ] P0-3 申赎状态枚举：open/limited/paused/secondary_only/unknown，统一 `sgScore`、`paused30d/limited30d`、`buildEtfVerdict` 统计与前端标签；「额度未获取」提示
-- [ ] P0-4 预判/复盘时间冻结：`etf-forecast-snapshots-v1` 按 tradeDate+slot 不可覆盖；复盘只评估已收盘交易日；`dirHit/rangeHit/MAE/基线`；净值日期对齐；复牌首笔时间
-- [ ] P0-5 资金流估算降级：`netSharesYiEst/netAmtYiEst`、`flowEstimated`，金额按净值；暂停日正净申购标 anomaly；按交易日补齐/标注不完整；盘中不计当日份额
-- [ ] P0 本地冒烟：`GET /api/etf?refresh=1` 校验字段语义与 mock 降级场景
-- [ ] P0 浏览器验收：1440×900 + 390×844，console 0 error，无横向溢出，历史图例/警示条/交互点过
-- [ ] P0 更新 specs（data-and-cache ETF 口径、ui-layout 页面口径）并补验收数字
+- [x] P0-1 溢价三口径分离：`premiumPct` 仅真实东财 IOPV；回退输出 `navPremiumPct` + `iopvSource`；`premHist` 改「官方净值溢价（事后口径）」并加前视说明；15:00 后写入 `etf-daily-snapshots-v1` 每日快照
+- [x] P0-2 数据质量状态：解析 `f124`，输出 `quality`（quoteAt/iopvAt/navDate/quoteSource/iopvSource/usableForForecast/warnings）；前端警示条与来源小字。**按用户追加约束：旧开盘/收盘/实时预判不暂停、不改逻辑，`usableForForecast` 仅用于提示与后续新预判**
+- [x] P0-3 申赎状态枚举：open/limited/paused/secondary_only/unknown，统一 `sgScore`、`paused30d/limited30d`、`buildEtfVerdict` 统计与前端标签；「额度未获取」提示
+- [x] P0-4 快照留痕与已收盘复盘：`etf-forecast-snapshots-v1` 按 tradeDate+slot 不可覆盖（仅作复盘证据，不覆盖旧预判展示）；复盘只评估已收盘交易日；`navForDay` 对齐 `last.d`；输出 `dirHit/rangeHit/openAbsErr/基线误差`（旧预判原样保留，不暂停不冻结）
+- [x] 每日复盘新增「实时预判」复盘行：取收盘前最后盘中快照 vs 实际收盘，输出方向/区间命中与误差；每条 ETF 亮出实际收盘价（成交价，如 ¥2.090）
+- [x] P0-5 资金流估算降级：`netSharesYiEst/netAmtYiEst`、`flowEstimated`，金额按净值；暂停日正净申购标 anomaly；按交易日补齐/标注不完整；盘中不计当日份额
+- [x] P0 本地冒烟：`GET /api/etf?refresh=1` 校验字段语义与真实降级场景（东财→腾讯无 IOPV、旧预判仍输出、实时复盘 3/3）
+- [x] P0 浏览器验收：1440×900 + 390×844，console 0 error，无横向溢出，历史图例/警示条/K线/范围/对比/申赎面板交互点过
+- [x] P0 更新 specs（data-and-cache ETF 口径、ui-layout 页面口径）并补验收数字
 
 ## Phase 2 — P1 算法重构
 

@@ -17,7 +17,14 @@
   const fmtP = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(3));
   const fmtYi = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(2)}亿`);
   const premCls = (p) => (p == null ? 'ok' : p >= 10 ? 'danger' : p >= 3 ? 'warn' : 'ok');
-  const sgztCls = (s) => (/暂停|封闭/.test(s || '') ? 'pause' : /限制/.test(s || '') ? 'limit' : /开放/.test(s || '') ? 'open' : 'neutral');
+  const sgStateCls = (s) => (s === 'paused' ? 'pause' : s === 'limited' ? 'limit' : s === 'open' ? 'open' : 'neutral');
+  const SG_STATE_LABEL = { open: '开放申购', limited: '限制大额', paused: '暂停申购', secondary_only: '仅场内交易', unknown: '未知' };
+  const premVal = (e) => (e.premiumPct != null ? e.premiumPct : e.navPremiumPct);
+  const premTxtOf = (e) => {
+    if (e.premiumPct != null) return `溢价 ${e.premiumPct >= 0 ? '+' : ''}${e.premiumPct.toFixed(2)}%`;
+    if (e.navPremiumPct != null) return `净值溢价 ${e.navPremiumPct >= 0 ? '+' : ''}${e.navPremiumPct.toFixed(2)}%（IOPV 缺失）`;
+    return '溢价 —';
+  };
 
   function renderTicker(etfs, live) {
     const el = $('etfTicker');
@@ -27,7 +34,7 @@
       parts.push(`<span><b>纳指期货</b> $${live.nqPrice.toLocaleString('en-US')} <em class="${toneCls(live.nqChgPct)}">${pctStr(live.nqChgPct, 2)}</em></span>`);
     }
     for (const e of etfs) {
-      const pTxt = e.premiumPct != null ? `溢价 ${e.premiumPct >= 0 ? '+' : ''}${e.premiumPct.toFixed(2)}%` : '溢价 --';
+      const pTxt = premTxtOf(e);
       parts.push(`<span><b>${esc(e.shortName)}</b> ${fmtP(e.price)} <em class="${toneCls(e.chgPct)}">${pctStr(e.chgPct, 2)}</em> · ${esc(pTxt)}</span>`);
     }
     el.innerHTML = parts.join('');
@@ -153,20 +160,39 @@
     }).join('');
 
     if (rvBox && rv && Array.isArray(rv.items) && rv.items.length) {
-      const badgeCls = rv.allHit ? 'ok' : 'warn';
-      const badgeTxt = rv.allHit ? `✅ 昨日预判全命中 (${rv.hitCount}/${rv.totalCount})` : `复盘命中 ${rv.hitCount}/${rv.totalCount}`;
+      const allDir = rv.totalCount > 0 && rv.hitCount === rv.totalCount;
+      const badgeCls = allDir ? 'ok' : 'warn';
+      const rtSum = rv.realtime || {};
+      const rangeTxtR = rv.rangeTotalCount > 0 ? ` · 盘前区间 ${rv.rangeHitCount}/${rv.rangeTotalCount}` : '';
+      const rtBadgeTxt = rtSum.available ? ` · 实时预判 ${rtSum.dirHitCount}/${rtSum.dirTotalCount}` : '';
+      const badgeTxt = `${allDir ? '✅ ' : ''}开盘预判 ${rv.hitCount}/${rv.totalCount}${rangeTxtR}${rtBadgeTxt}${rv.avgAbsErr != null ? ` · 开盘MAE ${rv.avgAbsErr.toFixed(2)}pp` : ''}`;
       const rowsHtml = rv.items.map((x) => {
-        const hitIcon = x.hit === true ? '<span class="rv-ok">✅ 命中</span>' : x.hit === false ? '<span class="rv-miss">❌ 偏差</span>' : '—';
+        const hitIcon = x.hit === true ? '<span class="rv-ok">方向✅</span>' : x.hit === false ? '<span class="rv-miss">方向❌</span>' : '方向—';
+        const rangeIcon = x.rangeHit === true ? '<span class="rv-ok">区间✅</span>' : x.rangeHit === false ? '<span class="rv-miss">区间❌</span>' : '<span title="无盘前冻结快照">区间—</span>';
+        const errTxt = x.openAbsErr != null ? ` · 开盘误差 ${x.openAbsErr.toFixed(2)}pp` : '';
         const rate = x.tot5 > 0 ? `${x.win5}/${x.tot5}` : '--';
         const premTxt = x.openPremPct != null && x.closePremPct != null
           ? ` ｜ 溢价 ${x.openPremPct.toFixed(1)}%→${x.closePremPct.toFixed(1)}% (<em class="${toneCls(x.premIntradayChg)}">${fmtS(x.premIntradayChg)}</em>)`
           : '';
-        return `<span class="rv-chip"><b>${esc(x.shortName)}</b> 预判${esc(x.predDir)} → 实盘开 <em class="${toneCls(x.actualOpenPct)}">${fmtS(x.actualOpenPct)}</em> / 收 <em class="${toneCls(x.actualClosePct)}">${fmtS(x.actualClosePct)}</em>${premTxt} · ${hitIcon}（近5日 ${rate}）</span>`;
+        const closePriceTxt = x.actualClosePrice != null ? ` (¥${Number(x.actualClosePrice).toFixed(3)})` : '';
+        const headChip = `<span class="rv-chip"><b>${esc(x.shortName)}</b> 预判${esc(x.predDir)}${x.predSource === 'legacy_rule' ? '（旧规则）' : ''} → 实盘开 <em class="${toneCls(x.actualOpenPct)}">${fmtS(x.actualOpenPct)}</em> / 收 <em class="${toneCls(x.actualClosePct)}">${fmtS(x.actualClosePct)}</em>${closePriceTxt}${premTxt} · ${hitIcon} ${rangeIcon}${errTxt}（近5日方向 ${rate}）</span>`;
+        const rt = x.realtime;
+        let liveChip;
+        if (rt) {
+          const t = rt.capturedAt ? new Date(rt.capturedAt).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai' }) : '';
+          const loHi = rt.predLowPct === rt.predHighPct ? fmtS(rt.predLowPct) : `${fmtS(rt.predLowPct)}~${fmtS(rt.predHighPct)}`;
+          const dirIcon = rt.dirHit === true ? '<span class="rv-ok">收盘方向✅</span>' : rt.dirHit === false ? '<span class="rv-miss">收盘方向❌</span>' : '收盘方向—';
+          const rngIcon = rt.rangeHit === true ? '<span class="rv-ok">区间✅</span>' : rt.rangeHit === false ? '<span class="rv-miss">区间❌</span>' : '区间—';
+          liveChip = `<span class="rv-chip rv-chip-live"><b>${esc(x.shortName)}</b> <span class="rv-live-tag">实时预判</span>${t ? `（${esc(t)} 快照）` : ''} ${loHi} → 实收 <em class="${toneCls(x.actualClosePct)}">${fmtS(x.actualClosePct)}</em>${closePriceTxt} · ${dirIcon} ${rngIcon}${rt.absErr != null ? ` · 误差 ${rt.absErr.toFixed(2)}pp` : ''}</span>`;
+        } else {
+          liveChip = `<span class="rv-chip rv-chip-live"><b>${esc(x.shortName)}</b> <span class="rv-live-tag">实时预判</span> 盘中快照未捕获 → 实收 <em class="${toneCls(x.actualClosePct)}">${fmtS(x.actualClosePct)}</em>${closePriceTxt}</span>`;
+        }
+        return headChip + liveChip;
       }).join('');
       rvBox.innerHTML = `
         <div class="etf-rv-head">
           <span class="pin-tag rv-tag">每日复盘</span>
-          <span class="etf-rv-desc">校验 <b>${esc(rv.cnDate)}</b> A 股实盘（依据前晚 ${esc(rv.usDate)} QQQ ${fmtS(rv.usChgPct)}）</span>
+          <span class="etf-rv-desc">校验 <b>${esc(rv.cnDate)}</b> 已收盘 A 股实盘（依据前晚 ${esc(rv.usDate)} QQQ ${fmtS(rv.usChgPct)}；实时预判取收盘前最后盘中快照 vs 实收）</span>
           <span class="etf-rv-badge ${badgeCls}">${badgeTxt}</span>
         </div>
         <div class="etf-rv-list">${rowsHtml}</div>
@@ -178,9 +204,16 @@
     const grid = $('etfCardsGrid');
     if (!grid || !Array.isArray(etfs)) return;
     grid.innerHTML = etfs.map((e) => {
-      const pCls = premCls(e.premiumPct);
-      const pStr = e.premiumPct != null ? `溢价 ${e.premiumPct >= 0 ? '+' : ''}${e.premiumPct.toFixed(2)}%` : '溢价 —';
+      const pv = premVal(e);
+      const pCls = premCls(pv);
+      const pStr = premTxtOf(e);
       const isAct = activeCardCode === e.code;
+      const q = e.quality || {};
+      const iopvLabel = '参考净值 IOPV';
+      const iopvValue = e.iopvSource === 'eastmoney' ? `¥${fmtP(e.iopvDisplay)}` : '—';
+      const warnHtml = (q.warnings || []).length
+        ? `<div class="etf-q-warn" style="margin-top:8px;font-size:11px;line-height:1.5;color:#f5b942">⚠ ${esc((q.warnings || []).join('；'))}</div>`
+        : '';
       return `
         <div class="card liq-card etf-card${isAct ? ' active' : ''}" data-code="${esc(e.code)}" title="点击展开/收起 K 线走势图">
           <div class="etf-card-head">
@@ -196,16 +229,17 @@
             <span class="etf-kline-hint">${isAct ? '收起 K 线 ▴' : '点击看 K 线 ▾'}</span>
           </div>
           <div class="etf-meta-grid">
-            <div class="etf-meta-item"><span class="k">参考净值 IOPV</span><span class="v">¥${fmtP(e.iopv)}</span></div>
-            <div class="etf-meta-item"><span class="k">官方净值 (${esc(e.navDate || '--')})</span><span class="v">¥${fmtP(e.nav)}</span></div>
+            <div class="etf-meta-item"><span class="k">${esc(iopvLabel)}</span><span class="v">${iopvValue}</span></div>
+            <div class="etf-meta-item"><span class="k">官方净值 (${esc(e.navDate || '--')})</span><span class="v">¥${fmtP(e.nav)}${e.navPremiumPct != null && e.premiumPct == null ? ` <em style="font-size:11px;font-style:normal;color:#f5b942">净值溢价 ${e.navPremiumPct >= 0 ? '+' : ''}${e.navPremiumPct.toFixed(2)}%</em>` : ''}</span></div>
             <div class="etf-meta-item"><span class="k">成交额 / 20日均</span><span class="v">${fmtYi(e.turnoverYi)} / ${fmtYi(e.avg20AmtYi)}</span></div>
             <div class="etf-meta-item"><span class="k">换手率 / 量比</span><span class="v">${e.turnoverRate != null ? e.turnoverRate.toFixed(2) + '%' : '—'} / ${e.volRatio != null ? e.volRatio.toFixed(2) + '×' : '—'}</span></div>
           </div>
           <div class="etf-status-row">
-            <span class="etf-tag ${sgztCls(e.sgzt)}">申购：${esc(e.sgzt || '—')}</span>
-            <span class="etf-tag neutral">赎回：${esc(e.shzt || '—')}</span>
+            <span class="etf-tag ${sgStateCls(e.sgState)}" title="F10 原文：${esc(e.sgzt || '—')}">申购：${esc(e.sgLabel || SG_STATE_LABEL[e.sgState] || '—')}</span>
+            <span class="etf-tag ${sgStateCls(e.shState)}" title="F10 原文：${esc(e.shzt || '—')}">赎回：${esc(e.shLabel || '—')}</span>
             <span class="etf-tag neutral">近30日暂停 ${e.paused30d} 天</span>
           </div>
+          ${warnHtml}
         </div>
       `;
     }).join('');
@@ -474,11 +508,18 @@
 
   function renderPremChart(customRange = null) {
     const titleEl = $('etfPremTitle');
-    if (titleEl) titleEl.textContent = '场内溢价率 (%) 历史走势';
+    if (titleEl) titleEl.textContent = '官方净值溢价（事后口径）历史走势 (%)';
     if (!state) return;
+    const noteEl = $('etfPremNote');
+    if (noteEl) {
+      const meta = state.etfs?.[0]?.premHistMeta;
+      const days = Math.max(0, ...(state.etfs || []).map((e) => (e.closeIopvPremHist || []).length));
+      noteEl.textContent = (meta && meta.note ? meta.note : '收盘价 ÷ 最近已知官方净值，NAV_T 含 T 日美股，存在前视偏差。')
+        + ` · 真实收盘 IOPV 溢价已按交易日快照累积 ${days} 天（上线后逐日累积，不补造历史）`;
+    }
     const list = (state.etfs || []).filter((e) => premCodes.has(e.code)).map((e) => ({
       shortName: e.shortName,
-      label: `${e.shortName} 溢价率`,
+      label: `${e.shortName} 官方净值溢价（事后）`,
       color: e.color,
       pts: e.premHist || [],
     }));
@@ -496,9 +537,9 @@
     if (!state) return;
     const list = (state.etfs || []).filter((e) => flowCodes.has(e.code)).map((e) => ({
       shortName: e.shortName,
-      label: `${e.shortName} 净申赎`,
+      label: `${e.shortName} 净申赎（估算）`,
       color: e.color,
-      pts: (e.flowHist || []).map((f) => ({ d: f.d, v: f.netAmtYi })),
+      pts: (e.flowHist || []).map((f) => ({ d: f.d, v: f.netAmtYiEst })),
     }));
     renderMultiLineChart({
       wrap: $('etfFlowCompareWrap'),
@@ -525,14 +566,14 @@
     }
     const fmtFlow = (v) => (v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}亿`);
     if (title) {
-      title.innerHTML = `${esc(target.name)}（${esc(target.code)}）近 ${list.length} 日净申购 / 净赎回（亿元）`
-        + ` <span style="font-size:12px;font-weight:500;color:#94a3b8;margin-left:8px">总份额 ${target.latestSharesYi != null ? target.latestSharesYi.toFixed(1) + '亿份' : '—'} · 近5日 <b class="${toneCls(target.net5dAmtYi)}">${fmtFlow(target.net5dAmtYi)}</b> · 近20日 <b class="${toneCls(target.net20dAmtYi)}">${fmtFlow(target.net20dAmtYi)}</b></span>`;
+      title.innerHTML = `${esc(target.name)}（${esc(target.code)}）近 ${list.length} 日净申购 / 净赎回（亿元 · 估算）`
+        + ` <span style="font-size:12px;font-weight:500;color:#94a3b8;margin-left:8px">总份额(估算) ${target.latestSharesYi != null ? target.latestSharesYi.toFixed(1) + '亿份' : '—'} · 近5日 <b class="${toneCls(target.net5dAmtYiEst)}">${target.net5dIncomplete ? '样本不完整' : fmtFlow(target.net5dAmtYiEst)}</b> · 近20日 <b class="${toneCls(target.net20dAmtYiEst)}">${target.net20dIncomplete ? '样本不完整' : fmtFlow(target.net20dAmtYiEst)}</b> · 份额由成交量÷换手率反推，金额按官方净值估算</span>`;
     }
 
     const W = Math.max(640, Math.round(wrap.clientWidth || 1000));
     const H = 190, L = 60, R = 18, T = 16, B = 28;
     const plotW = W - L - R, plotH = H - T - B;
-    const maxAbs = Math.max(...list.map((p) => Math.abs(p.netAmtYi || 0)), 0.5) * 1.15;
+    const maxAbs = Math.max(...list.map((p) => Math.abs(p.anomaly ? 0 : (p.netAmtYiEst || 0))), 0.5) * 1.15;
     const Y = (v) => T + (1 - (v + maxAbs) / (2 * maxAbs)) * plotH;
     const zeroY = Y(0);
     const step = plotW / list.length;
@@ -540,12 +581,12 @@
     const xs = [];
 
     const bars = list.map((p, i) => {
-      const v = p.netAmtYi || 0;
+      const v = p.anomaly ? 0 : (p.netAmtYiEst || 0);
       const cx = L + step * (i + 0.5);
       xs.push(cx);
       const y = v >= 0 ? Y(v) : zeroY;
       const h = Math.max(1, Math.abs(Y(v) - zeroY));
-      const fill = v >= 0 ? 'rgba(248,113,113,0.78)' : 'rgba(52,211,153,0.78)';
+      const fill = p.anomaly ? 'rgba(148,163,184,0.35)' : v >= 0 ? 'rgba(248,113,113,0.78)' : 'rgba(52,211,153,0.78)';
       return `<rect x="${(cx - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${fill}"/>`;
     }).join('');
 
@@ -577,10 +618,15 @@
         onIndex: (i) => {
           const p = list[i];
           if (!p) return '';
-          const type = p.netAmtYi >= 0 ? '净申购' : '净赎回';
+          if (p.anomaly === 'paused_but_positive') {
+            return `<div class="tt-date">${esc(p.d)}</div>`
+              + `<div style="color:#f5b942">估算异常·待核对：暂停申购/仅场内交易日出现正净申购估算（${p.netSharesYiEst >= 0 ? '+' : ''}${p.netSharesYiEst.toFixed(2)}亿份）</div>`
+              + `<div>当日总份额(估算)：${p.sharesYiEst != null ? p.sharesYiEst.toFixed(2) + ' 亿份' : '—'}</div>`;
+          }
+          const type = p.netAmtYiEst >= 0 ? '净申购(估算)' : '净赎回(估算)';
           return `<div class="tt-date">${esc(p.d)}</div>`
-            + `<div>${type}：<b class="${toneCls(p.netAmtYi)}">${fmtFlow(p.netAmtYi)}</b>（${p.netSharesYi >= 0 ? '+' : ''}${p.netSharesYi.toFixed(2)}亿份）</div>`
-            + `<div>当日总份额：${p.sharesYi.toFixed(2)} 亿份</div>`;
+            + `<div>${type}：<b class="${toneCls(p.netAmtYiEst)}">${fmtFlow(p.netAmtYiEst)}</b>（${p.netSharesYiEst >= 0 ? '+' : ''}${p.netSharesYiEst.toFixed(2)}亿份）</div>`
+            + `<div>当日总份额(估算)：${p.sharesYiEst != null ? p.sharesYiEst.toFixed(2) + ' 亿份' : '—'}</div>`;
         },
       });
     }
@@ -589,18 +635,28 @@
   function renderTable(etfs) {
     const body = $('etfTableBody');
     if (!body || !Array.isArray(etfs)) return;
-    body.innerHTML = etfs.map((e) => `
+    body.innerHTML = etfs.map((e) => {
+      const pv = premVal(e);
+      const q = e.quality || {};
+      const iopvCell = e.iopvSource === 'eastmoney'
+        ? `¥${fmtP(e.iopvDisplay)}<div style="font-size:11px;color:#64748b">东财 IOPV · 净值 ¥${fmtP(e.nav)} (${esc(e.navDate || '--')})</div>`
+        : `—<div style="font-size:11px;color:#f5b942">IOPV 缺失 · 官方净值 ¥${fmtP(e.nav)} (${esc(e.navDate || '--')})</div>`;
+      const premCell = e.premiumPct != null
+        ? `<span class="etf-prem-badge ${premCls(e.premiumPct)}">${(e.premiumPct >= 0 ? '+' : '') + e.premiumPct.toFixed(2)}%</span>`
+        : `<span class="etf-prem-badge ${premCls(e.navPremiumPct)}">${e.navPremiumPct != null ? '净值溢价 ' + (e.navPremiumPct >= 0 ? '+' : '') + e.navPremiumPct.toFixed(2) + '%' : '—'}</span>`;
+      return `
       <tr class="etf-tr-click${activeSrCode === e.code ? ' active' : ''}" data-code="${esc(e.code)}" title="点击展开/收起每日申购赎回折线图">
         <td><strong>${esc(e.name)}</strong><div style="font-size:11px;color:#64748b">${esc(e.code)} · ${esc(e.benchmark)}</div></td>
         <td><strong>¥${fmtP(e.price)}</strong><div class="${toneCls(e.chgPct)}" style="font-size:11px">${pctStr(e.chgPct, 2)}</div></td>
-        <td>¥${fmtP(e.iopv)}<div style="font-size:11px;color:#64748b">净值 ¥${fmtP(e.nav)}</div></td>
-        <td><span class="etf-prem-badge ${premCls(e.premiumPct)}">${e.premiumPct != null ? (e.premiumPct >= 0 ? '+' : '') + e.premiumPct.toFixed(2) + '%' : '—'}</span></td>
+        <td>${iopvCell}</td>
+        <td>${premCell}${pv == null ? '' : `<div style="font-size:11px;color:#64748b">${q.usableForForecast ? '可参与预判' : '不参与预判'}</div>`}</td>
         <td><strong>${fmtYi(e.turnoverYi)}</strong><div style="font-size:11px;color:#64748b">20日均 ${fmtYi(e.avg20AmtYi)} (${e.amtMultiple != null ? e.amtMultiple.toFixed(2) + '×' : '—'})</div></td>
         <td>${e.turnoverRate != null ? e.turnoverRate.toFixed(2) + '%' : '—'}<div style="font-size:11px;color:#64748b">量比 ${e.volRatio != null ? e.volRatio.toFixed(2) + '×' : '—'}</div></td>
-        <td><span class="etf-tag ${sgztCls(e.sgzt)}">${esc(e.sgzt || '—')}</span></td>
-        <td>${esc(e.shzt || '—')}<div style="font-size:11px;color:#64748b">近30日暂停 ${e.paused30d} 天 / 限购 ${e.limited30d} 天</div></td>
+        <td><span class="etf-tag ${sgStateCls(e.sgState)}" title="F10 原文：${esc(e.sgzt || '—')}">${esc(e.sgLabel || SG_STATE_LABEL[e.sgState] || '—')}</span><div style="font-size:11px;color:#64748b">额度：PCF 未获取</div></td>
+        <td>${esc(e.shLabel || e.shzt || '—')}<div style="font-size:11px;color:#64748b">近30日暂停 ${e.paused30d} 天 / 限购 ${e.limited30d} 天</div></td>
       </tr>
-    `).join('');
+    `;
+    }).join('');
   }
 
   function renderAll(data) {
@@ -621,6 +677,17 @@
         errBanner.textContent = '部分数据源异常：' + data.errors.join(' | ');
       } else {
         errBanner.hidden = true;
+      }
+    }
+    const qBanner = $('etfQualityBanner');
+    if (qBanner) {
+      const warns = (data.etfs || []).filter((e) => (e.quality?.warnings || []).length)
+        .map((e) => `${e.code} ${e.shortName}：${e.quality.warnings.join('；')}`);
+      if (warns.length) {
+        qBanner.hidden = false;
+        qBanner.textContent = '数据质量提示：' + warns.join(' | ');
+      } else {
+        qBanner.hidden = true;
       }
     }
     renderTicker(data.etfs || [], data.forecast?.live);

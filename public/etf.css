@@ -347,6 +347,16 @@
 }
 .rv-chip b { color: var(--text); }
 .rv-chip em { font-style: normal; font-weight: 700; }
+.rv-chip-live { border-color: rgba(56, 189, 248, 0.35); }
+.rv-live-tag {
+  font-size: 10px;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 5px;
+  padding: 0 5px;
+  margin-right: 2px;
+}
 .rv-ok   { color: #f5b942; font-weight: 600; }
 .rv-miss { color: #f5b942; font-weight: 600; }
 

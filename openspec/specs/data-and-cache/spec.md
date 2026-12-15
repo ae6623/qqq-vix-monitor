@@ -44,7 +44,9 @@
 | 美联储监控快照 | 30 分钟 | kv(`fed`) + 内存 | FRED `DFF`/`DFEDTARL`/`DFEDTARU`/`SOFR`/`IORB`/`DGS1MO`/`DGS3MO`/`DGS6MO`/`DGS1`/`DGS2`/`DGS10`/`T5YIE`/`T10YIE`/`T5YIFR`/`CPIAUCSL`/`CPILFESL`/`PCEPILFE`/`PPIFIS`/`PAYEMS`/`CES0500000003`/`ICSA`/`UNRATE`（3 路并发闸门）+ Yahoo `ZQ=F`/`QQQ`；四维政策路径判定、期货隐含利率与短端预期曲线服务端派生；启动 9s 预热，服务端每 30 分钟 force 刷新 |
 | 机构监控快照 | 30 分钟 | kv(`institutional`) + 内存 | CFTC 官方年度 ZIP（`cftc.gov/files/dea/history/fut_fin_txt_<year>.zip`，取当年+去年，`209742`/`13874A`/`043602`/`1170E1` 近 55 周资管/对冲基金持仓；Socrata 仅兜底，1 小时内存缓存）+ Yahoo 风格因子（`XLK`/`XLU`/`SPLV`/`SPHB`/`MTUM`/`QUAL`/`RSP`/`HYG`/`IEF`/`AIQ`/`SPY`/`QQQ`）+ 15 源 RSS/Atom 聚合 36 条金融/AI 动态（金融 18 + AI 18，译文持久上限 800）；每条正文优先并发抓取原文页面（上限 2800 英文字符，JSON-LD `articleBody` / `<article>`/`<main>` 段落抽取并过滤样板，并发 6、单请求 9s，失败/付费墙/超时回退 RSS 摘要）；`news-zh` 记录 `enLen`，英文正文变长时只重译正文，失败保留旧中文并标 `contentStale` 由 `healUntranslated` 每请求最多补 3 条；快照 `newsVersion=2` 旧版缓存自动重采；`/api/institutional` 响应缓存指纹含 `newsVersion` 与中文正文总长度；启动 10s 预热，服务端每 30 分钟 force 刷新 |
 | 美债回购快照 | 30 分钟 | kv(`buybacks`) + 内存 | 美国财政部 Fiscal Data Buybacks API（近 2 年全量 Results 记录，与 tftc.io/treasury-buybacks 同源）+ FRED `DGS10`/`DGS30` + Yahoo `QQQ`；四维长端托底判定、累计买回曲线、期限桶分布与近期 30 次明细服务端派生；基差套利卡使用 `lib/cftc.js` 的 CFTC 10Y（`043602`）`lfNet/lfPct1y`、全部流动性分组的 MOVE（缺失回退 CNBC 报价）、`sofr_iorb`（缺失回退 FRED `SOFR`/`IORB`），并输出 `basisTrade.conclusion`（利多 QQQ / 利空 QQQ / 观察）；启动 11s 预热，服务端每 30 分钟 force 刷新 |
-| 纳指ETF快照 | 30 分钟 | kv(`etf`) + 内存 | 东方财富国内直连实时行情+IOPV（`513100`/`513300`/`159509`）、日K线与成交量、天天基金 F10 官方净值与申赎状态（分页 `pageSize=20×6`）+ Yahoo `QQQ`；实时溢价率、历史溢价曲线、00:00/09:00 隔夜 QQQ 传导预判与四维判定服务端派生；启动同步 SQLite 预热，每 30 分钟刷新 |
+| 纳指ETF快照 | 30 分钟 | kv(`etf`) + 内存 | 东方财富国内直连实时行情+IOPV（`513100`/`513300`/`159509`）、日K线与成交量、天天基金 F10 官方净值与申赎状态（分页 `pageSize=20×6`）+ Yahoo `QQQ`；实时溢价率（仅真实东财 IOPV）、历史溢价曲线（官方净值事后口径）、00:00/09:00 隔夜 QQQ 传导预判与四维判定服务端派生；启动同步 SQLite 预热，每 30 分钟刷新 |
+| ETF 每日收盘快照 | 随 ETF 快照（15:00 后写入） | kv(`etf-daily-snapshots-v1`) | 按交易日 key 累积 `closeIopvPremHist`（真实 IOPV 溢价三只收盘值），已存在不覆盖，保留 365 天；仅上线后累积，不回填/不补造历史 IOPV |
+| ETF 预判时段快照 | 随 ETF 快照 | kv(`etf-forecast-snapshots-v1`) | 按 `tradeDate + slot`（`night`/`pre`/`open`/`mid`/`pm`/`late`/`close`）留痕，已存在不覆盖，保留 90 天；**仅作复盘证据，不覆盖页面旧预判展示** |
 | 九紫离火快照 | 30 分钟 | kv(`lihuo`) + 内存 | Node 原生 `Intl` 农历 + 干支/建除十二神/水命五行生克择日 + Yahoo `NVDA`/`SOXX`/`ICLN`/`XLU`/`META`/`BTC-USD`/`QQQ` 1 年日线；离火强弱总指数、六大支柱打分、水火既济卦象与未来 5 日择日服务端派生；启动同步 SQLite 预热，每 30 分钟刷新 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
@@ -116,6 +118,17 @@
 - 交易时段实时区间 = `w × 场内实时涨跌 + (1−w) × (隔夜模型收盘区间 + 期货增量修正)`，`w` = 已走交易分钟 / 240（午休 0.5）；期货增量只修正模型目标，不与已实现部分重复叠加。
 - 收盘后区间收敛为实际收盘涨跌，direction 标「场内已收盘 · 以实盘为准」；盘前/非交易日退回纯期货增量逻辑，不得把上一交易日 `chgPct` 当实时。
 - 期货源缺失时不得输出「+0.00% 较隔夜预期」，basis 必须标注「NQ=F 数据暂缺」，预判仍由场内实价驱动。
+- **旧开盘/收盘/实时预判算法与展示保持原样（强制）**：不得因数据质量降级暂停、冻结或用快照覆盖 `forecast.items`/`forecast.live`；东财 IOPV 缺失时旧预判有效溢价沿用 `navPremiumPct`（`premiumPct ?? navPremiumPct`），保持数值不变。新口径预判只能作为旧预判下方新增模块独立实现。
+
+### ETF 溢价口径与数据可信度（强制）
+
+- **溢价三口径分离**：`premiumPct` 只允许真实东财 IOPV 溢价；IOPV 缺失/回退官方净值时 `premiumPct = null`、`iopv = null`、`iopvSource = 'nav_fallback'`，另输出 `navPremiumPct`（官方净值溢价）与 `iopvDisplay`（回退时为官方净值）。页面 IOPV 位置缺失显示 `—`，官方净值单独成行/列，禁止把官方净值溢价标成「实时溢价」。
+- **历史溢价曲线**：`premHist` 为官方净值事后口径（含 T 日美股，存在前视/滞后），`premHistMeta = { mode: 'nav_posthoc', label: '官方净值溢价（事后口径）', note }` 必须随接口输出且前端展示；`closeIopvPremHist` 只来自上线后每日 15:00 快照累积。
+- **数据质量 `quality`**：`{ quoteAt, iopvAt, navDate, quoteSource, iopvSource, usableForForecast, warnings }`；`f124` 为行情时间戳；`usableForForecast` 只用于警示条、卡片/表格标记与后续新预判，不影响旧预判。腾讯兜底无 IOPV 时 `quoteSource='tencent'`、`iopvSource='nav_fallback'`、`usableForForecast=false`。
+- **申赎状态枚举**：`normSubState` 输出 `open/limited/paused/secondary_only/unknown`，统一 `sgState/sgLabel/sgScore/shState/shLabel`、`paused30d/limited30d` 与四维判定维度 2 统计；`sgScore` 只对开放申购为正向，`secondary_only` 既不算暂停也不算限购。PCF 额度无官方结构化源时显示「额度未获取」，不硬编码。
+- **资金流估算降级**：`flowEstimated: true`、`flowMethod: 'vol_over_turnover_x_nav'`；`flowHist` 项含 `{ d, sharesYiEst, netSharesYiEst, netAmtYiEst, anomaly }`；金额按净值而非收盘价；暂停/仅场内日仍出现正净申购标 `anomaly: 'paused_but_positive'`；盘中不计当日份额；`net5dIncomplete/net20dIncomplete` 按交易日完整性标注，不得按可用条数充当 N 日。
+- **复盘只评估已收盘交易日**：当日北京日期且 <15:00 的 K 线剔除；`navForDay` 必须精确匹配 K 线 `d`，缺失不沿用更早净值；输出 `actualOpenPrice/actualClosePrice`（实际成交价）与开盘复盘 `dirHit/rangeHit/openAbsErr/baselineAbsErr`；无 `pre` 快照时回退 `legacy_rule`。
+- **实时预判复盘**：对每个已收盘交易日取该日预判快照中 `late > pm > mid > open > pre > night` 最新且 `live.phase !== 'post'` 的快照（`findLiveSnapshot`），对比实际收盘涨跌幅，输出方向命中、区间命中（±0.005pp 容差）、`absErr`；复盘汇总 `review.realtime = { available, slot, capturedAt, dirHitCount, dirTotalCount, rangeHitCount, rangeTotalCount, avgAbsErr }`。当日无盘中快照时该行显示「盘中快照未捕获」，不得补造。
 
 ## 配置管理（强制）
 
