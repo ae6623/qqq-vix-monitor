@@ -84,6 +84,18 @@
       </div>
     `).join('');
     if (note) note.textContent = bt.note || '';
+    const concl = $('bbBasisConclusion');
+    const c = bt.conclusion;
+    if (concl && c) {
+      concl.hidden = false;
+      concl.className = `bb-basis-conclusion ${c.tone || 'warn'}`;
+      const tag = $('bbBasisConclusionTag');
+      const head = $('bbBasisConclusionHead');
+      const detail = $('bbBasisConclusionDetail');
+      if (tag) tag.textContent = c.signal || '观察';
+      if (head) head.textContent = c.headline || '';
+      if (detail) detail.textContent = c.detail || '';
+    }
   }
 
   function renderKpis(s) {

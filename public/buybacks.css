@@ -298,9 +298,46 @@
   background: rgba(15, 23, 42, 0.5);
   border-left: 3px solid #f5b942;
 }
-@media (max-width: 960px) {
-  .bb-basis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bb-basis-conclusion {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 185, 66, 0.45);
+  background: linear-gradient(90deg, rgba(245, 185, 66, 0.16), rgba(15, 23, 42, 0.35));
+  box-shadow: 0 0 0 1px rgba(245, 185, 66, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.25);
 }
+.bb-basis-conclusion[hidden] { display: none; }
+.bb-basis-conclusion.up {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: linear-gradient(90deg, rgba(248, 113, 113, 0.2), rgba(15, 23, 42, 0.35));
+  box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.1) inset, 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.bb-basis-conclusion.down {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: linear-gradient(90deg, rgba(52, 211, 153, 0.2), rgba(15, 23, 42, 0.35));
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.1) inset, 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+.bb-basis-conclusion-tag {
+  flex: 0 0 auto;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: #f5b942;
+  border: 1px solid rgba(245, 185, 66, 0.6);
+  background: rgba(245, 185, 66, 0.14);
+  white-space: nowrap;
+}
+.bb-basis-conclusion.up .bb-basis-conclusion-tag { color: #f87171; border-color: rgba(248, 113, 113, 0.65); background: rgba(248, 113, 113, 0.16); }
+.bb-basis-conclusion.down .bb-basis-conclusion-tag { color: #34d399; border-color: rgba(52, 211, 153, 0.65); background: rgba(52, 211, 153, 0.16); }
+.bb-basis-conclusion-main { min-width: 0; }
+.bb-basis-conclusion-head { font-size: 13.5px; font-weight: 700; color: #e2e8f0; line-height: 1.5; }
+.bb-basis-conclusion-detail { margin-top: 3px; font-size: 11.5px; color: var(--muted); line-height: 1.6; }
 @media (max-width: 640px) {
   .bb-basis-grid { grid-template-columns: 1fr; }
+  .bb-basis-conclusion { flex-direction: column; align-items: flex-start; gap: 8px; }
 }
