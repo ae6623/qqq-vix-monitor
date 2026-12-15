@@ -1359,7 +1359,9 @@ const server = http.createServer(async (req, res) => {
       // 指纹需包含新闻译文状态，否则缓存自愈补译后 body 仍是旧的
       const newsZh = (out.news || []).reduce(
         (n, it) => n + (/[\u4e00-\u9fa5]/.test(String(it.titleZh || '')) ? 1 : 0), 0);
-      const key = `${out.generatedAt}|${out.cached}|${out.stale}|${newsZh}|${(out.errors || []).join(';')}`;
+      const newsLen = (out.news || []).reduce(
+        (n, it) => n + String(it.contentZh || '').length, 0);
+      const key = `${out.generatedAt}|${out.cached}|${out.stale}|${out.newsVersion || 0}|${newsZh}|${newsLen}|${(out.errors || []).join(';')}`;
       if (instJson.key !== key) instJson = { key, body: JSON.stringify(out) };
       return send(res, 200, instJson.body);
     } catch (e) {
