@@ -34,6 +34,7 @@
 - 脱敏完整包内容核验：`.env` 密钥置空且保留 `PORT=8787` / `HOST=0.0.0.0` / `HTTPS_PROXY=`；`data/config-history/current-success.json` 的 `values` / `procEnv` / `envRaw` 密钥均置空；DB `kv('app-config')` 为 `{"PORT":"8787","HOST":"0.0.0.0"}`；DB 保留 15 个 kv key 且 `integrity_check=ok`。
 - 解压冒烟：脱敏完整包解压后以 `PORT=8791` 启动 `node server.js`，`/api/health` 返回 200 `{"ok":true,...}`，日志显示 vol/fng/db 预热完成。
 - 本地完整包已生成到仓库外 `G:/ai/qcoder/2026-12-09/release-1.2.0-local/`（含真实 `.env` / 配置历史 / DB，未入库未上传）。
-- 公开资产（`C:/Users/ROG/AppData/Local/Temp/release-build-1.2.0/assets/`）：`qqq-vix-monitor-1.2.0.tar.gz` 5,069,964 bytes、`qqq-vix-monitor-1.2.0.zip` 5,231,387 bytes、`qqq-vix-monitor-1.2.0-full.tar.gz` 6,218,387 bytes、`qqq-vix-monitor-1.2.0-full.zip` 6,376,440 bytes，附 `SHASUMS256.txt`。
-- 本机完整包：`qqq-vix-monitor-1.2.0-full-local.zip` 6,376,873 bytes、`qqq-vix-monitor-1.2.0-full-local.tar.gz` 6,218,382 bytes，附 `SHASUMS256.txt`。
+- 公开资产（`C:/Users/ROG/AppData/Local/Temp/release-build-1.2.0/assets/`）：`qqq-vix-monitor-1.2.0.tar.gz` 5,070,472 bytes、`qqq-vix-monitor-1.2.0.zip` 5,231,984 bytes、`qqq-vix-monitor-1.2.0-full.tar.gz` 6,218,828 bytes、`qqq-vix-monitor-1.2.0-full.zip` 6,377,037 bytes，附 `SHASUMS256.txt`；最终归档 `testzip=None`、tar 成员计数正常，解压冒烟 `/api/health` 返回 200。
+- 本机完整包：`qqq-vix-monitor-1.2.0-full-local.zip` 6,377,470 bytes、`qqq-vix-monitor-1.2.0-full-local.tar.gz` 6,218,779 bytes，附 `SHASUMS256.txt`。
+- GitHub Release `v1.2.0` 已创建并公开：https://github.com/ae6623/qqq-vix-monitor/releases/tag/v1.2.0；5 个资产均 `uploaded` 且大小与本地一致；`git tag v1.2.0` 指向 `b2b8123`，`main` 已推送。
 - 注：旧提交历史中曾提交上述文档密钥，建议在 FRED / 百度翻译控制台轮换这些凭据（本次发布包已无泄露）。
