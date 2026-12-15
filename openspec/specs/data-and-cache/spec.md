@@ -71,6 +71,7 @@
 - Yahoo `DX-Y.NYB` 需浏览器 UA + `Accept: application/json` + `Referer: https://finance.yahoo.com/`，否则易 429。
 - MOVE 取 Yahoo `^MOVE`（同样需浏览器头；配置了代理则走代理），日线收盘，单位点；Yahoo 无 CDX / 单名 CDS 行情。
 - FRED 观测可能包含未来日期（如 IORB 预发布），入库前必须截断到「今天」。
+- M5+ 解析 FRED CSV 时须在数值转换前跳过缺失字段、空串和纯空白，保留真实零值和负值。90 个自然日回看以截止日及之前最近的有效观测为基准，避免空串被转成 0 并改变宏观信号。
 - FRED 对同源突发并发敏感：`lib/liquidity.js` 内置 3 路并发闸门，禁止无限制 `Promise.all` 直怼 20+ 条序列，否则会成批超时并回退 stale。
 - EURIBOR 3M 日度定盘走东财数据中心 `datacenter-web.eastmoney.com`（`RPT_IMP_INTRESTRATEN`，`CURRENCY_CODE=EUR`、`INDICATOR_ID=203`），与 EMMI 定盘一致；ECB SDW 与 FRED 均无该日频序列。
 - 财政部 Buyback 走 `api.fiscal.treasury.gov/ap/exp/v1/marketable-securities/buybacks`，需带 TreasuryDirect 页面前端自带的只读头 `client_id` / `client_secret`；公开 Fiscal Data 数据集（v1/v2）不含买回，直接 404。
