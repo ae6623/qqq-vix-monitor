@@ -42,8 +42,8 @@
 | QQQ 先行快照 | 30 分钟 | kv(`leading`) + 内存 | Yahoo `QQQ`/`SOXX`/`SOXL`/`SMH`/`QQQE`/`IWM`/`XLY`/`XLP`/`TLT`/`HYG`/`LQD`/`HG=F`/`GC=F`/`BTC-USD`/Mag7 2 年日线（4 路并发闸门）+ FRED `DFII10`；四维预判、SOXX/SOXL 3x 波动损耗与领先相关性服务端派生；启动 7s 预热，服务端每 30 分钟 force 刷新 |
 | 大宗监控快照 | 30 分钟 | kv(`commodities`) + 内存 | Yahoo `QQQ`/`CL=F`/`BZ=F`/`RB=F`/`HO=F`/`NG=F`/`GC=F`/`SI=F`/`PL=F`/`PA=F`/`HG=F`/`DX-Y.NYB` 2 年日线（4 路并发闸门）+ FRED `DFII10`；1D/5D/20D/YTD、14日 RSI、52周区间、金银比/金油比/铜金比/Brent−WTI/3-2-1 裂解价差（含 2 年分位与 Z-Score）服务端派生；启动 8s 预热，服务端每 30 分钟 force 刷新 |
 | 美联储监控快照 | 30 分钟 | kv(`fed`) + 内存 | FRED `DFF`/`DFEDTARL`/`DFEDTARU`/`SOFR`/`IORB`/`DGS1MO`/`DGS3MO`/`DGS6MO`/`DGS1`/`DGS2`/`DGS10`/`T5YIE`/`T10YIE`/`T5YIFR`/`CPIAUCSL`/`CPILFESL`/`PCEPILFE`/`PPIFIS`/`PAYEMS`/`CES0500000003`/`ICSA`/`UNRATE`（3 路并发闸门）+ Yahoo `ZQ=F`/`QQQ`；四维政策路径判定、期货隐含利率与短端预期曲线服务端派生；启动 9s 预热，服务端每 30 分钟 force 刷新 |
-| 机构监控快照 | 30 分钟 | kv(`institutional`) + 内存 | CFTC 官方 TFF Open Data API（`209742`/`13874A`/`043602`/`1170E1` 近 55 周资管/对冲基金持仓）+ Yahoo 风格因子（`XLK`/`XLU`/`SPLV`/`SPHB`/`MTUM`/`QUAL`/`RSP`/`HYG`/`IEF`/`AIQ`/`SPY`/`QQQ`）+ 4 源 RSS 聚合 20 条金融/AI 动态（Yahoo Finance/CNBC/TechCrunch AI/VentureBeat AI）；启动 10s 预热，服务端每 30 分钟 force 刷新 |
-| 美债回购快照 | 30 分钟 | kv(`buybacks`) + 内存 | 美国财政部 Fiscal Data Buybacks API（近 2 年全量 Results 记录，与 tftc.io/treasury-buybacks 同源）+ FRED `DGS10`/`DGS30` + Yahoo `QQQ`；四维长端托底判定、累计买回曲线、期限桶分布与近期 30 次明细服务端派生；启动 11s 预热，服务端每 30 分钟 force 刷新 |
+| 机构监控快照 | 30 分钟 | kv(`institutional`) + 内存 | CFTC 官方年度 ZIP（`cftc.gov/files/dea/history/fut_fin_txt_<year>.zip`，取当年+去年，`209742`/`13874A`/`043602`/`1170E1` 近 55 周资管/对冲基金持仓；Socrata 仅兜底，1 小时内存缓存）+ Yahoo 风格因子（`XLK`/`XLU`/`SPLV`/`SPHB`/`MTUM`/`QUAL`/`RSP`/`HYG`/`IEF`/`AIQ`/`SPY`/`QQQ`）+ 15 源 RSS/Atom 聚合 36 条金融/AI 动态（金融 18 + AI 18，译文持久上限 800）；启动 10s 预热，服务端每 30 分钟 force 刷新 |
+| 美债回购快照 | 30 分钟 | kv(`buybacks`) + 内存 | 美国财政部 Fiscal Data Buybacks API（近 2 年全量 Results 记录，与 tftc.io/treasury-buybacks 同源）+ FRED `DGS10`/`DGS30` + Yahoo `QQQ`；四维长端托底判定、累计买回曲线、期限桶分布与近期 30 次明细服务端派生；基差套利卡使用 `lib/cftc.js` 的 CFTC 10Y（`043602`）`lfNet/lfPct1y`、全部流动性分组的 MOVE（缺失回退 CNBC 报价）、`sofr_iorb`（缺失回退 FRED `SOFR`/`IORB`），并输出 `basisTrade.conclusion`（利多 QQQ / 利空 QQQ / 观察）；启动 11s 预热，服务端每 30 分钟 force 刷新 |
 | 纳指ETF快照 | 30 分钟 | kv(`etf`) + 内存 | 东方财富国内直连实时行情+IOPV（`513100`/`513300`/`159509`）、日K线与成交量、天天基金 F10 官方净值与申赎状态（分页 `pageSize=20×6`）+ Yahoo `QQQ`；实时溢价率、历史溢价曲线、00:00/09:00 隔夜 QQQ 传导预判与四维判定服务端派生；启动同步 SQLite 预热，每 30 分钟刷新 |
 | 九紫离火快照 | 30 分钟 | kv(`lihuo`) + 内存 | Node 原生 `Intl` 农历 + 干支/建除十二神/水命五行生克择日 + Yahoo `NVDA`/`SOXX`/`ICLN`/`XLU`/`META`/`BTC-USD`/`QQQ` 1 年日线；离火强弱总指数、六大支柱打分、水火既济卦象与未来 5 日择日服务端派生；启动同步 SQLite 预热，每 30 分钟刷新 |
 
@@ -62,7 +62,7 @@
   Origin: https://www.cnn.com
   ```
 - **新增数据源若遇 403/418/429，先排查请求头，不要先改 TTL**：TTL 只决定缓存多久回源，不决定回源能否成功。
-- FRED `api.stlouisfed.org` 必须带 `api_key`（环境变量 `FRED_API_KEY` 可覆盖默认值）；`RRPONTSYD`/`WRESBAL` 单位是十亿美元，`WALCL`/`WTREGEN`/`WSHOBL` 是百万美元。
+- FRED `api.stlouisfed.org` 必须带 `api_key`（由 `lib/config.js` 动态读取 `FRED_API_KEY`，未配置时该源报错、其余模块不受影响）；`RRPONTSYD`/`WRESBAL` 单位是十亿美元，`WALCL`/`WTREGEN`/`WSHOBL` 是百万美元。
 - **代理可选，默认直连**：服务端不得内置任何代理默认值（尤其禁止把开发机的 `http://127.0.0.1:7897` 写死），因为线上部署访问不到开发机，写死会导致一切采集失败。代理只在运维显式设置 `HTTPS_PROXY` / `HTTP_PROXY`（含小写）时才启用：先走代理，失败自动回退直连。FRED `fetchFred()` 仍内置 3 次重试（间隔 0.8/1.6s）应对偶发 `schannel` 握手失败与直连超时。
 - **上游错误信息必须短**：`execFile` 抛出的原始 `message` 包含整条 curl 命令与长 URL，禁止直接透传到页面。统一只输出 `主机名 + curl 退出码`（如 `query1.finance.yahoo.com curl 7`）；配置了代理且失败时追加「（代理 … 与直连均失败）」。上游返回 HTML（拦截页）时报「返回 HTML（疑似被网络拦截）」，禁止把 HTML 片段写进 errors。
 - **curl 基座统一 `-4`**：部分网络/本机的 IPv6 出口「连上即断」（`curl (56)` / Node `UND_ERR_SOCKET`），三个 curl 基座（server.js / liquidity / vol-data）一律强制 IPv4；云端沙箱走 fetch 不受影响。
@@ -116,6 +116,15 @@
 - 交易时段实时区间 = `w × 场内实时涨跌 + (1−w) × (隔夜模型收盘区间 + 期货增量修正)`，`w` = 已走交易分钟 / 240（午休 0.5）；期货增量只修正模型目标，不与已实现部分重复叠加。
 - 收盘后区间收敛为实际收盘涨跌，direction 标「场内已收盘 · 以实盘为准」；盘前/非交易日退回纯期货增量逻辑，不得把上一交易日 `chgPct` 当实时。
 - 期货源缺失时不得输出「+0.00% 较隔夜预期」，basis 必须标注「NQ=F 数据暂缺」，预判仍由场内实价驱动。
+
+## 配置管理（强制）
+
+- 所有密钥/凭据/运行参数统一登记在 `lib/config.js` 的 `SCHEMA` 中，代码里**不得保留任何真实密钥默认值**；当前项：`FRED_API_KEY`、`TREASURY_API_CLIENT_ID`、`TREASURY_API_CLIENT_SECRET`、`BAIDU_TRANSLATE_APPID`、`BAIDU_TRANSLATE_SECRET`、`PORT`、`HOST`、`HTTPS_PROXY`。
+- 读取优先级：**SQLite `kv('app-config')` → 本地 `.env` → `process.env`**。`config.enableDb()` 必须在 `ensureDirs()`（种子恢复）之后调用，避免在空库上过早读取。
+- 写入：`POST /api/config` 同时更新 SQLite `kv('app-config')`、重写本地 `.env`（保留注释与未知 key）并即时更新 `process.env`；空值表示清除该键。`PORT`/`HOST`/`HTTPS_PROXY` 标记 `restart: true`，保存后提示重启生效。
+- 脱敏：`GET /api/config` 列表对 `secret` 项只返回 `maskValue`（前 3 + `••••••` + 后 2，长度 ≤4 显示 `••••`）；`GET /api/config?reveal=KEY` 单项返回明文，供设置面板「显示 / 修改」使用。禁止在列表接口一次性返回全部明文。
+- `.env` 与 `.env.local` 已在 `.gitignore` 忽略，仅提交 `.env.example`（纯占位符，不含任何真实凭据或密码）。
+- 设置面板由 `public/nav.js` 注入全站顶栏，默认脱敏，点「显示」或「修改」才拉取明文；保存后刷新列表并提示来源（SQLite / .env / 环境变量）。
 
 ## 缓存规则
 
