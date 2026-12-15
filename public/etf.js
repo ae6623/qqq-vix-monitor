@@ -206,10 +206,15 @@
     const num = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
     const pct = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(d)}%`);
     const pp = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(d)}pp`);
+    const plainPp = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : `${v.toFixed(d)}pp`);
     const items = (an.items || []).map((it) => {
       const k = it.kill5d || {};
       const kp = k.killProb5d || {};
+      const bp = k.backtestProb5d || {};
+      const br = bp.rollingBacktest || {};
       const sim = k.similarHistoryStats || {};
+      const all = k.allHistoryStats || {};
+      const ps = k.pathSimilarStats || {};
       const pressure = k.pricePressureEst || {};
       const cur = k.currentPremiumPct;
       const pct120 = k.premiumPercentile120d;
@@ -219,21 +224,23 @@
       let probHtml = '';
       if (kp.available) {
         probHtml = `
+          <div class="kl-prob-label">模型概率</div>
           <div class="kl-prob-main">${num(kp.pointEst, 0)}<span>%</span></div>
           <div class="kl-prob-sub">80% 区间 <b>${num(kp.low80, 0)}% ~ ${num(kp.high80, 0)}%</b> · 置信度 <b>${esc(kp.confidence || '—')}</b></div>`;
         conclusionTitle = `未来 5 个交易日回落 ≥${num(kp.thresholdPp, 1)}pp 概率约 ${Math.round(kp.pointEst)}%`;
         conclusionSub = `模型已通过滚动样本外校验；概率由 L2 逻辑回归与历史相似样本等权融合，80% 区间反映不确定性`;
+      } else if (bp.available) {
+        probHtml = `
+          <div class="kl-prob-label">历史回测概率</div>
+          <div class="kl-prob-main">${num(bp.pointEst, 0)}<span>%</span></div>
+          <div class="kl-prob-sub">80% 区间 <b>${num(bp.low80, 0)}% ~ ${num(bp.high80, 0)}%</b> · 置信度 <b>${esc(bp.confidence || '—')}</b></div>`;
+        conclusionTitle = `未来 5 日回落 ≥${num(bp.thresholdPp || k.eventThresholdPp, 1)}pp 的历史回测概率约 ${Math.round(bp.pointEst)}%`;
+        conclusionSub = `历史相似样本 ${bp.hitCount}/${bp.sampleCount}（当前±${num(bp.windowPp, 1)}pp · ${bp.stateFilter || '未限定'}）；逻辑回归模型未过检：${kp.reason || '样本外校准不足'}，故改以历史回测频率展示`;
       } else {
         const noPrem = String(kp.reason || '').includes('无溢价可杀');
-        conclusionTitle = noPrem ? '当前无溢价可杀' : '概率暂不可信，不输出概率数字';
-        conclusionSub = kp.reason || '数据不足';
-        if (!noPrem && sim.sampleCount >= 5 && sim.hitRate2pp != null) {
-          probHtml = `
-            <div class="kl-prob-main warn">${num(sim.hitRate2pp, 0)}<span>%</span></div>
-            <div class="kl-prob-sub">仅为历史相似样本占比（${sim.hitCount2pp}/${sim.sampleCount}），不是模型概率</div>`;
-        } else {
-          probHtml = `<div class="kl-prob-main warn">待验证</div><div class="kl-prob-sub">模型未通过校验或样本不足，仅展示历史事实</div>`;
-        }
+        conclusionTitle = noPrem ? '当前无溢价可杀' : '概率暂不可用（样本不足）';
+        conclusionSub = kp.reason || bp.reason || '数据不足';
+        probHtml = `<div class="kl-prob-label">历史回测概率</div><div class="kl-prob-main warn">—</div><div class="kl-prob-sub">${esc(bp.reason || '相似样本不足，暂不输出概率')}</div>`;
       }
 
       const pathHtml = (k.recent5dPremiumPath || []).map((p) => `
@@ -242,14 +249,31 @@
         const tag = d.type === 'pressure' ? '压制' : d.type === 'buffer' ? '缓冲' : '信息';
         return `<li class="kl-drv ${esc(d.type || 'info')}"><span class="kl-drv-tag">${tag}</span><span>${esc(d.text)}</span></li>`;
       }).join('');
+      const targetMovesHtml = (sim.targetMoves || []).map((t) => `
+        <div class="kl-target ${t.key.startsWith('down') ? 'down' : 'up'}">
+          <span class="kl-target-label">${esc(t.label || '')}</span>
+          <b>${t.hitRatePct != null ? num(t.hitRatePct, 1) + '%' : '—'}</b>
+          <em>${t.hitCount}/${t.sampleCount}</em>
+        </div>`).join('');
+      const pathTargets = (ps.targetMoves || []).filter((t) => ['down1pp', 'down3pp', 'up5pp'].includes(t.key))
+        .map((t) => `${esc(t.key === 'up5pp' ? '上冲+5pp' : t.key === 'down3pp' ? '回落-3pp' : '下探-1pp')} ${t.hitRatePct != null ? num(t.hitRatePct, 1) + '%' : '—'}（${t.hitCount}/${t.sampleCount}）`).join(' · ');
       const simHtml = sim.sampleCount
-        ? `样本 <b>${sim.sampleCount}</b> 次（${esc(sim.stateFilter || '')} · 当前±${sim.premiumWindowPp || 1.5}pp） · 回落≥${num(k.eventThresholdPp, 1)}pp <b>${sim.hitCount2pp} 次${sim.hitRate2pp != null ? `（${num(sim.hitRate2pp, 1)}%）` : ''}</b> · 强回落≥${num(k.strongThresholdPp, 1)}pp <b>${sim.hitCount35pp} 次${sim.hitRate35pp != null ? `（${num(sim.hitRate35pp, 1)}%）` : ''}</b> · 最大回落中位 <b>${pp(sim.medianMaxDropPp)}</b> / P90 <b>${pp(sim.p90MaxDropPp)}</b>`
+        ? `样本 <b>${sim.sampleCount}</b> 次（${esc(sim.stateFilter || '')} · 当前±${sim.premiumWindowPp || 1.5}pp） · 回落≥${num(k.eventThresholdPp, 1)}pp <b>${sim.hitCount2pp} 次${sim.hitRate2pp != null ? `（${num(sim.hitRate2pp, 1)}%）` : ''}</b> · 强回落≥${num(k.strongThresholdPp, 1)}pp <b>${sim.hitCount35pp} 次${sim.hitRate35pp != null ? `（${num(sim.hitRate35pp, 1)}%）` : ''}</b><br>
+          5 日内最大回撤：中位 <b>${plainPp(sim.medianMaxDropPp)}</b> / P90 <b>${plainPp(sim.p90MaxDropPp)}</b> / 最大 <b>${num(sim.maxDrawdownPp)}pp（占当时溢价 ${num(sim.maxDrawdownPctOfPremium)}%）</b><br>
+          5 日内最大上冲：中位 <b>${pp(sim.medianMaxRisePp)}</b> / 最大 <b>+${num(sim.maxRisePp)}pp（${num(sim.maxRisePctOfPremium)}%）</b> · 5 日后溢价中位 <b>${num(sim.medianFutureEndPct)}%</b>（区间最低中位 ${num(sim.medianFutureMinPct)}% / 最高中位 ${num(sim.medianFutureMaxPct)}%）`
         : `历史相似样本不足：${esc(sim.note || '样本数为 0')}`;
+      const allHtml = all.sampleCount
+        ? `全部历史 ${all.sampleCount} 条已收盘样本：回落≥2pp 占比 <b>${all.hitRate2pp != null ? num(all.hitRate2pp, 1) + '%' : '—'}</b> · 最大 5 日回撤 <b>${num(all.maxDrawdownPp)}pp（${num(all.maxDrawdownPctOfPremium)}%）</b> · 最大 5 日上冲 <b>+${num(all.maxRisePp)}pp（${num(all.maxRisePctOfPremium)}%）</b>；基准占比仅供对照`
+        : '';
+      const pathSimHtml = ps.sampleCount
+        ? `近 5 日变动 <b>${pp(ps.recentChange5dPp)}</b> 的路径相似样本 <b>${ps.sampleCount}</b> 条（${esc(ps.filter || '')}）：回落≥2pp <b>${ps.hitCount2pp} 次${ps.hitRate2pp != null ? `（${num(ps.hitRate2pp, 1)}%）` : ''}</b>${pathTargets ? ` · ${pathTargets}` : ''} · 最大回撤 <b>${num(ps.maxDrawdownPp)}pp（${num(ps.maxDrawdownPctOfPremium)}%）</b>`
+        : `路径相似样本不足：${esc(ps.note || '样本数为 0')}`;
       const lr = k.lastReview5d || {};
+      const srcLabel = lr.source === 'backtest_analog' ? '历史回测' : lr.source === 'model_logit' ? '逻辑回归' : '';
       const reviewHtml = lr.available
-        ? `5 个交易日前（${esc(lr.date)}）滚动样本外判断：<b>${lr.predictedEvent ? '会回落' : '不会回落'}</b>（${num(lr.predictedProbPct, 1)}%） → 实际最大回落 <b>${pp(lr.actualMaxDropPp)}</b> → <b class="${lr.hit ? 'kl-hit' : 'kl-miss'}">${lr.hit ? '命中' : '未命中'}</b>`
+        ? `5 个交易日前（${esc(lr.date)}）${srcLabel}判断：<b>${lr.predictedEvent ? '会回落' : '不会回落'}</b>（${num(lr.predictedProbPct, 1)}%） → 实际最大回落 <b>${plainPp(lr.actualMaxDropPp)}</b> → <b class="${lr.hit ? 'kl-hit' : 'kl-miss'}">${lr.hit ? '命中' : '未命中'}</b>`
         : esc(lr.reason || '暂无可复盘判断');
-      const diag = `有效样本 ${kp.sampleCount ?? 0} · 样本外 ${kp.oosSamples ?? 0} · Brier ${num(kp.brierModel, 3)} / 基线 ${num(kp.brierBaseline, 3)} · ECE ${kp.ece != null ? num(kp.ece * 100, 1) + '%' : '—'} · 方向命中 ${kp.hitRate != null ? num(kp.hitRate, 1) + '%' : '—'} / 基线 ${kp.baselineRate != null ? num(kp.baselineRate, 1) + '%' : '—'} · 因子 ${esc((kp.features || []).join('、') || '无')}`;
+      const diag = `逻辑回归门控：有效样本 ${kp.sampleCount ?? 0} · 样本外 ${kp.oosSamples ?? 0} · Brier ${num(kp.brierModel, 3)} / 基线 ${num(kp.brierBaseline, 3)} · ECE ${kp.ece != null ? num(kp.ece * 100, 1) + '%' : '—'} · 方向命中 ${kp.hitRate != null ? num(kp.hitRate, 1) + '%' : '—'} / 基线 ${kp.baselineRate != null ? num(kp.baselineRate, 1) + '%' : '—'} · 因子 ${esc((kp.features || []).join('、') || '无')}<br>历史类比回测：${br.samples ?? 0} 个交易日样本 · Brier ${num(br.brier, 3)} / 基线 ${num(br.brierBaseline, 3)} · ECE ${br.ece != null ? num(br.ece * 100, 1) + '%' : '—'} · 方向命中 ${br.hitRate != null ? num(br.hitRate, 1) + '%' : '—'} / 基线 ${br.baselineRate != null ? num(br.baselineRate, 1) + '%' : '—'} · ${br.passedValidation ? '通过回测' : '未通过回测（' + esc(br.reason || '') + '），概率仅作历史频率参考'}`;
       const warns = [...(k.warnings || [])].map((w) => `<div class="an-warn">${esc(w)}</div>`).join('');
 
       return `<div class="kl-item">
@@ -266,24 +290,31 @@
             <div class="kl-metrics">
               <span>当前动态溢价 <b>${cur != null ? num(cur) + '%' : '—'}</b></span>
               <span>近 120 日分位 <b>${pct120 != null ? num(pct120, 0) + '%' : '—'}</b></span>
+              <span>近 5 日变动 <b>${pp(k.recentChange5dPp)}</b></span>
               <span>纯溢价收敛价格压力：2.5pp → <b class="kl-neg">${pct(pressure.impliedPriceChangePct)}</b> · 3.5pp → <b class="kl-neg">${pct(pressure.strongImpliedPriceChangePct)}</b></span>
             </div>
             <div class="kl-price-note">${esc(pressure.note || '')}</div>
           </div>
         </div>
         <div class="kl-path"><span class="kl-label">近 5 日动态溢价路径</span>${pathHtml || '<span class="an-note">未获取</span>'}</div>
+        <div class="kl-targets-box">
+          <div class="kl-box-title">Probability to Levels · 历史相似样本未来 5 日触及各溢价水平的占比</div>
+          <div class="kl-targets">${targetMovesHtml || '<span class="an-note">相似样本不足</span>'}</div>
+          <div class="kl-target-note">当前 ${num(cur)}% · 相似样本 ${sim.sampleCount || 0} 条（${esc(sim.stateFilter || '')}，当前±${sim.premiumWindowPp || 1.5}pp）· 各档为样本内触及比例，不是模型概率；回撤为 5 日内最大回落幅度（pp）占当时溢价的比例。</div>
+        </div>
         <div class="kl-grid">
           <div class="kl-box">
             <div class="kl-box-title">Why Now · 驱动因子</div>
             <ul class="kl-drvs">${driversHtml || '<li class="kl-drv info"><span class="kl-drv-tag">信息</span><span>因子不完整，暂无驱动摘要</span></li>'}</ul>
           </div>
           <div class="kl-box">
-            <div class="kl-box-title">Historical Proof · 历史相似场景</div>
-            <div class="kl-sim">${simHtml}</div>
+            <div class="kl-box-title">Historical Proof · 历史相似场景与回撤</div>
+            <div class="kl-sim">${simHtml}${allHtml ? `<br><span class="kl-subtle">${allHtml}</span>` : ''}</div>
+            <div class="kl-pathsim"><b>近 5 日路径相似：</b>${pathSimHtml}</div>
             <div class="kl-risk">
               <b>触发条件：</b>基准指数继续走强而 ETF 跟涨不足、场内情绪转弱或获利盘集中兑现、人民币走强压低公允价值锚、同类 QDII 额度恢复或新发产品放量。<br>
               <b>缓解条件：</b>基准指数回调、人民币走弱抬升公允价值、成交与情绪回暖、申赎继续受限。<br>
-              <b>风险与失效：</b>不预测指数涨跌；价格压力仅为纯溢价收敛换算；未过检/样本不足不输出模型概率；盘中未收盘 K 线不进入标签；缺失成交额时不使用量能因子；159509 基准为代理指数时结论仅作参考。
+              <b>风险与失效：</b>不预测指数涨跌；价格压力仅为纯溢价收敛换算；逻辑回归未过检时概率改用历史回测频率展示，滚动回测未过检时仅作历史频率参考；样本不足不输出占比；盘中未收盘 K 线不进入标签；缺失成交额时不使用量能因子；159509 基准为代理指数时结论仅作参考。
             </div>
           </div>
         </div>
@@ -292,7 +323,7 @@
         ${warns}
       </div>`;
     }).join('');
-    box.innerHTML = `<div class="kl-top"><div class="an-note">定义：未来 5 个交易日（t+1..t+5）任一交易日同口径动态溢价较当前下降 ≥${num(an.items?.[0]?.kill5d?.eventThresholdPp ?? 2, 1)}pp，且当前动态溢价 &gt; 1.0%。不预测指数本身涨跌，不构成买卖指令；口径为 <b>官方净值(T-1) × 基准指数变化 × 汇率变化</b> 的动态公允价值，不使用 T 日官方净值回溯历史溢价。</div></div>${items}`;
+    box.innerHTML = `<div class="kl-top"><div class="an-note">定义：未来 5 个交易日（t+1..t+5）任一交易日同口径动态溢价较当前下降 ≥${num(an.items?.[0]?.kill5d?.eventThresholdPp ?? 2, 1)}pp，且当前动态溢价 &gt; 1.0%。概率输出优先级：通过样本外校准的逻辑回归模型概率 → 未过检时改用历史类比回测概率（每天只用当时之前且已结束的样本，按当前溢价 ±1.5pp + 同申赎状态估比例，并附 80% 区间与滚动回测指标）；样本不足不输出。不预测指数本身涨跌，不构成买卖指令；口径为 <b>官方净值(T-1) × 基准指数变化 × 汇率变化</b> 的动态公允价值，不使用 T 日官方净值回溯历史溢价。</div></div>${items}`;
   }
 
   function renderAnalytics(an) {

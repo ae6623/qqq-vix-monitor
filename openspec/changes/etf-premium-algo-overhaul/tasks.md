@@ -48,3 +48,16 @@
 - [x] 价格压力公式复算误差 ≤0.01pp；模型未通过时接口无概率数字（`pointEst=null`）
 - [x] 浏览器双视口（1440×900 / 390×844）验收：3 张评估卡、无横向溢出、console 0 error、旧预判/复盘/分析/研究卡保留
 - [x] 更新 REQ 文档、proposal、data-and-cache spec（analytics-v2 与 kill5d 口径）、ui-layout spec
+
+## Phase 5 — 历史回测概率、目标价位与回撤统计（2026-12-15 追加）
+
+- [x] `history` 扩展未来 5 日最低/最高/末值与最大上冲；新增 `summarizeAnalogRows` 输出最大回撤 pp 与占当时溢价比例、最大上冲、中位/P90、未来分布
+- [x] `similarHistoryStats` 增加 `targetMoves`（下探 1/2/3pp、上冲 3/5pp 触及占比）与回撤/上冲统计；`allHistoryStats` 全部历史对照
+- [x] `pathSimilarStats` 近 5 日变动 + 当前溢价相似样本统计（不足 5 条放宽 ±3pp + 同方向）
+- [x] 历史类比回测算法 `historical_analog_backtest_v1`：当前点相似样本概率 + Wilson 80% 区间 + 置信度；滚动样本外（池≥20、Embargo 5 日）Brier/ECE/方向命中与 `passedValidation`
+- [x] `backtestProb5d` 独立于逻辑回归门控：模型未过检时输出历史回测概率并标明原因；`lastReview5d` 回退取滚动类比回测 5 日前判断（`source='backtest_analog'`）
+- [x] 前端 `renderKill5d`：模型概率/历史回测概率标签区分、目标价位概率区、回撤/上冲/全部历史对照、路径相似、复盘来源与双诊断行；`etf.css` 新样式
+- [x] `AGENTS.md` 与 `README.md` 新增「更新说明（精简版）」日期 + 核心迭代变化表，并约定每次迭代追加
+- [x] 更新 REQ 文档、proposal、data-and-cache spec、ui-layout spec
+- [x] 本地接口冒烟 + 内置浏览器双视口验收
+- [x] 停止测试服务、清理临时文件、提交推送
