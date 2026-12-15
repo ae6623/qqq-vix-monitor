@@ -1,8 +1,8 @@
 {
   "name": "qqq-vix-monitor",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": false,
-  "description": "QQQ / VIX 波动率与 M5+ 策略监控看板：零依赖 Node.js，CNN 情绪指数 + VIX 结构 + 四档仓位信号",
+  "description": "QQQ / VIX 波动率与策略监控台：零依赖 Node.js，全站 11 个模块（波动率、M5+、纳指先行、纳指 ETF、机构、全球流动性、CTA、大宗、美联储、美债回购、九紫离火）",
   "license": "MIT",
   "author": "LuoYu <https://github.com/ae6623>",
   "repository": {

@@ -2,7 +2,7 @@
 
 > 一个零依赖的 Node.js 全站监控台：从美股波动率、M5+ 仓位策略，到纳指先行、ETF 溢价/申赎、机构持仓与新闻、全球流动性、CTA、大宗商品、美联储路径、美债回购与九紫离火，全部放在一组页面里。
 
-[![Release](https://img.shields.io/badge/release-v1.16.0-22c55e)](https://github.com/ae6623/qqq-vix-monitor/releases)
+[![Release](https://img.shields.io/badge/release-v1.2.0-22c55e)](https://github.com/ae6623/qqq-vix-monitor/releases)
 [![Node](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](./package.json)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
@@ -354,7 +354,7 @@ server.js (HTTP, 零框架, CommonJS)
 
 | 日期 | 核心迭代变化 |
 |---|---|
-| 2026-12-15 | 全站设置面板与跨部署配置备份恢复；机构新闻正文与 36 源；美债基差套利监控；纳指 ETF 杀溢价算法 P0–P2 重构（三口径、动态公允价值、传导对齐、归因、研究模块）、5 日杀溢价评估卡与历史类比回测概率/目标价位/回撤统计；README 补全 11 个模块介绍与截图、更新说明改倒序 |
+| 2026-12-15 | 发布 Release 1.2.0（全站 11 模块源码包 + 含 DB/配置的脱敏完整包）；全站设置面板与跨部署配置备份恢复；机构新闻正文与 36 源；美债基差套利监控；纳指 ETF 杀溢价算法 P0–P2 重构（三口径、动态公允价值、传导对齐、归因、研究模块）、5 日杀溢价评估卡与历史类比回测概率/目标价位/回撤统计；README 补全 11 个模块介绍与截图、更新说明改倒序 |
 | 2026-12-14 | 新增「九紫离火」Tab；ETF 预判改为场景×标的表格并增强多源容错；全站统一页脚版本号/底部说明/跑马灯与移动端适配 |
 | 2026-12-13 | 新增 QQQ 先行、机构持仓/新闻、美债回购 Tab；抽取公共 nav/ui-kit 组件并预热 SQLite 缓存 |
 | 2026-12-12 | 新增全球美元流动性监控页（指标展开历史曲线、CDS、收益率曲线、信贷周期、净流动性四层判定） |

@@ -9,7 +9,7 @@
  *   4. 内置 ?sharecode= 持久化 + 点击兜底 + 移动端激活 Tab 自动居中滚动
  */
 (() => {
-  const APP_VERSION = 'v1.16.0 · 2026-12-15 · 新闻原文长正文/配置跨部署自动备份恢复与导出导入';
+  const APP_VERSION = 'v1.2.0 · 2026-12-15 · Release 1.2.0（全站 11 模块）';
 
   const TABS = [
     {
