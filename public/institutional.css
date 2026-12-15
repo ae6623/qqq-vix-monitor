@@ -40,7 +40,7 @@
 .liq-table.inst-factor-table thead th:nth-child(6) { width: 28%; }
 .liq-table.inst-factor-table .liq-name { max-width: none; white-space: nowrap; }
 
-/* 20 条金融与 AI 动态列表 */
+/* 36 条金融与 AI 动态列表 */
 .inst-news-head { align-items: center; }
 .inst-news-tabs {
   display: inline-flex;
