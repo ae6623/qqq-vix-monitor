@@ -200,6 +200,65 @@
     }
   }
 
+  function renderAnalytics(an) {
+    const box = $('etfAnalyticsBody');
+    if (!box || !an) return;
+    const fs = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
+    const warns = Array.isArray(an.warnings) ? an.warnings : [];
+    const fx = an.fx || {};
+    const fxLine = `<div class="an-meta">汇率 USD/CNY：<b>${fmtP(fx.value)}</b>${fx.date ? `（${esc(fx.date)}）` : ''} · 日变动 <b class="${toneCls(fx.chg1dPct)}">${fs(fx.chg1dPct)}</b> · 来源 ${esc(fx.source || '未获取')}</div>`;
+    const items = (an.items || []).map((it) => {
+      const f = it.fair || {};
+      let fairHtml;
+      if (f.available) {
+        fairHtml = `
+          <div class="an-grid">
+            <div class="an-box"><span class="k">动态公允价值（估算）</span><span class="v">¥${fmtP(f.fairNav)}</span><span class="k">误差带 ¥${fmtP(f.fairNavLow)} ~ ¥${fmtP(f.fairNavHigh)}</span></div>
+            <div class="an-box"><span class="k">动态溢价</span><span class="v ${toneCls(f.dynamicPremiumPct)}">${fs(f.dynamicPremiumPct)}</span><span class="k">区间 ${fs(f.dynamicPremiumLowPct)} ~ ${fs(f.dynamicPremiumHighPct)}</span></div>
+            <div class="an-box"><span class="k">锚定官方净值</span><span class="v">¥${fmtP(f.navValue)}</span><span class="k">${esc(f.navDate || '--')}</span></div>
+          </div>
+          <div class="an-meta">基准 ${esc(f.benchmarkLabel)} · ${esc(f.benchmarkSource || '未获取')}（${esc(f.benchmarkDate || '--')}）区间变化 <b>${fs(f.benchmarkChangePct)}</b> · USD/CNY ${esc(f.fxDate || '--')} 变化 <b>${fs(f.fxChangePct)}</b>（${esc(f.fxSource || '未获取')}）${f.iopvDiffPp != null ? ` · 与实时 IOPV 溢价差 <b>${f.iopvDiffPp >= 0 ? '+' : ''}${f.iopvDiffPp.toFixed(2)}pp</b>` : ''}</div>
+          ${(f.warnings || []).map((w) => `<div class="an-warn${f.divergence && w.includes('口径分歧') ? ' danger' : ''}">${esc(w)}</div>`).join('')}
+        `;
+      } else {
+        fairHtml = `<div class="an-warn">动态公允价值未获取：${esc(f.reason || '数据不足')}</div>`;
+      }
+      const pr = it.progress || {};
+      const progHtml = pr.available ? `
+        <div class="an-sec-title">杀溢价进度（当前 ${fs(pr.currentPct)} · ${pr.currentBasis === 'iopv' ? '实时 IOPV' : '动态模型'} · 近20日高点 ${fs(pr.refHighPct)}）</div>
+        <div class="an-sc-grid">${(pr.scenarios || []).map((s) => `
+          <div class="an-sc">
+            <div class="k">${esc(s.label)}</div>
+            <div class="v">目标 ${fs(s.targetPct)}</div>
+            <div class="k">完成度 <b>${s.completionPct != null ? s.completionPct.toFixed(0) + '%' : '—'}</b> · 剩余价格压力 <b>${s.remainingPricePct != null ? fs(s.remainingPricePct) : '—'}</b></div>
+            <div class="k">${esc(s.note || '')}</div>
+          </div>`).join('')}</div>
+      ` : `<div class="an-sec-title">杀溢价进度</div><div class="an-warn">未获取：${esc(pr.reason || '实时溢价与动态溢价均不可用')}</div>`;
+      const tr = it.transmission || {};
+      const ov = tr.overnight || {};
+      const fu = tr.futures;
+      const transHtml = `
+        <div class="an-sec-title">传导模型时间对齐 <em>${esc(tr.modelVersion || '')}</em></div>
+        <div class="an-meta">隔夜段 ${esc(ov.usDate || '--')} ${esc(ov.underlyingLabel || '')}（${esc(ov.underlyingSource || '未获取')}）<b class="${toneCls(ov.underlyingChgPct)}">${fs(ov.underlyingChgPct)}</b>${ov.qqqChgPct != null ? ` · QQQ ${fs(ov.qqqChgPct)}` : ''} · 期货段 ${fu ? `${esc(fu.date || '--')} ${fs(fu.chgPct)}${fu.overlapsOvernight ? '（与隔夜窗口重叠）' : ''}` : '未获取'} · beta ${tr.beta != null ? tr.beta.toFixed(2) : '—'}（${esc(tr.betaSource || '')}，样本 ${tr.betaSampleCount ?? 0}，参考 ${esc(tr.betaReference || '')}） · 对齐预期 <b class="${toneCls(tr.alignedExpectedPct)}">${fs(tr.alignedExpectedPct)}</b></div>
+        ${(tr.warnings || []).map((w) => `<div class="an-warn">${esc(w)}</div>`).join('')}
+      `;
+      const at = it.attribution || {};
+      const attrHtml = at.available ? `
+        <div class="an-sec-title">每日收益归因（${esc(at.date)}）</div>
+        <div class="an-meta">价格 <b class="${toneCls(at.priceChgPct)}">${fs(at.priceChgPct)}</b> = 净值 <b class="${toneCls(at.navChgPct)}">${fs(at.navChgPct)}</b> × 溢价效应 <b class="${toneCls(at.premiumEffectPct)}">${fs(at.premiumEffectPct)}</b>（溢价 ${fs(at.premStartPct)}→${fs(at.premEndPct)}）· 残差 ${at.residualPct != null ? at.residualPct.toFixed(2) + 'pp' : '—'}${at.benchChgPct != null ? ` · 基准 ${fs(at.benchChgPct)} / 汇率 ${fs(at.fxChgPct)} / 净值未解释 ${at.unexplainedNavPct != null ? at.unexplainedNavPct.toFixed(2) + 'pp' : '—'}` : ''}</div>
+      ` : `<div class="an-sec-title">每日收益归因</div><div class="an-warn">${esc(at.reason || '数据不足')}</div>`;
+      const pcf = it.pcfQuota || {};
+      return `<div class="an-item">
+        <div class="an-head"><strong>${esc(it.shortName)}</strong><span class="an-code">${esc(it.code)}</span>${pcf.available ? '' : '<span class="an-pcf">额度未获取</span>'}</div>
+        ${fairHtml}
+        ${progHtml}
+        ${transHtml}
+        ${attrHtml}
+      </div>`;
+    }).join('');
+    box.innerHTML = `<div class="an-top">${fxLine}${warns.map((w) => `<div class="an-warn">${esc(w)}</div>`).join('')}<div class="an-note">以上均为服务端派生模型估算，独立于上方开盘/收盘/实时预判；旧预判逻辑未改动。数据不足时不计算、不填 0。</div></div>${items}`;
+  }
+
   function renderCards(etfs) {
     const grid = $('etfCardsGrid');
     if (!grid || !Array.isArray(etfs)) return;
@@ -693,6 +752,7 @@
     renderTicker(data.etfs || [], data.forecast?.live);
     renderVerdict(data.verdict);
     renderForecast(data.forecast, data.review);
+    renderAnalytics(data.analytics);
     renderCards(data.etfs || []);
     renderKlinePanel();
     renderCompare();

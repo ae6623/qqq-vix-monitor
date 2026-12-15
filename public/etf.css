@@ -511,6 +511,102 @@
   color: var(--text);
 }
 
+/* 新增分析模块：动态公允价值 / 杀溢价进度 / 传导对齐 / 收益归因 */
+.etf-analytics-card .an-top {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.2);
+}
+.an-item {
+  background: rgba(11, 18, 32, 0.56);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-top: 10px;
+}
+.an-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--text);
+}
+.an-code { font-size: 11px; color: var(--muted-2); }
+.an-pcf {
+  margin-left: auto;
+  font-size: 11px;
+  color: #f5b942;
+  background: rgba(245, 185, 66, 0.14);
+  border: 1px solid rgba(245, 185, 66, 0.35);
+  border-radius: 6px;
+  padding: 1px 7px;
+}
+.an-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.an-box {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 8px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.an-box .k, .an-sc .k { font-size: 10.5px; color: var(--muted-2); }
+.an-box .v { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.an-meta { font-size: 11.5px; line-height: 1.55; color: var(--muted); margin: 4px 0; }
+.an-meta b { color: var(--text); font-variant-numeric: tabular-nums; }
+.an-note { font-size: 11px; color: var(--muted-2); margin-top: 4px; }
+.an-sec-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 10px 0 5px;
+}
+.an-sec-title em { font-style: normal; font-weight: 500; color: var(--muted-2); margin-left: 4px; }
+.an-sc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.an-sc {
+  background: rgba(15, 23, 42, 0.5);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 8px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.an-sc .v { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.an-warn {
+  font-size: 11px;
+  line-height: 1.5;
+  color: #f5b942;
+  background: rgba(245, 185, 66, 0.1);
+  border: 1px solid rgba(245, 185, 66, 0.28);
+  border-radius: 7px;
+  padding: 4px 8px;
+  margin-top: 5px;
+}
+.an-warn.danger {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
+  border-color: rgba(248, 113, 113, 0.35);
+}
+@media (max-width: 960px) {
+  .an-grid { grid-template-columns: 1fr; }
+  .an-sc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .an-sc-grid { grid-template-columns: 1fr; }
+}
+
 /* 窄屏：开盘 / 收盘双栏降为单列，避免数值被挤成两行 */
 @media (max-width: 560px) {
   .etf-fc-dual {

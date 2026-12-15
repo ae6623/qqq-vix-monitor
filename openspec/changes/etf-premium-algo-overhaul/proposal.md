@@ -1,6 +1,6 @@
 # 纳指 ETF 杀溢价监控算法审查与优化（P0/P1/P2）
 
-- 状态：进行中（P0 已实现并验收，P1/P2 待实现）
+- 状态：进行中（P0、P1 已实现并验收，P2 待实现）
 - 需求文档：`docs/REQ-2026-12-15-纳指ETF杀溢价算法审查与优化.md`
 - 涉及文件：`lib/etf.js`、`public/etf.js`、`public/etf.html`、`openspec/specs/data-and-cache/spec.md`、`openspec/specs/ui-layout/spec.md`
 
