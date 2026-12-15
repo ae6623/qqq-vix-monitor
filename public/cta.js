@@ -217,7 +217,8 @@ function chartGeom(item) {
   let pts = hist.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= from);
   if (pts.length < 2) pts = hist.slice(-2);
 
-  const W = Math.max(640, Math.round(wrap.clientWidth || 640)), H = 230, L = 64, T = 14, B = 28;
+  const host = document.querySelector('main.wrap') || document.querySelector('main');
+  const W = Math.max(640, Math.round((host && host.clientWidth) || 0 || 640)), H = 230, L = 64, T = 14, B = 28;
   const t0 = Date.parse(pts[0].d + 'T00:00:00Z');
   const t1 = Date.parse(pts[pts.length - 1].d + 'T00:00:00Z');
 
