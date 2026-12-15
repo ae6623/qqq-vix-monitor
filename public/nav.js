@@ -9,7 +9,7 @@
  *   4. 内置 ?sharecode= 持久化 + 点击兜底 + 移动端激活 Tab 自动居中滚动
  */
 (() => {
-  const APP_VERSION = 'v1.14.0 · 2026-12-15 · 基差修复/流动性K线/新闻36条/配置分块保存与重启回滚';
+  const APP_VERSION = 'v1.16.0 · 2026-12-15 · 新闻原文长正文/配置跨部署自动备份恢复与导出导入';
 
   const TABS = [
     {
@@ -168,6 +168,7 @@
             <div class="eyebrow">SYSTEM SETTINGS · API KEYS &amp; RUNTIME</div>
             <h2 id="cfgTitle">系统设置 <span>API Key 与运行配置</span></h2>
             <p class="cfg-sub">按分组整块保存：先自动备份当前配置再写入 SQLite 与本地 <code>.env</code>；需重启项保存后由服务端验证新进程启动，失败自动回滚旧配置。始终保留「上次成功 + 本次成功」2 份历史配置。敏感项默认脱敏，点「编辑本组」可查看并修改完整内容。</p>
+            <p class="cfg-deploy-note">重新部署会重建运行时文件（SQLite / <code>.env</code> / 历史快照），已保存配置可能被清空。本浏览器会自动备份当前配置，并在新部署页面加载时恢复缺失的数据源凭据 / 翻译服务项（不自动改端口等需重启项、不覆盖已有值）。跨设备或长期部署请使用「导出备份 / 导入备份」（含明文，勿分享或提交仓库），或把凭据配置到平台环境变量。</p>
           </div>
           <button class="cfg-x" type="button" data-close="1" aria-label="关闭">✕</button>
         </div>
@@ -176,7 +177,12 @@
           <span class="cfg-toast" id="cfgToast" hidden></span>
           <span class="cfg-foot-note">配置文件：<code>.env</code> · 占位样式见 <code>.env.example</code></span>
           <span class="cfg-history" id="cfgHistory"></span>
-          <button class="cfg-restart-btn" id="cfgRestartBtn" type="button" title="重启 Node 服务进程，使端口 / 监听地址 / 代理等配置生效">重启服务</button>
+          <span class="cfg-foot-acts">
+            <button class="cfg-backup-btn" id="cfgExportBtn" type="button" title="下载当前配置备份 JSON（含明文密钥，勿分享或提交仓库）">导出备份</button>
+            <button class="cfg-backup-btn" id="cfgImportBtn" type="button" title="从备份 JSON 导入并保存配置（含需重启项时自动重启验证）">导入备份</button>
+            <input id="cfgImportFile" type="file" accept="application/json,.json" hidden>
+            <button class="cfg-restart-btn" id="cfgRestartBtn" type="button" title="重启 Node 服务进程，使端口 / 监听地址 / 代理等配置生效">重启服务</button>
+          </span>
         </div>
       </div>
     `;
@@ -184,13 +190,18 @@
     const bodyEl = modal.querySelector('#cfgBody');
     const toastEl = modal.querySelector('#cfgToast');
     const restartBtn = modal.querySelector('#cfgRestartBtn');
+    const exportBtn = modal.querySelector('#cfgExportBtn');
+    const importBtn = modal.querySelector('#cfgImportBtn');
+    const importFile = modal.querySelector('#cfgImportFile');
     const histEl = modal.querySelector('#cfgHistory');
+    const BACKUP_KEY = '__luoyu_cfg_backup_v1';
     let items = [];
     let statusInfo = null;
     const revealed = {};
     let editingGroup = null;
     let toastTimer = null;
     let restarting = false;
+    let pendingRestoreNotice = 0;
 
     const showToast = (msg, ok = true) => {
       toastEl.textContent = msg;
@@ -218,6 +229,65 @@
       const st = statusInfo && statusInfo.restart;
       if (st && st.rolledBack && st.status === 'rolled-back') text += ' · 上次重启已回滚';
       histEl.textContent = text;
+    };
+
+    const readLocalBackup = () => {
+      try {
+        const raw = localStorage.getItem(BACKUP_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || typeof data.values !== 'object' || !data.values) return null;
+        return data;
+      } catch { return null; }
+    };
+    const writeLocalBackup = (values) => {
+      try {
+        if (!values || !Object.keys(values).length) {
+          localStorage.removeItem(BACKUP_KEY);
+        } else {
+          localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: Date.now(), values }));
+        }
+      } catch { /* 隐身模式等 localStorage 不可用：忽略，导出/导入仍可用 */ }
+    };
+    const fetchServerBackup = async () => {
+      const r = await fetch('/api/config/backup', { cache: 'no-store' });
+      const data = await r.json();
+      if (!r.ok) throw new Error((data && data.error) || ('HTTP ' + r.status));
+      return data;
+    };
+    const syncLocalBackup = async () => {
+      try {
+        const data = await fetchServerBackup();
+        writeLocalBackup(data.values || {});
+      } catch { /* ignore */ }
+    };
+
+    // 模拟重新部署后页面加载：从本浏览器备份恢复服务端缺失的非重启项（不覆盖已有值/平台环境变量）
+    const autoRestoreFromBackup = async () => {
+      const local = readLocalBackup();
+      if (!local || !Object.keys(local.values).length) return 0;
+      try {
+        const r = await fetch('/api/config', { cache: 'no-store' });
+        const data = await r.json();
+        if (!r.ok || !Array.isArray(data.items)) return 0;
+        const schema = new Map(data.items.map((it) => [it.key, it]));
+        const updates = {};
+        for (const [k, v] of Object.entries(local.values)) {
+          const it = schema.get(k);
+          if (!it || it.restart || it.hasValue) continue;
+          const val = String(v == null ? '' : v).trim();
+          if (val) updates[k] = val;
+        }
+        if (!Object.keys(updates).length) return 0;
+        const pr = await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ updates }),
+        });
+        const pd = await pr.json();
+        if (!pr.ok || pd.needsRestart) return 0;
+        return Array.isArray(pd.saved) ? pd.saved.length : Object.keys(updates).length;
+      } catch { return 0; }
     };
 
     const fetchWithTimeout = (url, opts = {}, ms = 1500) => {
@@ -379,7 +449,13 @@
       toastEl.hidden = true;
       editingGroup = null;
       bodyEl.innerHTML = '<div class="cfg-loading">加载配置中…</div>';
-      fetchList().catch((e) => {
+      fetchList().then(() => {
+        syncLocalBackup();
+        if (pendingRestoreNotice > 0) {
+          showToast(`已从本浏览器备份自动恢复 ${pendingRestoreNotice} 项缺失配置`, true);
+          pendingRestoreNotice = 0;
+        }
+      }).catch((e) => {
         bodyEl.innerHTML = `<div class="cfg-loading err">加载失败：${esc(e.message || e)}</div>`;
       });
     };
@@ -466,13 +542,15 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ group, updates }),
         }).then((r) => r.json().then((d) => ({ ok: r.ok, d })))
-          .then(({ ok, d }) => {
+          .then(async ({ ok, d }) => {
             if (!ok) throw new Error((d && d.error) || '保存失败');
             items = Array.isArray(d.items) ? d.items : items;
             statusInfo = d.status || statusInfo;
             editingGroup = null;
             for (const it of groupList) delete revealed[it.key];
             render();
+            // 清空或修改某项后同步浏览器备份，避免下次部署把已清空项错误恢复
+            await syncLocalBackup();
             if (d.unchanged) {
               showToast(`「${group}」配置无变化`, true);
               return;
@@ -497,8 +575,117 @@
       }
     });
 
+    if (exportBtn) exportBtn.addEventListener('click', async () => {
+      exportBtn.disabled = true;
+      try {
+        const data = await fetchServerBackup();
+        const values = data.values || {};
+        writeLocalBackup(values);
+        const payload = JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), values }, null, 2);
+        const now = new Date();
+        const p = (n) => String(n).padStart(2, '0');
+        const fname = `luoyu-config-backup-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}.json`;
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast(`已导出 ${Object.keys(values).length} 项配置（含明文密钥，请勿分享或提交仓库）`, true);
+      } catch (e) {
+        showToast('导出失败：' + (e.message || e), false);
+      } finally {
+        exportBtn.disabled = false;
+      }
+    });
+
+    if (importBtn && importFile) {
+      importBtn.addEventListener('click', () => {
+        importFile.value = '';
+        importFile.click();
+      });
+      importFile.addEventListener('change', async () => {
+        const file = importFile.files && importFile.files[0];
+        if (!file) return;
+        importBtn.disabled = true;
+        try {
+          const text = await file.text();
+          let parsed;
+          try { parsed = JSON.parse(text); } catch { throw new Error('备份文件不是合法 JSON'); }
+          const src = parsed && typeof parsed === 'object' && parsed.values && typeof parsed.values === 'object' ? parsed.values : parsed;
+          if (!src || typeof src !== 'object' || Array.isArray(src)) throw new Error('备份文件缺少 values 对象');
+          if (!items.length) await fetchList();
+          const schema = new Map(items.map((it) => [it.key, it]));
+          const updates = {};
+          let skipped = 0;
+          for (const [k, v] of Object.entries(src)) {
+            const it = schema.get(k);
+            if (!it) { skipped++; continue; }
+            const val = String(v == null ? '' : v).trim();
+            if (!val) { skipped++; continue; }
+            updates[k] = val;
+          }
+          if (!Object.keys(updates).length) throw new Error('备份文件没有可导入的有效配置项');
+          let targetBase = location.origin;
+          if (Object.prototype.hasOwnProperty.call(updates, 'PORT')) {
+            const desiredPort = String(updates.PORT || '8787').trim() || '8787';
+            try {
+              const u = new URL(location.href);
+              u.port = desiredPort;
+              targetBase = u.origin;
+            } catch { /* ignore */ }
+          }
+          const r = await fetch('/api/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ updates }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error((d && d.error) || '保存失败');
+          items = Array.isArray(d.items) ? d.items : items;
+          statusInfo = d.status || statusInfo;
+          editingGroup = null;
+          render();
+          await syncLocalBackup();
+          if (d.unchanged) {
+            showToast('导入内容与当前配置一致', true);
+            return;
+          }
+          const n = Array.isArray(d.saved) ? d.saved.length : Object.keys(updates).length;
+          if (d.needsRestart) {
+            waitRestartAndReload({ label: `已导入 ${n} 项配置`, autoStarted: true, pid: d.pid, base: targetBase });
+            return;
+          }
+          showToast(`已导入并保存 ${n} 项配置${skipped ? `（忽略 ${skipped} 项无效/未知项）` : ''}，正在刷新页面…`, true);
+          setTimeout(() => {
+            const u = new URL(location.href);
+            const q = new URLSearchParams(u.search);
+            q.set('cfg_after', '1');
+            u.search = q.toString();
+            location.replace(u.toString());
+          }, 900);
+        } catch (e) {
+          showToast('导入失败：' + (e.message || e), false);
+        } finally {
+          importBtn.disabled = false;
+        }
+      });
+    }
+
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !modal.hidden) close();
+    });
+
+    autoRestoreFromBackup().then((n) => {
+      if (!n) return;
+      pendingRestoreNotice = n;
+      if (!modal.hidden) {
+        pendingRestoreNotice = 0;
+        fetchList().catch(() => {}).finally(() => showToast(`已从本浏览器备份自动恢复 ${n} 项缺失配置`, true));
+      }
     });
   })();
 

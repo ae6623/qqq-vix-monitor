@@ -1200,6 +1200,11 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (url.pathname === '/api/config/backup') {
+    if (req.method !== 'GET') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+    return send(res, 200, JSON.stringify(config.backupConfig()));
+  }
+
   if (url.pathname === '/api/config') {
     if (req.method === 'GET') {
       const revealKey = url.searchParams.get('reveal');
