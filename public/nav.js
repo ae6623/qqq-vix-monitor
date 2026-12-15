@@ -339,7 +339,9 @@
             items = Array.isArray(d.items) ? d.items : items;
             render();
             const note = it.restart ? '（需重启服务生效）' : '';
-            showToast(`已保存 ${it.label || key}${note}，已写入 SQLite 与 .env`, true);
+            showToast(`已保存 ${it.label || key}${note}，正在刷新页面…`, true);
+            try { sessionStorage.setItem('__cfg_after_save_refresh', '1'); } catch { /* ignore */ }
+            setTimeout(() => { location.reload(); }, 900);
           })
           .catch((err) => {
             btn.disabled = false;
@@ -352,6 +354,19 @@
       if (e.key === 'Escape' && !modal.hidden) close();
     });
   })();
+
+  // 设置保存后已自动 reload，这里再触发一次「刷新」按钮强制回源，确保用新配置重新取数
+  window.addEventListener('load', () => {
+    try {
+      if (sessionStorage.getItem('__cfg_after_save_refresh') === '1') {
+        sessionStorage.removeItem('__cfg_after_save_refresh');
+        setTimeout(() => {
+          const rb = document.getElementById('refreshBtn');
+          if (rb) rb.click();
+        }, 600);
+      }
+    } catch { /* ignore */ }
+  });
 
   // 3. 统一渲染 <nav class="top-nav ticker-nav">，并确保右侧页面指标插槽存在
   const ticker = document.querySelector('.ticker');

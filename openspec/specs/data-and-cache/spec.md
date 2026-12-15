@@ -124,7 +124,7 @@
 - 写入：`POST /api/config` 同时更新 SQLite `kv('app-config')`、重写本地 `.env`（保留注释与未知 key）并即时更新 `process.env`；空值表示清除该键。`PORT`/`HOST`/`HTTPS_PROXY` 标记 `restart: true`，保存后提示重启生效。
 - 脱敏：`GET /api/config` 列表对 `secret` 项只返回 `maskValue`（前 3 + `••••••` + 后 2，长度 ≤4 显示 `••••`）；`GET /api/config?reveal=KEY` 单项返回明文，供设置面板「显示 / 修改」使用。禁止在列表接口一次性返回全部明文。
 - `.env` 与 `.env.local` 已在 `.gitignore` 忽略，仅提交 `.env.example`（纯占位符，不含任何真实凭据或密码）。
-- 设置面板由 `public/nav.js` 注入全站顶栏，默认脱敏，点「显示」或「修改」才拉取明文；保存后刷新列表并提示来源（SQLite / .env / 环境变量）。
+- 设置面板由 `public/nav.js` 注入全站顶栏，默认脱敏，点「显示」或「修改」才拉取明文；保存后提示来源（SQLite / .env / 环境变量），约 0.9s 后自动 `location.reload()` 刷新页面，重载后通过 `sessionStorage` 标记自动点击「刷新」按钮触发 `?refresh=1` 强制回源，确保新配置立即用于取数且页面数据不丢。
 
 ## 缓存规则
 
