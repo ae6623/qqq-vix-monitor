@@ -29,7 +29,11 @@
 
 ## 四、验收结果
 
-- 打包前 WAL checkpoint 成功，主库大小与完整性检查（`PRAGMA integrity_check`）通过；包内不含 `*-wal` / `*-shm` / `*.log`。
-- 脱敏完整包解压后可 `node server.js` 启动，`/api/health` 正常；真实密钥值在公开包全文件扫描中零命中。
-- 本地完整包与公开包分别生成校验文件；GitHub Release `v1.2.0` 已创建并包含源码包、脱敏完整包与 `SHASUMS256.txt`。
-- git tag `v1.2.0` 指向发布提交，`main` 已推送。
+- 打包前 WAL checkpoint 成功，主库大小 3,571,712 bytes、wal 0；`PRAGMA integrity_check` 返回 `ok`；包内不含 `*-wal` / `*-shm` / `*.log`（zip 条目检查 382 项，0 命中）。
+- 公开包密钥扫描：发布前全仓扫描发现 `docs/REQ-2026-12-11-全球流动性监控.md` 与 `docs/REQ-2026-12-13-机构新闻翻译线上失效修复.md` 残留真实 FRED / 百度翻译凭据，已替换为 `<FRED_API_KEY>` / `<BAIDU_TRANSLATE_APPID>` / `<BAIDU_TRANSLATE_SECRET>` 占位符（commit `7989130`）；脱敏完整包对 5 个真实密钥值全文件字节扫描零命中。
+- 脱敏完整包内容核验：`.env` 密钥置空且保留 `PORT=8787` / `HOST=0.0.0.0` / `HTTPS_PROXY=`；`data/config-history/current-success.json` 的 `values` / `procEnv` / `envRaw` 密钥均置空；DB `kv('app-config')` 为 `{"PORT":"8787","HOST":"0.0.0.0"}`；DB 保留 15 个 kv key 且 `integrity_check=ok`。
+- 解压冒烟：脱敏完整包解压后以 `PORT=8791` 启动 `node server.js`，`/api/health` 返回 200 `{"ok":true,...}`，日志显示 vol/fng/db 预热完成。
+- 本地完整包已生成到仓库外 `G:/ai/qcoder/2026-12-09/release-1.2.0-local/`（含真实 `.env` / 配置历史 / DB，未入库未上传）。
+- 公开资产（`C:/Users/ROG/AppData/Local/Temp/release-build-1.2.0/assets/`）：`qqq-vix-monitor-1.2.0.tar.gz` 5,069,964 bytes、`qqq-vix-monitor-1.2.0.zip` 5,231,387 bytes、`qqq-vix-monitor-1.2.0-full.tar.gz` 6,218,387 bytes、`qqq-vix-monitor-1.2.0-full.zip` 6,376,440 bytes，附 `SHASUMS256.txt`。
+- 本机完整包：`qqq-vix-monitor-1.2.0-full-local.zip` 6,376,873 bytes、`qqq-vix-monitor-1.2.0-full-local.tar.gz` 6,218,382 bytes，附 `SHASUMS256.txt`。
+- 注：旧提交历史中曾提交上述文档密钥，建议在 FRED / 百度翻译控制台轮换这些凭据（本次发布包已无泄露）。
