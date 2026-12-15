@@ -322,6 +322,7 @@ function parseFred(text) {
   const out = [];
   for (const line of lines) {
     const [date, raw] = line.split(',');
+    if (raw == null || raw.trim() === '') continue;
     const value = Number(raw);
     if (date && Number.isFinite(value)) out.push({ date, value });
   }
