@@ -3,7 +3,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const { promisify } = require('util');
 const { fetchFearGreed, RATING_CN } = require('./lib/fear-greed');
 const { collect: collectVol, DATA_DIR: VOL_DIR, loadDaily: volLoadDaily } = require('./lib/vol-core');
@@ -1028,6 +1028,36 @@ function readJsonBody(req, maxBytes = 64 * 1024) {
 let buybacksJson = { key: '', body: '' };
 let etfJson = { key: '', body: '' };
 let lihuoJson = { key: '', body: '' };
+let lastRestartAt = process.env.__RESTART_AT ? (Date.parse(process.env.__RESTART_AT) || 0) : 0;
+
+function restartSelf() {
+  const oldPid = process.pid;
+  console.log(`[restart] 收到网页重启请求 pid=${oldPid}，正在拉起新进程…`);
+  let spawned = false;
+  try {
+    const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
+      cwd: ROOT,
+      env: { ...process.env, __RESTART_FROM: String(oldPid), __RESTART_AT: new Date().toISOString() },
+      detached: true,
+      stdio: 'inherit',
+      windowsHide: true,
+    });
+    child.on('error', (e) => console.warn('[restart] 子进程启动失败:', e.message));
+    child.unref();
+    spawned = !!child.pid;
+  } catch (e) {
+    console.warn('[restart] 拉起子进程异常:', e.message);
+  }
+  if (!spawned) {
+    console.warn('[restart] 未能拉起新进程，保持当前进程继续运行');
+    return;
+  }
+  try { server.close(); } catch { /* ignore */ }
+  setTimeout(() => {
+    try { if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); } catch { /* ignore */ }
+  }, 80);
+  setTimeout(() => process.exit(0), 400);
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -1051,6 +1081,21 @@ const server = http.createServer(async (req, res) => {
   const releaseOnce = () => { if (!released) { released = true; rateLimit.release(); } };
   res.on('close', releaseOnce);
   res.on('finish', releaseOnce);
+
+  if (url.pathname === '/api/restart') {
+    if (req.method !== 'POST') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+    const now = Date.now();
+    const cooldownMs = 30000;
+    if (now - lastRestartAt < cooldownMs) {
+      const wait = Math.ceil((cooldownMs - (now - lastRestartAt)) / 1000);
+      return send(res, 429, JSON.stringify({ error: `重启过于频繁，请 ${wait} 秒后再试` }));
+    }
+    lastRestartAt = now;
+    const oldPid = process.pid;
+    send(res, 200, JSON.stringify({ ok: true, restarting: true, pid: oldPid }));
+    res.on('finish', () => setTimeout(() => restartSelf(), 120));
+    return;
+  }
 
   if (url.pathname === '/api/config') {
     if (req.method === 'GET') {
@@ -1282,7 +1327,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/health') {
-    return send(res, 200, JSON.stringify({ ok: true, cacheAgeMs: memoryCache ? Date.now() - memoryCacheAt : null }));
+    return send(res, 200, JSON.stringify({ ok: true, pid: process.pid, cacheAgeMs: memoryCache ? Date.now() - memoryCacheAt : null }));
   }
 
   if (url.pathname === '/api/state') {
@@ -1446,7 +1491,26 @@ console.log(`[cache] 九紫离火 SQLite 预热=${lihuoWarmed ? 'yes' : 'no'}`);
 setTimeout(refreshLihuo, lihuoWarmed ? 13000 : 2000);
 setInterval(refreshLihuo, LIHUO_REFRESH_MS);
 
-server.listen(PORT, HOST, () => {
-  console.log(`M5+ dashboard: http://${HOST}:${PORT}`);
-  console.log(`Proxy: ${PROXY || '(none)'}`);
-});
+let listenAttempt = 0;
+function onListenError(e) {
+  if (e && e.code === 'EADDRINUSE') {
+    const maxRetry = process.env.__RESTART_FROM ? 40 : 8;
+    if (listenAttempt < maxRetry) {
+      listenAttempt += 1;
+      if (listenAttempt === 1) console.warn(`[listen] 端口 ${PORT} 被占用，等待旧进程释放…`);
+      setTimeout(startListen, 250);
+      return;
+    }
+  }
+  console.error('[listen] 服务启动失败:', e && (e.message || e));
+  process.exit(1);
+}
+function startListen() {
+  server.once('error', onListenError);
+  server.listen(PORT, HOST, () => {
+    server.removeListener('error', onListenError);
+    console.log(`M5+ dashboard: http://${HOST}:${PORT} pid=${process.pid}${process.env.__RESTART_FROM ? ` (restarted from ${process.env.__RESTART_FROM})` : ''}`);
+    console.log(`Proxy: ${PROXY || '(none)'}`);
+  });
+}
+startListen();

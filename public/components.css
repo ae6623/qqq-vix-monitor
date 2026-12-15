@@ -860,3 +860,21 @@ body.cfg-open { overflow: hidden; }
   .cfg-act { flex: 1 1 auto; }
   .cfg-btn .cfg-btn-label { display: none; }
 }
+.cfg-restart-btn {
+  margin-left: auto;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 185, 66, 0.5);
+  background: rgba(245, 185, 66, 0.12);
+  color: #f5b942;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cfg-restart-btn:hover { background: rgba(245, 185, 66, 0.22); border-color: rgba(245, 185, 66, 0.75); }
+.cfg-restart-btn:disabled { opacity: 0.55; cursor: default; }
+@media (max-width: 640px) {
+  .cfg-restart-btn { margin-left: 0; flex: 1 1 auto; }
+}

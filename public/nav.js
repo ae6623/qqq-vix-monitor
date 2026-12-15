@@ -175,16 +175,19 @@
         <div class="cfg-foot">
           <span class="cfg-toast" id="cfgToast" hidden></span>
           <span class="cfg-foot-note">配置文件：<code>.env</code> · 占位样式见 <code>.env.example</code></span>
+          <button class="cfg-restart-btn" id="cfgRestartBtn" type="button" title="重启 Node 服务进程，使端口 / 监听地址 / 代理等配置生效">重启服务</button>
         </div>
       </div>
     `;
     document.body.appendChild(modal);
     const bodyEl = modal.querySelector('#cfgBody');
     const toastEl = modal.querySelector('#cfgToast');
+    const restartBtn = modal.querySelector('#cfgRestartBtn');
     let items = [];
     const revealed = {};
     const editing = {};
     let toastTimer = null;
+    let restarting = false;
 
     const showToast = (msg, ok = true) => {
       toastEl.textContent = msg;
@@ -193,6 +196,43 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => { toastEl.hidden = true; }, 4000);
     };
+
+    // 网页触发服务自重启：POST /api/restart → 轮询 /api/health 直到 pid 变化 → 强制回源刷新页面
+    const restartAndReload = async (savedLabel) => {
+      if (restarting) return;
+      restarting = true;
+      if (restartBtn) restartBtn.disabled = true;
+      try {
+        const r = await fetch('/api/restart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
+        const oldPid = d.pid;
+        restartBtn && (restartBtn.textContent = '重启中…');
+        showToast(`${savedLabel ? `已保存 ${savedLabel}，` : ''}正在重启服务（旧 pid ${oldPid}）…`, true);
+        const started = Date.now();
+        const poll = async () => {
+          if (Date.now() - started > 45000) throw new Error('等待新进程超时，请刷新页面或手动重启');
+          await new Promise((resolve) => setTimeout(resolve, 700));
+          try {
+            const hr = await fetch('/api/health', { cache: 'no-store' });
+            const h = await hr.json();
+            if (hr.ok && h && h.ok && oldPid && h.pid && h.pid !== oldPid) {
+              try { sessionStorage.setItem('__cfg_after_save_refresh', '1'); } catch { /* ignore */ }
+              showToast(`服务已重启（新 pid ${h.pid}），正在刷新页面…`, true);
+              setTimeout(() => { location.reload(); }, 450);
+              return;
+            }
+          } catch { /* 旧进程正在退出 / 新进程尚未监听，继续轮询 */ }
+          return poll();
+        };
+        await poll();
+      } catch (e) {
+        restarting = false;
+        if (restartBtn) { restartBtn.disabled = false; restartBtn.textContent = '重启服务'; }
+        showToast('重启失败：' + (e.message || e) + '（请手动重启服务）', false);
+      }
+    };
+    if (restartBtn) restartBtn.addEventListener('click', () => restartAndReload(''));
 
     const displayValue = (it) => (it.secret ? (revealed[it.key] || it.value || it.masked || '') : (it.value || ''));
 
@@ -338,8 +378,11 @@
             delete revealed[key];
             items = Array.isArray(d.items) ? d.items : items;
             render();
-            const note = it.restart ? '（需重启服务生效）' : '';
-            showToast(`已保存 ${it.label || key}${note}，正在刷新页面…`, true);
+            if (it.restart) {
+              restartAndReload(it.label || key);
+              return;
+            }
+            showToast(`已保存 ${it.label || key}，正在刷新页面…`, true);
             try { sessionStorage.setItem('__cfg_after_save_refresh', '1'); } catch { /* ignore */ }
             setTimeout(() => { location.reload(); }, 900);
           })

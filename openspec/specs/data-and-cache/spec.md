@@ -122,6 +122,7 @@
 - 所有密钥/凭据/运行参数统一登记在 `lib/config.js` 的 `SCHEMA` 中，代码里**不得保留任何真实密钥默认值**；当前项：`FRED_API_KEY`、`TREASURY_API_CLIENT_ID`、`TREASURY_API_CLIENT_SECRET`、`BAIDU_TRANSLATE_APPID`、`BAIDU_TRANSLATE_SECRET`、`PORT`、`HOST`、`HTTPS_PROXY`。
 - 读取优先级：**SQLite `kv('app-config')` → 本地 `.env` → `process.env`**。`config.enableDb()` 必须在 `ensureDirs()`（种子恢复）之后调用，避免在空库上过早读取。
 - 写入：`POST /api/config` 同时更新 SQLite `kv('app-config')`、重写本地 `.env`（保留注释与未知 key）并即时更新 `process.env`；空值表示清除该键。`PORT`/`HOST`/`HTTPS_PROXY` 标记 `restart: true`，保存后提示重启生效。
+- 重启：`POST /api/restart` 返回旧 `pid` 后由旧进程 `spawn` 一个 detached 新 `server.js` 再退出（30s 冷却，冷却时间经 `__RESTART_AT` 跨重启延续）；新进程监听 `EADDRINUSE` 时每 250ms 重试（重启进程最多 40 次）；`GET /api/health` 返回 `pid`。前端保存 `restart: true` 项后自动调用重启、轮询 `/api/health` 直到 `pid` 变化再刷新页面并触发 `?refresh=1`；设置面板底部「重启服务」按钮走同一流程。
 - 脱敏：`GET /api/config` 列表对 `secret` 项只返回 `maskValue`（前 3 + `••••••` + 后 2，长度 ≤4 显示 `••••`）；`GET /api/config?reveal=KEY` 单项返回明文，供设置面板「显示 / 修改」使用。禁止在列表接口一次性返回全部明文。
 - `.env` 与 `.env.local` 已在 `.gitignore` 忽略，仅提交 `.env.example`（纯占位符，不含任何真实凭据或密码）。
 - 设置面板由 `public/nav.js` 注入全站顶栏，默认脱敏，点「显示」或「修改」才拉取明文；保存后提示来源（SQLite / .env / 环境变量），约 0.9s 后自动 `location.reload()` 刷新页面，重载后通过 `sessionStorage` 标记自动点击「刷新」按钮触发 `?refresh=1` 强制回源，确保新配置立即用于取数且页面数据不丢。
