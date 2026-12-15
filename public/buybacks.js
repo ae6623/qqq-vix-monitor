@@ -67,6 +67,25 @@
     });
   }
 
+  function renderBasisTrade(bt) {
+    const badge = $('bbBasisBadge');
+    const grid = $('bbBasisGrid');
+    const note = $('bbBasisNote');
+    if (!bt || !grid) return;
+    if (badge) {
+      badge.className = `ui-verdict-badge ${bt.tone || 'warn'}`;
+      badge.textContent = bt.label || '--';
+    }
+    grid.innerHTML = (bt.items || []).map((it) => `
+      <div class="bb-basis-item">
+        <div class="bb-basis-k">${esc(it.name)}</div>
+        <div class="bb-basis-v ${it.tone === 'up' ? 'bb-up' : it.tone === 'down' ? 'bb-down' : 'bb-warn'}">${esc(it.value)}</div>
+        <div class="bb-basis-s">${esc(it.sub)}</div>
+      </div>
+    `).join('');
+    if (note) note.textContent = bt.note || '';
+  }
+
   function renderKpis(s) {
     const cards = [
       {
@@ -524,6 +543,7 @@
 
     renderTicker(data.summary || {});
     renderVerdict(data.verdict);
+    renderBasisTrade(data.basisTrade);
     renderKpis(data.summary || {});
     renderPeriodicChart();
     renderChart();
