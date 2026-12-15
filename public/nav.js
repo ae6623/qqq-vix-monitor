@@ -9,7 +9,7 @@
  *   4. 内置 ?sharecode= 持久化 + 点击兜底 + 移动端激活 Tab 自动居中滚动
  */
 (() => {
-  const APP_VERSION = 'v1.12.0 · 2026-12-14 12:21 · 93ef04c';
+  const APP_VERSION = 'v1.13.0 · 2026-12-15 · 基差修复/流动性K线/新闻36条/配置面板';
 
   const TABS = [
     {
@@ -27,7 +27,7 @@
     {
       href: '/institutional', label: '机构', aliases: ['/institutional.html'],
       title: '机构持仓', titleSub: 'Smart Money',
-      sub: 'CFTC 官方周度 TFF 持仓 · 7 大机构风格因子 · 20 条金融/AI 动态',
+      sub: 'CFTC 官方周度 TFF 持仓 · 7 大机构风格因子 · 36 条金融/AI 动态',
       hasQqq: true, tickerId: 'instTicker',
     },
     {
@@ -130,6 +130,10 @@
         <div class="live-pill" id="livePill"><span class="dot"></span><span id="liveText">连接中</span></div>
         <div class="asof" id="asof">--</div>
         ${qqqBtn}
+        <button class="refresh-btn cfg-btn" id="cfgBtn" type="button" title="设置 API Key 与运行配置（脱敏显示，可显示/修改）" aria-label="设置">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.54a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15.1 4.65a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.46 9c.14.38.4.7.74.93.3.19.65.29 1 .29H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="cfg-btn-label">设置</span>
+        </button>
         <button class="refresh-btn" id="refreshBtn" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           刷新
@@ -143,6 +147,211 @@
   siteFoot.className = 'site-foot';
   siteFoot.innerHTML = `<span class="ver-pill" id="appVer" title="当前部署版本">${APP_VERSION}</span>`;
   document.body.appendChild(siteFoot);
+
+  // 2.5 全站设置面板：API Key / 运行配置（读取 .env + SQLite，默认脱敏，显示/修改可取明文）
+  (function initConfigPanel() {
+    const cfgBtn = document.getElementById('cfgBtn');
+    if (!cfgBtn) return;
+    const esc = (s) => String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const SRC_LABEL = { db: 'SQLite', '.env': '.env', env: '环境变量', unset: '未配置' };
+    const modal = document.createElement('div');
+    modal.className = 'cfg-modal';
+    modal.id = 'cfgModal';
+    modal.hidden = true;
+    modal.innerHTML = `
+      <div class="cfg-mask" data-close="1"></div>
+      <div class="cfg-dialog" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
+        <div class="cfg-head">
+          <div>
+            <div class="eyebrow">SYSTEM SETTINGS · API KEYS &amp; RUNTIME</div>
+            <h2 id="cfgTitle">系统设置 <span>API Key 与运行配置</span></h2>
+            <p class="cfg-sub">保存后同时写入 SQLite 与本地 <code>.env</code>（不入库）；敏感项默认脱敏显示，点「显示」或「修改」查看完整内容。留空保存表示清除该项。</p>
+          </div>
+          <button class="cfg-x" type="button" data-close="1" aria-label="关闭">✕</button>
+        </div>
+        <div class="cfg-body" id="cfgBody"><div class="cfg-loading">加载配置中…</div></div>
+        <div class="cfg-foot">
+          <span class="cfg-toast" id="cfgToast" hidden></span>
+          <span class="cfg-foot-note">配置文件：<code>.env</code> · 占位样式见 <code>.env.example</code></span>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    const bodyEl = modal.querySelector('#cfgBody');
+    const toastEl = modal.querySelector('#cfgToast');
+    let items = [];
+    const revealed = {};
+    const editing = {};
+    let toastTimer = null;
+
+    const showToast = (msg, ok = true) => {
+      toastEl.textContent = msg;
+      toastEl.className = 'cfg-toast ' + (ok ? 'ok' : 'err');
+      toastEl.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.hidden = true; }, 4000);
+    };
+
+    const displayValue = (it) => (it.secret ? (revealed[it.key] || it.value || it.masked || '') : (it.value || ''));
+
+    const groupItems = (list) => {
+      const groups = [];
+      const map = new Map();
+      for (const it of list || []) {
+        const g = it.group || '其他';
+        if (!map.has(g)) { map.set(g, []); groups.push([g, map.get(g)]); }
+        map.get(g).push(it);
+      }
+      return groups;
+    };
+
+    const rowHtml = (it) => {
+      const isEditing = !!editing[it.key];
+      const isRevealed = Object.prototype.hasOwnProperty.call(revealed, it.key);
+      const srcCls = 'src-' + String(it.source || 'unset').replace(/[^a-z]/gi, '');
+      const inputType = (it.secret && !isRevealed && !isEditing) ? 'password' : 'text';
+      const val = isEditing
+        ? (isRevealed || !it.secret ? (revealed[it.key] != null ? revealed[it.key] : (it.value || '')) : (it.value || ''))
+        : displayValue(it);
+      return `
+        <div class="cfg-row${isEditing ? ' editing' : ''}" data-key="${esc(it.key)}">
+          <div class="cfg-row-head">
+            <div class="cfg-label">
+              ${esc(it.label)}
+              <span class="cfg-src ${srcCls}">${esc(SRC_LABEL[it.source] || it.source || '未配置')}</span>
+              ${it.restart ? '<span class="cfg-restart">需重启</span>' : ''}
+              ${it.secret ? '<span class="cfg-secret-tag">敏感</span>' : ''}
+            </div>
+            <div class="cfg-hint">${esc(it.hint || '')} · <code>${esc(it.key)}</code></div>
+          </div>
+          <div class="cfg-field">
+            <input class="cfg-input" type="${inputType}" value="${esc(val)}" autocomplete="off" spellcheck="false" placeholder="${it.hasValue ? '' : (it.key === 'HTTPS_PROXY' ? '留空 = 全部直连' : '未配置')}" ${isEditing ? '' : 'readonly'}>
+            ${isEditing
+              ? '<button class="cfg-act cfg-save" type="button">保存</button><button class="cfg-act cfg-cancel" type="button">取消</button>'
+              : `<button class="cfg-act cfg-show" type="button">${isRevealed ? '隐藏' : '显示'}</button><button class="cfg-act cfg-edit" type="button">修改</button>`}
+          </div>
+        </div>`;
+    };
+
+    const render = () => {
+      if (!items.length) {
+        bodyEl.innerHTML = '<div class="cfg-loading">暂无配置项</div>';
+        return;
+      }
+      bodyEl.innerHTML = groupItems(items).map(([g, list]) => `
+        <div class="cfg-group">
+          <div class="cfg-group-title">${esc(g)}</div>
+          ${list.map(rowHtml).join('')}
+        </div>`).join('');
+    };
+
+    const fetchList = async () => {
+      const r = await fetch('/api/config', { cache: 'no-store' });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data && data.error || ('HTTP ' + r.status));
+      items = Array.isArray(data.items) ? data.items : [];
+      render();
+    };
+
+    const open = () => {
+      modal.hidden = false;
+      document.body.classList.add('cfg-open');
+      bodyEl.innerHTML = '<div class="cfg-loading">加载配置中…</div>';
+      fetchList().catch((e) => {
+        bodyEl.innerHTML = `<div class="cfg-loading err">加载失败：${esc(e.message || e)}</div>`;
+      });
+    };
+    const close = () => {
+      modal.hidden = true;
+      document.body.classList.remove('cfg-open');
+    };
+
+    cfgBtn.addEventListener('click', open);
+    modal.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close]')) { close(); return; }
+      const row = e.target.closest('.cfg-row');
+      if (!row) return;
+      const key = row.dataset.key;
+      const it = items.find((x) => x.key === key);
+      if (!it) return;
+      const input = row.querySelector('.cfg-input');
+
+      if (e.target.closest('.cfg-show')) {
+        if (Object.prototype.hasOwnProperty.call(revealed, key)) {
+          delete revealed[key];
+          render();
+          return;
+        }
+        fetch('/api/config?reveal=' + encodeURIComponent(key), { cache: 'no-store' })
+          .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+          .then(({ ok, d }) => {
+            if (!ok) throw new Error(d && d.error || '读取失败');
+            revealed[key] = d.value != null ? String(d.value) : '';
+            render();
+          })
+          .catch((e) => showToast('读取失败：' + (e.message || e), false));
+        return;
+      }
+
+      if (e.target.closest('.cfg-edit')) {
+        const enterEdit = (plain) => {
+          if (plain != null) revealed[key] = plain;
+          editing[key] = true;
+          render();
+          const fresh = bodyEl.querySelector('.cfg-row[data-key="' + CSS.escape(key) + '"] .cfg-input');
+          if (fresh) { fresh.focus(); try { fresh.setSelectionRange(fresh.value.length, fresh.value.length); } catch { /* ignore */ } }
+        };
+        if (it.secret && !Object.prototype.hasOwnProperty.call(revealed, key)) {
+          fetch('/api/config?reveal=' + encodeURIComponent(key), { cache: 'no-store' })
+            .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+            .then(({ ok, d }) => {
+              if (!ok) throw new Error(d && d.error || '读取失败');
+              enterEdit(d.value != null ? String(d.value) : '');
+            })
+            .catch((e) => showToast('读取失败：' + (e.message || e), false));
+        } else {
+          enterEdit(it.secret ? revealed[key] : (it.value || ''));
+        }
+        return;
+      }
+
+      if (e.target.closest('.cfg-cancel')) {
+        delete editing[key];
+        render();
+        return;
+      }
+
+      if (e.target.closest('.cfg-save')) {
+        const value = input ? input.value.trim() : '';
+        const btn = e.target.closest('.cfg-save');
+        btn.disabled = true;
+        fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key, value }),
+        }).then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+          .then(({ ok, d }) => {
+            if (!ok) throw new Error(d && d.error || '保存失败');
+            delete editing[key];
+            delete revealed[key];
+            items = Array.isArray(d.items) ? d.items : items;
+            render();
+            const note = it.restart ? '（需重启服务生效）' : '';
+            showToast(`已保存 ${it.label || key}${note}，已写入 SQLite 与 .env`, true);
+          })
+          .catch((err) => {
+            btn.disabled = false;
+            showToast('保存失败：' + (err.message || err), false);
+          });
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.hidden) close();
+    });
+  })();
 
   // 3. 统一渲染 <nav class="top-nav ticker-nav">，并确保右侧页面指标插槽存在
   const ticker = document.querySelector('.ticker');

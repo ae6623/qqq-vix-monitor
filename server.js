@@ -11,6 +11,7 @@ const { readAlerts: volReadAlerts, logAlerts: volLogAlerts } = require('./lib/vo
 const apiCache = require('./lib/api-cache');
 const rateLimit = require('./lib/rate-limit');
 const seed = require('./lib/seed');
+const config = require('./lib/config');
 const { getLiquidity } = require('./lib/liquidity');
 const { getCta } = require('./lib/cta');
 const { getLeading } = require('./lib/leading');
@@ -24,8 +25,8 @@ const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, 
 
 const execFileAsync = promisify(execFile);
 
-const PORT = Number(process.env.PORT || 8787);
-const HOST = process.env.HOST || '0.0.0.0';
+const PORT = Number(config.getConfig('PORT') || process.env.PORT || 8787);
+const HOST = config.getConfig('HOST') || process.env.HOST || '0.0.0.0';
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const DATA_DIR = path.join(ROOT, 'data');
@@ -33,7 +34,7 @@ const CACHE_TTL_MS = 2 * 60 * 1000;
 const IS_WIN = process.platform === 'win32';
 // 代理只认显式环境变量：服务端部署环境访问不到开发机的 127.0.0.1:7897，
 // 未配置时一律直连。
-const PROXY = process.env.HTTPS_PROXY || process.env.https_proxy
+const PROXY = config.getConfig('HTTPS_PROXY') || process.env.HTTPS_PROXY || process.env.https_proxy
   || process.env.HTTP_PROXY || process.env.http_proxy
   || '';
 
@@ -997,6 +998,32 @@ function send(res, status, body, type) {
   res.end(body);
 }
 
+function readJsonBody(req, maxBytes = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (c) => {
+      total += c.length;
+      if (total > maxBytes) {
+        reject(new Error('请求体过大'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      try {
+        const obj = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        resolve(obj && typeof obj === 'object' ? obj : {});
+      } catch {
+        reject(new Error('请求体不是合法 JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
 let buybacksJson = { key: '', body: '' };
 let etfJson = { key: '', body: '' };
 let lihuoJson = { key: '', body: '' };
@@ -1023,6 +1050,33 @@ const server = http.createServer(async (req, res) => {
   const releaseOnce = () => { if (!released) { released = true; rateLimit.release(); } };
   res.on('close', releaseOnce);
   res.on('finish', releaseOnce);
+
+  if (url.pathname === '/api/config') {
+    if (req.method === 'GET') {
+      const revealKey = url.searchParams.get('reveal');
+      if (revealKey) {
+        const item = config.revealConfig(revealKey);
+        if (!item) return send(res, 404, JSON.stringify({ error: '未知配置项' }));
+        return send(res, 200, JSON.stringify(item));
+      }
+      return send(res, 200, JSON.stringify({ items: config.listConfig(), envFile: '.env' }));
+    }
+    if (req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const updates = body && typeof body.updates === 'object' && body.updates
+          ? body.updates
+          : (body && typeof body.key === 'string' ? { [body.key]: body.value } : null);
+        if (!updates) return send(res, 400, JSON.stringify({ error: '缺少 key/value' }));
+        const saved = config.saveConfig(updates);
+        return send(res, 200, JSON.stringify({ ok: true, saved, items: config.listConfig(), envFile: '.env' }));
+      } catch (e) {
+        const msg = String(e.message || e);
+        return send(res, /未知配置项|没有可保存|缺少/.test(msg) ? 400 : 500, JSON.stringify({ error: msg }));
+      }
+    }
+    return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+  }
 
   if (url.pathname === '/api/fear-greed') {
     try {
@@ -1254,6 +1308,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 ensureDirs();
+// 种子恢复完成后再启用 DB 配置层，避免在空库上读取配置
+config.enableDb();
 
 /* ---------------- 启动即构建缓存 ---------------- */
 // 0. M5+ 页：先把上次落盘的状态灌进内存，首访不等网络

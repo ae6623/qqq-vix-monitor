@@ -2,6 +2,11 @@ node_modules/
 tmp/
 *.log
 
+# 本地配置（真实密钥只存在本机 .env / SQLite，示例见 .env.example）
+.env
+.env.*
+!.env.example
+
 # 本地数据库（SQLite 运行时产物，首次启动自动重建）
 data/*.db
 data/*.db-shm
