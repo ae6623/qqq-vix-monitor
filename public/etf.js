@@ -259,6 +259,116 @@
     box.innerHTML = `<div class="an-top">${fxLine}${warns.map((w) => `<div class="an-warn">${esc(w)}</div>`).join('')}<div class="an-note">以上均为服务端派生模型估算，独立于上方开盘/收盘/实时预判；旧预判逻辑未改动。数据不足时不计算、不填 0。</div></div>${items}`;
   }
 
+  function renderResearch(res) {
+    const box = $('etfResearchBody');
+    if (!box || !res) return;
+    const fs = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
+    const pp = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}pp`);
+    const num = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
+    const cond = res.conditional || {};
+    const items = (cond.items || []).map((it) => {
+      const m = it.model || {};
+      const modelHtml = m.available
+        ? `<div class="rs-model ok"><b>${esc(m.label)}</b>：<span class="rs-prob">${m.probabilityPct != null ? m.probabilityPct.toFixed(1) + '%' : '当前因子缺失'}</span> · 样本外 ${m.oosSamples} 笔 · 准确率 ${num(m.oosAccuracy, 1)}% / 基线 ${num(m.baselineAccuracy, 1)}% · 因子 ${esc((m.features || []).join('、'))}</div>`
+        : `<div class="rs-model warn"><b>${esc(m.label || '概率模型')}</b>：未通过检验，不展示概率（${esc(m.reason || '数据不足')}）· 有效样本 ${m.sampleCount ?? 0} · 样本外 ${m.oosSamples ?? 0}${m.oosAccuracy != null ? ` · 准确率 ${num(m.oosAccuracy, 1)}% / 基线 ${num(m.baselineAccuracy, 1)}%` : ''} · 因子 ${esc((m.features || []).join('、') || '无')}</div>`;
+      const dimsHtml = (it.condStats || []).map((dim) => {
+        const rows = (dim.groups || []).map((g) => `
+          <tr>
+            <td>${esc(g.key)}</td><td>${g.count}</td>
+            <td>${g.h1.n ? `${pp(g.h1.medianPp)} <em>(${Math.round(g.h1.downRate * 100)}%降)</em>` : '—'}</td>
+            <td>${g.h5.n ? `${pp(g.h5.medianPp)} <em>(${Math.round(g.h5.downRate * 100)}%降)</em>` : '—'}</td>
+            <td>${g.h20.n ? `${pp(g.h20.medianPp)} <em>(${Math.round(g.h20.downRate * 100)}%降)</em>` : '—'}</td>
+          </tr>`).join('');
+        return `<div class="rs-dim">
+          <div class="rs-dim-title">${esc(dim.label)}</div>
+          <div class="rs-table-wrap"><table class="rs-table">
+            <thead><tr><th>分组</th><th>样本</th><th>1日Δ中位</th><th>5日Δ中位</th><th>20日Δ中位</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table></div>
+        </div>`;
+      }).join('');
+      const lf = it.latestFactors || {};
+      return `<div class="an-item">
+        <div class="an-head"><strong>${esc(it.shortName)}</strong><span class="an-code">${esc(it.code)}</span><span class="rs-muted">条件样本 ${it.rowsCount} 天${lf.d ? ` · 最新 ${esc(lf.d)}：溢价 ${num(lf.premiumPct)}% · 动量 ${num(lf.mom5Pct)}% · 前晚QQQ ${num(lf.qqqPrevPct)}% · 汇率 ${num(lf.fxPrevPct)}%` : ''}</span></div>
+        ${modelHtml}
+        <div class="rs-dims">${dimsHtml}</div>
+      </div>`;
+    }).join('');
+
+    const bt = res.backtest || {};
+    const metricRow = (label, x) => `<tr>
+      <td>${label}</td><td>${x.samples ?? 0}</td>
+      <td>${x.dirAccuracyPct != null ? `${num(x.dirAccuracyPct, 1)}% (${x.dirHitCount}/${x.samples})` : '—'}</td>
+      <td>${x.rangeHitRatePct != null ? `${num(x.rangeHitRatePct, 1)}% (${x.rangeHitCount}/${x.rangeSamples})` : '—'}</td>
+      <td>${num(x.maePp)}</td>
+      <td>${num(x.baselineMaePp)}</td>
+      <td>${x.maeImprovementPp != null ? `${pp(x.maeImprovementPp)}` : '—'}</td>
+    </tr>`;
+    const killRows = (bt.killSignals || []).map((k) => {
+      const row = (name, s) => `<tr>
+        <td>${name}</td><td>${s.sampleCount ?? 0}</td>
+        <td>${s.avgNext5dPricePct != null ? fs(s.avgNext5dPricePct) : '—'}</td>
+        <td>${s.downRateNext5d != null ? `${num(s.downRateNext5d, 1)}%` : '—'}</td>
+        <td>${s.avgNext5dPremDeltaPp != null ? pp(s.avgNext5dPremDeltaPp) : '—'}</td>
+      </tr>`;
+      return `<div class="rs-kill"><div class="rs-dim-title">${esc(k.shortName)} <span class="an-code">${esc(k.code)}</span></div>
+        <div class="rs-table-wrap"><table class="rs-table">
+          <thead><tr><th>信号</th><th>样本</th><th>后5日价格均值</th><th>后5日下跌占比</th><th>后5日Δ溢价均值</th></tr></thead>
+          <tbody>${row('单日溢价降≥2pp', k.drop2pp || {})}${row('溢价≥30%', k.high30 || {})}</tbody>
+        </table></div><div class="an-note">${esc(k.note || '')}</div></div>`;
+    }).join('');
+    const backtestHtml = `
+      <div class="rs-sec">
+        <div class="an-sec-title">滚动回测与预测评估（快照样本 ${bt.snapshotSampleDays ?? 0} 个交易日${bt.sufficient ? '' : `，低于 ${bt.threshold ?? 20} 日`}）</div>
+        ${bt.sufficient ? '' : `<div class="an-warn">${esc(bt.note || '样本不足，仅供参考')}</div>`}
+        <div class="rs-table-wrap"><table class="rs-table">
+          <thead><tr><th>口径</th><th>样本</th><th>方向命中</th><th>区间覆盖</th><th>MAE(pp)</th><th>基线MAE(pp)</th><th>MAE改善</th></tr></thead>
+          <tbody>${metricRow('开盘预判', bt.open || {})}${metricRow('实时预判', bt.realtime || {})}</tbody>
+        </table></div>
+        <div class="an-note">基线：开盘用隔夜 QQQ 映射误差，实时用收盘预判误差；样本不足 20 个交易日时数字仅供参考，不作模型结论。</div>
+        <div class="rs-kills">${killRows}</div>
+      </div>`;
+
+    const cmp = res.compare || {};
+    const sw = cmp.switchCost || {};
+    const cmpRows = (cmp.rows || []).map((r) => `<tr>
+      <td>${esc(r.code)} ${esc(r.shortName)}</td>
+      <td>${esc(r.benchmark || '—')}</td>
+      <td>${r.premiumPct != null ? `${num(r.premiumPct)}%` : r.navPremiumPct != null ? `${num(r.navPremiumPct)}%（净值溢价）` : '—'}</td>
+      <td>${r.turnoverYi != null ? `${num(r.turnoverYi)}亿` : '—'}</td>
+      <td>${r.turnoverRate != null ? `${num(r.turnoverRate)}%` : '—'}</td>
+      <td>${esc(r.sgLabel || '—')}</td>
+      <td>${r.feePct != null ? `${num(r.feePct)}%` : '未获取'}</td>
+    </tr>`).join('');
+    const estRows = (sw.estimates || []).map((e) => {
+      if (!e.estimateAvailable) return `<div class="an-warn">${esc(e.from)} → ${esc(e.to)}：${esc(e.reason || '无法估算')}</div>`;
+      return `<div class="rs-switch-box">
+        <b>${esc(e.from)} → ${esc(e.to)}</b>（同基准）
+        <span>高溢价 ${num(e.highPremiumPct)}% vs 低溢价 ${num(e.lowPremiumPct)}% · 溢价差 <b>${num(e.premiumGapPp)}pp</b> · 假设双边成本 <b>${num(e.assumedCostPct)}%</b> · 扣成本后理论优势 <b>${pp(e.netAdvantagePp)}</b> · 盈亏平衡溢价差 ${num(e.breakevenGapPp)}pp</span>
+      </div>`;
+    }).join('');
+    const as = sw.assumptions || {};
+    const compareHtml = `
+      <div class="rs-sec">
+        <div class="an-sec-title">替代 ETF 对比与切换成本</div>
+        <div class="rs-table-wrap"><table class="rs-table">
+          <thead><tr><th>标的</th><th>基准</th><th>溢价</th><th>成交额</th><th>换手率</th><th>申赎</th><th>费率</th></tr></thead>
+          <tbody>${cmpRows}</tbody>
+        </table></div>
+        <div class="an-note">费率：${esc((cmp.rows || [])[0]?.feeNote || '费率未获取')}。切换成本为假设：双边佣金 ${num(as.commissionRoundTripPct)}% + 双边滑点 ${num(as.slippageRoundTripPct)}%，合计 ${num(sw.roundTripPct)}%；非交易建议。</div>
+        ${estRows}
+        ${sw.crossBenchmark ? `<div class="an-warn">${esc(sw.crossBenchmark.note || '跨基准不可直接切换')}</div>` : ''}
+      </div>`;
+
+    box.innerHTML = `<div class="an-top">
+        <div class="an-meta">研究模块 ${esc(res.modelVersion || '')} · 条件统计基于官方净值事后溢价未来 1/5/20 日变化（Δ 溢价，pp） · ${esc(cond.note || '')}</div>
+        <div class="an-note">所有概率仅在滚动样本外检验通过后展示；未通过则只显示检验指标与原因。回测快照不足 20 个交易日时明确标注「样本不足，仅供参考」。</div>
+      </div>
+      ${items}
+      ${backtestHtml}
+      ${compareHtml}`;
+  }
+
   function renderCards(etfs) {
     const grid = $('etfCardsGrid');
     if (!grid || !Array.isArray(etfs)) return;
@@ -753,6 +863,7 @@
     renderVerdict(data.verdict);
     renderForecast(data.forecast, data.review);
     renderAnalytics(data.analytics);
+    renderResearch(data.research);
     renderCards(data.etfs || []);
     renderKlinePanel();
     renderCompare();
