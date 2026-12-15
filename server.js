@@ -991,10 +991,11 @@ function serveFile(res, filePath) {
   });
 }
 
-function send(res, status, body, type) {
+function send(res, status, body, type, extraHeaders) {
   res.writeHead(status, {
     'Content-Type': type || 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...(extraHeaders || {}),
   });
   res.end(body);
 }
@@ -1029,41 +1030,132 @@ let buybacksJson = { key: '', body: '' };
 let etfJson = { key: '', body: '' };
 let lihuoJson = { key: '', body: '' };
 let lastRestartAt = process.env.__RESTART_AT ? (Date.parse(process.env.__RESTART_AT) || 0) : 0;
+let restartInProgress = false;
+let restartScheduled = false;
+const RESTART_BOOT_TIMEOUT_MS = 20000;
+const ROLLBACK_BOOT_TIMEOUT_MS = 15000;
 
-function restartSelf() {
-  const oldPid = process.pid;
-  console.log(`[restart] 收到网页重启请求 pid=${oldPid}，正在拉起新进程…`);
-  let spawned = false;
-  try {
-    const child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
-      cwd: ROOT,
-      env: { ...process.env, __RESTART_FROM: String(oldPid), __RESTART_AT: new Date().toISOString() },
-      detached: true,
-      stdio: 'inherit',
-      windowsHide: true,
-    });
-    child.on('error', (e) => console.warn('[restart] 子进程启动失败:', e.message));
-    child.unref();
-    spawned = !!child.pid;
-  } catch (e) {
-    console.warn('[restart] 拉起子进程异常:', e.message);
-  }
-  if (!spawned) {
-    console.warn('[restart] 未能拉起新进程，保持当前进程继续运行');
-    return;
-  }
+function stopListening() {
   try { server.close(); } catch { /* ignore */ }
   setTimeout(() => {
     try { if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); } catch { /* ignore */ }
-  }, 80);
-  setTimeout(() => process.exit(0), 400);
+  }, 60);
+}
+
+function spawnChildAndWait(envExtra, timeoutMs) {
+  return new Promise((resolve) => {
+    let child;
+    let settled = false;
+    let timer = null;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve({ ...result, child });
+    };
+    try {
+      child = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
+        cwd: ROOT,
+        env: {
+          ...process.env,
+          __RESTART_FROM: String(process.pid),
+          __RESTART_AT: new Date().toISOString(),
+          __CONFIG_BOOT_CHECK: '1',
+          ...envExtra,
+        },
+        detached: true,
+        stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+        windowsHide: true,
+      });
+    } catch (e) {
+      resolve({ ok: false, reason: '拉起新进程异常: ' + (e && (e.message || e)), child: null });
+      return;
+    }
+    timer = setTimeout(() => {
+      try { child.kill(); } catch { /* ignore */ }
+      finish({ ok: false, reason: `新进程 ${Math.round(timeoutMs / 1000)} 秒内未就绪` });
+    }, timeoutMs);
+    child.on('message', (msg) => {
+      if (msg && msg.type === 'ready') {
+        finish({ ok: true, pid: msg.pid || child.pid, port: msg.port });
+      } else if (msg && msg.type === 'boot-failed') {
+        try { child.kill(); } catch { /* ignore */ }
+        finish({ ok: false, reason: msg.error || '新进程启动失败' });
+      }
+    });
+    child.on('error', (e) => finish({ ok: false, reason: '子进程错误: ' + (e && (e.message || e)) }));
+    child.on('exit', (code, signal) => {
+      if (!settled) finish({ ok: false, reason: `新进程启动失败并退出（code=${code}${signal ? ', signal=' + signal : ''}）` });
+    });
+  });
+}
+
+function detachChild(child) {
+  if (!child) return;
+  try { child.removeAllListeners(); } catch { /* ignore */ }
+  try { child.disconnect(); } catch { /* ignore */ }
+  try { child.unref(); } catch { /* ignore */ }
+}
+
+function scheduleRestart(opts) {
+  if (restartScheduled || restartInProgress) return;
+  restartScheduled = true;
+  setTimeout(() => {
+    restartScheduled = false;
+    restartSelf(opts);
+  }, 120);
+}
+
+async function restartSelf({ reason = 'manual', savedKeys = [] } = {}) {
+  if (restartInProgress) return;
+  restartInProgress = true;
+  const oldPid = process.pid;
+  try {
+    const pending = config.getPending() || config.preparePendingRestart({ reason, oldPid });
+    const keys = (pending && Array.isArray(pending.savedKeys) && pending.savedKeys.length)
+      ? pending.savedKeys
+      : savedKeys;
+    config.markRestartStarting({ oldPid, savedKeys: keys, reason });
+    console.log(`[restart] 开始重启 pid=${oldPid} reason=${reason}，先停止监听再拉起新进程验证…`);
+    stopListening();
+    await new Promise((r) => setTimeout(r, 80));
+    let res = await spawnChildAndWait({}, RESTART_BOOT_TIMEOUT_MS);
+    if (res.ok) {
+      console.log(`[restart] 新进程就绪 pid=${res.pid}${res.port ? ' port=' + res.port : ''}，提交成功配置快照`);
+      config.commitBootSuccess(res.pid);
+      detachChild(res.child);
+      setTimeout(() => process.exit(0), 250);
+      return;
+    }
+    const failReason = res.reason || '新配置启动失败';
+    console.error(`[restart] 新进程启动失败：${failReason}，回滚上次成功配置…`);
+    config.rollbackPending(failReason);
+    res = await spawnChildAndWait({ __CONFIG_ROLLBACK: '1' }, ROLLBACK_BOOT_TIMEOUT_MS);
+    if (res.ok) {
+      config.rollbackBooted(res.pid, failReason);
+      console.log(`[restart] 回滚成功并已恢复服务 pid=${res.pid} port=${res.port || ''}`);
+      detachChild(res.child);
+      setTimeout(() => process.exit(0), 250);
+      return;
+    }
+    console.error(`[restart] 回滚进程也未能启动：${res.reason || '未知原因'}，旧进程重新接管原监听…`);
+    restartInProgress = false;
+    listenAttempt = 0;
+    startListen();
+    config.rollbackBooted(process.pid, failReason);
+  } catch (e) {
+    console.error('[restart] 重启流程异常:', e && (e.message || e));
+    restartInProgress = false;
+    try { config.rollbackPending('重启流程异常: ' + (e && (e.message || e))); } catch { /* ignore */ }
+    if (!server.listening) { listenAttempt = 0; startListen(); }
+  }
 }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
 
   // 只对数据接口限流，静态资源与运维接口放行
-  const isOps = url.pathname === '/api/health' || url.pathname === '/api/cache/stats';
+  const isOps = url.pathname === '/api/health' || url.pathname === '/api/cache/stats' || url.pathname === '/api/restart/status';
   if (url.pathname.startsWith('/api/') && !isOps) {
     const deny = rateLimit.check(req, url);
     if (deny) {
@@ -1082,18 +1174,29 @@ const server = http.createServer(async (req, res) => {
   res.on('close', releaseOnce);
   res.on('finish', releaseOnce);
 
+  if (url.pathname === '/api/restart/status') {
+    if (req.method !== 'GET') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+    return send(res, 200, JSON.stringify(config.getRestartState()), null, { 'Access-Control-Allow-Origin': '*' });
+  }
+
   if (url.pathname === '/api/restart') {
     if (req.method !== 'POST') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+    if (restartInProgress || restartScheduled) return send(res, 409, JSON.stringify({ error: '服务正在重启，请稍候' }));
     const now = Date.now();
     const cooldownMs = 30000;
     if (now - lastRestartAt < cooldownMs) {
       const wait = Math.ceil((cooldownMs - (now - lastRestartAt)) / 1000);
       return send(res, 429, JSON.stringify({ error: `重启过于频繁，请 ${wait} 秒后再试` }));
     }
+    try {
+      config.preparePendingRestart({ reason: 'manual', oldPid: process.pid });
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: '备份当前配置失败：' + (e.message || e) }));
+    }
     lastRestartAt = now;
     const oldPid = process.pid;
     send(res, 200, JSON.stringify({ ok: true, restarting: true, pid: oldPid }));
-    res.on('finish', () => setTimeout(() => restartSelf(), 120));
+    res.on('finish', () => scheduleRestart({ reason: 'manual' }));
     return;
   }
 
@@ -1105,20 +1208,41 @@ const server = http.createServer(async (req, res) => {
         if (!item) return send(res, 404, JSON.stringify({ error: '未知配置项' }));
         return send(res, 200, JSON.stringify(item));
       }
-      return send(res, 200, JSON.stringify({ items: config.listConfig(), envFile: '.env' }));
+      return send(res, 200, JSON.stringify({ items: config.listConfig(), envFile: '.env', status: config.configStatus() }));
     }
     if (req.method === 'POST') {
+      if (restartInProgress || restartScheduled) {
+        return send(res, 409, JSON.stringify({ error: '服务正在重启，请稍后再保存' }));
+      }
       try {
         const body = await readJsonBody(req);
         const updates = body && typeof body.updates === 'object' && body.updates
           ? body.updates
           : (body && typeof body.key === 'string' ? { [body.key]: body.value } : null);
-        if (!updates) return send(res, 400, JSON.stringify({ error: '缺少 key/value' }));
-        const saved = config.saveConfig(updates);
-        return send(res, 200, JSON.stringify({ ok: true, saved, items: config.listConfig(), envFile: '.env' }));
+        if (!updates) return send(res, 400, JSON.stringify({ error: '缺少 key/value 或 updates' }));
+        const group = body && typeof body.group === 'string' ? body.group : null;
+        const result = config.saveConfigBatch(updates, { group, reason: 'config-save' });
+        const payload = {
+          ok: true,
+          saved: result.saved,
+          unchanged: !!result.unchanged,
+          needsRestart: !!result.needsRestart,
+          restarting: !!result.needsRestart,
+          autoRestart: !!result.needsRestart,
+          pid: process.pid,
+          items: config.listConfig(),
+          envFile: '.env',
+          status: config.configStatus(),
+        };
+        if (result.needsRestart) {
+          send(res, 200, JSON.stringify(payload));
+          res.on('finish', () => scheduleRestart({ reason: 'config-save', savedKeys: result.saved }));
+          return;
+        }
+        return send(res, 200, JSON.stringify(payload));
       } catch (e) {
         const msg = String(e.message || e);
-        return send(res, /未知配置项|没有可保存|缺少/.test(msg) ? 400 : 500, JSON.stringify({ error: msg }));
+        return send(res, /未知配置项|没有可保存|缺少|格式不合法|必须是|仅支持|不属于/.test(msg) ? 400 : 500, JSON.stringify({ error: msg }));
       }
     }
     return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
@@ -1327,7 +1451,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/health') {
-    return send(res, 200, JSON.stringify({ ok: true, pid: process.pid, cacheAgeMs: memoryCache ? Date.now() - memoryCacheAt : null }));
+    return send(res, 200, JSON.stringify({ ok: true, pid: process.pid, cacheAgeMs: memoryCache ? Date.now() - memoryCacheAt : null }), null, { 'Access-Control-Allow-Origin': '*' });
   }
 
   if (url.pathname === '/api/state') {
@@ -1493,8 +1617,9 @@ setInterval(refreshLihuo, LIHUO_REFRESH_MS);
 
 let listenAttempt = 0;
 function onListenError(e) {
+  try { server.removeListener('listening', onListening); } catch { /* ignore */ }
   if (e && e.code === 'EADDRINUSE') {
-    const maxRetry = process.env.__RESTART_FROM ? 40 : 8;
+    const maxRetry = process.env.__RESTART_FROM ? 16 : 8;
     if (listenAttempt < maxRetry) {
       listenAttempt += 1;
       if (listenAttempt === 1) console.warn(`[listen] 端口 ${PORT} 被占用，等待旧进程释放…`);
@@ -1503,14 +1628,44 @@ function onListenError(e) {
     }
   }
   console.error('[listen] 服务启动失败:', e && (e.message || e));
+  if (process.env.__CONFIG_BOOT_CHECK && typeof process.send === 'function') {
+    const failMsg = e && e.code === 'EADDRINUSE' ? `端口 ${PORT} 被占用` : (e && (e.message || e)) || '监听失败';
+    try { process.send({ type: 'boot-failed', error: failMsg }); } catch { /* ignore */ }
+  }
+  if (!process.env.__CONFIG_BOOT_CHECK) {
+    try {
+      if (config.getPending()) {
+        config.rollbackPending('监听失败: ' + (e && (e.message || e)));
+        console.error('[config] 新配置启动失败，已回滚上次成功配置');
+      }
+    } catch (err) {
+      console.warn('[config] 启动失败回滚异常:', err && (err.message || err));
+    }
+  }
   process.exit(1);
+}
+function onListening() {
+  server.removeListener('error', onListenError);
+  console.log(`M5+ dashboard: http://${HOST}:${PORT} pid=${process.pid}${process.env.__RESTART_FROM ? ` (restarted from ${process.env.__RESTART_FROM})` : ''}`);
+  console.log(`Proxy: ${PROXY || '(none)'}`);
+  if (process.env.__CONFIG_BOOT_CHECK && typeof process.send === 'function') {
+    try {
+      process.send({ type: 'ready', pid: process.pid, port: PORT });
+    } catch (e) {
+      console.warn('[listen] 通知父进程 ready 失败:', e && (e.message || e));
+    }
+    return;
+  }
+  try {
+    const r = config.commitBootSuccess(process.pid);
+    if (r && r.rotated) console.log('[config] 本次成功配置已记录，保留上次成功配置快照');
+  } catch (e) {
+    console.warn('[config] 记录成功配置快照失败:', e && (e.message || e));
+  }
 }
 function startListen() {
   server.once('error', onListenError);
-  server.listen(PORT, HOST, () => {
-    server.removeListener('error', onListenError);
-    console.log(`M5+ dashboard: http://${HOST}:${PORT} pid=${process.pid}${process.env.__RESTART_FROM ? ` (restarted from ${process.env.__RESTART_FROM})` : ''}`);
-    console.log(`Proxy: ${PROXY || '(none)'}`);
-  });
+  server.once('listening', onListening);
+  server.listen(PORT, HOST);
 }
 startListen();

@@ -9,7 +9,7 @@
  *   4. 内置 ?sharecode= 持久化 + 点击兜底 + 移动端激活 Tab 自动居中滚动
  */
 (() => {
-  const APP_VERSION = 'v1.13.0 · 2026-12-15 · 基差修复/流动性K线/新闻36条/配置面板';
+  const APP_VERSION = 'v1.14.0 · 2026-12-15 · 基差修复/流动性K线/新闻36条/配置分块保存与重启回滚';
 
   const TABS = [
     {
@@ -148,7 +148,7 @@
   siteFoot.innerHTML = `<span class="ver-pill" id="appVer" title="当前部署版本">${APP_VERSION}</span>`;
   document.body.appendChild(siteFoot);
 
-  // 2.5 全站设置面板：API Key / 运行配置（读取 .env + SQLite，默认脱敏，显示/修改可取明文）
+  // 2.5 全站设置面板：按分组块整体保存 + 自动备份 + 重启失败回滚
   (function initConfigPanel() {
     const cfgBtn = document.getElementById('cfgBtn');
     if (!cfgBtn) return;
@@ -167,7 +167,7 @@
           <div>
             <div class="eyebrow">SYSTEM SETTINGS · API KEYS &amp; RUNTIME</div>
             <h2 id="cfgTitle">系统设置 <span>API Key 与运行配置</span></h2>
-            <p class="cfg-sub">保存后同时写入 SQLite 与本地 <code>.env</code>（不入库）；敏感项默认脱敏显示，点「显示」或「修改」查看完整内容。留空保存表示清除该项。</p>
+            <p class="cfg-sub">按分组整块保存：先自动备份当前配置再写入 SQLite 与本地 <code>.env</code>；需重启项保存后由服务端验证新进程启动，失败自动回滚旧配置。始终保留「上次成功 + 本次成功」2 份历史配置。敏感项默认脱敏，点「编辑本组」可查看并修改完整内容。</p>
           </div>
           <button class="cfg-x" type="button" data-close="1" aria-label="关闭">✕</button>
         </div>
@@ -175,6 +175,7 @@
         <div class="cfg-foot">
           <span class="cfg-toast" id="cfgToast" hidden></span>
           <span class="cfg-foot-note">配置文件：<code>.env</code> · 占位样式见 <code>.env.example</code></span>
+          <span class="cfg-history" id="cfgHistory"></span>
           <button class="cfg-restart-btn" id="cfgRestartBtn" type="button" title="重启 Node 服务进程，使端口 / 监听地址 / 代理等配置生效">重启服务</button>
         </div>
       </div>
@@ -183,9 +184,11 @@
     const bodyEl = modal.querySelector('#cfgBody');
     const toastEl = modal.querySelector('#cfgToast');
     const restartBtn = modal.querySelector('#cfgRestartBtn');
+    const histEl = modal.querySelector('#cfgHistory');
     let items = [];
+    let statusInfo = null;
     const revealed = {};
-    const editing = {};
+    let editingGroup = null;
     let toastTimer = null;
     let restarting = false;
 
@@ -194,45 +197,106 @@
       toastEl.className = 'cfg-toast ' + (ok ? 'ok' : 'err');
       toastEl.hidden = false;
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { toastEl.hidden = true; }, 4000);
+      toastTimer = setTimeout(() => { toastEl.hidden = true; }, 5000);
     };
 
-    // 网页触发服务自重启：POST /api/restart → 轮询 /api/health 直到 pid 变化 → 强制回源刷新页面
-    const restartAndReload = async (savedLabel) => {
+    const fmtAt = (iso) => {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return '—';
+      const p = (n) => String(n).padStart(2, '0');
+      return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    };
+
+    const renderStatus = () => {
+      if (!histEl) return;
+      const hist = (statusInfo && statusInfo.history) || {};
+      const parts = [];
+      if (hist.previous) parts.push(`上次成功 ${fmtAt(hist.previous.at)}`);
+      if (hist.current) parts.push(`本次成功 ${fmtAt(hist.current.at)}`);
+      let text = parts.length ? `历史配置：${parts.join(' · ')}` : '历史配置：尚无成功快照';
+      const st = statusInfo && statusInfo.restart;
+      if (st && st.rolledBack && st.status === 'rolled-back') text += ' · 上次重启已回滚';
+      histEl.textContent = text;
+    };
+
+    const fetchWithTimeout = (url, opts = {}, ms = 1500) => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      return fetch(url, { ...opts, signal: ctrl.signal }).finally(() => clearTimeout(timer));
+    };
+
+    // 重启等待：轮询 /api/health 直到 pid 变化（支持改端口时同时探测新旧端口）→ 读取回滚结果 → 刷新
+    const waitRestartAndReload = async ({ label = '', autoStarted = false, pid = null, base = null } = {}) => {
       if (restarting) return;
       restarting = true;
       if (restartBtn) restartBtn.disabled = true;
       try {
-        const r = await fetch('/api/restart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
-        const oldPid = d.pid;
-        restartBtn && (restartBtn.textContent = '重启中…');
-        showToast(`${savedLabel ? `已保存 ${savedLabel}，` : ''}正在重启服务（旧 pid ${oldPid}）…`, true);
+        let oldPid = pid;
+        if (!autoStarted) {
+          const r = await fetch('/api/restart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
+          oldPid = d.pid;
+          if (restartBtn) restartBtn.textContent = '重启中…';
+          showToast(`正在重启服务（旧 pid ${oldPid}）…`, true);
+        } else {
+          if (restartBtn) restartBtn.textContent = '重启中…';
+          showToast(`${label ? label + '，' : ''}正在验证新进程并重启服务（旧 pid ${oldPid || '?'}）…`, true);
+        }
+        const oldOrigin = location.origin;
+        const primaryBase = base || oldOrigin;
+        const bases = primaryBase === oldOrigin ? [oldOrigin] : [primaryBase, oldOrigin];
         const started = Date.now();
         const poll = async () => {
           if (Date.now() - started > 45000) throw new Error('等待新进程超时，请刷新页面或手动重启');
           await new Promise((resolve) => setTimeout(resolve, 700));
-          try {
-            const hr = await fetch('/api/health', { cache: 'no-store' });
-            const h = await hr.json();
-            if (hr.ok && h && h.ok && oldPid && h.pid && h.pid !== oldPid) {
-              try { sessionStorage.setItem('__cfg_after_save_refresh', '1'); } catch { /* ignore */ }
-              showToast(`服务已重启（新 pid ${h.pid}），正在刷新页面…`, true);
-              setTimeout(() => { location.reload(); }, 450);
+          for (const b of bases) {
+            try {
+              const hr = await fetchWithTimeout(b + '/api/health', { cache: 'no-store' }, 1500);
+              const h = await hr.json();
+              if (!(hr.ok && h && h.ok && oldPid && h.pid && h.pid !== oldPid)) continue;
+              let st = null;
+              try {
+                const sr = await fetchWithTimeout(b + '/api/restart/status', { cache: 'no-store' }, 2000);
+                st = await sr.json();
+              } catch { /* ignore */ }
+              const rolledBack = !!(st && st.rolledBack);
+              const msg = (st && st.message) || '';
+              const finalBase = rolledBack && bases.includes(oldOrigin) ? oldOrigin : b;
+              if (rolledBack) {
+                showToast(`新配置启动失败，已自动回滚上次成功配置：${msg}`, false);
+              } else {
+                showToast(`服务已重启（新 pid ${h.pid}），正在刷新页面…`, true);
+              }
+              const delay = rolledBack ? 1400 : 450;
+              setTimeout(() => {
+                const u = new URL(location.href);
+                const target = new URL(finalBase);
+                u.protocol = target.protocol;
+                u.host = target.host;
+                const q = new URLSearchParams(u.search);
+                q.set('cfg_after', '1');
+                if (rolledBack) {
+                  q.set('cfg_rollback', '1');
+                  q.set('cfg_msg', msg);
+                }
+                u.search = q.toString();
+                location.replace(u.toString());
+              }, delay);
               return;
-            }
-          } catch { /* 旧进程正在退出 / 新进程尚未监听，继续轮询 */ }
+            } catch { /* 旧进程退出 / 新进程尚未监听，换下一个地址继续轮询 */ }
+          }
           return poll();
         };
         await poll();
       } catch (e) {
         restarting = false;
         if (restartBtn) { restartBtn.disabled = false; restartBtn.textContent = '重启服务'; }
-        showToast('重启失败：' + (e.message || e) + '（请手动重启服务）', false);
+        showToast('重启/验证失败：' + (e.message || e) + '（请手动重启服务）', false);
       }
     };
-    if (restartBtn) restartBtn.addEventListener('click', () => restartAndReload(''));
+    if (restartBtn) restartBtn.addEventListener('click', () => waitRestartAndReload({ autoStarted: false }));
 
     const displayValue = (it) => (it.secret ? (revealed[it.key] || it.value || it.masked || '') : (it.value || ''));
 
@@ -247,13 +311,12 @@
       return groups;
     };
 
-    const rowHtml = (it) => {
-      const isEditing = !!editing[it.key];
+    const rowHtml = (it, isEditing) => {
       const isRevealed = Object.prototype.hasOwnProperty.call(revealed, it.key);
       const srcCls = 'src-' + String(it.source || 'unset').replace(/[^a-z]/gi, '');
       const inputType = (it.secret && !isRevealed && !isEditing) ? 'password' : 'text';
       const val = isEditing
-        ? (isRevealed || !it.secret ? (revealed[it.key] != null ? revealed[it.key] : (it.value || '')) : (it.value || ''))
+        ? (Object.prototype.hasOwnProperty.call(revealed, it.key) ? revealed[it.key] : (it.value || ''))
         : displayValue(it);
       return `
         <div class="cfg-row${isEditing ? ' editing' : ''}" data-key="${esc(it.key)}">
@@ -268,9 +331,7 @@
           </div>
           <div class="cfg-field">
             <input class="cfg-input" type="${inputType}" value="${esc(val)}" autocomplete="off" spellcheck="false" placeholder="${it.hasValue ? '' : (it.key === 'HTTPS_PROXY' ? '留空 = 全部直连' : '未配置')}" ${isEditing ? '' : 'readonly'}>
-            ${isEditing
-              ? '<button class="cfg-act cfg-save" type="button">保存</button><button class="cfg-act cfg-cancel" type="button">取消</button>'
-              : `<button class="cfg-act cfg-show" type="button">${isRevealed ? '隐藏' : '显示'}</button><button class="cfg-act cfg-edit" type="button">修改</button>`}
+            ${isEditing ? '' : `<button class="cfg-act cfg-show" type="button">${isRevealed ? '隐藏' : '显示'}</button>`}
           </div>
         </div>`;
     };
@@ -278,26 +339,45 @@
     const render = () => {
       if (!items.length) {
         bodyEl.innerHTML = '<div class="cfg-loading">暂无配置项</div>';
+        renderStatus();
         return;
       }
-      bodyEl.innerHTML = groupItems(items).map(([g, list]) => `
-        <div class="cfg-group">
-          <div class="cfg-group-title">${esc(g)}</div>
-          ${list.map(rowHtml).join('')}
-        </div>`).join('');
+      bodyEl.innerHTML = groupItems(items).map(([g, list]) => {
+        const isEditing = editingGroup === g;
+        const hasRestart = list.some((it) => it.restart);
+        return `
+        <div class="cfg-group${isEditing ? ' editing' : ''}" data-group="${esc(g)}">
+          <div class="cfg-group-head">
+            <div class="cfg-group-main">
+              <div class="cfg-group-title">${esc(g)}</div>
+              <div class="cfg-group-note">${hasRestart ? '整组保存后统一验证重启，失败自动回滚' : '整组修改后一次保存'}</div>
+            </div>
+            <div class="cfg-group-acts">
+              ${isEditing
+                ? '<button class="cfg-block-btn cfg-block-save" type="button">保存本组</button><button class="cfg-block-btn cfg-block-cancel" type="button">取消</button>'
+                : '<button class="cfg-block-btn cfg-block-edit" type="button">编辑本组</button>'}
+            </div>
+          </div>
+          ${list.map((it) => rowHtml(it, isEditing)).join('')}
+        </div>`;
+      }).join('');
+      renderStatus();
     };
 
     const fetchList = async () => {
       const r = await fetch('/api/config', { cache: 'no-store' });
       const data = await r.json();
-      if (!r.ok) throw new Error(data && data.error || ('HTTP ' + r.status));
+      if (!r.ok) throw new Error((data && data.error) || ('HTTP ' + r.status));
       items = Array.isArray(data.items) ? data.items : [];
+      statusInfo = data.status || null;
       render();
     };
 
     const open = () => {
       modal.hidden = false;
       document.body.classList.add('cfg-open');
+      toastEl.hidden = true;
+      editingGroup = null;
       bodyEl.innerHTML = '<div class="cfg-loading">加载配置中…</div>';
       fetchList().catch((e) => {
         bodyEl.innerHTML = `<div class="cfg-loading err">加载失败：${esc(e.message || e)}</div>`;
@@ -305,20 +385,18 @@
     };
     const close = () => {
       modal.hidden = true;
+      editingGroup = null;
       document.body.classList.remove('cfg-open');
     };
 
     cfgBtn.addEventListener('click', open);
     modal.addEventListener('click', (e) => {
       if (e.target.closest('[data-close]')) { close(); return; }
+      const groupEl = e.target.closest('.cfg-group');
       const row = e.target.closest('.cfg-row');
-      if (!row) return;
-      const key = row.dataset.key;
-      const it = items.find((x) => x.key === key);
-      if (!it) return;
-      const input = row.querySelector('.cfg-input');
 
-      if (e.target.closest('.cfg-show')) {
+      if (row && e.target.closest('.cfg-show')) {
+        const key = row.dataset.key;
         if (Object.prototype.hasOwnProperty.call(revealed, key)) {
           delete revealed[key];
           render();
@@ -327,64 +405,90 @@
         fetch('/api/config?reveal=' + encodeURIComponent(key), { cache: 'no-store' })
           .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
           .then(({ ok, d }) => {
-            if (!ok) throw new Error(d && d.error || '读取失败');
+            if (!ok) throw new Error((d && d.error) || '读取失败');
             revealed[key] = d.value != null ? String(d.value) : '';
             render();
           })
-          .catch((e) => showToast('读取失败：' + (e.message || e), false));
+          .catch((err) => showToast('读取失败：' + (err.message || err), false));
+        return;
+      }
+      if (!groupEl) return;
+      const group = groupEl.dataset.group;
+      const groupList = items.filter((it) => (it.group || '其他') === group);
+
+      if (e.target.closest('.cfg-block-edit')) {
+        const secretKeys = groupList.filter((it) => it.secret && !Object.prototype.hasOwnProperty.call(revealed, it.key)).map((it) => it.key);
+        Promise.all(secretKeys.map((k) => fetch('/api/config?reveal=' + encodeURIComponent(k), { cache: 'no-store' })
+          .then((r) => r.json().then((d) => ({ ok: r.ok, d, k })))))
+          .then((arr) => {
+            for (const x of arr) {
+              if (!x.ok) throw new Error((x.d && x.d.error) || ('读取 ' + x.k + ' 失败'));
+              revealed[x.k] = x.d.value != null ? String(x.d.value) : '';
+            }
+            editingGroup = group;
+            render();
+            const first = bodyEl.querySelector('.cfg-group[data-group="' + CSS.escape(group) + '"] .cfg-input');
+            if (first) first.focus();
+          })
+          .catch((err) => showToast('读取完整配置失败：' + (err.message || err), false));
         return;
       }
 
-      if (e.target.closest('.cfg-edit')) {
-        const enterEdit = (plain) => {
-          if (plain != null) revealed[key] = plain;
-          editing[key] = true;
-          render();
-          const fresh = bodyEl.querySelector('.cfg-row[data-key="' + CSS.escape(key) + '"] .cfg-input');
-          if (fresh) { fresh.focus(); try { fresh.setSelectionRange(fresh.value.length, fresh.value.length); } catch { /* ignore */ } }
-        };
-        if (it.secret && !Object.prototype.hasOwnProperty.call(revealed, key)) {
-          fetch('/api/config?reveal=' + encodeURIComponent(key), { cache: 'no-store' })
-            .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
-            .then(({ ok, d }) => {
-              if (!ok) throw new Error(d && d.error || '读取失败');
-              enterEdit(d.value != null ? String(d.value) : '');
-            })
-            .catch((e) => showToast('读取失败：' + (e.message || e), false));
-        } else {
-          enterEdit(it.secret ? revealed[key] : (it.value || ''));
+      if (e.target.closest('.cfg-block-cancel')) {
+        for (const it of groupList) {
+          if (it.secret) delete revealed[it.key];
         }
-        return;
-      }
-
-      if (e.target.closest('.cfg-cancel')) {
-        delete editing[key];
+        editingGroup = null;
         render();
         return;
       }
 
-      if (e.target.closest('.cfg-save')) {
-        const value = input ? input.value.trim() : '';
-        const btn = e.target.closest('.cfg-save');
+      if (e.target.closest('.cfg-block-save')) {
+        const btn = e.target.closest('.cfg-block-save');
+        const updates = {};
+        for (const it of groupList) {
+          const input = groupEl.querySelector('.cfg-row[data-key="' + CSS.escape(it.key) + '"] .cfg-input');
+          if (input) updates[it.key] = input.value.trim();
+        }
+        if (!Object.keys(updates).length) return;
+        let targetBase = location.origin;
+        if (groupList.some((it) => it.key === 'PORT')) {
+          const desiredPort = String(updates.PORT || '8787').trim() || '8787';
+          try {
+            const u = new URL(location.href);
+            u.port = desiredPort;
+            targetBase = u.origin;
+          } catch { /* ignore */ }
+        }
         btn.disabled = true;
         fetch('/api/config', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ key, value }),
+          body: JSON.stringify({ group, updates }),
         }).then((r) => r.json().then((d) => ({ ok: r.ok, d })))
           .then(({ ok, d }) => {
-            if (!ok) throw new Error(d && d.error || '保存失败');
-            delete editing[key];
-            delete revealed[key];
+            if (!ok) throw new Error((d && d.error) || '保存失败');
             items = Array.isArray(d.items) ? d.items : items;
+            statusInfo = d.status || statusInfo;
+            editingGroup = null;
+            for (const it of groupList) delete revealed[it.key];
             render();
-            if (it.restart) {
-              restartAndReload(it.label || key);
+            if (d.unchanged) {
+              showToast(`「${group}」配置无变化`, true);
               return;
             }
-            showToast(`已保存 ${it.label || key}，正在刷新页面…`, true);
-            try { sessionStorage.setItem('__cfg_after_save_refresh', '1'); } catch { /* ignore */ }
-            setTimeout(() => { location.reload(); }, 900);
+            if (d.needsRestart) {
+              waitRestartAndReload({ label: `「${group}」已整体保存`, autoStarted: true, pid: d.pid, base: targetBase });
+              return;
+            }
+            showToast(`已整体保存「${group}」，正在刷新页面…`, true);
+            setTimeout(() => {
+              const u = new URL(location.href);
+              const q = new URLSearchParams(u.search);
+              q.set('cfg_after', '1');
+              u.search = q.toString();
+              location.replace(u.toString());
+            }, 900);
           })
           .catch((err) => {
             btn.disabled = false;
@@ -398,18 +502,48 @@
     });
   })();
 
-  // 设置保存后已自动 reload，这里再触发一次「刷新」按钮强制回源，确保用新配置重新取数
-  window.addEventListener('load', () => {
+  // 保存/重启后已自动 reload，这里触发一次「刷新」按钮强制回源；回滚时刷新后自动打开设置面板提示
+  const handleConfigLoadState = () => {
     try {
-      if (sessionStorage.getItem('__cfg_after_save_refresh') === '1') {
-        sessionStorage.removeItem('__cfg_after_save_refresh');
-        setTimeout(() => {
+      let needRefresh = false;
+      let rollbackInfo = null;
+      const q = new URLSearchParams(location.search);
+      if (q.get('cfg_after') === '1') {
+        needRefresh = true;
+        if (q.get('cfg_rollback') === '1') rollbackInfo = { rolledBack: true, message: q.get('cfg_msg') || '' };
+        q.delete('cfg_after');
+        q.delete('cfg_rollback');
+        q.delete('cfg_msg');
+        const qs = q.toString();
+        try { history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash); } catch { /* ignore */ }
+      }
+      if (needRefresh) {
+        let tries = 0;
+        const triggerRefresh = () => {
           const rb = document.getElementById('refreshBtn');
-          if (rb) rb.click();
-        }, 600);
+          if (rb && !rb.disabled) { rb.click(); return; }
+          if (tries++ < 80) setTimeout(triggerRefresh, 250);
+        };
+        setTimeout(triggerRefresh, 300);
+      }
+      if (rollbackInfo) {
+        setTimeout(() => {
+          const cb = document.getElementById('cfgBtn');
+          if (cb) cb.click();
+          setTimeout(() => {
+            const t = document.getElementById('cfgToast');
+            if (t) {
+              t.textContent = '新配置启动失败，已自动回滚上次成功配置' + (rollbackInfo.message ? '：' + rollbackInfo.message : '');
+              t.className = 'cfg-toast err';
+              t.hidden = false;
+            }
+          }, 500);
+        }, 300);
       }
     } catch { /* ignore */ }
-  });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', handleConfigLoadState, { once: true });
+  else handleConfigLoadState();
 
   // 3. 统一渲染 <nav class="top-nav ticker-nav">，并确保右侧页面指标插槽存在
   const ticker = document.querySelector('.ticker');

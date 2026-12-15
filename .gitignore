@@ -17,6 +17,7 @@ data/kv/
 data/raw-*.txt
 data/state-cache.json
 data/vol/
+data/config-history/
 
 # 本地调试截图
 data/*.png

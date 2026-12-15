@@ -121,11 +121,13 @@
 
 - 所有密钥/凭据/运行参数统一登记在 `lib/config.js` 的 `SCHEMA` 中，代码里**不得保留任何真实密钥默认值**；当前项：`FRED_API_KEY`、`TREASURY_API_CLIENT_ID`、`TREASURY_API_CLIENT_SECRET`、`BAIDU_TRANSLATE_APPID`、`BAIDU_TRANSLATE_SECRET`、`PORT`、`HOST`、`HTTPS_PROXY`。
 - 读取优先级：**SQLite `kv('app-config')` → 本地 `.env` → `process.env`**。`config.enableDb()` 必须在 `ensureDirs()`（种子恢复）之后调用，避免在空库上过早读取。
-- 写入：`POST /api/config` 同时更新 SQLite `kv('app-config')`、重写本地 `.env`（保留注释与未知 key）并即时更新 `process.env`；空值表示清除该键。`PORT`/`HOST`/`HTTPS_PROXY` 标记 `restart: true`，保存后提示重启生效。
-- 重启：`POST /api/restart` 返回旧 `pid` 后由旧进程 `spawn` 一个 detached 新 `server.js` 再退出（30s 冷却，冷却时间经 `__RESTART_AT` 跨重启延续）；新进程监听 `EADDRINUSE` 时每 250ms 重试（重启进程最多 40 次）；`GET /api/health` 返回 `pid`。前端保存 `restart: true` 项后自动调用重启、轮询 `/api/health` 直到 `pid` 变化再刷新页面并触发 `?refresh=1`；设置面板底部「重启服务」按钮走同一流程。
-- 脱敏：`GET /api/config` 列表对 `secret` 项只返回 `maskValue`（前 3 + `••••••` + 后 2，长度 ≤4 显示 `••••`）；`GET /api/config?reveal=KEY` 单项返回明文，供设置面板「显示 / 修改」使用。禁止在列表接口一次性返回全部明文。
-- `.env` 与 `.env.local` 已在 `.gitignore` 忽略，仅提交 `.env.example`（纯占位符，不含任何真实凭据或密码）。
-- 设置面板由 `public/nav.js` 注入全站顶栏，默认脱敏，点「显示」或「修改」才拉取明文；保存后提示来源（SQLite / .env / 环境变量），约 0.9s 后自动 `location.reload()` 刷新页面，重载后通过 `sessionStorage` 标记自动点击「刷新」按钮触发 `?refresh=1` 强制回源，确保新配置立即用于取数且页面数据不丢。
+- 写入（分块整体保存）：设置面板按 `SCHEMA` 分组渲染为配置块，块内提供「编辑本组 / 保存本组 / 取消」，整组一次提交 `POST /api/config { group, updates }`（兼容单项 `{ key, value }`）。服务端先整组校验（`PORT` 为 1–65535 整数、`HOST` 为合法监听地址、`HTTPS_PROXY` 为 http/https URL；未知键/跨组键返回 400），全部通过后仅把与当前有效值有差异的键一次性更新到 SQLite `kv('app-config')`、本地 `.env`（保留注释与未知 key）与 `process.env`；空值表示清除该键；无变化返回 `unchanged: true` 且不写快照、不重启；任一校验失败不得写入部分配置或生成 pending。`PORT`/`HOST`/`HTTPS_PROXY` 标记 `restart: true`。
+- 保存前备份与 2 份成功快照（强制）：`data/config-history/` 为运行时目录（已在 `.gitignore` 忽略；快照含密钥明文，禁止提交）。需重启键变化时先写 `pending.json`（保存前 `before` 快照，必须同时包含 SQLite kv map、`.env` 原文与进程环境），非重启保存成功后直接轮换历史。成功历史固定保留 2 份：`current-success.json`（本次成功）与 `prev-success.json`（上次成功）；每次成功且有效配置值发生变化时 `prev ← 旧 current、current ← 新快照`，值相同只刷新当前时间、不覆盖 prev；回滚不得改动这两份成功快照。`GET /api/config` 的 `status` 只暴露快照时间与 `savedKeys`，不得返回密钥明文。
+- 重启监督与回滚（强制）：需重启保存或手动 `POST /api/restart`（30s 冷却，经 `__RESTART_AT` 跨重启延续）由旧进程监督：先停止监听，再 `spawn` 带 IPC 的子进程（`__RESTART_FROM`/`__CONFIG_BOOT_CHECK=1`）；子进程监听成功才发送 `ready`，旧进程收到后调用 `commitBootSuccess` 轮换快照、写状态 `ok` 并退出；监听失败（如 `EADDRINUSE`，握手子进程每 250ms 重试最多 16 次；非握手直启 8 次）或超时/提前退出时子进程上报具体原因，旧进程调用 `rollbackPending` 还原 SQLite、`.env` 与进程环境，再拉起回滚子进程并写状态 `rolled-back`（`rolledBack: true` + 原因）；若回滚子进程也启动失败，旧进程自行重新 `listen` 兜底。非握手直启失败且存在 `pending.json` 时也先回滚再退出。`GET /api/restart/status` 返回状态（`pending/starting/ok/rolled-back/failed`）与是否回滚；`/api/health` 与 `/api/restart/status` 返回 `Access-Control-Allow-Origin: *` 供改端口时跨源探测。
+- 前端重启等待与刷新（强制）：保存需重启块后前端轮询目标端口与旧源（`fetch` 加 AbortController 超时，避免被占用端口挂住）的 `/api/health` 直到 `pid` 变化，再读 `/api/restart/status`；之后统一用 URL 参数 `cfg_after=1` 导航（回滚附加 `cfg_rollback=1&cfg_msg=`，跨端口同时切 origin），新页面在 `DOMContentLoaded` 后清理 URL 参数，等待 `#refreshBtn` 可用再点击触发 `?refresh=1` 强制回源（禁止用 `sessionStorage` 传刷新标记，旧文档 load 可能提前消费）；若回滚则自动打开设置面板并红色提示「新配置启动失败，已自动回滚上次成功配置：原因」。面板底部展示「上次成功 / 本次成功」快照时间及「上次重启已回滚」。
+- 脱敏：`GET /api/config` 列表对 `secret` 项只返回 `maskValue`（前 3 + `••••••` + 后 2，长度 ≤4 显示 `••••`）；`GET /api/config?reveal=KEY` 单项返回明文，供设置面板「显示/隐藏」与「编辑本组」使用；进入编辑组时按需逐键拉取明文填入，取消/保存后重新脱敏。禁止在列表接口一次性返回全部明文。
+- `.env` 与 `.env.local` 已在 `.gitignore` 忽略，仅提交 `.env.example`（纯占位符，不含任何真实凭据或密码）；`.env` 与快照 JSON 均由保存逻辑以临时文件 + rename 原子写入。
+- 设置面板由 `public/nav.js` 注入全站顶栏，默认脱敏；保存成功提示后刷新页面，回滚提示与强制回源逻辑见上条。
 
 ## 缓存规则
 

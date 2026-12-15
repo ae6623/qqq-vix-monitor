@@ -499,6 +499,17 @@
   white-space: nowrap;
 }
 
+@media (max-width: 720px) {
+  .ver-pill {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.45;
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* -------- 全站统一置顶策略消息组件（位于 nav 下方，与 .ticker/.wrap 同宽对齐） -------- */
 .global-pin-banner {
   width: calc(100% - 56px);
@@ -877,4 +888,22 @@ body.cfg-open { overflow: hidden; }
 .cfg-restart-btn:disabled { opacity: 0.55; cursor: default; }
 @media (max-width: 640px) {
   .cfg-restart-btn { margin-left: 0; flex: 1 1 auto; }
+}
+.cfg-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.cfg-group-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cfg-group-note { font-size: 11px; color: var(--muted-2, #64748b); }
+.cfg-group-acts { display: flex; align-items: center; gap: 6px; flex: none; }
+.cfg-block-btn { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(148, 163, 184, 0.08); color: #cbd5e1; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.cfg-block-btn:hover { border-color: rgba(56, 189, 248, 0.55); color: #38bdf8; }
+.cfg-block-btn:disabled { opacity: 0.5; cursor: default; }
+.cfg-block-btn.cfg-block-edit { border-color: rgba(56, 189, 248, 0.4); color: #7dd3fc; }
+.cfg-block-btn.cfg-block-save { border-color: rgba(56, 189, 248, 0.6); background: rgba(56, 189, 248, 0.18); color: #38bdf8; font-weight: 600; }
+.cfg-block-btn.cfg-block-save:hover { background: rgba(56, 189, 248, 0.28); }
+.cfg-block-btn.cfg-block-cancel { color: #94a3b8; }
+.cfg-history { flex: 1 1 240px; min-width: 0; font-size: 11px; color: var(--muted-2, #64748b); line-height: 1.5; }
+@media (max-width: 640px) {
+  .cfg-group-head { align-items: flex-start; }
+  .cfg-group-acts { width: 100%; }
+  .cfg-block-btn { flex: 1 1 auto; height: 32px; }
+  .cfg-history { flex-basis: 100%; }
 }
