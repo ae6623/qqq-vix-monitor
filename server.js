@@ -25,8 +25,9 @@ const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, 
 
 const execFileAsync = promisify(execFile);
 
-const PORT = Number(config.getConfig('PORT') || process.env.PORT || 8787);
-const HOST = config.getConfig('HOST') || process.env.HOST || '0.0.0.0';
+// 托管平台注入的 PORT/HOST 必须最优先，否则 .env 里本地写的 8787 会顶掉平台端口导致部署探活失败
+const PORT = Number(process.env.PORT || config.getConfig('PORT') || 8787);
+const HOST = process.env.HOST || config.getConfig('HOST') || '0.0.0.0';
 const ROOT = __dirname;
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const DATA_DIR = path.join(ROOT, 'data');
