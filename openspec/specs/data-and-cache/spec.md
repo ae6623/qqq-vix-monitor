@@ -132,11 +132,20 @@
 
 ### ETF 分析模块口径（`analytics`, 强制）
 
-- 顶层新增 `analytics`（`modelVersion='analytics-v1'`），与 `forecast` 完全独立；旧开盘/收盘/实时预判字段与算法不得被其覆盖或改写。
+- 顶层新增 `analytics`（`modelVersion='analytics-v2'`），与 `forecast` 完全独立；旧开盘/收盘/实时预判字段与算法不得被其覆盖或改写。
 - **汇率**：USD/CNY 优先 Yahoo `CNY=X`（`fetchYahooOhlc`），失败回退 FRED `DEXCHUS`；`analytics.fx={source,date,value,chg1dPct}`，缺失时输出 warnings 且相关模型不算、不填 0。
 - **基准指数**：513100/513300 用纳斯达克100（Yahoo `^NDX` → 东财 `100.NDX` → 新浪 `.NDX`）；159509 用纳斯达克科技市值加权 NDXTMC（Yahoo `^NDXTMC` → 东财 `251.NDXTMC` → 新浪 `.NDXT` 代理）。使用代理时 `benchmarkProxy=true`、`benchmarkLabel` 标明「代理」并在 `fair.warnings`/`transmission.warnings` 提示。
-- **动态公允价值**：`fairNav = 官方净值 × (最新基准/净值日锚点基准) × (最新汇率/净值日锚点汇率)`；锚点取 `<= navDate` 与 `< navDate` 两种口径给出 `fairNavLow/High` 与 `dynamicPremiumLowPct/HighPct` 误差带；`dynamicPremiumPct = price / fairNav − 1`，与实时 IOPV 溢价差 `|diff|>5pp` 标 `divergence=true`。`dynPremHist` 回填近 90 日（使用早于 K 线日的官方净值避免前视），`dynPremHistMeta.mode='model_estimate'` 标注「模型估算」。
-- **杀溢价进度**：当前溢价优先真实 IOPV，其次动态溢价（`currentBasis='iopv'|'dynamic_model'`）；四情景：固定 10%、近 1 年官方净值溢价中位数、申赎受限期中位数、额度恢复后 5% 情景假设；完成度仅在 `current < refHigh` 时按 `(refHigh−current)/(refHigh−target)` 计算（`current<=target` 为 100%，`refHigh<=target` 为 null）；剩余价格压力 = `目标净值×(1+target)/现价−1`，标注模型/事后口径。
+- **动态公允价值**：`fairNav = 官方净值 × (最新基准/净值日锚点基准) × (最新汇率/净值日锚点汇率)`；锚点取 `<= navDate` 与 `< navDate` 两种口径给出 `fairNavLow/High` 与 `dynamicPremiumLowPct/HighPct` 误差带；`dynamicPremiumPct = price / fairNav − 1`，与实时 IOPV 溢价差 `|diff|>5pp` 标 `divergence=true`。`dynPremHist` 回填近 120 日（使用早于 K 线日的官方净值避免前视；仅已收盘 K 线，当日盘中未收盘 K 线不进入历史标签），`dynPremHistMeta.mode='model_estimate'` 标注「模型估算」。
+- **5 日杀溢价评估（`kill5d`，替代旧四情景 progress）**：
+  - 输出 `asOfDate/valuationSource`（`dynamic_fv|iopv_snapshot|unavailable`）、`currentPremiumPct/premiumPercentile120d/premiumZ60`、`recent5dPremiumPath[{date,val,source}]`、`currentState{state,label}`、`killProb5d`、`similarHistoryStats`、`pricePressureEst`、`drivers[{type:pressure|buffer|info,text}]`、`lastReview5d`、`warnings`。
+  - **事件定义**：t 日动态溢价 `P_t > 1.0%`，且未来 5 个交易日 `t+1..t+5` 内 `max(P_t − P_{t+k}) ≥ 2.0pp`；强度事件阈值 3.5pp 作为次要统计。当前 `P_t ≤ 1.0%` 返回 `available:false` 且注明「无溢价可杀」。
+  - **防前视**：历史序列由各交易日 15:00 可得动态公允价值 `FV_t = NAV_{t−1} × (Idx_t/Idx_{t−1}) × (FX_t/FX_{t−1})` 计算 `P_t = Price_t/FV_t − 1`；不得用 T 日官方净值回溯、不得用盘中未收盘 K 线生成标签；特征只用 `≤ t` 数据，标签用 `t+1..t+5`；当前点与历史点均标注 `source='dynamic_fv'`，不与其他溢价口径混用。
+  - **模型与门控**：特征 `premiumPct/premiumPct120d/premiumZ60/premiumChg5d/premiumAccel/statusCode/idxRet5d/fxChg5d/volRatio5d`（覆盖率 <70% 或 <15 条的因子自动剔除；缺失值标准化后置 0，并保留 `missingAny` 指示；成交额缺失时 `volRatio5d` 自动剔除，不填 0）；L2 逻辑回归；Purged Walk-Forward：训练至少 60 条、训练/验证间至少 5 个交易日 Embargo；样本门槛为有效样本 ≥60 且正例 ≥12，样本外 ≥20 条；仅当 `brierModel ≤ brierBaseline` 且 `ECE ≤ 0.12` 才 `passedValidation=true` 输出概率。未通过/样本不足必须 `available:false`、`pointEst=null`，只给原因、样本量、Brier/ECE 与历史相似样本统计。
+  - **概率输出（仅通过后）**：`p_est = clamp(0.5×p_raw + 0.5×p_sim, 0.05, 0.95)`（`p_sim` 为历史相似样本命中率，样本 <3 时仅用 `p_raw`），概率字段 `pointEst/low80/high80` 为 0–100 百分数；80% 区间用 Wilson 区间（有效样本 `n_sim≥8` 用 `n_sim`，否则 `max(10, oosN)`）；置信度：`n_sim≥25` 且通过为「高」，`n_sim≥12` 且通过为「中」，否则「低」。
+  - **历史相似场景**：已收盘历史标签行中当前溢价 ±1.5pp 且同类申赎状态（open / 暂停·限购·仅场内）样本；同类不足 5 条时放宽为不限申赎状态并标 `stateFilter='未限定'`；输出 `sampleCount/hitCount2pp/hitRate2pp/hitCount35pp/hitRate35pp/medianMaxDropPp/p90MaxDropPp`，样本 <5 时占比置 null 并标注不足。
+  - **价格压力**：默认 2.5pp（强回落 3.5pp），`impliedPriceChangePct = ((1+target)/(1+current) − 1) × 100`，`target = current − assumedDropPp`；只表示纯溢价收敛对应价格变化，不含指数与汇率涨跌；当前溢价不足该幅度返回 null。
+  - **上次复盘（5 日前）**：仅模型通过后，取当前序列 5 个交易日前日期在滚动样本外预测中的记录，对比方向命中与实际最大回落；不存在则 `available:false` 并说明原因，不补造。
+  - **降级**：动态溢价缺失时 `valuationSource='unavailable'` 且相关字段 null；若仅 IOPV 可用则 `valuationSource='iopv_snapshot'` 并警示历史样本口径不一致；禁止输出伪精确概率或硬编码历史 IOPV/PCF。
 - **传导对齐**：`transmission.modelVersion='transmission-v2'`；`overnight`（基准指数优先、缺失才用 QQQ 并标代理）、`futures`（独立日期与 `overlapsOvernight`，禁止与隔夜直接相减/相加）、`fx`、`beta`（近 60 日滚动协方差，样本 <20 为 null，rawBeta 与截断 [0.5,1.6] 后值均输出，`betaSource='rolling_60d_cov'`）；`alignedExpectedPct = ((1+β×underlying/100)×(1+fxChg/100)−1)×100`，任一输入缺失输出 null 并写 warnings。
 - **每日收益归因**：只用官方净值与 K 线同日期精确匹配的最近两日，输出 `priceChgPct/navChgPct/premStartPct/premEndPct/premiumEffectPct/residualPct`，满足 `1+r_price=(1+r_nav)×(1+prem_end)/(1+prem_start)`；另给基准/汇率分解与 `unexplainedNavPct`，数据未对齐显示 `available:false`。
 - **PCF 额度**：无稳定免费官方结构化源，`pcfQuota={available:false,note}`，页面显示「额度未获取」；禁止硬编码或用量能反推。
