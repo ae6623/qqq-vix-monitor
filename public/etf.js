@@ -138,7 +138,7 @@
     const histEl = $('etfLiveHistory');
     if (histEl) {
       const hist = fc.liveHistory || {};
-      const hours = Array.isArray(hist.hours) && hist.hours.length ? hist.hours : ['09', '10', '11', '12', '13', '14', '15'];
+      const hours = (Array.isArray(hist.hours) && hist.hours.length ? hist.hours : ['09', '10', '11', '12', '13', '14', '15']).slice().reverse();
       const histItems = Array.isArray(hist.items) ? hist.items : [];
       const byHour = new Map(histItems.map((x) => [x.hour, x]));
       const order = (fc.items || []).map((x) => ({ code: x.code, shortName: x.shortName }));
