@@ -112,14 +112,6 @@
       return `<line class="etf-chart-vgrid" x1="${x}" y1="${mT}" x2="${x}" y2="${mT + plotH}"/>`
         + `<text class="etf-chart-xtick${isClose ? ' etf-chart-xtick-close' : ''}" x="${x}" y="${H - 8}" text-anchor="middle">${esc(isClose ? '收盘' : `${slot}:00`)}</text>`;
     }).join('');
-    let lastPredIdx = 0;
-    for (const s of rawSeries) {
-      for (const p of s.pts) {
-        const idx = ascHours.indexOf(p.hh);
-        if (idx > lastPredIdx) lastPredIdx = idx;
-      }
-    }
-    const closeStartX = xOfIdx(lastPredIdx);
     const closeLabelY = new Map();
     {
       const group = rawSeries.filter((s) => s.closePrice != null)
@@ -137,7 +129,10 @@
       if (s.close == null) return '';
       const y = yOf(s.close);
       const cx = xOfIdx(slots.length - 1);
-      const line = `<line class="etf-chart-close-line" x1="${closeStartX.toFixed(1)}" y1="${y.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${s.color}" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+      const lastPt = s.pts.length ? s.pts[s.pts.length - 1] : null;
+      const line = lastPt
+        ? `<line class="etf-chart-close-line" x1="${lastPt.x.toFixed(1)}" y1="${yOf(lastPt.mid).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${s.color}" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>`
+        : '';
       const labelPos = closeLabelY.get(s.it.code);
       const label = !compact && labelPos && s.closePrice != null
         ? `<text class="etf-chart-close-label" x="${labelPos.x.toFixed(1)}" y="${labelPos.y.toFixed(1)}" text-anchor="start" fill="${s.color}">${esc(fmtPrice(s.closePrice))}</text>`
@@ -199,10 +194,10 @@
     }).join('');
     const keyHtml = `<div class="etf-chart-key">`
       + `<span><i class="solid"></i>实线 = 预测价</span>`
-      + `<span><i class="dash"></i>虚线 = 实际收盘价（最新预测 → 收盘）</span>`
+      + `<span><i class="dash"></i>虚线 = 最后一段（最新预测 → 实际收盘价）</span>`
       + '<span>线色区分 ETF · 数值红涨绿跌 · 悬停查看预测 / 收盘 / 偏移</span></div>';
     const note = hasClose
-      ? '实线/圆点 = 每小时实时预判中枢（预测价），虚线/菱形 = 当日实际收盘价，虚线连接最新预测与收盘便于看偏移；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；数值红涨绿跌，偏移 = 收盘 − 最新预测；横轴按 09:00 → 15:00 正序，缺失小时不补点。'
+      ? '实线/圆点 = 每小时实时预判中枢（预测价）；最后一小段虚线与菱形 = 当日实际收盘价（从最新预测点连到收盘）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；数值红涨绿跌，偏移 = 收盘 − 最新预测；横轴按 09:00 → 15:00 正序，缺失小时不补点。'
       : '实线/圆点 = 实时预判中枢（预测价）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；横轴按 09:00 → 15:00 正序，缺失小时不补点，折线仅连接已采集时点。';
     const tipForIndex = (i) => {
       const slot = slots[i] || '';
