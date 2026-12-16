@@ -28,7 +28,6 @@
 
 <main class="wrap liq-wrap etf-wrap">
   <div class="err-banner" id="errBanner" hidden></div>
-  <div class="err-banner" id="etfQualityBanner" hidden style="border-color:rgba(245,185,66,0.45);background:rgba(245,185,66,0.10);color:#f5b942"></div>
 
   <!-- 0. 预判与每日复盘（页面最上方首屏可见：预判表格 → 每日复盘 → 分标的区间预判） -->
   <section class="card liq-card etf-forecast-card">
@@ -236,6 +235,9 @@
       数据源：东方财富实时行情与 IOPV（国内直连，f124 行情时间戳）· 天天基金官方净值与申赎状态（F10；场内买入 ≠ 开放申购，PCF 额度未获取）· 净申购资金流为估算（成交量÷换手率反推份额 × 官方净值）· Yahoo Finance（QQQ）· 每 15 分钟更新（09:00 起整点对齐）· 15 分钟缓存
     </div>
   </section>
+
+  <!-- 数据质量提示：置于页面最下方，避免长提示占据首屏 -->
+  <div class="err-banner" id="etfQualityBanner" hidden style="border-color:rgba(245,185,66,0.45);background:rgba(245,185,66,0.10);color:#f5b942"></div>
 </main>
 
 <script src="/ui-kit.js"></script>

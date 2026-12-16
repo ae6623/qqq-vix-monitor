@@ -3,6 +3,10 @@
 (function () {
   const { $, esc, pctStr, toneCls, renderVerdictCard, renderCompareChart, renderDetailChart } = window.UIKit;
 
+  // nav.js 会把页面口径说明追加到 main 末尾；质量提示需要固定在全页最下方
+  const qualityBanner = $('etfQualityBanner');
+  if (qualityBanner && qualityBanner.parentElement) qualityBanner.parentElement.appendChild(qualityBanner);
+
   let state = null;
   let compareMonths = 6;
   let premCodes = new Set(['513100', '513300', '159509']);
