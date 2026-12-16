@@ -46,7 +46,7 @@
     const compact = W < 520;
     const H = compact ? 220 : 310;
     const mL = 46;
-    const mR = compact ? 14 : 58;
+    const mR = compact ? 14 : 104;
     const mT = 16;
     const mB = 30;
     const plotW = W - mL - mR;
@@ -135,7 +135,7 @@
         : '';
       const labelPos = closeLabelY.get(s.it.code);
       const label = !compact && labelPos && s.closePrice != null
-        ? `<text class="etf-chart-close-label" x="${labelPos.x.toFixed(1)}" y="${labelPos.y.toFixed(1)}" text-anchor="start" fill="${s.color}">${esc(fmtPrice(s.closePrice))}</text>`
+        ? `<text class="etf-chart-close-label" x="${labelPos.x.toFixed(1)}" y="${labelPos.y.toFixed(1)}" text-anchor="start" fill="${s.color}">${esc(`${fmtPrice(s.closePrice)} ${s.it.shortName}`)}</text>`
         : '';
       const marker = `<path class="etf-chart-close-dot" d="M ${cx.toFixed(1)} ${(y - 4.6).toFixed(1)} L ${(cx + 4.6).toFixed(1)} ${y.toFixed(1)} L ${cx.toFixed(1)} ${(y + 4.6).toFixed(1)} L ${(cx - 4.6).toFixed(1)} ${y.toFixed(1)} Z" fill="${s.color}" stroke="#0b1220" stroke-width="1.3"><title>${esc(`${s.it.shortName} 实际收盘 ${fmtPx(s.closePrice)}${fmtS(s.close)}`)}</title></path>`;
       return `<g class="etf-chart-close-series" data-code="${esc(s.it.code)}">${line}${marker}${label}</g>`;
