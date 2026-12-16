@@ -953,7 +953,7 @@
     const liveText = $('liveText');
     if (livePill && liveText) {
       livePill.className = data.stale ? 'live-pill stale' : 'live-pill ok';
-      liveText.textContent = data.stale ? '缓存回退' : (data.cached ? '缓存命中' : '实时');
+      liveText.textContent = data.stale ? '缓存回退' : 'LIVE · 15 分钟更新';
     }
     if (data.updatedAt && $('asof')) {
       $('asof').textContent = `更新 ${new Date(data.updatedAt).toLocaleTimeString('zh-CN', { hour12: false })}`;
@@ -1002,9 +1002,11 @@
       const data = await res.json();
       if (data.error) throw new Error(data.error);
       renderAll(data);
+      return data;
     } catch (e) {
       const errBanner = $('errBanner');
       if (errBanner) { errBanner.hidden = false; errBanner.textContent = '加载失败：' + (e.message || e); }
+      return null;
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -1095,5 +1097,27 @@
     renderSrPanel();
   });
 
-  load(false);
+  // 整点对齐自动刷新：每小时 :00/:15/:30/:45 后 15 秒拉取，避开服务端采集窗口
+  const REFRESH_STEP_MS = 15 * 60 * 1000;
+  const REFRESH_OFFSET_MS = 15 * 1000;
+  let refreshTimer = null;
+  async function refreshFromSchedule(attempt = 0) {
+    const data = await load(false);
+    const stale = !data || data.stale || !data.updatedAt;
+    if (stale && attempt < 3) {
+      await new Promise((r) => setTimeout(r, 10 * 1000));
+      return refreshFromSchedule(attempt + 1);
+    }
+    return data;
+  }
+  function scheduleNextRefresh() {
+    if (refreshTimer) clearTimeout(refreshTimer);
+    const now = Date.now();
+    const next = (Math.floor(now / REFRESH_STEP_MS) + 1) * REFRESH_STEP_MS + REFRESH_OFFSET_MS;
+    refreshTimer = setTimeout(async () => {
+      await refreshFromSchedule();
+      scheduleNextRefresh();
+    }, Math.max(0, next - now));
+  }
+  refreshFromSchedule().finally(scheduleNextRefresh);
 })();

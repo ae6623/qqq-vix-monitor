@@ -19,7 +19,8 @@ const { getCommodities } = require('./lib/commodities');
 const { getFed } = require('./lib/fed');
 const { getInstitutional } = require('./lib/institutional');
 const { getBuybacks, warmupBuybacks } = require('./lib/buybacks');
-const { getEtf, warmupEtf } = require('./lib/etf');
+const { getEtf, warmupEtf, TTL_MS: ETF_REFRESH_MS } = require('./lib/etf');
+const { scheduleAligned } = require('./lib/schedule');
 const { getLihuo, warmupLihuo } = require('./lib/lihuo');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
@@ -1602,15 +1603,15 @@ console.log(`[cache] 美债回购 SQLite 预热=${bbWarmed ? 'yes' : 'no'}`);
 setTimeout(refreshBuybacks, bbWarmed ? 11000 : 1000);
 setInterval(refreshBuybacks, BUYBACKS_REFRESH_MS);
 
-// 12. 纳指 ETF 监控（513100/513300/159509）：启动即从 SQLite 预热，之后每 30 分钟一次
-const ETF_REFRESH_MS = 30 * 60 * 1000;
+// 12. 纳指 ETF 监控（513100/513300/159509）：启动即从 SQLite 预热，之后按整点刻度每 15 分钟一次
+// 每个 :00/:15/:30/:45 刻度全量刷新：09:00 更新开盘/收盘/实时预判，之后每 15 分钟更新实时预判
 function refreshEtf() {
   return getEtf({ force: true }).catch((e) => console.warn('[etf] 刷新失败:', e.message));
 }
 const etfWarmed = warmupEtf();
 console.log(`[cache] 纳指ETF SQLite 预热=${etfWarmed ? 'yes' : 'no'}`);
 setTimeout(refreshEtf, etfWarmed ? 12000 : 1500);
-setInterval(refreshEtf, ETF_REFRESH_MS);
+scheduleAligned(refreshEtf, ETF_REFRESH_MS);
 
 // 13. 九紫离火监控（水命专属）：启动即从 SQLite 预热，之后每 30 分钟一次
 const LIHUO_REFRESH_MS = 30 * 60 * 1000;
