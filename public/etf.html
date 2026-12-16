@@ -30,6 +30,24 @@
   <div class="err-banner" id="errBanner" hidden></div>
   <div class="err-banner" id="etfQualityBanner" hidden style="border-color:rgba(245,185,66,0.45);background:rgba(245,185,66,0.10);color:#f5b942"></div>
 
+  <!-- 0. 预判与每日复盘（页面最上方首屏可见：预判表格 → 每日复盘 → 分标的区间预判） -->
+  <section class="card liq-card etf-forecast-card">
+    <div class="etf-sub-block etf-sub-strip">
+      <div class="etf-pin-strip" id="etfFcStrip">
+        <span class="pin-tag">开盘 &amp; 收盘预判</span>
+        <div class="pin-text">正在计算隔夜 QQQ 传导预判…</div>
+      </div>
+      <div class="etf-fc-meta" id="etfFcMeta">加载中…</div>
+    </div>
+
+    <div class="etf-sub-block etf-sub-review" id="etfReviewBox"></div>
+
+    <div class="etf-sub-block etf-sub-cards">
+      <div class="etf-sub-label">分标的开盘 / 收盘区间预判</div>
+      <div class="etf-fc-grid" id="etfFcGrid"></div>
+    </div>
+  </section>
+
   <!-- 1. 四维综合判定 -->
   <section class="card liq-card ui-verdict-card">
     <div class="ui-verdict-head">
@@ -46,24 +64,6 @@
       <div class="liq-loading">加载中…</div>
     </div>
     <div class="ui-verdict-summary" id="etfSummary">加载中…</div>
-  </section>
-
-  <!-- 1.5 独立模块：隔夜 QQQ 开盘 & 收盘预判 + 每日复盘（三层清晰分区） -->
-  <section class="card liq-card etf-forecast-card">
-    <div class="etf-sub-block etf-sub-strip">
-      <div class="etf-pin-strip" id="etfFcStrip">
-        <span class="pin-tag">开盘 &amp; 收盘预判</span>
-        <div class="pin-text">正在计算隔夜 QQQ 传导预判…</div>
-      </div>
-      <div class="etf-fc-meta" id="etfFcMeta">加载中…</div>
-    </div>
-
-    <div class="etf-sub-block etf-sub-review" id="etfReviewBox"></div>
-
-    <div class="etf-sub-block etf-sub-cards">
-      <div class="etf-sub-label">分标的开盘 / 收盘区间预判</div>
-      <div class="etf-fc-grid" id="etfFcGrid"></div>
-    </div>
   </section>
 
   <!-- 1.7 5 日杀溢价评估卡（动态公允价值口径 · 概率或历史相似样本降级） -->
