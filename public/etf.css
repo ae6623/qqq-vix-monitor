@@ -397,6 +397,72 @@
 .etf-sub-strip .etf-fc-meta {
   margin-bottom: 0;
 }
+/* 实时预判小时历史（默认折叠） */
+.etf-live-history {
+  margin: 0 0 10px;
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 10px;
+  background: rgba(11, 18, 32, 0.5);
+  overflow: hidden;
+}
+.etf-live-history[hidden] { display: none; }
+.etf-hist-summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 12px;
+  color: var(--muted);
+  user-select: none;
+}
+.etf-hist-summary::-webkit-details-marker { display: none; }
+.etf-hist-arrow {
+  width: 0;
+  height: 0;
+  border-left: 5px solid #7dd3fc;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 0.15s ease;
+  flex: 0 0 auto;
+}
+.etf-live-history[open] .etf-hist-arrow { transform: rotate(90deg); }
+.etf-hist-title { color: #7dd3fc; font-weight: 700; white-space: nowrap; }
+.etf-hist-range { font-size: 11px; color: var(--muted-2); white-space: nowrap; }
+.etf-hist-count { margin-left: auto; font-size: 11px; color: var(--muted-2); white-space: nowrap; }
+.etf-hist-when-open { display: none; }
+.etf-live-history[open] .etf-hist-when-closed { display: none; }
+.etf-live-history[open] .etf-hist-when-open { display: inline; }
+.etf-hist-table { border-top: 1px solid rgba(148, 163, 184, 0.14); padding: 0 10px 6px; }
+.etf-hist-table .fc-row { padding: 7px 2px; }
+.etf-hist-table .fc-head { padding: 6px 2px; }
+.etf-hist-table .fc-scene .pin-tag {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.etf-hist-table .fc-hist-dir { font-size: 11.5px; color: var(--muted); }
+.etf-hist-table .fc-hist-at { font-size: 10.5px; color: var(--muted-2); white-space: nowrap; }
+.etf-hist-table .etf-hist-missing .fc-scene .pin-tag { color: var(--muted-2); background: rgba(148, 163, 184, 0.08); border-color: rgba(148, 163, 184, 0.22); }
+.etf-hist-table .etf-hist-missing .fc-hist-dir { color: var(--muted-2); }
+.etf-hist-table .pin-num {
+  display: inline-block;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 6px;
+  border-radius: 5px;
+  margin: 0 2px;
+  background: rgba(148, 163, 184, 0.14);
+}
+.etf-hist-table .pin-num.up { color: #f87171; background: rgba(248, 113, 113, 0.15); }
+.etf-hist-table .pin-num.down { color: #34d399; background: rgba(52, 211, 153, 0.15); }
 .etf-sub-label {
   font-size: 11px;
   font-weight: 600;
@@ -476,6 +542,13 @@
   }
   .fc-val .pin-num { margin: 0 0 0 auto; padding: 0 5px; font-size: 11.5px; }
   .fc-delta { font-size: 10.5px; }
+  .fc-hist-row { grid-template-columns: auto 1fr; }
+  .fc-hist-row .fc-scene { grid-column: 1; grid-row: 1; }
+  .fc-hist-row .fc-hist-dir { grid-column: 1 / -1; grid-row: 2; }
+  .fc-hist-row .fc-hist-at { grid-column: 1 / -1; grid-row: 3; }
+  .fc-hist-row .fc-val:first-of-type { border-top: 1px dashed rgba(148, 163, 184, 0.12); margin-top: 2px; }
+  .etf-hist-summary { flex-wrap: wrap; gap: 4px 7px; }
+  .etf-hist-count { margin-left: auto; }
 }
 
 /* ETF 每日成交额副图 */

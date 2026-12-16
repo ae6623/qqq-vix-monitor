@@ -135,6 +135,82 @@
         strip.innerHTML = stripHtml;
       }
     }
+    const histEl = $('etfLiveHistory');
+    if (histEl) {
+      const hist = fc.liveHistory || {};
+      const hours = Array.isArray(hist.hours) && hist.hours.length ? hist.hours : ['09', '10', '11', '12', '13', '14', '15'];
+      const histItems = Array.isArray(hist.items) ? hist.items : [];
+      const byHour = new Map(histItems.map((x) => [x.hour, x]));
+      const order = (fc.items || []).map((x) => ({ code: x.code, shortName: x.shortName }));
+      if (!order.length) {
+        const first = histItems.find((x) => Array.isArray(x.items) && x.items.length);
+        for (const it of (first?.items || [])) order.push({ code: it.code, shortName: it.shortName });
+      }
+      const histRange = (it) => {
+        if (!it) return '—';
+        const lo = it.liveLowPct;
+        const hi = it.liveHighPct;
+        if (lo == null && hi == null) return '—';
+        if (lo != null && hi != null) return Math.abs(hi - lo) < 0.02 ? fmtS(lo) : `${fmtS(lo)}~${fmtS(hi)}`;
+        return fmtS(lo != null ? lo : hi);
+      };
+      const clockTxt = (iso) => {
+        if (!iso) return '';
+        const dt = new Date(iso);
+        if (Number.isNaN(dt.getTime())) return '';
+        return dt.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' });
+      };
+      if (!histItems.length) {
+        histEl.hidden = true;
+      } else {
+        histEl.hidden = false;
+        const countTxt = `已记录 ${histItems.length}/${hours.length}`;
+        const head = `
+          <div class="fc-row fc-head">
+            <span>时间</span><span>方向 / 依据</span><span>采集</span>
+            ${order.map((it) => `<span>${esc(it.shortName)} <em>${esc(it.code)}</em></span>`).join('')}
+          </div>`;
+        const rows = hours.map((hh) => {
+          const x = byHour.get(hh);
+          const label = `${hh}:00`;
+          if (!x) {
+            return `
+              <div class="fc-row fc-hist-row etf-hist-missing">
+                <span class="fc-scene"><span class="pin-tag">${label}</span></span>
+                <span class="fc-basis fc-hist-dir">未采集</span>
+                <span class="fc-basis fc-hist-at">—</span>
+                ${order.map((it) => `<span class="fc-val" data-fund="${esc(it.shortName)}"><span class="pin-num">—</span></span>`).join('')}
+              </div>`;
+          }
+          const at = clockTxt(x.capturedAt);
+          const atTxt = x.finalPreClose ? (at ? `收盘前值 · ${at}` : '收盘前最后预判') : (at ? `采集 ${at}` : '—');
+          const xByCode = new Map((x.items || []).map((it) => [it.code, it]));
+          return `
+            <div class="fc-row fc-hist-row"${x.finalPreClose ? ' data-final-preclose="1"' : ''}>
+              <span class="fc-scene"><span class="pin-tag">${label}</span></span>
+              <span class="fc-basis fc-hist-dir">${esc(x.direction || '—')}</span>
+              <span class="fc-basis fc-hist-at">${esc(atTxt)}</span>
+              ${order.map((it) => {
+                const v = xByCode.get(it.code);
+                const tone = v ? toneCls(v.adjLivePct != null ? v.adjLivePct : v.liveLowPct) : '';
+                return `<span class="fc-val" data-fund="${esc(it.shortName)}"><span class="pin-num ${tone}">${histRange(v)}</span></span>`;
+              }).join('')}
+            </div>`;
+        }).join('');
+        const histHtml = `
+          <summary class="etf-hist-summary">
+            <span class="etf-hist-arrow" aria-hidden="true"></span>
+            <span class="etf-hist-title">实时预判历史</span>
+            <span class="etf-hist-range">9点–15点</span>
+            <span class="etf-hist-count">${countTxt} · <span class="etf-hist-when-closed">点击展开</span><span class="etf-hist-when-open">点击收起</span></span>
+          </summary>
+          <div class="etf-fc-table etf-hist-table">${head}${rows}</div>`;
+        if (histEl.dataset.sig !== histHtml) {
+          histEl.dataset.sig = histHtml;
+          histEl.innerHTML = histHtml;
+        }
+      }
+    }
     if (meta) {
       meta.textContent = `当前时段：${fc.windowLabel} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
     }

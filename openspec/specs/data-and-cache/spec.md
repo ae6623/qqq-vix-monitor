@@ -47,6 +47,7 @@
 | 纳指ETF快照 | 15 分钟 | kv(`etf`) + 内存 | 东方财富国内直连实时行情+IOPV（`513100`/`513300`/`159509`）、日K线与成交量、天天基金 F10 官方净值与申赎状态（分页 `pageSize=20×6`）+ Yahoo `QQQ`；实时溢价率（仅真实东财 IOPV）、历史溢价曲线（官方净值事后口径）、00:00/09:00 隔夜 QQQ 传导预判与四维判定服务端派生；启动同步 SQLite 预热；服务端按 15 分钟自然刻度整点对齐 force 刷新（每小时 `:00/:15/:30/:45`，与北京时间整点对齐）：09:00 更新开盘/收盘/实时预判，随后每 15 分钟更新实时预判及全量快照；随快照附带 USD/CNY（Yahoo→FRED `DEXCHUS`）与基准指数日线（Yahoo→东财→新浪）用于 `analytics`；QQQ 日线额外回退本地 SQLite `daily_closes`，输出 `analytics` 与 `research` |
 | ETF 每日收盘快照 | 随 ETF 快照（15:00 后写入） | kv(`etf-daily-snapshots-v1`) | 按交易日 key 累积 `closeIopvPremHist`（真实 IOPV 溢价三只收盘值），已存在不覆盖，保留 365 天；仅上线后累积，不回填/不补造历史 IOPV |
 | ETF 预判时段快照 | 随 ETF 快照 | kv(`etf-forecast-snapshots-v1`) | 按 `tradeDate + slot`（`night`/`pre`/`open`/`mid`/`pm`/`late`/`close`）留痕，已存在不覆盖，保留 90 天；**仅作复盘证据，不覆盖页面旧预判展示** |
+| ETF 实时预判小时历史 | 随 ETF 快照 | kv(`etf-live-hourly-v1`) | 按 `tradeDate + 北京小时`（`09`–`15`）保存实时预判历史与最新小时快照；09–14 点每小时首次采集冻结，15 点保存收盘前最后一条 `phase !== 'post'` 的实时预判（`finalPreClose: true`）；兼容 `etf-forecast-snapshots-v1` 按实际采集北京小时补全 09–14 缺失小时（`source: 'legacy-slot'`），不推算不补造，保留 90 天；接口输出 `forecast.liveHistory = { tradeDate, hours, items }` |
 | 九紫离火快照 | 30 分钟 | kv(`lihuo`) + 内存 | Node 原生 `Intl` 农历 + 干支/建除十二神/水命五行生克择日 + Yahoo `NVDA`/`SOXX`/`ICLN`/`XLU`/`META`/`BTC-USD`/`QQQ` 1 年日线；离火强弱总指数、六大支柱打分、水火既济卦象与未来 5 日择日服务端派生；启动同步 SQLite 预热，每 30 分钟刷新 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
@@ -120,6 +121,7 @@
 - 收盘后区间收敛为实际收盘涨跌，direction 标「场内已收盘 · 以实盘为准」；盘前/非交易日退回纯期货增量逻辑，不得把上一交易日 `chgPct` 当实时。
 - 期货源缺失时不得输出「+0.00% 较隔夜预期」，basis 必须标注「NQ=F 数据暂缺」，预判仍由场内实价驱动。
 - **旧开盘/收盘/实时预判算法与展示保持原样（强制）**：不得因数据质量降级暂停、冻结或用快照覆盖 `forecast.items`/`forecast.live`；东财 IOPV 缺失时旧预判有效溢价沿用 `navPremiumPct`（`premiumPct ?? navPremiumPct`），保持数值不变。新口径预判只能作为旧预判下方新增模块独立实现。
+- **实时预判小时历史**：`forecast.liveHistory` 固定输出 `hours=['09'..'15']` 与已采集 `items`（缺失小时不补造、不填 0）；每项含 `hour/label/capturedAt/phase/phaseLabel/direction/spotAvgChgPct/nqChgPct/nqDeltaPct/items[{code,shortName,liveLowPct,liveHighPct,adjLivePct,etfChgPct,anchor,deltaVsClose}]`，15 点项带 `finalPreClose: true` 且只取非 `post` 预判，禁止把实际收盘当预判；历史区不改写 `forecast.live` 与旧预判展示。
 
 ### ETF 溢价口径与数据可信度（强制）
 
