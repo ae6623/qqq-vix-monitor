@@ -550,35 +550,6 @@
   line-height: 1.5;
   color: var(--muted-2);
 }
-.etf-hist-table { border-top: 1px solid rgba(148, 163, 184, 0.14); padding: 0 10px 6px; }
-.etf-hist-table .fc-row { padding: 7px 2px; }
-.etf-hist-table .fc-head { padding: 6px 2px; }
-.etf-hist-table .fc-scene .pin-tag {
-  display: inline-block;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 700;
-  color: #7dd3fc;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  border-radius: 6px;
-  padding: 2px 6px;
-}
-.etf-hist-table .fc-hist-dir { font-size: 11.5px; color: var(--muted); }
-.etf-hist-table .fc-hist-at { font-size: 10.5px; color: var(--muted-2); white-space: nowrap; }
-.etf-hist-table .etf-hist-missing .fc-scene .pin-tag { color: var(--muted-2); background: rgba(148, 163, 184, 0.08); border-color: rgba(148, 163, 184, 0.22); }
-.etf-hist-table .etf-hist-missing .fc-hist-dir { color: var(--muted-2); }
-.etf-hist-table .pin-num {
-  display: inline-block;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  padding: 1px 6px;
-  border-radius: 5px;
-  margin: 0 2px;
-  background: rgba(148, 163, 184, 0.14);
-}
-.etf-hist-table .pin-num.up { color: #f87171; background: rgba(248, 113, 113, 0.15); }
-.etf-hist-table .pin-num.down { color: #34d399; background: rgba(52, 211, 153, 0.15); }
 .etf-sub-label {
   font-size: 11px;
   font-weight: 600;
@@ -658,11 +629,6 @@
   }
   .fc-val .pin-num { margin: 0 0 0 auto; padding: 0 5px; font-size: 11.5px; }
   .fc-delta { font-size: 10.5px; }
-  .fc-hist-row { grid-template-columns: auto 1fr; }
-  .fc-hist-row .fc-scene { grid-column: 1; grid-row: 1; }
-  .fc-hist-row .fc-hist-dir { grid-column: 1 / -1; grid-row: 2; }
-  .fc-hist-row .fc-hist-at { grid-column: 1 / -1; grid-row: 3; }
-  .fc-hist-row .fc-val:first-of-type { border-top: 1px dashed rgba(148, 163, 184, 0.12); margin-top: 2px; }
   .etf-hist-summary { flex-wrap: wrap; gap: 4px 7px; }
   .etf-hist-count { margin-left: auto; }
   .etf-hist-chart { padding: 8px 6px 4px; }

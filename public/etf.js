@@ -373,7 +373,6 @@
       const ascHours = (Array.isArray(hist.hours) && hist.hours.length ? hist.hours : ['09', '10', '11', '12', '13', '14', '15'])
         .slice()
         .sort((a, b) => Number(a) - Number(b));
-      const hours = ascHours.slice().reverse();
       const histItems = Array.isArray(hist.items) ? hist.items : [];
       const byHour = new Map(histItems.map((x) => [x.hour, x]));
       const order = (fc.items || []).map((x) => ({ code: x.code, shortName: x.shortName }));
@@ -389,49 +388,11 @@
         if (lo != null && hi != null) return Math.abs(hi - lo) < 0.02 ? fmtS(lo) : `${fmtS(lo)}~${fmtS(hi)}`;
         return fmtS(lo != null ? lo : hi);
       };
-      const clockTxt = (iso) => {
-        if (!iso) return '';
-        const dt = new Date(iso);
-        if (Number.isNaN(dt.getTime())) return '';
-        return dt.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' });
-      };
       if (!histItems.length) {
         histEl.hidden = true;
       } else {
         histEl.hidden = false;
-        const countTxt = `已记录 ${histItems.length}/${hours.length}`;
-        const head = `
-          <div class="fc-row fc-head">
-            <span>时间</span><span>方向 / 依据</span><span>采集</span>
-            ${order.map((it) => `<span>${esc(it.shortName)} <em>${esc(it.code)}</em></span>`).join('')}
-          </div>`;
-        const rows = hours.map((hh) => {
-          const x = byHour.get(hh);
-          const label = `${hh}:00`;
-          if (!x) {
-            return `
-              <div class="fc-row fc-hist-row etf-hist-missing">
-                <span class="fc-scene"><span class="pin-tag">${label}</span></span>
-                <span class="fc-basis fc-hist-dir">未采集</span>
-                <span class="fc-basis fc-hist-at">—</span>
-                ${order.map((it) => `<span class="fc-val" data-fund="${esc(it.shortName)}"><span class="pin-num">—</span></span>`).join('')}
-              </div>`;
-          }
-          const at = clockTxt(x.capturedAt);
-          const atTxt = x.finalPreClose ? (at ? `收盘前值 · ${at}` : '收盘前最后预判') : (at ? `采集 ${at}` : '—');
-          const xByCode = new Map((x.items || []).map((it) => [it.code, it]));
-          return `
-            <div class="fc-row fc-hist-row"${x.finalPreClose ? ' data-final-preclose="1"' : ''}>
-              <span class="fc-scene"><span class="pin-tag">${label}</span></span>
-              <span class="fc-basis fc-hist-dir">${esc(x.direction || '—')}</span>
-              <span class="fc-basis fc-hist-at">${esc(atTxt)}</span>
-              ${order.map((it) => {
-                const v = xByCode.get(it.code);
-                const tone = v ? toneCls(v.adjLivePct != null ? v.adjLivePct : v.liveLowPct) : '';
-                return `<span class="fc-val" data-fund="${esc(it.shortName)}"><span class="pin-num ${tone}">${histRange(v)}</span></span>`;
-              }).join('')}
-            </div>`;
-        }).join('');
+        const countTxt = `已记录 ${histItems.length}/${ascHours.length}`;
         const closeByCode = new Map();
         for (const it of (fc.live && Array.isArray(fc.live.items) ? fc.live.items : [])) {
           if (it && it.anchor === 'close' && Number.isFinite(it.etfChgPct)) closeByCode.set(it.code, it.etfChgPct);
@@ -455,8 +416,7 @@
             <span class="etf-hist-range">9点–15点</span>
             <span class="etf-hist-count">${countTxt} · <span class="etf-hist-when-closed">点击展开</span><span class="etf-hist-when-open">点击收起</span></span>
           </summary>
-          ${chart.html}
-          <div class="etf-fc-table etf-hist-table">${head}${rows}</div>`;
+          ${chart.html}`;
         if (histEl.dataset.sig !== histHtml) {
           histEl.dataset.sig = histHtml;
           histEl.innerHTML = histHtml;
