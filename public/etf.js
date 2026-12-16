@@ -69,19 +69,7 @@
     const meta = $('etfFcMeta');
     const grid = $('etfFcGrid');
     const rvBox = $('etfReviewBox');
-    const dateEl = $('etfFcDate');
     if (!fc || !grid) return;
-
-    // 预判日期：优先后端快照交易日，缺失时回退北京时间当天
-    const bjtToday = new Date(Date.now() + 8 * 3600 * 1000);
-    const fallbackDate = bjtToday.toISOString().slice(0, 10);
-    const fcDate = (fc.snapshot && fc.snapshot.tradeDate) || fallbackDate;
-    if (dateEl) {
-      const d = new Date(fcDate + 'T00:00:00Z');
-      const wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getUTCDay()];
-      dateEl.textContent = `预判日期 ${fcDate} · ${wd}`;
-      dateEl.dataset.date = fcDate;
-    }
 
     const fmtS = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
     if (strip) {
@@ -105,7 +93,7 @@
           <span>场景</span><span>依据 / 触发</span><span>方向判断</span>
           ${(fc.items || []).map((it) => `<span>${esc(it.shortName)} <em>${esc(it.code)}</em></span>`).join('')}
         </div>`;
-      const qqqBasis = `隔夜参考 <b>${esc(fc.qqqDate || '--')}</b> 收盘 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span>`;
+      const qqqBasis = `<b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span>`;
       let rows = mkRow({
         scene: '开盘预判', basis: qqqBasis, dir: fc.direction, dirColor: toneColor, items: fc.items || [],
         cell: (it) => `<span class="pin-num ${toneCls(it.adjEstPct)}">${rangeTxt(it.estLowPct, it.estHighPct)}</span>`,
