@@ -500,6 +500,8 @@
 .etf-chart-legend-item em.etf-chart-offset { font-size: 10px; color: var(--muted-2); }
 .etf-chart-legend-item em.etf-chart-offset.up { color: #f87171; }
 .etf-chart-legend-item em.etf-chart-offset.down { color: #34d399; }
+.etf-chart-legend-item em.etf-chart-offset.etf-err-up { color: #fbbf24; }
+.etf-chart-legend-item em.etf-chart-offset.etf-err-down { color: #60a5fa; }
 .etf-hist-chart-box {
   position: relative;
   width: 100%;
@@ -539,6 +541,8 @@
 .etf-hist-chart-box .etf-tt-body b { font-weight: 700; color: #e2e8f0; }
 .etf-hist-chart-box .etf-tt-body b.up { color: #f87171; }
 .etf-hist-chart-box .etf-tt-body b.down { color: #34d399; }
+.etf-hist-chart-box .etf-tt-body b.etf-err-up { color: #fbbf24; }
+.etf-hist-chart-box .etf-tt-body b.etf-err-down { color: #60a5fa; }
 .etf-hist-chart-box .etf-tt-missing { color: var(--muted-2); }
 .etf-hist-chart-note {
   margin-top: 3px;

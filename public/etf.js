@@ -161,7 +161,14 @@
       const line = coords.length >= 2
         ? `<polyline class="etf-chart-line" points="${coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
         : '';
-      const dots = coords.map((p) => `<circle class="etf-chart-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${s.color}" stroke="#0b1220" stroke-width="1.4"><title>${esc(`${p.hh}:00 ${s.it.shortName} 预测 ${fmtPx(p.price)}${fmtS(p.mid)}（${p.range}）`)}</title></circle>`).join('');
+      const dots = coords.map((p) => {
+        const errPp = s.close != null ? s.close - p.mid : null;
+        const errPx = s.close != null && s.closePrice != null && p.price != null ? r3(s.closePrice - p.price) : null;
+        const errTxt = errPp == null && errPx == null
+          ? ''
+          : ` · 误差 ${errPx != null ? `${errPx >= 0 ? '+' : ''}${fmtPrice(errPx)} ` : ''}(${errPp != null ? `${errPp >= 0 ? '+' : ''}${errPp.toFixed(2)}pp` : '—'})`;
+        return `<circle class="etf-chart-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${s.color}" stroke="#0b1220" stroke-width="1.4"><title>${esc(`${p.hh}:00 ${s.it.shortName} 预测 ${fmtPx(p.price)}${fmtS(p.mid)}（${p.range}）${errTxt}`)}</title></circle>`;
+      }).join('');
       const firstHour = ascHours[0];
       const labels = coords.map((p) => {
         if (compact || p.price == null) return '';
@@ -180,8 +187,8 @@
       const closeCls = hasCloseVal && s.close >= 0 ? 'up' : 'down';
       const off = hasCloseVal && latest ? s.close - latest.mid : null;
       const offPrice = hasCloseVal && latest && s.closePrice != null && latest.price != null ? r3(s.closePrice - latest.price) : null;
-      const offCls = off == null ? '' : off >= 0 ? 'up' : 'down';
-      const offTxt = off == null ? '' : `偏移 ${offPrice != null ? `${offPrice >= 0 ? '+' : ''}${fmtPrice(offPrice)} ` : ''}(${off >= 0 ? '+' : ''}${off.toFixed(2)}pp)`;
+      const offCls = off == null ? '' : off >= 0 ? 'etf-err-up' : 'etf-err-down';
+      const offTxt = off == null ? '' : `误差 ${offPrice != null ? `${offPrice >= 0 ? '+' : ''}${fmtPrice(offPrice)} ` : ''}(${off >= 0 ? '+' : ''}${off.toFixed(2)}pp)`;
       return `<span class="etf-chart-legend-item"><i style="background:${s.color}"></i><span class="etf-chart-legend-name">${esc(s.it.shortName)}</span>`
         + (latest
           ? `<b class="${toneCls(latest.mid)}">预测 ${fmtPx(latest.price)}${fmtS(latest.mid)}</b><em>${esc(latest.hh)}:00</em>`
@@ -195,28 +202,39 @@
     const keyHtml = `<div class="etf-chart-key">`
       + `<span><i class="solid"></i>实线 = 预测价</span>`
       + `<span><i class="dash"></i>虚线 = 最后一段（最新预测 → 实际收盘价）</span>`
-      + '<span>线色区分 ETF · 数值红涨绿跌 · 悬停查看预测 / 收盘 / 偏移</span></div>';
+      + '<span>误差 <b style="color:#fbbf24">+ 橙</b> / <b style="color:#60a5fa">− 蓝</b></span>'
+      + '<span>线色区分 ETF · 涨跌数值红涨绿跌 · 悬停查看预测 / 收盘 / 误差</span></div>';
     const note = hasClose
-      ? '实线/圆点 = 每小时实时预判中枢（预测价）；最后一小段虚线与菱形 = 当日实际收盘价（从最新预测点连到收盘）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；数值红涨绿跌，偏移 = 收盘 − 最新预测；横轴按 09:00 → 15:00 正序，缺失小时不补点。'
+      ? '实线/圆点 = 每小时实时预判中枢（预测价）；最后一小段虚线与菱形 = 当日实际收盘价（从最新预测点连到收盘）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；涨跌数值红涨绿跌，误差 = 收盘 − 预测（价差与 pp，正值橙 / 负值蓝）；横轴按 09:00 → 15:00 正序，缺失小时不补点。'
       : '实线/圆点 = 实时预判中枢（预测价）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；横轴按 09:00 → 15:00 正序，缺失小时不补点，折线仅连接已采集时点。';
     const tipForIndex = (i) => {
       const slot = slots[i] || '';
       const isClose = slot === '收盘';
       const hourItem = isClose ? null : byHour.get(slot);
-      const title = isClose ? '收盘 · 各 ETF 实际收盘涨跌' : `${slot}:00${hourItem ? ' · 实时预判中枢' : ' · 未采集'}`;
+      const title = isClose ? '收盘 · 各 ETF 实际收盘与误差' : `${slot}:00${hourItem ? ' · 实时预判中枢 vs 收盘' : ' · 未采集'}`;
       const rows = rawSeries.map((s) => {
         if (isClose) {
           if (s.close == null) return '';
           const latest = s.pts.length ? s.pts[s.pts.length - 1] : null;
           const off = latest ? s.close - latest.mid : null;
           const offPrice = latest && s.closePrice != null && latest.price != null ? r3(s.closePrice - latest.price) : null;
-          const offHtml = off != null ? ` · 偏移 <b class="${off >= 0 ? 'up' : 'down'}">${offPrice != null ? `${offPrice >= 0 ? '+' : ''}${fmtPrice(offPrice)} ` : ''}(${off >= 0 ? '+' : ''}${off.toFixed(2)}pp)</b>` : '';
+          const offHtml = off != null ? ` · 误差 <b class="${off >= 0 ? 'etf-err-up' : 'etf-err-down'}">${offPrice != null ? `${offPrice >= 0 ? '+' : ''}${fmtPrice(offPrice)} ` : ''}(${off >= 0 ? '+' : ''}${off.toFixed(2)}pp)</b>` : '';
           return `<div class="tt-row etf-tt-row"><i class="tt-dot" style="background:${s.color}"></i><span class="etf-tt-name">${esc(s.it.shortName)}</span><span class="etf-tt-body">收盘 <b class="${s.close >= 0 ? 'up' : 'down'}">${fmtPx(s.closePrice)}${fmtS(s.close)}</b>${offHtml}</span></div>`;
         }
         const pt = s.pts.find((p) => p.hh === slot);
         const predHtml = pt ? `预测 <b class="${toneCls(pt.mid)}">${fmtPx(pt.price)}${fmtS(pt.mid)}</b>` : '<span class="etf-tt-missing">未采集</span>';
         const closeHtml = s.close != null ? ` · 收盘 <b class="${s.close >= 0 ? 'up' : 'down'}">${fmtPx(s.closePrice)}${fmtS(s.close)}</b>` : '';
-        return `<div class="tt-row etf-tt-row"><i class="tt-dot" style="background:${s.color}"></i><span class="etf-tt-name">${esc(s.it.shortName)}</span><span class="etf-tt-body">${predHtml}${closeHtml}</span></div>`;
+        let errHtml = '';
+        if (pt && s.close != null) {
+          const ePp = s.close - pt.mid;
+          const ePx = s.closePrice != null && pt.price != null ? r3(s.closePrice - pt.price) : null;
+          const eCls = ePp >= 0 ? 'etf-err-up' : 'etf-err-down';
+          const eTxt = ePx != null
+            ? `${ePx >= 0 ? '+' : ''}${fmtPrice(ePx)} (${ePp >= 0 ? '+' : ''}${ePp.toFixed(2)}pp)`
+            : `(${ePp >= 0 ? '+' : ''}${ePp.toFixed(2)}pp)`;
+          errHtml = ` · 误差 <b class="${eCls}">${eTxt}</b>`;
+        }
+        return `<div class="tt-row etf-tt-row"><i class="tt-dot" style="background:${s.color}"></i><span class="etf-tt-name">${esc(s.it.shortName)}</span><span class="etf-tt-body">${predHtml}${closeHtml}${errHtml}</span></div>`;
       }).join('');
       return `<div class="tt-date etf-tt-title">${esc(title)}</div>${rows}`;
     };
