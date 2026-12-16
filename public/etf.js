@@ -276,12 +276,15 @@
         : esc(lr.reason || '暂无可复盘判断');
       const diag = `逻辑回归门控：有效样本 ${kp.sampleCount ?? 0} · 样本外 ${kp.oosSamples ?? 0} · Brier ${num(kp.brierModel, 3)} / 基线 ${num(kp.brierBaseline, 3)} · ECE ${kp.ece != null ? num(kp.ece * 100, 1) + '%' : '—'} · 方向命中 ${kp.hitRate != null ? num(kp.hitRate, 1) + '%' : '—'} / 基线 ${kp.baselineRate != null ? num(kp.baselineRate, 1) + '%' : '—'} · 因子 ${esc((kp.features || []).join('、') || '无')}<br>历史类比回测：${br.samples ?? 0} 个交易日样本 · Brier ${num(br.brier, 3)} / 基线 ${num(br.brierBaseline, 3)} · ECE ${br.ece != null ? num(br.ece * 100, 1) + '%' : '—'} · 方向命中 ${br.hitRate != null ? num(br.hitRate, 1) + '%' : '—'} / 基线 ${br.baselineRate != null ? num(br.baselineRate, 1) + '%' : '—'} · ${br.passedValidation ? '通过回测' : '未通过回测（' + esc(br.reason || '') + '），概率仅作历史频率参考'}`;
       const warns = [...(k.warnings || [])].map((w) => `<div class="an-warn">${esc(w)}</div>`).join('');
+      const asOfHtml = k.staleFrom
+        ? `数据截至 ${esc(k.asOfDate || k.staleFrom)}（上次成功，K线源异常）`
+        : `截至 ${esc(k.asOfDate || '--')}`;
 
       return `<div class="kl-item">
         <div class="kl-head">
           <strong>${esc(it.shortName)}</strong><span class="an-code">${esc(it.code)}</span>
           <span class="kl-state">${esc(k.currentState?.label || '申赎未知')}</span>
-          <span class="kl-asof">截至 ${esc(k.asOfDate || '--')} · ${k.valuationSource === 'dynamic_fv' ? '动态公允价值口径' : k.valuationSource === 'iopv_snapshot' ? 'IOPV 快照口径' : '口径不可用'}</span>
+          <span class="kl-asof">${asOfHtml} · ${k.valuationSource === 'dynamic_fv' ? '动态公允价值口径' : k.valuationSource === 'iopv_snapshot' ? 'IOPV 快照口径' : '口径不可用'}</span>
         </div>
         <div class="kl-hero">
           <div class="kl-prob">${probHtml}</div>
@@ -477,6 +480,7 @@
 
     box.innerHTML = `<div class="an-top">
         <div class="an-meta">研究模块 ${esc(res.modelVersion || '')} · 条件统计基于官方净值事后溢价未来 1/5/20 日变化（Δ 溢价，pp） · ${esc(cond.note || '')}</div>
+        ${res.staleFrom ? `<div class="an-warn">K线数据源异常，研究统计沿用 ${esc(res.staleFrom)} 上次成功结果</div>` : ''}
         <div class="an-note">所有概率仅在滚动样本外检验通过后展示；未通过则只显示检验指标与原因。回测快照不足 20 个交易日时明确标注「样本不足，仅供参考」。</div>
       </div>
       ${items}
