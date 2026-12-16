@@ -93,7 +93,8 @@
           <span>场景</span><span>依据 / 触发</span><span>方向判断</span>
           ${(fc.items || []).map((it) => `<span>${esc(it.shortName)} <em>${esc(it.code)}</em></span>`).join('')}
         </div>`;
-      const qqqBasis = `<b>${esc(fc.qqqDate || '--')}</b> 隔夜 QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span>`;
+      const fcTradeDate = (fc.snapshot && fc.snapshot.tradeDate) || '';
+      const qqqBasis = `${fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 预判 · ` : ''}隔夜参考 <b>${esc(fc.qqqDate || '--')}</b> QQQ <span class="pin-num ${qCls}">${fmtS(fc.qqq1dPct)}</span>`;
       let rows = mkRow({
         scene: '开盘预判', basis: qqqBasis, dir: fc.direction, dirColor: toneColor, items: fc.items || [],
         cell: (it) => `<span class="pin-num ${toneCls(it.adjEstPct)}">${rangeTxt(it.estLowPct, it.estHighPct)}</span>`,
