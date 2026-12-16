@@ -30,6 +30,225 @@
     return '溢价 —';
   };
 
+  const HIST_COLORS = { '513100': '#38bdf8', '513300': '#a78bfa', '159509': '#f5b942' };
+  const HIST_PALETTE = ['#38bdf8', '#a78bfa', '#f5b942', '#f87171', '#34d399'];
+
+  function histMidOf(it) {
+    if (!it) return null;
+    if (Number.isFinite(it.adjLivePct)) return it.adjLivePct;
+    if (Number.isFinite(it.liveLowPct) && Number.isFinite(it.liveHighPct)) return (it.liveLowPct + it.liveHighPct) / 2;
+    return null;
+  }
+
+  function buildLiveHistoryChart(ascHours, byHour, order, histRange, fmtS, fmtPrice, containerW, closeByCode, prevCloseByCode) {
+    if (!ascHours.length || !order.length) return { html: '', bind: null };
+    const W = Math.max(300, Math.min(1400, Math.round((containerW || 760) - 24)));
+    const compact = W < 520;
+    const H = compact ? 220 : 310;
+    const mL = 46;
+    const mR = compact ? 14 : 58;
+    const mT = 16;
+    const mB = 30;
+    const plotW = W - mL - mR;
+    const plotH = H - mT - mB;
+    const closeOf = (code) => {
+      const v = closeByCode ? closeByCode.get(code) : null;
+      return Number.isFinite(v) ? v : null;
+    };
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    const prevCloseOf = (code) => {
+      const v = prevCloseByCode ? prevCloseByCode.get(code) : null;
+      return Number.isFinite(v) && v > 0 ? v : null;
+    };
+    const priceOf = (code, pct) => {
+      const base = prevCloseOf(code);
+      if (base == null || !Number.isFinite(pct)) return null;
+      return r3(base * (1 + pct / 100));
+    };
+    const fmtPx = (v) => (v == null || !Number.isFinite(v) ? '' : `${fmtPrice(v)} `);
+    const hasClose = order.some((it) => closeOf(it.code) != null);
+    const slots = hasClose ? ascHours.concat(['收盘']) : ascHours;
+    const xOfIdx = (idx) => (slots.length === 1 ? mL + plotW / 2 : mL + (plotW * idx) / (slots.length - 1));
+    const rawSeries = order.map((it, idx) => {
+      const color = HIST_COLORS[it.code] || HIST_PALETTE[idx % HIST_PALETTE.length];
+      const pts = [];
+      ascHours.forEach((hh, idxH) => {
+        const x = byHour.get(hh);
+        if (!x) return;
+        const v = (x.items || []).find((row) => row.code === it.code);
+        const mid = histMidOf(v);
+        if (mid == null) return;
+        pts.push({ hh, mid, price: priceOf(it.code, mid), range: histRange(v), x: xOfIdx(idxH) });
+      });
+      const close = closeOf(it.code);
+      return { it, color, pts, close, closePrice: close != null ? priceOf(it.code, close) : null };
+    });
+    const allVals = rawSeries.flatMap((s) => s.pts.map((p) => p.mid));
+    for (const s of rawSeries) if (s.close != null) allVals.push(s.close);
+    if (!allVals.length) return { html: '', bind: null };
+    let lo = Math.min(...allVals);
+    let hi = Math.max(...allVals);
+    if (hi - lo < 0.4) {
+      const mid = (hi + lo) / 2;
+      lo = mid - 0.2;
+      hi = mid + 0.2;
+    }
+    const pad = (hi - lo) * 0.16;
+    lo -= pad;
+    hi += pad;
+    const yOf = (v) => mT + plotH * (1 - (v - lo) / (hi - lo));
+    const yTicks = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4);
+    const gridSvg = yTicks.map((v) => {
+      const y = yOf(v).toFixed(1);
+      return `<line class="etf-chart-grid" x1="${mL}" y1="${y}" x2="${W - mR}" y2="${y}"/>`
+        + `<text class="etf-chart-ytick" x="${mL - 5}" y="${(Number(y) + 3.2).toFixed(1)}" text-anchor="end">${esc(fmtS(v))}</text>`;
+    }).join('');
+    const zeroSvg = lo < 0 && hi > 0
+      ? `<line class="etf-chart-zero" x1="${mL}" y1="${yOf(0).toFixed(1)}" x2="${W - mR}" y2="${yOf(0).toFixed(1)}"/>`
+      : '';
+    const xTicksSvg = slots.map((slot, idx) => {
+      const x = xOfIdx(idx).toFixed(1);
+      const isClose = slot === '收盘';
+      return `<line class="etf-chart-vgrid" x1="${x}" y1="${mT}" x2="${x}" y2="${mT + plotH}"/>`
+        + `<text class="etf-chart-xtick${isClose ? ' etf-chart-xtick-close' : ''}" x="${x}" y="${H - 8}" text-anchor="middle">${esc(isClose ? '收盘' : `${slot}:00`)}</text>`;
+    }).join('');
+    let lastPredIdx = 0;
+    for (const s of rawSeries) {
+      for (const p of s.pts) {
+        const idx = ascHours.indexOf(p.hh);
+        if (idx > lastPredIdx) lastPredIdx = idx;
+      }
+    }
+    const closeStartX = xOfIdx(lastPredIdx);
+    const closeLabelY = new Map();
+    {
+      const group = rawSeries.filter((s) => s.closePrice != null)
+        .map((s) => ({ s, y: yOf(s.close) })).sort((a, b) => a.y - b.y);
+      let lastY = -Infinity;
+      const cx = xOfIdx(slots.length - 1);
+      for (const g of group) {
+        let ly = g.y + 3.4;
+        if (ly - lastY < 11) ly = lastY + 11;
+        closeLabelY.set(g.s.it.code, { x: cx + 9, y: ly });
+        lastY = ly;
+      }
+    }
+    const closeSvg = rawSeries.map((s) => {
+      if (s.close == null) return '';
+      const y = yOf(s.close);
+      const cx = xOfIdx(slots.length - 1);
+      const line = `<line class="etf-chart-close-line" x1="${closeStartX.toFixed(1)}" y1="${y.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${s.color}" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+      const labelPos = closeLabelY.get(s.it.code);
+      const label = !compact && labelPos && s.closePrice != null
+        ? `<text class="etf-chart-close-label" x="${labelPos.x.toFixed(1)}" y="${labelPos.y.toFixed(1)}" text-anchor="start" fill="${s.color}">${esc(fmtPrice(s.closePrice))}</text>`
+        : '';
+      const marker = `<path class="etf-chart-close-dot" d="M ${cx.toFixed(1)} ${(y - 4.6).toFixed(1)} L ${(cx + 4.6).toFixed(1)} ${y.toFixed(1)} L ${cx.toFixed(1)} ${(y + 4.6).toFixed(1)} L ${(cx - 4.6).toFixed(1)} ${y.toFixed(1)} Z" fill="${s.color}" stroke="#0b1220" stroke-width="1.3"><title>${esc(`${s.it.shortName} 实际收盘 ${fmtPx(s.closePrice)}${fmtS(s.close)}`)}</title></path>`;
+      return `<g class="etf-chart-close-series" data-code="${esc(s.it.code)}">${line}${marker}${label}</g>`;
+    }).join('');
+    const pointLabelY = new Map();
+    for (const hh of ascHours) {
+      const group = rawSeries.map((s) => {
+        const p = s.pts.find((x) => x.hh === hh);
+        return p && p.price != null ? { s, y: yOf(p.mid) } : null;
+      }).filter(Boolean).sort((a, b) => a.y - b.y);
+      let lastY = -Infinity;
+      for (const g of group) {
+        let ly = g.y - 8;
+        if (ly - lastY < 12) ly = g.y + 15;
+        if (ly - lastY < 12) ly = lastY + 12;
+        pointLabelY.set(`${g.s.it.code}|${hh}`, ly);
+        lastY = ly;
+      }
+    }
+    const seriesSvg = rawSeries.map((s) => {
+      if (!s.pts.length) return '';
+      const coords = s.pts.map((p) => ({ ...p, y: yOf(p.mid) }));
+      const line = coords.length >= 2
+        ? `<polyline class="etf-chart-line" points="${coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
+        : '';
+      const dots = coords.map((p) => `<circle class="etf-chart-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${s.color}" stroke="#0b1220" stroke-width="1.4"><title>${esc(`${p.hh}:00 ${s.it.shortName} 预测 ${fmtPx(p.price)}${fmtS(p.mid)}（${p.range}）`)}</title></circle>`).join('');
+      const firstHour = ascHours[0];
+      const labels = coords.map((p) => {
+        if (compact || p.price == null) return '';
+        const ly = pointLabelY.get(`${s.it.code}|${p.hh}`);
+        if (ly == null) return '';
+        const atEdge = p.hh === firstHour;
+        const lx = atEdge ? p.x + 3 : p.x;
+        const anchor = atEdge ? 'start' : 'middle';
+        return `<text class="etf-chart-pt-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" fill="${s.color}">${esc(fmtPrice(p.price))}</text>`;
+      }).join('');
+      return `<g class="etf-chart-series" data-code="${esc(s.it.code)}">${line}${dots}${labels}</g>`;
+    }).join('');
+    const legend = rawSeries.map((s) => {
+      const latest = s.pts.length ? s.pts[s.pts.length - 1] : null;
+      const hasCloseVal = s.close != null;
+      const closeCls = hasCloseVal && s.close >= 0 ? 'up' : 'down';
+      const off = hasCloseVal && latest ? s.close - latest.mid : null;
+      const offPrice = hasCloseVal && latest && s.closePrice != null && latest.price != null ? r3(s.closePrice - latest.price) : null;
+      const offCls = off == null ? '' : off >= 0 ? 'up' : 'down';
+      const offTxt = off == null ? '' : `偏移 ${offPrice != null ? `${offPrice >= 0 ? '+' : ''}${fmtPrice(offPrice)} ` : ''}(${off >= 0 ? '+' : ''}${off.toFixed(2)}pp)`;
+      return `<span class="etf-chart-legend-item"><i style="background:${s.color}"></i><span class="etf-chart-legend-name">${esc(s.it.shortName)}</span>`
+        + (latest
+          ? `<b class="${toneCls(latest.mid)}">预测 ${fmtPx(latest.price)}${fmtS(latest.mid)}</b><em>${esc(latest.hh)}:00</em>`
+          : '<em>暂无预测</em>')
+        + (hasCloseVal
+          ? `<span class="etf-chart-legend-close ${closeCls}">收盘 ${fmtPx(s.closePrice)}${fmtS(s.close)}</span>`
+            + (offTxt ? `<em class="etf-chart-offset ${offCls}">${offTxt}</em>` : '')
+          : '')
+        + '</span>';
+    }).join('');
+    const keyHtml = `<div class="etf-chart-key">`
+      + `<span><i class="solid"></i>实线 = 预测价</span>`
+      + `<span><i class="dash"></i>虚线 = 实际收盘价（最新预测 → 收盘）</span>`
+      + '<span>线色区分 ETF · 数值红涨绿跌 · 悬停查看预测 / 收盘 / 偏移</span></div>';
+    const note = hasClose
+      ? '实线/圆点 = 每小时实时预判中枢（预测价），虚线/菱形 = 当日实际收盘价，虚线连接最新预测与收盘便于看偏移；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；数值红涨绿跌，偏移 = 收盘 − 最新预测；横轴按 09:00 → 15:00 正序，缺失小时不补点。'
+      : '实线/圆点 = 实时预判中枢（预测价）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；横轴按 09:00 → 15:00 正序，缺失小时不补点，折线仅连接已采集时点。';
+    const tipForIndex = (i) => {
+      const slot = slots[i] || '';
+      const isClose = slot === '收盘';
+      const hourItem = isClose ? null : byHour.get(slot);
+      const title = isClose ? '收盘 · 各 ETF 实际收盘涨跌' : `${slot}:00${hourItem ? ' · 实时预判中枢' : ' · 未采集'}`;
+      const rows = rawSeries.map((s) => {
+        if (isClose) {
+          if (s.close == null) return '';
+          const latest = s.pts.length ? s.pts[s.pts.length - 1] : null;
+          const off = latest ? s.close - latest.mid : null;
+          const offPrice = latest && s.closePrice != null && latest.price != null ? r3(s.closePrice - latest.price) : null;
+          const offHtml = off != null ? ` · 偏移 <b class="${off >= 0 ? 'up' : 'down'}">${offPrice != null ? `${offPrice >= 0 ? '+' : ''}${fmtPrice(offPrice)} ` : ''}(${off >= 0 ? '+' : ''}${off.toFixed(2)}pp)</b>` : '';
+          return `<div class="tt-row etf-tt-row"><i class="tt-dot" style="background:${s.color}"></i><span class="etf-tt-name">${esc(s.it.shortName)}</span><span class="etf-tt-body">收盘 <b class="${s.close >= 0 ? 'up' : 'down'}">${fmtPx(s.closePrice)}${fmtS(s.close)}</b>${offHtml}</span></div>`;
+        }
+        const pt = s.pts.find((p) => p.hh === slot);
+        const predHtml = pt ? `预测 <b class="${toneCls(pt.mid)}">${fmtPx(pt.price)}${fmtS(pt.mid)}</b>` : '<span class="etf-tt-missing">未采集</span>';
+        const closeHtml = s.close != null ? ` · 收盘 <b class="${s.close >= 0 ? 'up' : 'down'}">${fmtPx(s.closePrice)}${fmtS(s.close)}</b>` : '';
+        return `<div class="tt-row etf-tt-row"><i class="tt-dot" style="background:${s.color}"></i><span class="etf-tt-name">${esc(s.it.shortName)}</span><span class="etf-tt-body">${predHtml}${closeHtml}</span></div>`;
+      }).join('');
+      return `<div class="tt-date etf-tt-title">${esc(title)}</div>${rows}`;
+    };
+    const xs = slots.map((_, idx) => xOfIdx(idx));
+    const bind = (root) => {
+      if (!window.UIKit || typeof window.UIKit.bindCrosshair !== 'function') return;
+      const box = root && root.querySelector('.etf-hist-chart-box');
+      if (!box) return;
+      window.UIKit.bindCrosshair(box, { W, xs, onIndex: tipForIndex });
+    };
+    const html = `
+      <div class="etf-hist-chart">
+        <div class="etf-hist-chart-legend">${legend}</div>
+        ${keyHtml}
+        <div class="etf-hist-chart-box">
+          <svg class="etf-hist-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="实时预判预测价与实际收盘价折线图，实线为预测价、虚线为实际收盘价，09:00 至 15:00 正序">
+            ${gridSvg}${zeroSvg}${xTicksSvg}${closeSvg}${seriesSvg}
+            <line class="liq-chart-guide etf-chart-guide" x1="0" y1="${mT}" x2="0" y2="${mT + plotH}" opacity="0"/>
+            <rect class="liq-hit etf-chart-hit" x="${mL - 8}" y="${mT}" width="${plotW + 16}" height="${plotH}" fill="transparent" style="cursor:crosshair"/>
+          </svg>
+          <div class="chart-tip"></div>
+        </div>
+        <div class="etf-hist-chart-note">${note}</div>
+      </div>`;
+    return { html, bind };
+  }
+
   function renderTicker(etfs, live) {
     const el = $('etfTicker');
     if (!el || !Array.isArray(etfs)) return;
@@ -68,7 +287,7 @@
     });
   }
 
-  function renderForecast(fc, rv) {
+  function renderForecast(fc, rv, etfs) {
     const strip = $('etfFcStrip');
     const meta = $('etfFcMeta');
     const grid = $('etfFcGrid');
@@ -138,7 +357,10 @@
     const histEl = $('etfLiveHistory');
     if (histEl) {
       const hist = fc.liveHistory || {};
-      const hours = (Array.isArray(hist.hours) && hist.hours.length ? hist.hours : ['09', '10', '11', '12', '13', '14', '15']).slice().reverse();
+      const ascHours = (Array.isArray(hist.hours) && hist.hours.length ? hist.hours : ['09', '10', '11', '12', '13', '14', '15'])
+        .slice()
+        .sort((a, b) => Number(a) - Number(b));
+      const hours = ascHours.slice().reverse();
       const histItems = Array.isArray(hist.items) ? hist.items : [];
       const byHour = new Map(histItems.map((x) => [x.hour, x]));
       const order = (fc.items || []).map((x) => ({ code: x.code, shortName: x.shortName }));
@@ -197,6 +419,22 @@
               }).join('')}
             </div>`;
         }).join('');
+        const closeByCode = new Map();
+        for (const it of (fc.live && Array.isArray(fc.live.items) ? fc.live.items : [])) {
+          if (it && it.anchor === 'close' && Number.isFinite(it.etfChgPct)) closeByCode.set(it.code, it.etfChgPct);
+        }
+        const prevCloseByCode = new Map();
+        const histTradeDate = hist.tradeDate || '';
+        for (const e of (Array.isArray(etfs) ? etfs : [])) {
+          const rows = Array.isArray(e.hist) ? e.hist : [];
+          let prev = null;
+          for (const row of rows) {
+            if (row && Number.isFinite(row.v) && (!histTradeDate || !row.d || row.d < histTradeDate)) prev = row.v;
+          }
+          if (prev == null && Number.isFinite(e.price) && Number.isFinite(e.chgPct)) prev = e.price / (1 + e.chgPct / 100);
+          if (prev != null && Number.isFinite(prev)) prevCloseByCode.set(e.code, prev);
+        }
+        const chart = buildLiveHistoryChart(ascHours, byHour, order, histRange, fmtS, fmtP, histEl.clientWidth, closeByCode, prevCloseByCode);
         const histHtml = `
           <summary class="etf-hist-summary">
             <span class="etf-hist-arrow" aria-hidden="true"></span>
@@ -204,10 +442,12 @@
             <span class="etf-hist-range">9点–15点</span>
             <span class="etf-hist-count">${countTxt} · <span class="etf-hist-when-closed">点击展开</span><span class="etf-hist-when-open">点击收起</span></span>
           </summary>
+          ${chart.html}
           <div class="etf-fc-table etf-hist-table">${head}${rows}</div>`;
         if (histEl.dataset.sig !== histHtml) {
           histEl.dataset.sig = histHtml;
           histEl.innerHTML = histHtml;
+          if (chart.bind) chart.bind(histEl);
         }
       }
     }
@@ -1060,7 +1300,7 @@
     }
     renderTicker(data.etfs || [], data.forecast?.live);
     renderVerdict(data.verdict);
-    renderForecast(data.forecast, data.review);
+    renderForecast(data.forecast, data.review, data.etfs || []);
     renderKill5d(data.analytics);
     renderAnalytics(data.analytics);
     renderResearch(data.research);
