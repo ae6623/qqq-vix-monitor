@@ -501,6 +501,25 @@ html[data-pack="v3"] .etp-title {
   stroke-width: 2.8;
 }
 
+.etp-line-label {
+  transition: opacity 0.15s ease;
+}
+
+.etp-chart-svg.has-focus .etp-line-label {
+  opacity: 0.15;
+}
+
+.etp-chart-svg.has-focus .etp-line-label.focus {
+  opacity: 1;
+}
+
+.etp-end-label {
+  fill: var(--etp-text);
+  font-family: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .etp-hover-guide {
   stroke: var(--etp-muted);
   stroke-width: 1;

@@ -184,6 +184,14 @@
     return v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
   }
 
+  function estimateTextW(text, fontSize) {
+    let w = 0;
+    for (const ch of String(text)) {
+      w += /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch) ? fontSize : fontSize * 0.58;
+    }
+    return w;
+  }
+
   function hideHover() {
     const guide = $('etpHoverGuide');
     const dots = $('etpHoverDots');
@@ -195,7 +203,7 @@
 
   function chartChip(code, name, core, color, valTxt, clickable, hidden, metricLabel) {
     const title = esc([code, name, metricLabel, valTxt].filter(Boolean).join(' '));
-    const inner = `<span class="etp-chart-dot" style="background:${color}"></span><span class="etp-chart-code">${esc(code)}</span>${core ? '<span class="etp-chart-core">核心</span>' : ''}<span class="etp-chart-val">${esc(valTxt)}</span>`;
+    const inner = `<span class="etp-chart-dot" style="background:${color}"></span><span class="etp-chart-code">${esc(name)}</span>${core ? '<span class="etp-chart-core">核心</span>' : ''}<span class="etp-chart-val">(${esc(valTxt)})</span>`;
     if (!clickable) return `<span class="etp-chart-chip static" title="${title}">${inner}</span>`;
     return `<button type="button" class="etp-chart-chip${hidden ? ' off' : ''}" data-code="${esc(code)}" aria-pressed="${!hidden}" title="${title}">${inner}</button>`;
   }
@@ -214,6 +222,10 @@
     const codes = items.map((it) => it.code);
     const colorOf = buildColorMap(codes);
     const metaOf = new Map(items.map((it) => [it.code, it]));
+    const shortNameOf = (code) => {
+      const it = metaOf.get(code) || {};
+      return String(it.name || code).replace(/ETF/gi, '').trim() || code;
+    };
 
     if (metric.noHist) {
       const rows = items
@@ -221,7 +233,7 @@
         .map((it) => ({ it, v: Number(it[metric.key]) }))
         .sort((a, b) => b.v - a.v || a.it.code.localeCompare(b.it.code));
       box.innerHTML = `<div class="etp-chart-empty">${esc(metric.label)} 为实时快照指标（行情接口不提供历史序列），不绘制伪历史曲线；下方表格为各标的实时值，以下图例按最新值降序排列。</div>`;
-      legend.innerHTML = rows.map(({ it, v }) => chartChip(it.code, it.name || '', !!it.core, colorOf[it.code] || '#94a3b8', metricFmt(v, metric), false, false, metric.label)).join('');
+      legend.innerHTML = rows.map(({ it, v }) => chartChip(it.code, shortNameOf(it.code), !!it.core, colorOf[it.code] || '#94a3b8', metricFmt(v, metric), false, false, metric.label)).join('');
       if (sub) sub.textContent = `${metric.label} · 实时快照（无历史序列）· 图例按最新值降序，完整数据见下方表格`;
       return;
     }
@@ -270,7 +282,17 @@
       const width = Math.max(280, Math.round(box.clientWidth || 960));
       const compact = width < 560;
       const height = compact ? 236 : 300;
-      const pad = { l: compact ? 40 : 50, r: 12, t: 12, b: 22 };
+      const fontSize = compact ? 9 : 10.5;
+      const labelTexts = new Map();
+      let maxLabelW = 0;
+      for (const code of series.keys()) {
+        const txt = `${shortNameOf(code)} (${metricFmt(latestMap.get(code), metric)})`;
+        labelTexts.set(code, txt);
+        const w = estimateTextW(txt, fontSize);
+        if (w > maxLabelW) maxLabelW = w;
+      }
+      const padR = Math.min(Math.round(width * 0.44), Math.max(48, Math.ceil(maxLabelW) + 15));
+      const pad = { l: compact ? 36 : 50, r: padR, t: 12, b: 22 };
       const plotW = width - pad.l - pad.r;
       const plotH = height - pad.t - pad.b;
       if (min === max) {
@@ -322,11 +344,41 @@
         const d = segs.map((pts) => `M${pts.join('L')}`).join('');
         parts.push(`<path class="etp-line" data-code="${esc(code)}" d="${d}" fill="none" stroke="${colorOf[code] || '#94a3b8'}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><title>${esc(code)} ${esc(metric.label)}</title></path>`);
       }
+      const labels = [];
+      for (const [code, vals] of series) {
+        let lastI = -1;
+        for (let i = vals.length - 1; i >= 0; i--) {
+          const v = vals[i];
+          if (v != null && Number.isFinite(v)) { lastI = i; break; }
+        }
+        if (lastI < 0) continue;
+        const ly0 = y(vals[lastI]);
+        labels.push({ code, px: x(lastI), py: ly0, y: ly0, text: labelTexts.get(code) || code });
+      }
+      labels.sort((a, b) => a.y - b.y || a.code.localeCompare(b.code));
+      const gap = fontSize + 4;
+      const topLimit = pad.t + fontSize * 0.4;
+      const botLimit = pad.t + plotH;
+      const ly = labels.map((l) => l.y);
+      for (let i = 0; i < labels.length; i++) {
+        ly[i] = Math.max(ly[i], i ? ly[i - 1] + gap : topLimit);
+      }
+      if (labels.length && ly[ly.length - 1] > botLimit) {
+        ly[ly.length - 1] = botLimit;
+        for (let i = labels.length - 2; i >= 0; i--) ly[i] = Math.min(ly[i], ly[i + 1] - gap);
+      }
+      const labelX = width - pad.r + 7;
+      for (let i = 0; i < labels.length; i++) {
+        const l = labels[i];
+        const yAdj = ly[i];
+        const color = colorOf[l.code] || '#94a3b8';
+        parts.push(`<g class="etp-line-label" data-code="${esc(l.code)}"><line x1="${l.px.toFixed(1)}" y1="${l.py.toFixed(1)}" x2="${(labelX - 4).toFixed(1)}" y2="${yAdj.toFixed(1)}" stroke="${color}" stroke-width="0.8" opacity="0.55"/><circle cx="${(labelX + 1.5).toFixed(1)}" cy="${yAdj.toFixed(1)}" r="2.3" fill="${color}"/><text class="etp-end-label" x="${(labelX + 6).toFixed(1)}" y="${(yAdj + fontSize * 0.35).toFixed(1)}" font-size="${fontSize}">${esc(l.text)}</text></g>`);
+      }
       parts.push(`<line class="etp-hover-guide" id="etpHoverGuide" x1="0" y1="${pad.t}" x2="0" y2="${(pad.t + plotH).toFixed(1)}" visibility="hidden"/>`);
       parts.push('<g id="etpHoverDots"></g>');
       parts.push('</svg>');
       box.innerHTML = parts.join('');
-      chartGeom = { pad, width, height, plotW, plotH, n, dates, series, colorOf, metric, min, max, rect: null, bodyRect: null, svg: box.querySelector('svg') };
+      chartGeom = { pad, width, height, plotW, plotH, n, dates, series, colorOf, metric, min, max, rect: null, bodyRect: null, svg: box.querySelector('svg'), shortNameOf };
       if (!box.dataset.hoverBound) {
         box.dataset.hoverBound = '1';
         box.addEventListener('pointermove', onChartMove);
@@ -336,9 +388,9 @@
     legend.innerHTML = legendOrder.map((code) => {
       const it = metaOf.get(code) || {};
       const v = latestMap.get(code);
-      return chartChip(code, it.name || '', !!it.core, colorOf[code] || '#94a3b8', metricFmt(v, metric), true, chartHidden.has(code), metric.label);
+      return chartChip(code, shortNameOf(code), !!it.core, colorOf[code] || '#94a3b8', metricFmt(v, metric), true, chartHidden.has(code), metric.label);
     }).join('');
-    if (sub) sub.textContent = `${metric.label} · ${String(dates[0])} → ${String(dates[dates.length - 1])} · 图例显示最新值并按降序排列，点击显隐 · 悬停图表读数`;
+    if (sub) sub.textContent = `${metric.label} · ${String(dates[0])} → ${String(dates[dates.length - 1])} · 折线末端标注 名称(最新值)，点击图例显隐 · 悬停图表读数`;
   }
 
   function onChartMove(ev) {
@@ -384,7 +436,7 @@
     dots.innerHTML = dotParts.join('');
     rows.sort((a, b) => b.v - a.v);
     tip.innerHTML = `<div class="etp-chart-tip-date">${esc(String(g.dates[idx]))}<span>${esc(g.metric.label)}</span></div>`
-      + rows.map(({ code, v }) => `<div class="etp-chart-tip-row"><span class="etp-chart-dot" style="background:${g.colorOf[code] || '#94a3b8'}"></span><span class="etp-chart-tip-code">${esc(code)}</span><span class="etp-chart-tip-val">${esc(metricFmt(v, g.metric))}</span></div>`).join('')
+      + rows.map(({ code, v }) => `<div class="etp-chart-tip-row"><span class="etp-chart-dot" style="background:${g.colorOf[code] || '#94a3b8'}"></span><span class="etp-chart-tip-code" title="${esc(code)}">${esc(g.shortNameOf(code))}</span><span class="etp-chart-tip-val">(${esc(metricFmt(v, g.metric))})</span></div>`).join('')
       + `<div class="etp-chart-tip-unit">单位：${esc(g.metric.unit)}</div>`;
     tip.hidden = false;
     const localX = ev.clientX - g.bodyRect.left;
@@ -407,6 +459,9 @@
     svg.classList.toggle('has-focus', !!code);
     svg.querySelectorAll('path.etp-line').forEach((p) => {
       p.classList.toggle('focus', p.getAttribute('data-code') === code);
+    });
+    svg.querySelectorAll('.etp-line-label').forEach((g) => {
+      g.classList.toggle('focus', g.getAttribute('data-code') === code);
     });
   }
 
