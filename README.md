@@ -28,7 +28,7 @@
 | 10 | 美债回购 | `/buybacks` | 财政部回购与基差套利如何影响长端流动性与 QQQ？ |
 | 11 | 九紫离火 | `/lihuo` | 水命 × 离火运的干支择日与六大离火资产强弱（命理研究模块） |
 
-顶部导航由公共组件 [public/nav.js](./public/nav.js) 统一渲染，全站共用状态灯、QQQ 叠加开关、设置面板、页脚版本号与底部指标说明；支持跨页面携带 `?sharecode=`。
+顶部导航由共享组件 [public/site-header.css](./public/site-header.css)（DOM 由 `nav.js` / `theme-chrome.js` 渲染）统一控制，页脚、置顶条、页内导航与图表分别由 `SiteFooter` / `SitePinBanner` / `SitePageRail` / `SiteChart` 共享组件渲染；支持跨页面携带 `?sharecode=`。
 
 ---
 
@@ -204,47 +204,73 @@ rm data/dashboard.db && node server.js
 ## 架构
 
 ```
-浏览器
-  │  11 个页面共用 public/nav.js + ui-kit.js（顶栏 / 导航 / 设置 / 页脚 / 底部说明 / 跑马灯）
+浏览器（11 个旧页 + 5 个五风格主题页 = 16 页）
   │
-  ├─ /              → public/vol.html + vol.js          波动率总览
-  ├─ /m5            → public/index.html + app.js        M5+ 策略
-  ├─ /leading       → public/leading.html               纳指先行
-  ├─ /etf           → public/etf.html                   纳指 ETF
-  ├─ /institutional → public/institutional.html         机构持仓
-  ├─ /liquidity     → public/liquidity.html             全球流动性
-  ├─ /cta           → public/cta.html                   CTA 动量
-  ├─ /commodities   → public/commodities.html           大宗商品
-  ├─ /fed           → public/fed.html                   美联储
-  ├─ /buybacks      → public/buybacks.html              美债回购
-  └─ /lihuo         → public/lihuo.html                 九紫离火
+  ├─ 共享配置与组件层（单一来源，全部 16 页加载）
+  │   ├─ public/site-config.js         APP_VERSION / FOOTER_DISCLAIMER / THEMES / TABS / PACKS / RAILS / PACK_THEME_PATHS
+  │   ├─ public/site-header.css        SiteHeader 顶部（品牌 / 11 Tab / 主题选择 / 刷新 / QQQ 开关）
+  │   ├─ public/site-footer.{js,css}   SiteFooter 页脚（读配置动态拼装「版本号（免责声明）」）
+  │   ├─ public/pin-banner.{js,css}    SitePinBanner 策略置顶条 + 无缝跑马灯
+  │   ├─ public/page-rail.{js,css}     SitePageRail 宽屏左侧图标栏 / 窄屏换行锚点
+  │   ├─ public/site-chart.{js,css}    SiteChart 折线 / 柱状 / 漏斗 + 统一 tooltip / ResizeObserver
+  │   ├─ public/themes.css             五主题样式层（按 html[data-theme] 切换）
+  │   └─ public/ui-kit.js              UIKit 工具 + renderDetailChart（均线可配置）
+  │
+  ├─ 路由与页面
+  │   ├─ /              → public/vol.html + vol.js                波动率总览
+  │   ├─ /vol           → 同上（别名）
+  │   ├─ /m5            → public/index.html + app.js              M5+ 策略
+  │   ├─ /leading       → public/leading.html + leading.js        纳指先行 / 半导体 / Mag7
+  │   ├─ /etf           → public/etf.html + etf.js                纳指 ETF 旧页（默认暗色）
+  │   ├─ /etf/editorial|terminal|briefing|tqqq|cyberhud
+  │   │                 → public/etf-themed/v1..v5.html          五风格主题页
+  │   │                   + theme-chrome.{js,css}                 公共壳层 / 主题切换 / 置顶条 / 页脚
+  │   │                   + data.js / bundled-live-data.js / live-adapter.js  交付包数据适配
+  │   │                   + etf-pack-cache.js                     sessionStorage 5 分钟缓存 / 去重
+  │   │                   + etf-forecast.{js,css} / etf-peers.{js,css} / common-modules.js
+  │   ├─ /institutional → public/institutional.html + institutional.js  机构持仓与新闻
+  │   ├─ /liquidity     → public/liquidity.html + liquidity.js    全球流动性
+  │   ├─ /cta           → public/cta.html + cta.js                CTA 动量
+  │   ├─ /commodities   → public/commodities.html + commodities.js  大宗商品
+  │   ├─ /fed           → public/fed.html + fed.js                美联储
+  │   ├─ /buybacks      → public/buybacks.html + buybacks.js      美债回购
+  │   └─ /lihuo         → public/lihuo.html + lihuo.js            九紫离火
+  │
+  └─ 数据桥（只读缓存，不触发上游）
+      └─ /data/public_etf.json | public_vol.json | public_m5.json → lib/etf-pack-feed.js
 
-server.js (HTTP, 零框架, CommonJS)
+server.js (HTTP, 零框架, CommonJS; 路由 / API / 静态文件 / 限流 / 自然刻度调度)
   │
-  ├─ lib/api-cache.js     三层缓存编排 + 启动预热 + single-flight
-  │    ├─ lib/mem-cache.js    内存（µs）+ 并发合并
+  ├─ lib/api-cache.js     三层缓存编排 + 启动预热 + stale-while-revalidate + single-flight
+  │    ├─ lib/mem-cache.js    内存（µs）+ 并发合并 + JSON 序列化缓存
   │    ├─ lib/db.js           SQLite（ms）kv / daily_closes / daily_meta
-  │    └─ L3 上游             Yahoo / 东财 / 腾讯 / 新浪 / FRED / CNN / CFTC / 财政部 / RSS
+  │    └─ L3 上游             Yahoo / 东财 / 腾讯 / 新浪 / FRED / CNN / CFTC / 财政部 / RSS / 百度翻译
   │
-  ├─ lib/vol-core.js      波动率快照采集、日线/分钟线加载
-  ├─ lib/vol-data.js      Yahoo / FRED 抓取与解析
-  ├─ lib/fear-greed.js    CNN Fear & Greed 抓取
-  ├─ lib/vol-alerts.js    告警规则与写入
-  ├─ lib/leading.js       纳指先行与半导体预判
-  ├─ lib/etf.js           纳指 ETF 行情/净值/预判/分析/研究
-  ├─ lib/institutional.js 机构持仓与新闻聚合
-  ├─ lib/cftc.js          CFTC 官方持仓解析
-  ├─ lib/liquidity.js     全球流动性 / 收益率曲线 / 信贷 / 套息 / 基差
-  ├─ lib/cta.js           CTA 动量与跨资产趋势
-  ├─ lib/commodities.js   大宗商品与宏观定价
-  ├─ lib/fed.js           美联储利率路径
-  ├─ lib/buybacks.js      美债回购与期限桶
-  ├─ lib/lihuo.js         九紫离火与干支择日
-  ├─ lib/translate.js     新闻翻译（百度翻译）
-  ├─ lib/config.js        API Key / .env / SQLite 配置与重启回滚
-  ├─ lib/rate-limit.js    IP 限流 + 并发上限
-  └─ lib/seed.js          种子数据恢复（首次部署兜底）
+  ├─ lib/schedule.js          自然刻度定时调度（ETF 15 分钟对齐刷新）
+  ├─ lib/vol-core.js          波动率快照采集、日线/分钟线加载
+  ├─ lib/vol-data.js          Yahoo / FRED 抓取与解析
+  ├─ lib/fear-greed.js        CNN Fear & Greed 抓取
+  ├─ lib/vol-alerts.js        告警规则与写入
+  ├─ lib/leading.js           纳指先行、半导体与 Mag7 预判（含 MA5/MA20/MA200）
+  ├─ lib/etf.js               纳指 ETF 行情/净值/预判/分析/研究（聚合全市场对比）
+  ├─ lib/etf-peers.js         A 股全市场纳指 ETF 对比：动态发现/东财+腾讯兜底/周期涨幅/60 日历史
+  ├─ lib/etf-pack-feed.js     五风格交付包数据桥（/data/public_*.json）
+  ├─ lib/tencent-kline.js     腾讯日 K 共享串行队列（防 HTML 拦截）
+  ├─ lib/institutional.js     机构持仓与新闻聚合（正文 / 翻译 / 缓存）
+  ├─ lib/cftc.js              CFTC 官方持仓解析
+  ├─ lib/liquidity.js         全球流动性 / 收益率曲线 / 信贷 / 套息 / 基差
+  ├─ lib/cta.js               CTA 动量与跨资产趋势
+  ├─ lib/commodities.js       大宗商品与宏观定价
+  ├─ lib/fed.js               美联储利率路径
+  ├─ lib/buybacks.js          美债回购与期限桶
+  ├─ lib/lihuo.js             九紫离火与干支择日
+  ├─ lib/translate.js         新闻翻译（百度翻译）
+  ├─ lib/config.js            API Key / .env / SQLite 配置与重启回滚
+  ├─ lib/rate-limit.js        IP 限流 + 并发上限
+  └─ lib/seed.js              种子数据恢复（首次部署兜底）
 ```
+
+**请求链路**：浏览器 → 静态页 + 共享组件层 → `/api/*`（`server.js` 路由）→ `lib/api-cache.js`（内存 → SQLite → 上游）→ 各 `lib/*` 模块采集/派生 → 返回 JSON；五风格主题页额外通过 `/data/public_*.json` 数据桥读取同一份缓存，保证旧页与主题页数值一致。`/api/config*` 负责配置读写与备份，`/api/restart` 负责保存后自重启与失败回滚。
 
 ### 缓存分层
 
@@ -348,7 +374,7 @@ server.js (HTTP, 零框架, CommonJS)
 .
 ├── server.js                # HTTP 服务 + 路由
 ├── lib/                     # 各模块采集、派生与缓存（详见上方架构）
-├── public/                  # 11 个页面 HTML / JS / CSS + nav.js / ui-kit.js
+├── public/                  # 11 个旧页 + etf-themed/ 5 个主题页 + 共享组件（site-*/pin-banner/page-rail/ui-kit/nav）
 ├── scripts/vol-monitor.js   # 命令行监控（一次性 / 循环）
 ├── data/
 │   └── seed/                # 种子基线（真实数据快照，随仓库分发）
