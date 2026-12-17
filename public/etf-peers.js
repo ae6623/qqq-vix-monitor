@@ -242,7 +242,8 @@
     const hist = peers && peers.hist;
     const metric = METRICS.find((m) => m.key === chartMetric) || METRICS[0];
     const items = peers && Array.isArray(peers.items) ? peers.items : [];
-    const codes = items.map((it) => it.code);
+    const chartItems = items.filter((it) => !it.lof);
+    const codes = chartItems.map((it) => it.code);
     const colorOf = buildColorMap(codes);
     const metaOf = new Map(items.map((it) => [it.code, it]));
     const shortNameOf = (code) => {
@@ -251,7 +252,7 @@
     };
 
     if (metric.noHist) {
-      const rows = items
+      const rows = chartItems
         .filter((it) => isNum(it[metric.key]))
         .map((it) => ({ it, v: Number(it[metric.key]) }))
         .sort((a, b) => b.v - a.v || a.it.code.localeCompare(b.it.code));
@@ -309,7 +310,7 @@
       const innerW = box.clientWidth - parseFloat(boxCs.paddingLeft || '0') - parseFloat(boxCs.paddingRight || '0');
       const width = Math.max(280, Math.round(innerW || 960));
       const compact = width < 560;
-      const height = compact ? 236 : 300;
+      const height = compact ? 280 : 360;
       const fontSize = compact ? 8.5 : 10.5;
       const labelTexts = new Map();
       let maxLabelW = 0;
@@ -385,7 +386,7 @@
         labels.push({ code, px: x(lastI), py: ly0, y: ly0, text: labelTexts.get(code) || code });
       }
       labels.sort((a, b) => a.y - b.y || a.code.localeCompare(b.code));
-      const gap = fontSize + 4;
+      const gap = fontSize + 5;
       const topLimit = pad.t + fontSize * 0.4;
       const botLimit = pad.t + plotH;
       const ly = labels.map((l) => l.y);
@@ -522,7 +523,7 @@
         <div class="etp-stat">
           <div class="k">纳入标的</div>
           <div class="v">${esc(fmtNum(count, 0))} 只</div>
-          <div class="sub">核心跟踪 ${esc(fmtNum(coreCount, 0))} 只 · 覆盖纳指100 / 纳指科技</div>
+          <div class="sub">核心跟踪 ${esc(fmtNum(coreCount, 0))} 只${summary.lofCount ? ` · 场内基金 ${esc(fmtNum(summary.lofCount, 0))} 只（置灰列示，不进折线）` : ''} · 覆盖纳指100 / 纳指科技</div>
         </div>
         <div class="etp-stat">
           <div class="k">合计份额（亿份）</div>
@@ -565,10 +566,11 @@
       const base = it.periodBase || {};
       const baseTitle = (d) => (d ? `基准日 ${d} 收盘` : '基准缺失（上市不足周期）');
       return `
-        <tr data-code="${esc(it.code)}">
+        <tr data-code="${esc(it.code)}"${it.lof ? ' class="etp-row-lof"' : ''}>
           <td class="etp-td-left">
             <div class="etp-name-row">
               <span class="etp-name">${esc(it.name || it.code)}</span>
+              ${it.lof ? '<span class="etp-tag lof">场内基金</span>' : ''}
               ${it.core ? '<span class="etp-tag core">核心跟踪</span>' : ''}
             </div>
             <div class="etp-code-row">
@@ -634,7 +636,7 @@
       <div class="etp-foot">
         <span>口径：日内涨幅 = 现价相对上一交易日收盘；周内涨幅 = 现价相对上周最后一个交易日收盘；月内涨幅 = 现价相对上月最后一个交易日收盘；今年涨幅 = 现价相对上年最后一个交易日收盘（自然周期，基准缺失显示 —，悬停单元格可看基准日）；实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯；点击表头或顶部快捷按钮可切换升/降序，缺失值始终置底。</span>
         <span>走势图取近 60 个交易日腾讯日 K：可切换指标与对比表表头一一对应（最新价、日内/周内/月内/今年涨幅、份额、成交量、成交额、换手率），涨跌口径按自然周期基准日收盘计算；IOPV 仅提供实时快照，图区给出按最新值降序的图例；实时溢价按最新快照溢价锚定每日收盘价估算（今日无收盘价则落到上一交易日），末点即实时快照值；图例直接显示当前指标最新值并按降序排列，点击可显隐标的，悬停图表读取逐日数值。</span>
-        <span>代码 513100 / 513300 / 159509 为本站深度跟踪核心标的；其余为全市场纳指 ETF 横向对比，注意 159509（纳指科技）跟踪指数与纳指 100 不同；跟踪指数不可比的纳指生物科技 ETF 已从对比池剔除。</span>
+        <span>代码 513100 / 513300 / 159509 为本站深度跟踪核心标的；其余为全市场纳指 ETF 横向对比，注意 159509（纳指科技）跟踪指数与纳指 100 不同；跟踪指数不可比的纳指生物科技 ETF 已从对比池剔除；场内基金（LOF，如 161130）在表中置灰标注、计入汇总仅作参考，不进入走势图且不计入 ETF 汇总统计。</span>
       </div>`;
     paintChart();
   }

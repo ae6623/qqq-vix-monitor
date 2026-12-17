@@ -851,6 +851,35 @@ html[data-pack="v3"] .etp-title {
   background: var(--etp-core-bg);
 }
 
+.etp-tag.lof {
+  color: var(--etp-muted);
+  background: transparent;
+  border: 1px dashed var(--etp-border-soft);
+  opacity: 0.9;
+}
+
+.etp-table tbody tr.etp-row-lof td {
+  color: var(--etp-muted);
+}
+
+.etp-row-lof .etp-name,
+.etp-row-lof .etp-price {
+  color: var(--etp-muted);
+  font-weight: 600;
+}
+
+.etp-row-lof .etp-chg,
+.etp-row-lof .etp-ret {
+  color: var(--etp-muted) !important;
+  font-weight: 600;
+}
+
+.etp-table tbody tr.etp-row-lof .etp-prem {
+  color: var(--etp-muted) !important;
+  background: var(--etp-chip-bg) !important;
+  font-weight: 600;
+}
+
 .etp-price {
   font-weight: 800;
   color: var(--etp-text);
