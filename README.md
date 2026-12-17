@@ -208,11 +208,11 @@ rm data/dashboard.db && node server.js
 ![系统架构图](./docs/assets/architecture.svg)
 
 - **① 浏览器层**：11 个旧页（`html[data-theme]` + `themes.css`）与 5 个五风格主题页（`public/etf-themed/v1..v5.html`），共 16 页；全部加载同一套共享配置与组件。
-- **② 共享配置与组件层**：`site-config.js`、`site-header.css`、`site-footer.{js,css}`、`pin-banner.{js,css}`、`page-rail.{js,css}`、`site-chart.{js,css}`、`themes.css`、`ui-kit.js`，单一来源，禁止逐页复制常量或重复实现。
-- **③ 数据入口**：旧页 / 主题页走 `/api/*` JSON；五风格主题页同时通过 `/data/public_etf.json | public_vol.json | public_m5.json` 数据桥读取同一份缓存（只读，不触发上游）。
-- **④ server.js**：Node.js 原生 `http`，零框架、CommonJS；负责路由、静态文件、API 聚合、限流、自然刻度定时调度、配置读写 / 备份 / 自重启回滚。
-- **⑤ 业务模块层**：`lib/*` 按职责分为波动率与情绪、纳指先行与 ETF、宏观与机构、利率与大宗、基础设施五组（见图中模块清单）。
-- **⑥ 持久化与上游**：SQLite `data/dashboard.db`（`kv` / `daily_closes` / `daily_meta`）、`data/state-cache.json`、只读基线 `data/seed/`；外部数据源全部经 `lib/api-cache.js` 访问。
+- **② 共享配置与组件层**：`site-config.js`（含 `ANALYTICS_MODULES` 点分模块映射）、`site-header.css`、`site-settings.{js,css}`、`site-footer.{js,css}`、`site-analytics.js`、`site-forecast.{js,css}`、`pin-banner.{js,css}`、`page-rail.{js,css}`、`site-chart.{js,css}`、`themes.css`、`ui-kit.js`，单一来源，禁止逐页复制常量或重复实现。
+- **③ 数据入口**：旧页 / 主题页走 `/api/*` JSON；五风格主题页同时通过 `/data/public_etf.json | public_vol.json | public_m5.json` 数据桥读取同一份缓存（只读，不触发上游）；全站埋点以 `POST /api/analytics/collect` 批量上报（`sendBeacon`/`fetch keepalive`）。
+- **④ server.js**：Node.js 原生 `http`，零框架、CommonJS；负责路由、静态文件、API 聚合、限流、自然刻度定时调度、配置读写 / 备份 / 自重启回滚、埋点采集与统计接口。
+- **⑤ 业务模块层**：`lib/*` 按职责分为波动率与情绪、纳指先行与 ETF、宏观与机构、利率与大宗、基础设施（含 `lib/analytics.js` 埋点内存缓存与 30 秒异步落库）五组（见图中模块清单）。
+- **⑥ 持久化与上游**：SQLite `data/dashboard.db`（`kv` / `daily_closes` / `daily_meta` / `analytics_*` 7 张埋点表）、`data/state-cache.json`、只读基线 `data/seed/`；外部数据源全部经 `lib/api-cache.js` 访问。
 
 ### 数据流转与工作流
 
@@ -227,13 +227,15 @@ rm data/dashboard.db && node server.js
 5. `lib/*` 采集并派生（快照 / 预判 / 全市场对比 / Mag7 均线等），需要时访问上游（腾讯日 K 走共享串行队列）；上游失败则保留旧数据并标记 `stale: true`，不抛 500。
 6. 结果写回 L1 + L2（`at` 写入真实时间戳），再经 `server.js` 以 JSON 返回；页面渲染 KPI / 表格 / `SiteChart`，`SitePinBanner` 读 `/api/state`。
 7. 五风格主题页不直连上游：`/data/public_*.json` → `lib/etf-pack-feed.js` 直接读取同一份缓存快照 → `live-adapter.js` 注入交付包；`EtfPackCache` 用 `sessionStorage` 缓存 5 分钟并在旧页空闲时预取。
+8. 埋点链路独立于行情缓存：`SiteAnalytics` 队列满 30 条或 4 秒（离开页面用 `sendBeacon`）→ `POST /api/analytics/collect` 只写 `lib/analytics.js` 内存桶 → 每 30 秒交换快照单事务批量 upsert 到 SQLite `analytics_*` 7 张表（失败并回内存）→ `GET /api/analytics/count` 汇总累计 PV/UV、近 5 分钟在线、模块 CTR 与主题排行供共享页脚渲染，`GET /api/analytics/summary` 支持按日时间序列、页面流转与明细查询。
 
 **关键工作流**：
 
 | 工作流 | 触发 | 流程 |
 |---|---|---|
 | 手动刷新 | 旧页 `#refreshBtn` / 主题页 `#tcRefreshBtn` | 旧页 `load(true)` → `/api/…?refresh=1` 强制回源；主题页 `refreshAll()` → 交付包刷新 / `loadLiveEtfData` → `refreshEtfForecast(true)` → `refreshEtfPeers(true)` → `EtfPackCache.fetchApi({force:true})` → 行情轮播 |
-| 定时调度与预热 | `lib/schedule.js` | `scheduleAligned(refreshEtf, 15min)` 自 09:00 起整点对齐刷新并写 SQLite slot；启动预热分阶段恢复 SQLite / 各模块快照，**不带 `force`** 回源避免 Yahoo 429 |
+| 定时调度与预热 | `lib/schedule.js` | `scheduleAligned(refreshEtf, 15min)` 自 09:00 起整点对齐刷新并写 SQLite slot；启动预热分阶段恢复 SQLite / 各模块快照，**不带 `force`** 回源避免 Yahoo 429；埋点 30 秒 `setInterval` 异步刷库 + 进程退出同步兜底 |
+| 埋点采集与统计 | 全站 16 页 `SiteAnalytics` | 自动 PV（含 theme/prev/referer）+ 捕获阶段点击（归属最近模块）+ `IntersectionObserver` 曝光（点分模块名）+ `copy` 事件（含复制内容）→ 批量 `POST /api/analytics/collect` → 内存缓存 30 秒异步刷 SQLite（失败回缓存，保留 180 天）→ `/api/analytics/count` 驱动页脚 PV/UV/在线/最受欢迎模块（CTR）/最受欢迎主题（排除 `default`） |
 | 主题切换 | `#themeSelect` / `#tcThemeSelect` | 旧页 `applyTheme` 写 `html[data-theme]` + `localStorage[THEME_KEY]` 并重映射 `/etf` 链接；主题页直接 `location.href = /etf/<theme>`；`PACK_THEME_PATHS` 统一映射五风格路由 |
 | 配置保存与重启 | 设置面板 `#cfgBtn` | 先备份当前配置（保留 2 份历史）→ 写 SQLite + `.env`；含需重启项时 `POST /api/restart` 启动新进程并校验 `/api/health`，失败自动回滚 |
 | 失败降级 | 上游超时 / 429 / HTML 拦截 | 返回旧数据 `stale: true`；读缓存失败回退 `data/state-cache.json` 或 `data/seed/`；配置读取优先级：环境变量 > SQLite > `.env` > 默认值 |
@@ -242,10 +244,10 @@ rm data/dashboard.db && node server.js
 
 ![前端组件交互](./docs/assets/component-interaction.svg)
 
-- **装配顺序**：旧页 `ui-kit.js → site-config.js → site-footer.js → pin-banner.js → page-rail.js → nav.js → 页面.js`；主题页先加载 `etf-pack-cache.js` → 交付包数据/适配/图表 → `site-config.js` → 共享组件脚本 → `theme-chrome.js` → `site-forecast.js` → `etf-peers.js`。
-- **配置单一来源**：`SITE_CONFIG` 向 `SiteHeader`（`THEMES` / `TABS` / 主题）、`SiteFooter`（`APP_VERSION` + `FOOTER_DISCLAIMER`）、`SitePageRail`（`RAILS`）、导航与主题路由（`PACK_THEME_PATHS` / `PACKS`）下发配置；新增页面 / 主题只改配置或 CSS 变量，不改共享组件逻辑。
+- **装配顺序**：旧页 `ui-kit.js → site-config.js → site-header.js → site-settings.js → site-footer.js → site-analytics.js → pin-banner.js → page-rail.js → nav.js → 页面.js`；主题页先加载 `etf-pack-cache.js` → 交付包数据/适配/图表 → `site-config.js` → 共享组件脚本（`site-header.js → site-settings.js → site-footer.js → site-analytics.js → pin-banner.js → page-rail.js`）→ `theme-chrome.js` → `site-forecast.js` → `etf-peers.js`。
+- **配置单一来源**：`SITE_CONFIG` 向 `SiteHeader`（`THEMES` / `TABS` / 主题）、`SiteFooter`（`APP_VERSION` + `FOOTER_DISCLAIMER`）、`SiteAnalytics`（`ANALYTICS_MODULES` 点分模块映射 `主题.一级.二级.三级…`，层级无限扩展、大模块跨主题统一、靠后细分层可主题差异）、`SitePageRail`（`RAILS`）、导航与主题路由（`PACK_THEME_PATHS` / `PACKS`）下发配置；新增页面 / 主题只改配置或 CSS 变量，不改共享组件逻辑。
 - **主题页壳层**：`theme-chrome.js` 复用 `SiteHeader` DOM/CSS 注入 `.tc-shell-head`，依次挂载 `SitePageRail`、`SitePinBanner`、`SiteFooter`，通过 `ResizeObserver` 回写 `--tc-h`；交付包自带重复头部 / 侧栏 / 导航由 `theme-chrome.css` 隐藏。
-- **页面事件**：主题下拉切换换肤 / 跳主题页；刷新按钮调用页面 `load(true)` 或 `refreshAll()`；设置弹窗读写 `/api/config` 并触发 `/api/restart`；图表 hover 经 rAF 合并、尺寸变化由 `ResizeObserver` 重建；Meg7 / 指标表格行点击复用 `UIKit.renderDetailChart`（MA5 / MA20 / MA200）。
+- **页面事件**：主题下拉切换换肤 / 跳主题页；刷新按钮调用页面 `load(true)` 或 `refreshAll()`；设置弹窗读写 `/api/config` 并触发 `/api/restart`；图表 hover 经 rAF 合并、尺寸变化由 `ResizeObserver` 重建；Meg7 / 指标表格行点击复用 `UIKit.renderDetailChart`（MA5 / MA20 / MA200）；`SiteAnalytics` 在捕获阶段统一记录点击 / 复制 / 曝光，点击与曝光按最近模块容器归属，页脚 `SiteFooter` 读取 `/api/analytics/count` 渲染版本号、访问统计（当前在线高亮）、最受欢迎的模块（点击率最高）与最受欢迎的主题（排除默认、不显示数字）。
 - **主题页数据**：`EtfPackCache` 在 `theme-chrome` 行情轮播、`site-forecast`、`etf-peers`、`live-adapter` 之间共享，避免重复请求；离线时回退 `bundled-live-data.js`。
 
 ### 模块与接口对照
@@ -264,7 +266,7 @@ rm data/dashboard.db && node server.js
 | `/fed` | `fed.html` + `fed.js` | `/api/fed` | `fed.js` |
 | `/buybacks` | `buybacks.html` + `buybacks.js` | `/api/buybacks` | `buybacks.js` |
 | `/lihuo` | `lihuo.html` + `lihuo.js` | `/api/lihuo` | `lihuo.js` |
-| 全站公共 | `site-header` / `site-footer` / `pin-banner` / `page-rail` / `site-chart` / `ui-kit` | `/api/state`（置顶条）、`/api/config*`、`/api/restart`、`/api/health`、`/api/cache/stats` | `api-cache.js`、`config.js`、`rate-limit.js`、`schedule.js`、`seed.js` |
+| 全站公共 | `site-header` / `site-settings` / `site-footer` / `site-analytics` / `site-forecast` / `pin-banner` / `page-rail` / `site-chart` / `ui-kit` | `/api/state`（置顶条）、`/api/analytics/collect`、`/api/analytics/summary`、`/api/analytics/count`、`/api/config*`、`/api/restart`、`/api/health`、`/api/cache/stats` | `api-cache.js`、`analytics.js`、`config.js`、`rate-limit.js`、`schedule.js`、`seed.js` |
 
 ### 缓存分层
 
@@ -277,6 +279,7 @@ rm data/dashboard.db && node server.js
 | 分钟线 | 30 分钟 | 内存 |
 | M5+ 状态 | 2 分钟 | 内存 + `state-cache.json` |
 | ETF 每日 / 预判快照 | 随 ETF 快照写入 | SQLite `kv`（按日期/slot 不可覆盖） |
+| 访问埋点（PV / 点击 / 曝光 / 复制 / 访客 / 模块点击） | 内存缓存 30 秒定时异步刷库；保留 180 天 | 内存 + SQLite `analytics_*` 7 张表（无 SQLite 降级 `kv(analytics-store)`） |
 
 三条关键设计：
 
@@ -293,7 +296,7 @@ rm data/dashboard.db && node server.js
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/health` | 健康检查（不限流） |
-| GET | `/api/cache/stats` | 缓存与限流状态（不限流） |
+| GET | `/api/cache/stats` | 缓存、限流与埋点缓冲状态（不限流，含 `analytics` 字段） |
 | GET | `/api/vol/state` | 波动率快照 + 情绪指数 |
 | GET | `/api/fear-greed` | CNN 情绪指数（含 120 天历史） |
 | GET | `/api/vol/overlay?days=126` | VIX × QQQ 叠加序列 |
@@ -308,11 +311,14 @@ rm data/dashboard.db && node server.js
 | GET | `/api/fed` | 美联储政策路径与双重使命 |
 | GET | `/api/buybacks` | 美债回购与基差套利 |
 | GET | `/api/lihuo` | 九紫离火快照 |
+| POST | `/api/analytics/collect` | 埋点批量上报（PV / 点击 / 曝光 / 复制；48KB 上限、单批最多 80 条；仅写内存缓存并立即返回 `{ok, accepted}`） |
+| GET | `/api/analytics/summary?days=7&recent=100` | 埋点汇总：日时间序列（PV/UV/点击/曝光/复制）、页面/点击/曝光/复制明细、浏览记录（含 IP/UA/theme）、主题排行（排除 `default`）、模块 CTR 排行（`modules/topModule`）与页面流转路径 |
+| GET | `/api/analytics/count` | 页脚统计：累计 PV、累计去重 UV、近 5 分钟在线去重访客、主题排行（排除 `default`）与模块 CTR 排行（`topModule` 含 `target/label/clicks/exposures/ratePct`）；叠加未落库内存缓存 |
 | GET | `/api/config` | 读取/保存运行配置（脱敏返回） |
 | GET/POST | `/api/config/backup` | 配置导出/导入备份 |
 | POST | `/api/restart` | 网页触发服务自重启（配合 `/api/restart/status`） |
 
-各模块接口支持 `?refresh=1` 强制回源刷新；上游失败时返回旧数据并标记 `stale: true`，不抛 500。限流：单 IP 300 次/分钟、并发 100，超限返回 429/503 + `Retry-After`。
+各模块接口支持 `?refresh=1` 强制回源刷新；上游失败时返回旧数据并标记 `stale: true`，不抛 500。埋点接口写内存缓存、30 秒定时异步刷 SQLite（失败并回缓存，保留 180 天），不访问上游。限流：单 IP 300 次/分钟、并发 100，超限返回 429/503 + `Retry-After`。
 
 ---
 
@@ -367,7 +373,7 @@ rm data/dashboard.db && node server.js
 ```
 .
 ├── server.js                # HTTP 服务 + 路由
-├── lib/                     # 各模块采集、派生与缓存（详见上方架构）
+├── lib/                     # 各模块采集、派生与缓存（含 analytics.js 埋点内存缓存与 30s 刷库）
 ├── public/                  # 11 个旧页 + etf-themed/ 5 个主题页 + 共享组件（site-*/pin-banner/page-rail/ui-kit/nav）
 ├── scripts/vol-monitor.js   # 命令行监控（一次性 / 循环）
 ├── data/
@@ -387,7 +393,7 @@ rm data/dashboard.db && node server.js
 
 | 日期 | 核心迭代变化 |
 |---|---|
-| 2026-12-18 | 全站埋点组件 `site-analytics.js`（16 页统一）：PV/UV、主题维度、点击、曝光、复制（含内容）、IP/UA/referer/session 与页面流转路径；内存缓存 30 秒定时异步刷 SQLite（失败回缓存），新增 `/api/analytics/collect|summary|count`，保留 180 天；模块埋点采用点分命名（`主题.一级.二级.三级…`，层级无限扩展，大模块跨主题统一、主题前缀区分，`SITE_CONFIG.ANALYTICS_MODULES` 单一映射）并统计模块点击率 CTR；共享页脚紧凑靠上对齐展示版本号、「访问次数（累计 PV）· 访问人数（去重 UV）· 当前在线（近 5 分钟，高亮）」、最受欢迎的模块（点击率最高）与最下方「最受欢迎的主题（排除默认主题、不显示数字）」 |
+| 2026-12-18 | 全站埋点组件 `site-analytics.js`（16 页统一）：PV/UV、主题维度、点击、曝光、复制（含内容）、IP/UA/referer/session 与页面流转路径；内存缓存 30 秒定时异步刷 SQLite（失败回缓存），新增 `/api/analytics/collect|summary|count`，保留 180 天；模块埋点采用点分命名（`主题.一级.二级.三级…`，层级无限扩展，大模块跨主题统一、主题前缀区分，`SITE_CONFIG.ANALYTICS_MODULES` 单一映射）并统计模块点击率 CTR；共享页脚紧凑靠上对齐展示版本号、「访问次数（累计 PV）· 访问人数（去重 UV）· 当前在线（近 5 分钟，高亮）」、最受欢迎的模块（点击率最高）与最下方「最受欢迎的主题（排除默认主题、不显示数字）」；README 架构图（architecture / data-flow / component-interaction）与接口清单同步埋点链路 |
 | 2026-12-18 | 全站组件化与视觉收尾：共享顶部栏/设置面板/预判/图表/外壳对齐与页脚版本号，16 页统一操作栏并拉满宽度；五主题页 V1–V5 完整接入并去黄改黑白、修复浅色对比度；纳指 ETF 对比表/走势图/复盘与实时预判补齐 |
 | 2026-12-17 | 全站右上角新增主题切换按钮（默认暗色 + 其他 Tab 沿用 `public/themes.css` 五套主题样式层，localStorage 持久化与 `?theme=` 直选）；纳指 ETF 的 V1–V5 改为直接使用交付包 5 套完整 HTML（`/etf/editorial|terminal|briefing|tqqq|cyberhud`，`public/etf-themed/`），新增服务端数据桥 `/data/public_etf.json|public_vol.json|public_m5.json` 注入本站实时缓存，旧 `/etf` 按选中主题自动跳转，主题页切换到对应 HTML 并拉满页面宽度；五风格 ETF 页接入公共顶部栏/底部栏（全站 11 Tab + 右上角统一主题切换 + 页内锚点，配色随主题）、修复模块链接 404、五风格统一保留实时预判矩阵/09:00–15:00 折线图/每日复盘模块（`/api/etf` 实时渲染 + 悬停）、修复 V1/V3/V4 浅色主题对比度；纳指 ETF Tab 新增 A 股全市场纳指 ETF 对比模块（动态发现 14 只：代码/名称/价格/涨跌/IOPV/实时溢价/份额/成交量/成交额/换手率，东财主源+腾讯兜底，`/api/etf.nasdaqEtfs` 随 15 分钟快照刷新，旧页与五风格主题页共用并适配主题、排序与刷新联动）；全市场对比表升级为 9 列表头点击排序（升/降序切换、`aria-sort` 与方向指示，与成交额/份额/溢价/涨跌快捷按钮同步，缺失值置底）；全市场对比表新增日内/周内/月内/今年涨幅列（日内沿用行情、周/月/今年按腾讯日 K 自然周期基准计算并随周期缓存，12 列表头均可升降序排序）；主题页公共顶栏改为三行（页面标题独立行 + 右上角行情轮播补齐），折线图点位/收盘标签新增全角括号涨跌幅（红涨绿跌）并统一 sans 字体，修复 V1 浅色警告色与透明 hero、V3 字体发虚、V4 深色块改浅色半透明，主题切换新增静态/数据桥 ETag 304 与 sessionStorage 5 分钟预取缓存（首页空闲预热、主题页 hydrate 零重复请求）；V5 设为缺省主题（`?theme=default` 仍可用）；V5 顶部沙漏改为实时「溢价收敛漏斗」（当前溢价/分位、5日杀溢价概率/样本、压力位/收敛目标、扣费切换优势，随选中标的联动）；每日复盘改为 KPI+三标的卡片并接入 `/api/etf.review` 实时日期与命中（开盘 3/3、实时方向 3/3、区间 1/3、MAE 0.27pp），V1–V4 隐藏旧 12-16 静态复盘；条件统计/回测/替代 ETF 对比与 V5 因子表新增手写 SVG 柱状图；腾讯日 K 改用 `newfqkline` 解析换手率/成交额恢复 `flowHist`，旧页默认展开 513100 资金流、V5 净申赎页签真实折线；M5+ 图表等宽；全市场对比顶部新增近 60 日走势折线（累计涨幅/成交额/换手率/份额可切换，图例显隐 + 悬停逐日读数，服务端周期缓存同日留存历史序列）；修复 V5 移动端星轨矩阵内联网格定位压过媒体查询导致圆环遮挡 01 卡、04/05 挤入窄列的问题（640px 以下单列纵向 + 圆环置顶）；全市场对比走势图指标选项补齐对比表全部 11 个数值表头（默认最新价，图例直出最新值并按降序、IOPV 标注无历史、实时溢价按最新快照溢价锚定每日收盘价估算绘制（今日无收盘落到昨日）），对比池剔除 513290（纳指生物科技）；折线图折线末端与图例直接标注 `名称 (代码) 最新值`（自动避让、点击显隐）；场内基金 LOF（161130）纳入对比表并置灰标注「场内基金」、汇总不计入，走势图剔除场内基金并加高图表与标签间距；顶部全站导航与页内锚点窄屏自动换行不再裁切（旧页 `.top-nav` / `.ticker-nav` 与主题页 `.tc-nav` / `.tc-subnav` 均 `flex-wrap: wrap`，v4 激活态不跳行、`--tc-h` 锚点留白自适应）；确认 159696 纳指ETF易方达为场内 ETF（161130 为其联接 LOF，置灰剔除折线），表内正常参与对比与走势图并在口径注释说明；走势图核心 3 只（513100/513300/159509）折线加粗虚线、其余非核心标的实线（图例/末端标签不变），图表再调高至桌面 440 / 手机 330、末端标签最小间隔 字号+8 ；对比表核心监控 3 行与图例核心芯片新增主题化背景突出色与左侧强调条（文字沿用原主题色，对比度 ≥ 4.5） ；修复实时预判历史折线图 viewBox 宽度封顶 1400 导致宽屏下高度被等比放大的问题（改为跟随容器实际宽度，桌面 310 / 手机 230） ；实时预判历史折线图去掉 09:00 空刻度（服务端与前端小时槽改为 10:00–15:00、范围标签与口径注释同步） ；主题页第二行标题只保留「纳指 ETF」，去掉标题/Tab 旁多余的「· Vx 主题名」 ；全站「策略置顶」条开头新增 QQQ 现价/200日线/250日线及还差点数与百分比（`/api/state.market.qqq` 补 `ma250/ma250GapPct`），五主题页经 `theme-chrome.js` 统一补齐置顶条；修复 V1 桌面首屏 hero 右侧大片空白（两列 grid 放 badges，高度 238→175） ；修复主题页策略置顶条宽屏限宽居中与桌面宽度下跑马灯裁掉开头的问题（置顶条拉满宽度、文案压缩到 12px 桌面完整显示，仅窄屏滚动）；收整视觉/组件/开发/测试四份规范并写入 AGENTS 规范索引、9 步流程与 G1–G8 发布门槛；抽取全站配置 site-config.js 与策略置顶条共享组件 pin-banner.{js,css}（旧页/五主题页/跑马灯单一来源，删除 ui-kit/theme-chrome 重复实现）；新增 scripts/verify-ui.js（16 页×桌面/手机）自动回归，32/32 通过；修复九紫离火 tooltip 边缘溢出 ；全站页内锚点导航抽取共享组件 `page-rail.{js,css}`：宽屏（≥1180px）左侧 56px 主题化半透明毛玻璃纯图标栏（38×38；默认暗色/V2/V5 深色玻璃 + 亮图标，V1/V3/V4 浅色透明框 + 深色图标，激活色分别匹配各主题强调色，对比度 4.89–13.02:1），11 个旧页（含 `/etf?theme=default`）读 `SITE_CONFIG.RAILS`（57 个锚点 id 校验 0 缺失）、主题页读 `PACKS`，窄屏主题页沿用 `.tc-subnav`、旧页自动生成 `.page-rail-mobile` 换行胶囊；纳指监控半导体模块新增 MU/NVDA 指标卡、MU/NVDA 与 SOXX/SOXL 60 日同日收益相关及 5/20 日超额联动与对比折线，Mag7 站位扩为 8 只含美光 MU 且预判阈值/计数按列表长度动态化；修复 `lib/liquidity.js` `curlGet` 直连回退被 `HTTPS_PROXY` 隐式代理导致 FRED 超时的问题（`--noproxy '*'`）。 |
 | 2026-12-16 | ETF 实盘预测提速为 09:00 起按整点 15 分钟对齐刷新（服务端 TTL/调度与前端自动刷新同步，页脚与缓存规范更新）；ETF 页每日复盘上移至实时预判下方，分标的区间预判卡片下移；预判与每日复盘模块整体置顶首屏可见；ETF Tab 置首，ETF 数据质量提示移至页底；ETF 实时预判新增 9–15 点历史值（时间按 15:00 → 09:00 倒序展示）；历史区默认展开并新增 09:00 → 15:00 正序手写 SVG 折线图：实线预测价 + 最后一段虚线实际收盘价（同 ETF 同色、红涨绿跌仅数值），点位/图例/悬停显示预测 / 收盘 / 误差（误差正橙负蓝，缺失小时不补点），最右侧最终收盘价后标 ETF 名称；预判历史模块仅保留折线图，移除下方倒序小时表格 |

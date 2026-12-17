@@ -45,7 +45,7 @@
     <rect x="100" y="148" width="46" height="24" rx="6" class="pill"/><text x="111" y="164">/m5</text>
     <rect x="154" y="148" width="72" height="24" rx="6" class="pill"/><text x="165" y="164">/leading</text>
     <rect x="234" y="148" width="48" height="24" rx="6" class="pill"/><text x="245" y="164">/etf</text>
-    <rect x="290" y="148" width="100" height="24" rx="6" class="pill"/><text x="301" y="164">/institutional</text>
+    <rect x="290" y="148" width="106" height="24" rx="6" class="pill"/><text x="301" y="164">/institutional</text>
     <rect x="398" y="148" width="80" height="24" rx="6" class="pill"/><text x="409" y="164">/liquidity</text>
     <rect x="486" y="148" width="46" height="24" rx="6" class="pill"/><text x="497" y="164">/cta</text>
     <rect x="540" y="148" width="96" height="24" rx="6" class="pill"/><text x="551" y="164">/commodities</text>
@@ -77,61 +77,68 @@
   <text x="44" y="276" class="layer-label">② 共享配置与组件层 · 单一来源，16 页全部加载（禁止复制常量 / 重复实现）</text>
 
   <g>
-    <rect x="38" y="288" width="180" height="98" rx="10" class="card"/>
-    <text x="50" y="310" font-size="13.5" class="title">SiteConfig</text>
-    <text x="50" y="328" font-size="10.5" class="file mono">site-config.js</text>
-    <text x="50" y="348" font-size="10.5" class="sub">APP_VERSION · DISCLAIMER</text>
-    <text x="50" y="363" font-size="10.5" class="sub">THEMES / TABS / PACKS / RAILS</text>
-    <text x="50" y="378" font-size="10.5" class="sub">PACK_THEME_PATHS</text>
+    <rect x="38" y="288" width="158" height="98" rx="10" class="card"/>
+    <text x="50" y="310" font-size="12.5" class="title">SiteConfig</text>
+    <text x="50" y="328" font-size="10" class="file mono">site-config.js</text>
+    <text x="50" y="346" font-size="10" class="sub">APP_VERSION · DISCLAIMER</text>
+    <text x="50" y="360" font-size="10" class="sub">THEMES · TABS · PACKS</text>
+    <text x="50" y="374" font-size="10" class="sub">RAILS · ANALYTICS_MODULES</text>
 
-    <rect x="230" y="288" width="180" height="98" rx="10" class="card"/>
-    <text x="242" y="310" font-size="13.5" class="title">SiteHeader</text>
-    <text x="242" y="328" font-size="10.5" class="file mono">site-header.css</text>
-    <text x="242" y="348" font-size="10.5" class="sub">品牌 + 11 Tab + 主题切换</text>
-    <text x="242" y="363" font-size="10.5" class="sub">刷新 / 状态灯 / QQQ 开关</text>
-    <text x="242" y="378" font-size="10.5" class="sub">nav.js · theme-chrome.js 渲染</text>
+    <rect x="206" y="288" width="158" height="98" rx="10" class="card"/>
+    <text x="218" y="310" font-size="12.5" class="title">SiteHeader</text>
+    <text x="218" y="328" font-size="10" class="file mono">site-header.css</text>
+    <text x="218" y="346" font-size="10" class="sub">品牌 + 11 Tab + 主题切换</text>
+    <text x="218" y="360" font-size="10" class="sub">刷新 / 状态灯 / QQQ 开关</text>
+    <text x="218" y="374" font-size="10" class="sub">nav · theme-chrome 渲染</text>
 
-    <rect x="422" y="288" width="180" height="98" rx="10" class="card"/>
-    <text x="434" y="310" font-size="13.5" class="title">SiteFooter</text>
-    <text x="434" y="328" font-size="10.5" class="file mono">site-footer.{js,css}</text>
-    <text x="434" y="348" font-size="10.5" class="sub">页脚唯一实现</text>
-    <text x="434" y="363" font-size="10.5" class="sub">版本号（免责声明）</text>
-    <text x="434" y="378" font-size="10.5" class="sub">读配置动态拼装</text>
+    <rect x="374" y="288" width="158" height="98" rx="10" class="card"/>
+    <text x="386" y="310" font-size="12.5" class="title">SiteFooter</text>
+    <text x="386" y="328" font-size="10" class="file mono">site-footer.{js,css}</text>
+    <text x="386" y="346" font-size="10" class="sub">页脚唯一实现（四行）</text>
+    <text x="386" y="360" font-size="10" class="sub">PV/UV/在线高亮 · 模块CTR</text>
+    <text x="386" y="374" font-size="10" class="sub">最受欢迎主题（排除默认）</text>
 
-    <rect x="614" y="288" width="180" height="98" rx="10" class="card"/>
-    <text x="626" y="310" font-size="13.5" class="title">SitePinBanner</text>
-    <text x="626" y="328" font-size="10.5" class="file mono">pin-banner.{js,css}</text>
-    <text x="626" y="348" font-size="10.5" class="sub">策略置顶条（QQQ 均线）</text>
-    <text x="626" y="363" font-size="10.5" class="sub">单行无缝跑马灯</text>
-    <text x="626" y="378" font-size="10.5" class="sub">窄屏实时切换</text>
+    <rect x="542" y="288" width="158" height="98" rx="10" class="card"/>
+    <text x="554" y="310" font-size="12.5" class="title">SiteAnalytics</text>
+    <text x="554" y="328" font-size="10" class="file mono">site-analytics.js</text>
+    <text x="554" y="346" font-size="10" class="sub">PV/UV · 点击 · 曝光 · 复制</text>
+    <text x="554" y="360" font-size="10" class="sub">点分模块名 · 批量上报</text>
+    <text x="554" y="374" font-size="10" class="sub">sendBeacon · 模块归属</text>
 
-    <rect x="806" y="288" width="180" height="98" rx="10" class="card"/>
-    <text x="818" y="310" font-size="13.5" class="title">SitePageRail</text>
-    <text x="818" y="328" font-size="10.5" class="file mono">page-rail.{js,css}</text>
-    <text x="818" y="348" font-size="10.5" class="sub">宽屏左侧图标栏</text>
-    <text x="818" y="363" font-size="10.5" class="sub">窄屏锚点自动换行</text>
-    <text x="818" y="378" font-size="10.5" class="sub">滚动高亮</text>
+    <rect x="710" y="288" width="158" height="98" rx="10" class="card"/>
+    <text x="722" y="310" font-size="12.5" class="title">SitePinBanner</text>
+    <text x="722" y="328" font-size="10" class="file mono">pin-banner.{js,css}</text>
+    <text x="722" y="346" font-size="10" class="sub">策略置顶条（QQQ 均线）</text>
+    <text x="722" y="360" font-size="10" class="sub">单行无缝跑马灯</text>
+    <text x="722" y="374" font-size="10" class="sub">窄屏实时切换</text>
 
-    <rect x="998" y="288" width="180" height="98" rx="10" class="card"/>
-    <text x="1010" y="310" font-size="13.5" class="title">SiteChart</text>
-    <text x="1010" y="328" font-size="10.5" class="file mono">site-chart.{js,css}</text>
-    <text x="1010" y="348" font-size="10.5" class="sub">line / bars / funnel / tip</text>
-    <text x="1010" y="363" font-size="10.5" class="sub">统一 --chart-* 尺寸配色</text>
-    <text x="1010" y="378" font-size="10.5" class="sub">ResizeObserver 重建</text>
+    <rect x="878" y="288" width="158" height="98" rx="10" class="card"/>
+    <text x="890" y="310" font-size="12.5" class="title">SitePageRail</text>
+    <text x="890" y="328" font-size="10" class="file mono">page-rail.{js,css}</text>
+    <text x="890" y="346" font-size="10" class="sub">宽屏左侧图标栏</text>
+    <text x="890" y="360" font-size="10" class="sub">窄屏锚点自动换行</text>
+    <text x="890" y="374" font-size="10" class="sub">滚动高亮</text>
 
-    <rect x="1190" y="288" width="180" height="98" rx="10" class="card"/>
-    <text x="1202" y="310" font-size="13.5" class="title">主题样式层</text>
-    <text x="1202" y="328" font-size="10.5" class="file mono">themes.css</text>
-    <text x="1202" y="348" font-size="10.5" class="sub">五套主题 CSS 变量 token</text>
-    <text x="1202" y="363" font-size="10.5" class="sub">html[data-theme] 切换</text>
-    <text x="1202" y="378" font-size="10.5" class="sub">localStorage 持久化</text>
+    <rect x="1046" y="288" width="158" height="98" rx="10" class="card"/>
+    <text x="1058" y="310" font-size="12.5" class="title">SiteChart</text>
+    <text x="1058" y="328" font-size="10" class="file mono">site-chart.{js,css}</text>
+    <text x="1058" y="346" font-size="10" class="sub">line / bars / funnel / tip</text>
+    <text x="1058" y="360" font-size="10" class="sub">统一 --chart-* 尺寸配色</text>
+    <text x="1058" y="374" font-size="10" class="sub">ResizeObserver 重建</text>
 
-    <rect x="1382" y="288" width="180" height="98" rx="10" class="card"/>
-    <text x="1394" y="310" font-size="13.5" class="title">UIKit</text>
-    <text x="1394" y="328" font-size="10.5" class="file mono">ui-kit.js</text>
-    <text x="1394" y="348" font-size="10.5" class="sub">$ / esc / 数值格式化</text>
-    <text x="1394" y="363" font-size="10.5" class="sub">renderDetailChart</text>
-    <text x="1394" y="378" font-size="10.5" class="sub">MA5 / MA20 / MA200 可配</text>
+    <rect x="1214" y="288" width="158" height="98" rx="10" class="card"/>
+    <text x="1226" y="310" font-size="12.5" class="title">主题样式层</text>
+    <text x="1226" y="328" font-size="10" class="file mono">themes.css</text>
+    <text x="1226" y="346" font-size="10" class="sub">五套主题 CSS 变量 token</text>
+    <text x="1226" y="360" font-size="10" class="sub">html[data-theme] 切换</text>
+    <text x="1226" y="374" font-size="10" class="sub">localStorage 持久化</text>
+
+    <rect x="1382" y="288" width="158" height="98" rx="10" class="card"/>
+    <text x="1394" y="310" font-size="12.5" class="title">UIKit</text>
+    <text x="1394" y="328" font-size="10" class="file mono">ui-kit.js</text>
+    <text x="1394" y="346" font-size="10" class="sub">$ / esc / 数值格式化</text>
+    <text x="1394" y="360" font-size="10" class="sub">renderDetailChart</text>
+    <text x="1394" y="374" font-size="10" class="sub">MA5 / MA20 / MA200 可配</text>
   </g>
 
   <line x1="800" y1="400" x2="800" y2="423" class="arrow"/>
@@ -143,7 +150,7 @@
   <rect x="40" y="460" width="850" height="66" rx="10" class="box"/>
   <text x="56" y="482" font-size="13" class="title">/api/* JSON（server.js 路由）</text>
   <text x="56" y="501" font-size="11" class="sub">旧页 11 路由与主题页 fetch；支持 ?refresh=1 强制回源；上游失败返回旧数据 stale:true，不抛 500</text>
-  <text x="56" y="517" font-size="11" class="sub">限流：单 IP 300 次/分钟 · 并发 100；超限 429/503 + Retry-After</text>
+  <text x="56" y="517" font-size="11" class="sub">限流：单 IP 300 次/分钟 · 并发 100；埋点 POST /api/analytics/collect → 内存 30s 刷 SQLite</text>
 
   <rect x="904" y="460" width="656" height="66" rx="10" class="box"/>
   <text x="920" y="482" font-size="13" class="title">数据桥 <tspan class="mono file" font-size="12">/data/public_etf.json · public_vol.json · public_m5.json</tspan></text>
@@ -155,7 +162,7 @@
   <!-- ============ 4. server.js ============ -->
   <rect x="24" y="562" width="1552" height="66" rx="12" fill="#12203d" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1.5"/>
   <text x="44" y="589" font-size="15" class="title">server.js · Node.js 原生 http（零框架 · CommonJS · 无 npm 依赖 · 无构建步骤）</text>
-  <text x="44" y="613" font-size="11.5" class="sub">路由与静态文件 · API 聚合 · IP 限流 · 自然刻度定时调度（scheduleAligned，ETF 15 分钟整点对齐）· 配置读写 / 备份 / 网页自重启与失败回滚</text>
+  <text x="44" y="613" font-size="11.5" class="sub">路由与静态文件 · API 聚合 · IP 限流 · 自然刻度定时调度（ETF 15 分钟整点对齐）· 配置读写 / 备份 / 网页自重启 · 埋点采集与统计 /api/analytics/*</text>
 
   <line x1="800" y1="628" x2="800" y2="651" class="arrow"/>
 
@@ -240,12 +247,13 @@
   <!-- col 5 -->
   <rect x="1264" y="852" width="296" height="168" rx="10" class="card"/>
   <text x="1278" y="874" font-size="13" class="title">基础设施</text>
-  <text x="1278" y="898" font-size="10.5" class="mono name">config.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">配置 / .env / SQLite / 回滚</tspan></text>
-  <text x="1278" y="921" font-size="10.5" class="mono name">rate-limit.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">IP 限流 / 并发上限</tspan></text>
-  <text x="1278" y="944" font-size="10.5" class="mono name">schedule.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">自然刻度定时调度</tspan></text>
-  <text x="1278" y="967" font-size="10.5" class="mono name">seed.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">种子恢复（只读基线）</tspan></text>
-  <text x="1278" y="995" font-size="10.5" class="dim">接口：/api/health · /api/cache/stats</text>
-  <text x="1278" y="1010" font-size="10.5" class="dim">/api/config · /api/config/backup · /api/restart</text>
+  <text x="1278" y="896" font-size="10.5" class="mono name">config.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">配置 / .env / SQLite / 回滚</tspan></text>
+  <text x="1278" y="916" font-size="10.5" class="mono name">rate-limit.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">IP 限流 / 并发上限</tspan></text>
+  <text x="1278" y="936" font-size="10.5" class="mono name">schedule.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">自然刻度定时调度</tspan></text>
+  <text x="1278" y="956" font-size="10.5" class="mono name">analytics.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">埋点内存缓存 · 30s 刷库 · CTR</tspan></text>
+  <text x="1278" y="976" font-size="10.5" class="mono name">seed.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">种子恢复（只读基线）</tspan></text>
+  <text x="1278" y="998" font-size="10.5" class="dim">接口：/api/health · /api/cache/stats</text>
+  <text x="1278" y="1013" font-size="10.5" class="dim">/api/analytics/collect|summary|count</text>
 
   <line x1="800" y1="1036" x2="800" y2="1059" class="arrow"/>
 
@@ -254,7 +262,7 @@
 
   <rect x="40" y="1072" width="850" height="98" rx="10" class="box"/>
   <text x="56" y="1096" font-size="13" class="title">持久化与基线</text>
-  <text x="56" y="1118" font-size="11" class="sub">SQLite <tspan class="mono" fill="#cbd5e1">data/dashboard.db</tspan>（kv / daily_closes / daily_meta；提交种子前先 PRAGMA wal_checkpoint(TRUNCATE)）</text>
+  <text x="56" y="1118" font-size="11" class="sub">SQLite <tspan class="mono" fill="#cbd5e1">data/dashboard.db</tspan>（kv / daily_closes / daily_meta / analytics_* 7 表；提交种子前先 PRAGMA wal_checkpoint(TRUNCATE)）</text>
   <text x="56" y="1137" font-size="11" class="sub"><tspan class="mono" fill="#cbd5e1">data/state-cache.json</tspan>（M5+ 2 分钟状态缓存，运行时产物不入库）</text>
   <text x="56" y="1156" font-size="11" class="sub"><tspan class="mono" fill="#cbd5e1">data/seed/</tspan>（首次部署只读基线，必须提交；运行时只读不写）</text>
 

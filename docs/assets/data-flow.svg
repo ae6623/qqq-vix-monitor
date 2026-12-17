@@ -36,7 +36,7 @@
   <rect x="0" y="0" width="1600" height="4" fill="url(#accent)"/>
 
   <text x="40" y="34" font-size="22" font-weight="700" fill="#f8fafc">数据流转与工作流 · 前后端交互时序 + 关键流程</text>
-  <text x="40" y="56" font-size="12.5" fill="#94a3b8">所有上游请求必须经过 lib/api-cache.js；旧页走 /api/*，五风格主题页走 /data/public_*.json 数据桥（只读同一份缓存）</text>
+  <text x="40" y="56" font-size="12.5" fill="#94a3b8">所有上游请求必须经过 lib/api-cache.js；旧页走 /api/*，五风格主题页走 /data/public_*.json 数据桥；埋点旁路 SiteAnalytics → /api/analytics/collect → 内存 30s 刷 SQLite</text>
 
   <!-- ================= 时序图 ================= -->
   <rect x="24" y="76" width="1552" height="772" rx="14" class="panel"/>
@@ -139,11 +139,12 @@
     <tspan class="mono cy">/data/public_etf.json</tspan> · <tspan class="mono cy">/data/public_vol.json</tspan> · <tspan class="mono cy">/data/public_m5.json</tspan> → server.js → lib/etf-pack-feed.js（读取 SQLite kv + state-cache.json 直接序列化）→ live-adapter 注入交付包；ETag / 304，与旧页 API 同一份缓存口径
   </text>
 
-  <rect x="40" y="722" width="1518" height="108" rx="10" fill="#111c33" stroke="#24324f" stroke-width="1.2"/>
+  <rect x="40" y="722" width="1518" height="120" rx="10" fill="#111c33" stroke="#24324f" stroke-width="1.2"/>
   <text x="58" y="746" font-size="12.5" class="t">TTL 与降级口径（完整登记见 openspec/specs/data-and-cache/spec.md）</text>
   <text x="58" y="768" font-size="11" class="s">· 波动率 / 各模块快照 30 分钟（内存 + SQLite kv）　· 纳指 ETF 快照 15 分钟（09:00 起整点对齐，scheduleAligned）　· 情绪指数 10 分钟</text>
   <text x="58" y="786" font-size="11" class="s">· 日线 12 小时（SQLite daily_closes）　· 分钟线 30 分钟（仅内存）　· M5+ 状态 2 分钟（内存 + data/state-cache.json）　· ETF 每日 / 预判快照随快照写入，按日期 / slot 不可覆盖</text>
-  <text x="58" y="806" font-size="11" class="s">· 上游失败返回旧数据并标 stale:true；首屏实测 20s+ → 0.83s；启动预热不带 force（避免 Yahoo 429）</text>
+  <text x="58" y="804" font-size="11" class="s">· 上游失败返回旧数据并标 stale:true；首屏实测 20s+ → 0.83s；启动预热不带 force（避免 Yahoo 429）</text>
+  <text x="58" y="824" font-size="11" class="s">· 访问埋点：内存聚合 30s 异步刷 SQLite analytics_* 7 表（保留 180 天）；主题排行排除 default；页脚读 /api/analytics/count 展示 PV / UV / 在线 / 模块 CTR / 主题</text>
 
   <!-- ================= 工作流 ================= -->
   <text x="44" y="882" font-size="15" font-weight="700" fill="#93c5fd">B · 关键工作流</text>
@@ -171,12 +172,13 @@
   <text x="564" y="1034" font-size="11" class="s">· 启动预热：分阶段读 SQLite / 预热各模块快照</text>
   <text x="564" y="1053" font-size="11" class="s">不带 force 回源（避免 Yahoo 429）</text>
   <text x="564" y="1075" font-size="11" class="s">· 页面内：主题页行情轮播 60s、M5+ 2 分钟状态缓存</text>
+  <text x="564" y="1094" font-size="11" class="s">· 埋点缓存 lib/analytics.js 每 30s 单事务异步刷库（失败并回内存）</text>
 
   <!-- W3 -->
   <rect x="1056" y="898" width="520" height="206" rx="12" class="card"/>
   <rect x="1056" y="898" width="6" height="206" rx="3" fill="#34d399"/>
   <text x="1080" y="926" font-size="13.5" class="t">③ 五风格主题页加载与数据注入</text>
-  <text x="1080" y="952" font-size="11" class="s">vX.html 加载：site-config / site-header.css / site-footer</text>
+  <text x="1080" y="952" font-size="11" class="s">vX.html 加载：site-config / site-header.css / site-footer / site-analytics</text>
   <text x="1080" y="971" font-size="11" class="s">→ etf-pack-cache.js → data.js → bundled-live-data.js</text>
   <text x="1080" y="990" font-size="11" class="s">→ live-adapter.js → site-chart.js → common-modules.js</text>
   <text x="1080" y="1009" font-size="11" class="s">→ theme-chrome.js → etf-forecast.js → etf-peers.js</text>

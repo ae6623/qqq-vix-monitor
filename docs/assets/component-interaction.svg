@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1050" width="1600" height="1050" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Segoe UI',sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1132" width="1600" height="1132" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Segoe UI',sans-serif">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#0b1220"/>
@@ -23,11 +23,11 @@
     </style>
   </defs>
 
-  <rect width="1600" height="1050" fill="url(#bg)"/>
+  <rect width="1600" height="1132" fill="url(#bg)"/>
   <rect x="0" y="0" width="1600" height="4" fill="url(#accent)"/>
 
   <text x="40" y="34" font-size="22" font-weight="700" fill="#f8fafc">前端组件交互 · 装配加载顺序与共享组件关系</text>
-  <text x="40" y="56" font-size="12.5" fill="#94a3b8">共享组件只保留单一来源（site-config / site-header / site-footer / pin-banner / page-rail / site-chart / ui-kit），旧页与主题页只负责提供容器与页面数据</text>
+  <text x="40" y="56" font-size="12.5" fill="#94a3b8">共享组件只保留单一来源（site-config / site-header / site-settings / site-footer / site-analytics / site-forecast / pin-banner / page-rail / site-chart / ui-kit），旧页与主题页只负责提供容器与页面数据</text>
 
   <!-- ============ A. 装配加载顺序 ============ -->
   <rect x="24" y="76" width="1552" height="408" rx="14" class="panel"/>
@@ -45,16 +45,17 @@
 
   <rect x="58" y="246" width="716" height="64" rx="8" class="card"/>
   <text x="72" y="265" font-size="11.5" class="t">② JS 顺序</text>
-  <text x="72" y="283" font-size="10.5" class="s mono">ui-kit.js → site-config.js → site-footer.js → pin-banner.js → page-rail.js → nav.js</text>
-  <text x="72" y="299" font-size="10.5" class="s mono">→ 页面.js（vol / app / leading / etf / … 每页一个）</text>
+  <text x="72" y="283" font-size="10" class="s mono">ui-kit.js → site-config.js → site-header.js → site-settings.js → site-footer.js → site-analytics.js</text>
+  <text x="72" y="299" font-size="10" class="s mono">→ pin-banner.js → page-rail.js → nav.js → 页面.js（vol / app / leading / etf / … 每页一个）</text>
 
   <rect x="58" y="320" width="716" height="136" rx="8" class="card"/>
   <text x="72" y="340" font-size="11.5" class="t">③ nav.js 执行（共享壳层）</text>
   <text x="72" y="359" font-size="10.5" class="s">读取 SITE_CONFIG → 解析 ?theme= 与 localStorage → 写 html[data-theme] → 在 /etf 且当前主题有主题页则 location.replace</text>
   <text x="72" y="376" font-size="10.5" class="s">→ 渲染 SiteHeader（品牌 / 11 Tab / 状态灯 / asOf / QQQ 开关 / 设置 / 刷新 / 主题下拉）</text>
   <text x="72" y="393" font-size="10.5" class="s">→ SitePageRail.mount(RAILS[curTab]) → SiteFooter.mount() → 绑定主题下拉、设置弹窗与刷新按钮</text>
-  <text x="72" y="410" font-size="10.5" class="s">→ 页面 JS 拉取 /api/* 并渲染内容（KPI / 表格 / 图表）</text>
-  <text x="72" y="433" font-size="10.5" class="cy mono">主题页跳转：/etf + PACK_THEME_PATHS[currentTheme] → /etf/editorial|terminal|briefing|tqqq|cyberhud</text>
+  <text x="72" y="410" font-size="10.5" class="s">→ SiteAnalytics 自动记录 PV / 点击 / 曝光 / 复制（点分模块名归属）</text>
+  <text x="72" y="427" font-size="10.5" class="s">→ 页面 JS 拉取 /api/* 并渲染内容（KPI / 表格 / 图表）</text>
+  <text x="72" y="444" font-size="10.5" class="cy mono">主题页跳转：/etf + PACK_THEME_PATHS[currentTheme] → /etf/editorial|terminal|briefing|tqqq|cyberhud</text>
 
   <!-- 主题页 -->
   <rect x="808" y="116" width="752" height="350" rx="10" class="box"/>
@@ -68,15 +69,15 @@
 
   <rect x="826" y="246" width="716" height="74" rx="8" class="card"/>
   <text x="840" y="264" font-size="11.5" class="t">② JS 顺序</text>
-  <text x="840" y="281" font-size="10.5" class="s mono">etf-pack-cache → data → bundled-live-data → live-adapter → site-chart</text>
-  <text x="840" y="296" font-size="10.5" class="s mono">→ common-modules → theme-sync → inline → site-config → site-footer</text>
+  <text x="840" y="281" font-size="10.5" class="s mono">etf-pack-cache → data → bundled-live-data → live-adapter → site-chart → common-modules → theme-sync</text>
+  <text x="840" y="296" font-size="10.5" class="s mono">→ inline → site-config → site-header → site-settings → site-footer → site-analytics</text>
   <text x="840" y="311" font-size="10.5" class="s mono">→ pin-banner → page-rail → theme-chrome → etf-forecast → etf-peers</text>
 
   <rect x="826" y="330" width="716" height="126" rx="8" class="card"/>
   <text x="840" y="350" font-size="11.5" class="t">③ theme-chrome.js 执行（公共壳层）</text>
   <text x="840" y="369" font-size="10.5" class="s">解析 data-pack / 路由 → 写入 html[data-pack][data-theme] → 复用 SiteHeader DOM 与 CSS 注入 .tc-shell-head</text>
   <text x="840" y="386" font-size="10.5" class="s">（品牌 / 刷新 / 主题下拉 / 11 Tab / 数据桥行情跑马灯）+ .tc-subnav</text>
-  <text x="840" y="403" font-size="10.5" class="s">→ SitePageRail.mount(pack.subs) → SitePinBanner.mount(容器, variant:'theme') → SiteFooter.mount()</text>
+  <text x="840" y="403" font-size="10.5" class="s">→ SitePageRail.mount(pack.subs) → SitePinBanner.mount(容器, variant:'theme') → SiteFooter.mount() → SiteAnalytics 自动埋点</text>
   <text x="840" y="420" font-size="10.5" class="s">→ ResizeObserver 回写 --tc-h → 绑定主题跳转与 refreshAll()</text>
   <text x="840" y="443" font-size="10.5" class="cy mono">刷新链：pack #refreshBtn → loadLiveEtfData → refreshEtfForecast(true) → refreshEtfPeers(true) → fetchApi({force})</text>
 
@@ -84,7 +85,7 @@
   <text x="44" y="518" font-size="15" font-weight="700" fill="#93c5fd">B · 组件交互关系</text>
 
   <!-- 列 1 -->
-  <rect x="24" y="534" width="500" height="492" rx="12" class="panel"/>
+  <rect x="24" y="534" width="500" height="572" rx="12" class="panel"/>
   <text x="44" y="560" font-size="13.5" class="t">① 配置下发（单一来源）</text>
 
   <rect x="44" y="576" width="460" height="54" rx="10" fill="#12203d" stroke="#38bdf8" stroke-opacity="0.45"/>
@@ -95,11 +96,11 @@
 
   <rect x="44" y="654" width="460" height="44" rx="8" class="card"/>
   <text x="58" y="673" font-size="11.5" class="cy mono">THEMES / TABS / DEFAULT_THEME / THEME_KEY</text>
-  <text x="58" y="689" font-size="10.5" class="s">→ SiteHeader（品牌标题 / 11 Tab / 主题下拉）+ nav.js 主题切换</text>
+  <text x="58" y="689" font-size="10.5" class="s">→ SiteHeader / nav.js 主题切换；ANALYTICS_MODULES 点分模块名（主题.一级.二级…）</text>
 
   <rect x="44" y="706" width="460" height="44" rx="8" class="card"/>
   <text x="58" y="725" font-size="11.5" class="cy mono">APP_VERSION + FOOTER_DISCLAIMER</text>
-  <text x="58" y="741" font-size="10.5" class="s">→ SiteFooter.mount() 动态拼装「版本号（免责声明）」</text>
+  <text x="58" y="741" font-size="10.5" class="s">→ SiteFooter.mount() 动态拼装四行：版本号 / 访问统计 / 最受欢迎模块 / 主题</text>
 
   <rect x="44" y="758" width="460" height="44" rx="8" class="card"/>
   <text x="58" y="777" font-size="11.5" class="cy mono">RAILS</text>
@@ -120,12 +121,12 @@
   <text x="58" y="987" font-size="10.5" class="s">· 改公共组件后必须跑 node scripts/verify-ui.js 全矩阵（16 页 × 2 视口）</text>
 
   <!-- 列 2 -->
-  <rect x="540" y="534" width="500" height="492" rx="12" class="panel"/>
+  <rect x="540" y="534" width="500" height="572" rx="12" class="panel"/>
   <text x="560" y="560" font-size="13.5" class="t">② 用户交互 → 组件 / 页面事件</text>
 
   <rect x="560" y="576" width="460" height="58" rx="8" class="card"/>
   <text x="574" y="596" font-size="11.5" class="t">主题下拉 change（#themeSelect / #tcThemeSelect）</text>
-  <text x="574" y="614" font-size="10.5" class="s">旧页：applyTheme → html[data-theme] + localStorage + 重映射 /etf 链接；在 /etf 则跳主题页</text>
+  <text x="574" y="614" font-size="10.5" class="s">旧页：applyTheme → data-theme + localStorage + 重映射 /etf 链接；/etf 内跳主题页</text>
   <text x="574" y="628" font-size="10.5" class="s">主题页：写 THEME_KEY → location.href = /etf/&lt;theme&gt;</text>
 
   <rect x="560" y="642" width="460" height="58" rx="8" class="card"/>
@@ -154,8 +155,14 @@
   <text x="574" y="961" font-size="10.5" class="s">ETF 全市场对比表头 12 列点击排序（aria-sort + 缺失值置底）</text>
   <text x="574" y="978" font-size="10.5" class="s">行情跑马灯 / 置顶条：ResizeObserver 判断溢出，长文案单行无缝滚动</text>
 
+  <rect x="560" y="1008" width="460" height="88" rx="8" fill="#111c33" stroke="#24324f"/>
+  <text x="574" y="1028" font-size="11.5" class="t">页面点击 / 曝光 / 复制（全站埋点）</text>
+  <text x="574" y="1046" font-size="10.5" class="s">捕获阶段 click + IntersectionObserver 曝光 + copy（含复制内容）→ SiteAnalytics.track</text>
+  <text x="574" y="1063" font-size="10.5" class="s">点击经 closest 归属最近模块；主题多源解析（data-theme / data-pack / 路由 / ?theme=）</text>
+  <text x="574" y="1080" font-size="10.5" class="s">队列 30 条或 4 秒批量上报 /api/analytics/collect，离开页面 sendBeacon 兜底</text>
+
   <!-- 列 3 -->
-  <rect x="1056" y="534" width="520" height="492" rx="12" class="panel"/>
+  <rect x="1056" y="534" width="520" height="572" rx="12" class="panel"/>
   <text x="1076" y="560" font-size="13.5" class="t">③ 运行时数据 → 组件渲染</text>
 
   <rect x="1076" y="576" width="480" height="52" rx="8" class="card"/>
@@ -168,8 +175,8 @@
 
   <rect x="1076" y="700" width="480" height="58" rx="8" class="card"/>
   <text x="1090" y="720" font-size="11.5" class="t">SiteFooter（全站页脚）</text>
-  <text x="1090" y="739" font-size="10.5" class="s">SiteFooter.mount() 唯一实现 → footer#tcFooter.site-foot &gt; .ver-pill#appVer</text>
-  <text x="1090" y="753" font-size="10.5" class="s">旧页主题配色由 themes.css 覆盖；主题页由 html[data-pack] + --tc-* 适配</text>
+  <text x="1090" y="739" font-size="10.5" class="s">SiteFooter.mount() → #appVer / #visitCount / #topModule / #topTheme</text>
+  <text x="1090" y="753" font-size="10.5" class="s">四行页脚；访问统计与模块 CTR / 主题排行读 /api/analytics/count</text>
 
   <rect x="1076" y="768" width="480" height="52" rx="8" class="card"/>
   <text x="1090" y="788" font-size="11.5" class="t">主题页公共壳层 theme-chrome.js</text>
@@ -186,4 +193,10 @@
 
   <rect x="1076" y="960" width="480" height="42" rx="8" class="card"/>
   <text x="1090" y="986" font-size="10.5" class="s">离线兜底：bundled-live-data.js 内置真实行情，双击交付包也可完整查看</text>
+
+  <rect x="1076" y="1014" width="480" height="80" rx="8" fill="#12203d" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <text x="1090" y="1034" font-size="11.5" class="t">SiteAnalytics（全站埋点 + 服务端缓存）</text>
+  <text x="1090" y="1053" font-size="10.5" class="s">SiteAnalytics → POST /api/analytics/collect（IP/UA/session 落库）</text>
+  <text x="1090" y="1069" font-size="10.5" class="s">lib/analytics.js 内存桶 30s 单事务刷 SQLite analytics_* 7 表，保留 180 天</text>
+  <text x="1090" y="1085" font-size="10.5" class="s">模块 CTR = 模块内点击 / 曝光；主题排行排除 default；失败并回内存</text>
 </svg>
