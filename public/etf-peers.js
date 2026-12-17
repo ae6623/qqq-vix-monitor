@@ -35,7 +35,10 @@
   const COLUMNS = [
     { key: 'code', label: '代码 / 名称', left: true, type: 'text', def: 'asc' },
     { key: 'price', label: '最新价', def: 'desc' },
-    { key: 'chgPct', label: '涨跌幅', def: 'desc' },
+    { key: 'chgPct', label: '日内涨幅', def: 'desc' },
+    { key: 'chg1wPct', label: '周内涨幅', def: 'desc' },
+    { key: 'chg1mPct', label: '月内涨幅', def: 'desc' },
+    { key: 'chgYtdPct', label: '今年涨幅', def: 'desc' },
     { key: 'iopv', label: 'IOPV', def: 'desc' },
     { key: 'premiumPct', label: '实时溢价', def: 'desc' },
     { key: 'sharesYi', label: '份额(亿份)', def: 'desc' },
@@ -186,6 +189,8 @@
     const rowsHtml = items.map((it) => {
       const prem = it.premiumPct;
       const premTone = premCls(prem);
+      const base = it.periodBase || {};
+      const baseTitle = (d) => (d ? `基准日 ${d} 收盘` : '基准缺失（上市不足周期）');
       return `
         <tr data-code="${esc(it.code)}">
           <td class="etp-td-left">
@@ -201,6 +206,9 @@
           </td>
           <td class="etp-num etp-price">¥${esc(fmtPrice(it.price))}</td>
           <td class="etp-num"><span class="etp-chg ${toneCls(it.chgPct)}">${esc(fmtPct(it.chgPct))}</span></td>
+          <td class="etp-num" title="${esc(baseTitle(base.week))}"><span class="etp-ret ${toneCls(it.chg1wPct)}">${esc(fmtPct(it.chg1wPct))}</span></td>
+          <td class="etp-num" title="${esc(baseTitle(base.month))}"><span class="etp-ret ${toneCls(it.chg1mPct)}">${esc(fmtPct(it.chg1mPct))}</span></td>
+          <td class="etp-num" title="${esc(baseTitle(base.year))}"><span class="etp-ret ${toneCls(it.chgYtdPct)}">${esc(fmtPct(it.chgYtdPct))}</span></td>
           <td class="etp-num">${esc(fmtPrice(it.iopv))}</td>
           <td><span class="etp-prem ${premTone}">${esc(fmtPct(prem))}</span></td>
           <td class="etp-num">${esc(fmtNum(it.sharesYi))}</td>
@@ -232,7 +240,7 @@
         </table>
       </div>
       <div class="etp-foot">
-        <span>口径：实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯；点击表头或顶部快捷按钮可切换升/降序，缺失值始终置底。</span>
+        <span>口径：日内涨幅 = 现价相对上一交易日收盘；周内涨幅 = 现价相对上周最后一个交易日收盘；月内涨幅 = 现价相对上月最后一个交易日收盘；今年涨幅 = 现价相对上年最后一个交易日收盘（自然周期，基准缺失显示 —，悬停单元格可看基准日）；实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯；点击表头或顶部快捷按钮可切换升/降序，缺失值始终置底。</span>
         <span>代码 513100 / 513300 / 159509 为本站深度跟踪核心标的；其余为全市场同主题 ETF 横向对比，注意 159509（纳指科技）、513290（纳指生物科技）跟踪指数与纳指 100 不同。</span>
       </div>`;
   }
@@ -254,7 +262,7 @@
         peers.source,
         sortKey,
         sortDir,
-        peers.items.map((x) => [x.code, x.price, x.chgPct, x.premiumPct, x.sharesYi, x.volumeWanLots, x.turnoverYi, x.turnoverRate]),
+        peers.items.map((x) => [x.code, x.price, x.chgPct, x.chg1wPct, x.chg1mPct, x.chgYtdPct, x.periodBase && [x.periodBase.week, x.periodBase.month, x.periodBase.year], x.premiumPct, x.sharesYi, x.volumeWanLots, x.turnoverYi, x.turnoverRate]),
       ]);
       if (!force && sig === lastSig) return;
       lastSig = sig;
