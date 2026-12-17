@@ -225,6 +225,28 @@
   .hero-pill .hp-val.up { color: #cf1322; }
   .hero-pill .hp-val.warn { color: #8a5300; }
   .hero-pill .hp-val.down { color: #147a50; }
+  @media (min-width: 961px) {
+    .hero { padding: 20px 28px 18px; }
+    .hero-inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(460px, 600px);
+      grid-template-areas: "kicker badges" "top badges";
+      column-gap: 36px;
+      row-gap: 8px;
+      align-items: center;
+    }
+    .hero-kicker { grid-area: kicker; margin-bottom: 0; align-self: end; }
+    .hero-top-row { grid-area: top; align-self: start; }
+    .hero-badges {
+      grid-area: badges;
+      margin-top: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .hero-pill { justify-content: space-between; padding: 8px 12px; min-width: 0; }
+    .hero-pill:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
 
   /* Sticky Category Bar (Single-Row Scrollable, never crushed) */
   .cat-bar {

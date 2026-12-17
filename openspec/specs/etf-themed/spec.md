@@ -42,6 +42,7 @@
 - `theme-chrome.js` 注入：
   - `header#tcTopbar` 固定三行：`tc-inner`（品牌 + 全站 11 Tab（`nav.tc-nav`，链接与旧页 `nav.js` 的 `TABS` 保持一致，保留 `?token=`、主题由 localStorage 带过去）+ `#tcRefreshBtn` + 右上角 `#tcThemeSelect`（6 选项：默认 + V1–V5））、`tc-pagebar`（左 `.tc-page-title` 页面标题独立一行，仅显示「纳指 ETF」，禁止在标题/Tab 旁追加主题名如「· V5 赛博 HUD」；右 `#tcTicker` 行情跑马灯）、`nav.tc-subnav` 页内锚点；页面标题不得与 logo/品牌同行；`.tc-nav` / `.tc-subnav` 必须 `flex-wrap: wrap` 换行显示、不得用 `overflow-x: auto` 裁切右侧 Tab；
   - `footer#tcFooter`：版本号（沿用 `APP_VERSION` 口径）+ 当前风格 + 数据说明。
+- 五主题页必须与旧页一致显示全站「策略置顶」条：`theme-chrome.js` 在顶栏后注入 `section#globalPinBanner.tc-pin`，数据请求 `/api/state`，文案开头固定为 `QQQ 现价 <adjClose> · 200日线 <ma200>（还差/高出 X 点（±Y%）） · 250日线 <ma250>（…）`（`/api/state.market.qqq` 提供 `ma250`/`ma250GapPct`），再接既有策略公式；颜色全部走 `--tc-*` 变量，超宽时 `tc-pin-track/tc-pin-copy` 双份跑马灯（hover 暂停、`ResizeObserver` 重算），打印隐藏。
 - ticker 口径与默认主题 `etf.js renderTicker()` 一致：纳指期货 `$价格 ±x.xx%` + 每只 ETF `名称 价格 ±x.xx% · 溢价 ±x.xx%`（`premiumPct` 优先，否则 `navPremiumPct` 标「净值溢价 …（IOPV 缺失）」）；双份内容 CSS `translateX(-50%)` 无缝滚动、hover 暂停、`prefers-reduced-motion` 停动画；数据优先复用 `EtfPackCache.fetchApi`，60s 可见轮询与 `#tcRefreshBtn` 联动；涨跌色走 `html[data-pack]` 的 `--tc-up/--tc-down`，移动端不产生页面横向溢出。
 - 主题切换统一入口：右上角 `#tcThemeSelect`。选中 V1–V5 写 `localStorage['__dashboard_theme']` 并跳 `/etf/<theme>`，选「默认暗色」跳 `/etf?theme=default`；保留当前 URL 的 `token`。
 - 交付包自带重复头部/侧栏/底栏/浮条（`.style-dock`、`.site-footer`、V1 `.sidebar/.cat-bar`、V2 `.topbar/.tape`、V3 `.masthead`、V4 `.topbar/.bottom-nav`、V5 `.top-sticky`）统一在 `theme-chrome.css` 隐藏，其 DOM 保留给交付包脚本引用；配色通过 `html[data-pack="v1".."v5"]` 的 `--tc-*` 变量随主题变化。
@@ -64,6 +65,7 @@
 ## 主题视觉约束（V1/V3/V4）
 
 - V1 `v1-editorial.html`：`.hero` 必须透明背景（不得用深色渐变大块），文字用页面深色变量；`.hero-pill` 用浅色表面 `var(--bg-section)` + `var(--border)`，`.hp-val` 涨跌/警告用深色可读值（涨 `#cf1322`、跌 `#147a50`、警告 `#8a5300`）。
+- V1 桌面端首屏利用率（≥961px）：`.hero` 拉满宽度时 `.hero-inner` 必须用两列 grid（左 kicker/标题/副标题，右 `.hero-badges` 两列铺满、奇数末项跨两列、垂直居中），避免右侧约 700px 空白；上下 padding 约 20/18px；≤960px 退回单列堆叠。
 - V3 `v3-briefing.html`：`--font-serif` 必须指向清晰 sans 栈（`Microsoft YaHei`/`PingFang SC` 优先，不得用 Songti/Noto Serif/Georgia 衬线），body 不得 `-webkit-font-smoothing: antialiased`；`etf-forecast.css` V3 `.efc-title` 同步 sans。
 - V4 `v4-tqqq.html`：`.execution-strip` 与 `.broker-panel` 用浅色半透明表面 `rgba(17,21,16,0.05)` + `var(--line)` 边框，文字/涨跌色用 `var(--ink)/var(--muted)/var(--red)/var(--green)`，禁止大面积纯黑硬编码块与深色主题浅字色（含 JS 内联 `style` 颜色）。
 - 浅色三主题（editorial/briefing/tqqq）：`.error-banner/.err-banner/#etfQualityBanner` 警告横幅在 `themes.css` 浅色段统一深琥珀色（实测对比度 ≥ 4.5，`!important` 压过样式层）；`etf.html` 的 `#etfQualityBanner` 不得带内联黄色。

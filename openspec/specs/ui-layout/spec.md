@@ -22,6 +22,11 @@
 - 主题页公共壳层（`theme-chrome.css`）的 `.tc-nav` 与 `.tc-subnav` 同样必须允许换行、不得裁切；v4 激活态 Tab 保留与非激活态一致的边框占位（`1.5px solid transparent`），避免切换时高度跳动；壳层高度变化须同步 `--tc-h`（`ResizeObserver`）保证页内锚点滚动留白。
 - 全站四维判定卡、分类标签、可滑动历史 K 线图与多序列归一化对比图统一由 `public/components.css` 与 `public/ui-kit.js`（`window.UIKit`）提供，新增页面禁止再复制粘贴判定卡 CSS 或手写无滑动交互的静态 SVG 图。
 
+## 全站策略置顶条（强制）
+
+- 旧页由 `public/nav.js` 注入 `section#globalPinBanner`，五主题页由 `theme-chrome.js` 注入同 id 的 `.tc-pin`；文案开头固定显示 `QQQ 现价`、`200日线`、`250日线` 数值及现价距离均线还差/高出多少点与百分比（`均线 - 现价`，正数「还差 X 点（+Y%）」，负数「高出 X 点（-Y%）」，均线缺失显示 `--`）。
+- 置顶条超宽必须单行且由 `pin-track/pin-copy` 双份无缝跑马灯滚动（hover 暂停），不得折行或裁切信息；数据来自 `/api/state`（`market.qqq.adjClose/ma200/ma250`），不得在请求里直连上游。
+
 ## 主题切换（强制）
 
 全站 11 页右上角（`.top-actions` 末尾）提供主题切换按钮 `#themeBtn`，由 `public/nav.js` 统一注入，按 `默认暗色 → V1 研究年鉴 → V2 精密终端 → V3 私人财富简报 → V4 TQQQ 十年 → V5 赛博 HUD` 循环切换。
