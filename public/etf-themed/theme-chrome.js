@@ -7,7 +7,6 @@
 
   const CFG = window.SITE_CONFIG || {};
   const THEME_KEY = CFG.THEME_KEY || '__dashboard_theme';
-  const THEMES = CFG.THEMES || [];
   const PACKS = CFG.PACKS || {};
   const PACK_THEME_PATHS = CFG.PACK_THEME_PATHS || {};
   const TABS = (CFG.TABS || []).map((t) => [t.href, t.label]);
@@ -40,31 +39,33 @@
     return base + (base.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token) + (hash ? '#' + hash : '');
   };
 
-  // ===== 顶部公共栏：复用旧页 SiteHeader 组件（同 DOM / 同 site-header.css） =====
+  // ===== 顶部公共栏：复用共享 SiteHeader 组件（同 DOM / 同 site-header.css） =====
   const header = document.createElement('div');
   header.className = 'tc-shell-head';
   header.id = 'tcTopbar';
+  const topbarInner = window.SiteHeader
+    ? window.SiteHeader.topbarHtml({
+      title: ETF_TAB.title || '纳指 ETF',
+      titleSub: ETF_TAB.titleSub || '',
+      sub: ETF_TAB.sub || '',
+      themeSelected: pack.theme,
+      showLive: true,
+      hasQqq: true,
+      showSettings: true,
+      livePillId: 'tcLivePill',
+      liveTextId: 'tcLiveText',
+      asofId: 'tcAsof',
+      qqqId: 'tcQqqToggle',
+      settingsId: 'tcCfgBtn',
+      refreshId: 'tcRefreshBtn',
+      refreshTitle: '刷新当前主题页实时数据',
+      themeSelectId: 'tcThemeSelect',
+      themeTitle: '切换全站主题风格',
+    })
+    : '';
   header.innerHTML = `
     <header class="topbar site-header">
-      <div class="brand">
-        <img class="brand-mark brand-logo" src="/logo.png" alt="落雨" width="46" height="46">
-        <div>
-          <h1><span class="brand-site">落雨</span><span class="brand-dot"></span>${esc(ETF_TAB.title || '纳指 ETF')} <span>${esc(ETF_TAB.titleSub || '')}</span></h1>
-          <p class="brand-sub">${esc(ETF_TAB.sub || '')}</p>
-        </div>
-      </div>
-      <div class="top-actions">
-        <button class="refresh-btn" id="tcRefreshBtn" type="button" title="刷新当前主题页实时数据">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          刷新
-        </button>
-        <label class="theme-select-wrap" title="切换全站主题风格">
-          <span class="theme-select-label" aria-hidden="true">主题</span>
-          <select class="theme-select" id="tcThemeSelect" aria-label="切换全站主题风格">
-            ${THEMES.map((t) => `<option value="${t.id}"${t.id === pack.theme ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}
-          </select>
-        </label>
-      </div>
+      ${topbarInner}
     </header>
     <div class="ticker site-header">
       <nav class="top-nav ticker-nav" aria-label="全站导航">
@@ -81,6 +82,12 @@
     </nav>
   `;
   document.body.insertBefore(header, document.body.firstChild);
+
+  // ===== 共享设置面板（SiteSettings：与旧页同一 #cfgModal 实现） =====
+  if (window.SiteSettings) {
+    window.SiteSettings.mount(header.querySelector('#tcCfgBtn'));
+    window.SiteSettings.runAfterConfigLoad({ refreshId: 'tcRefreshBtn', cfgId: 'tcCfgBtn' });
+  }
 
   // ===== 页内锚点导航（共享组件：宽屏左侧悬浮栏，窄屏沿用顶部横向锚点） =====
   if (window.SitePageRail && pack && Array.isArray(pack.subs)) {
@@ -133,7 +140,21 @@
     if (e.navPremiumPct != null) return `净值溢价 ${tkPct(e.navPremiumPct)}（IOPV 缺失）`;
     return '溢价 —';
   };
+  const setLiveState = (data) => {
+    const pill = header.querySelector('#tcLivePill');
+    const txt = header.querySelector('#tcLiveText');
+    const asof = header.querySelector('#tcAsof');
+    if (!pill || !txt) return;
+    const stale = !!(data && data.stale);
+    pill.classList.toggle('stale', stale);
+    txt.textContent = stale ? '缓存回退' : 'LIVE · 15 分钟更新';
+    if (asof && data && data.updatedAt) {
+      const d = new Date(data.updatedAt);
+      if (!isNaN(d.getTime())) asof.textContent = (window.SiteHeader && window.SiteHeader.formatAsof) ? window.SiteHeader.formatAsof(d) : asof.textContent;
+    }
+  };
   const renderTicker = (data) => {
+    setLiveState(data);
     if (!tickerEl) return;
     const etfs = data && Array.isArray(data.etfs) ? data.etfs : [];
     const live = data && data.forecast && data.forecast.live;
@@ -163,6 +184,12 @@
       if (tickerEl && !tickerEl.querySelector('.tc-ticker-track')) {
         tickerEl.innerHTML = '<span class="tc-ticker-sk">行情暂不可用</span>';
       }
+      const pill = header.querySelector('#tcLivePill');
+      const txt = header.querySelector('#tcLiveText');
+      if (pill && txt && txt.textContent === '连接中') {
+        pill.classList.add('stale');
+        txt.textContent = '连接失败';
+      }
       return null;
     }
   };
@@ -177,6 +204,11 @@
 
   // ===== 公共刷新：驱动交付包刷新 + 实时预判模块刷新 =====
   const refreshBtn = header.querySelector('#tcRefreshBtn');
+  const refreshLabel = refreshBtn ? refreshBtn.querySelector('.refresh-label') : null;
+  const setRefreshLabel = (txt) => {
+    if (refreshLabel) refreshLabel.textContent = txt;
+    else if (refreshBtn) refreshBtn.textContent = txt;
+  };
   let refreshing = false;
   const refreshAll = async () => {
     if (refreshing) return;
@@ -184,7 +216,7 @@
     if (refreshBtn) {
       refreshBtn.disabled = true;
       refreshBtn.classList.add('tc-refreshing');
-      refreshBtn.textContent = '刷新中…';
+      setRefreshLabel('刷新中…');
     }
     try {
       const packBtn = document.getElementById('refreshBtn') || document.getElementById('btnRefresh');
@@ -210,12 +242,99 @@
       if (refreshBtn) {
         refreshBtn.disabled = false;
         refreshBtn.classList.remove('tc-refreshing');
-        refreshBtn.textContent = '刷新';
+        setRefreshLabel('刷新');
       }
     }, 500);
   };
   if (refreshBtn) refreshBtn.addEventListener('click', refreshAll);
   window.tcRefreshAll = refreshAll;
+
+  // ===== QQQ 叠加开关：统一顶部开关驱动各主题图表 =====
+  const qqqBtn = header.querySelector('#tcQqqToggle');
+  const syncQqqBtn = (on) => { if (qqqBtn) qqqBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+  let legacyQqqVisible = true;
+  if (packKey === 'v3' || packKey === 'v4') {
+    const sc = window.SiteChart;
+    if (sc && typeof sc.line === 'function' && !sc.__tcQqqPatched) {
+      const origLine = sc.line;
+      sc.line = function (box, opts) {
+        if (!legacyQqqVisible && opts && Array.isArray(opts.seriesList)) {
+          const seriesList = opts.seriesList.filter((it) => !it || it.key !== 'QQQ');
+          opts = Object.assign({}, opts, { seriesList });
+        }
+        return origLine.call(this, box, opts);
+      };
+      sc.__tcQqqPatched = true;
+    }
+    const legendIds = packKey === 'v3' ? ['chartLegend'] : ['v4ChartLegend'];
+    const hideLegendQqq = () => {
+      legendIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.querySelectorAll('span').forEach((sp) => {
+          if (/QQQ/.test(sp.textContent || '')) sp.style.display = legacyQqqVisible ? '' : 'none';
+        });
+      });
+    };
+    legendIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && typeof MutationObserver === 'function') {
+        new MutationObserver(hideLegendQqq).observe(el, { childList: true, subtree: true });
+      }
+    });
+    window.__tcToggleLegacyQqq = () => {
+      legacyQqqVisible = !legacyQqqVisible;
+      syncQqqBtn(legacyQqqVisible);
+      const activeBtn = document.querySelector(packKey === 'v3' ? '#cType button.active' : '#v4ChartType button.active');
+      if (activeBtn) activeBtn.click();
+      hideLegendQqq();
+      return legacyQqqVisible;
+    };
+  }
+  const togglePackQqq = () => {
+    if (packKey === 'v2') {
+      const el = document.getElementById('qqqToggleBtn');
+      if (el) { el.click(); syncQqqBtn(/开/.test(el.textContent || '')); }
+      return;
+    }
+    if (packKey === 'v5') {
+      const el = document.getElementById('qqqBtn');
+      if (el) { el.click(); syncQqqBtn(/开/.test(el.textContent || '')); }
+      return;
+    }
+    if (packKey === 'v1') {
+      const existing = document.getElementById('toggleQqqBtn');
+      if (existing) {
+        existing.click();
+        const now = document.getElementById('toggleQqqBtn');
+        syncQqqBtn(now ? /^隐藏/.test(now.textContent || '') : qqqBtn && qqqBtn.getAttribute('aria-pressed') !== 'true');
+        return;
+      }
+      const tabsHost = document.getElementById('chartTypeTabs');
+      const ret = tabsHost ? tabsHost.querySelector('button[data-chart="return"]') : null;
+      if (!tabsHost || !ret) return;
+      const active = tabsHost.querySelector('button.active');
+      const wasChart = active ? active.dataset.chart : '';
+      ret.click();
+      const t = document.getElementById('toggleQqqBtn');
+      if (t) t.click();
+      const now = document.getElementById('toggleQqqBtn');
+      syncQqqBtn(now ? /^隐藏/.test(now.textContent || '') : false);
+      if (wasChart && wasChart !== 'return') {
+        const back = tabsHost.querySelector('button[data-chart="' + wasChart + '"]');
+        if (back) back.click();
+      }
+    }
+  };
+  if (qqqBtn) {
+    qqqBtn.addEventListener('click', () => {
+      if (packKey === 'v3' || packKey === 'v4') {
+        if (typeof window.__tcToggleLegacyQqq === 'function') window.__tcToggleLegacyQqq();
+        return;
+      }
+      togglePackQqq();
+    });
+  }
 
   // ===== 隐藏交付包旧静态「昨日复盘 (12-16)」入口 =====
   // 每日复盘统一由公共模块 #etfForecastModule 的实时复盘卡呈现（数据来自 /api/etf.review）

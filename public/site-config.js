@@ -13,7 +13,7 @@
     { id: 'editorial', name: 'V1 研究年鉴', hint: '白底年报风 · 细线分栏' },
     { id: 'terminal', name: 'V2 精密终端', hint: 'Linear 哑光黑 · 数据密表' },
     { id: 'briefing', name: 'V3 私财简报', hint: '暖纸衬线 · 投行研报' },
-    { id: 'tqqq', name: 'V4 TQQQ 十年', hint: '酸黄顶带 · 黑框硬阴影' },
+    { id: 'tqqq', name: 'V4 TQQQ 十年', hint: '黑白强调 · 黑框硬阴影' },
     { id: 'cyberhud', name: 'V5 赛博 HUD', hint: '深空金边 · 发光面板' },
   ];
 
@@ -28,7 +28,7 @@
   const TABS = [
     {
       href: '/etf', label: '纳指ETF', aliases: ['/etf.html'],
-      title: '纳指 ETF', titleSub: '溢价与申赎监控',
+      title: '纳指 ETF', titleSub: '',
       sub: '国泰 513100 · 华夏 513300 · 景顺纳指科技 159509 · 实时溢价 / 申赎限购 / 成交拥挤度 / QQQ 叠加',
       hasQqq: true, tickerId: 'etfTicker',
     },

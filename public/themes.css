@@ -1,12 +1,9 @@
 /* ===== 全站铺满：宽度放开到视口（原来的 1440px 居中 + 28px 留白去掉） ===== */
-body > .bg-glow { inset: 0; }.wrap, .site-foot {
-  max-width: none !important;
-  width: 100%;
-}.wrap { padding-left: 16px; padding-right: 16px; }.site-foot { padding-left: 16px; padding-right: 16px; }.global-pin-banner {
+body > .bg-glow { inset: 0; }.wrap { padding-left: 16px; padding-right: 16px; }.site-foot { padding-left: 16px; padding-right: 16px; }.global-pin-banner {
   width: calc(100% - 32px) !important;
   max-width: none !important;
 }@media (max-width: 720px) {
-.wrap, .site-foot { padding-left: 12px; padding-right: 12px; }
+
 .global-pin-banner { width: calc(100% - 24px) !important; }
 }/* ===================== V1 研究年鉴（editorial） ===================== */
 html[data-theme="editorial"] {
@@ -99,7 +96,7 @@ html[data-theme="editorial"] table { color: #1a1a1a; border-collapse: collapse; 
   background: #fafafa !important;
   border: 1px solid var(--v1-border, #8b92a0) !important;
   border-radius: 0 !important;
-}html[data-theme="editorial"] .chart .grid-line { stroke: #c2c7d0 !important; }html[data-theme="editorial"] .lk, html[data-theme="editorial"] .like { color: #555963; }html[data-theme="editorial"] .site-foot { border-top: 2px solid var(--v1-border, #8b92a0); background: #fff; color: #555963; }html[data-theme="editorial"] .ver-pill { background: #fafafa; border-color: var(--v1-border, #8b92a0); color: #555963; }html[data-theme="editorial"] .cfg-dialog, html[data-theme="editorial"] .chart-tip, html[data-theme="editorial"] .etf-tt {
+}html[data-theme="editorial"] .chart .grid-line { stroke: #c2c7d0 !important; }html[data-theme="editorial"] .lk, html[data-theme="editorial"] .like { color: #555963; }html[data-theme="editorial"] .cfg-dialog, html[data-theme="editorial"] .chart-tip, html[data-theme="editorial"] .etf-tt {
   background: #fff !important;
   color: #1a1a1a !important;
   border: 1px solid var(--v1-border, #8b92a0) !important;
@@ -171,7 +168,7 @@ html[data-theme="terminal"] {
 }html[data-theme="terminal"] td { border-bottom: 1px solid rgba(255,255,255,.06) !important; color: #d8deea !important; }html[data-theme="terminal"] tbody tr:hover td { background: #1c2029 !important; }html[data-theme="terminal"] .chart, html[data-theme="terminal"] .macro-chart, html[data-theme="terminal"] .chart-area {
   background: #0e1014 !important;
   border: 1px solid rgba(255,255,255,.06) !important;
-}html[data-theme="terminal"] .chart .grid-line { stroke: rgba(255,255,255,.07) !important; }html[data-theme="terminal"] .site-foot { border-top: 1px solid rgba(255,255,255,.08); color: #717a8c; }html[data-theme="terminal"] .ver-pill { background: #111318; border-color: rgba(255,255,255,.12); color: #a5adbd; }html[data-theme="terminal"] .cfg-dialog, html[data-theme="terminal"] .chart-tip, html[data-theme="terminal"] .etf-tt {
+}html[data-theme="terminal"] .chart .grid-line { stroke: rgba(255,255,255,.07) !important; }html[data-theme="terminal"] .cfg-dialog, html[data-theme="terminal"] .chart-tip, html[data-theme="terminal"] .etf-tt {
   background: #111318 !important;
   color: #f3f5f8 !important;
   border: 1px solid rgba(255,255,255,.16) !important;
@@ -247,7 +244,7 @@ html[data-theme="briefing"] {
   background: #faf8f4 !important;
   border: 1px solid #e2ddd2 !important;
   border-radius: 0 !important;
-}html[data-theme="briefing"] .chart .grid-line { stroke: #e2ddd2 !important; }html[data-theme="briefing"] .site-foot { border-top: 2px solid #14213d; background: #f5f2eb; color: #475467; }html[data-theme="briefing"] .ver-pill { background: #fff; border-color: #c9c1b2; color: #475467; }html[data-theme="briefing"] .cfg-dialog, html[data-theme="briefing"] .chart-tip, html[data-theme="briefing"] .etf-tt {
+}html[data-theme="briefing"] .chart .grid-line { stroke: #e2ddd2 !important; }html[data-theme="briefing"] .cfg-dialog, html[data-theme="briefing"] .chart-tip, html[data-theme="briefing"] .etf-tt {
   background: #fff !important;
   color: #14213d !important;
   border: 1px solid #c9c1b2 !important;
@@ -265,7 +262,7 @@ html[data-theme="tqqq"] {
   --sky: #1d67b5;
   --cyan: #1d67b5;
   --emerald: #087a52;
-  --amber: #b96508;
+  --amber: #111510;
   --rose: #d9434f;
   --violet: #5a4a9c;
   --radius: 8px;
@@ -285,7 +282,7 @@ html[data-theme="tqqq"] {
   border-radius: 8px !important;
   box-shadow: 4px 4px 0 #111510;
   color: #111510;
-}html[data-theme="tqqq"] .global-pin-banner .pin-tag { background: #f2da1d; color: #111510; border-color: #111510; }html[data-theme="tqqq"] .global-pin-banner .pin-text { color: #111510; }html[data-theme="tqqq"] .wrap { gap: 22px; padding-top: 16px; }html[data-theme="tqqq"] .card {
+}html[data-theme="tqqq"] .global-pin-banner .pin-tag { background: #111510; color: #fff; border-color: #111510; }html[data-theme="tqqq"] .global-pin-banner .pin-text { color: #111510; }html[data-theme="tqqq"] .wrap { gap: 22px; padding-top: 16px; }html[data-theme="tqqq"] .card {
   background: #fff !important;
   border: 2px solid #111510 !important;
   border-radius: 8px !important;
@@ -311,8 +308,8 @@ html[data-theme="tqqq"] {
 }html[data-theme="tqqq"] .ui-verdict-card::before, html[data-theme="tqqq"] .etf-forecast-card::before, html[data-theme="tqqq"] .vol-verdict-card::before, html[data-theme="tqqq"] .pulse::before {
   content: "落雨研究 · 公开净值口径";
   display: block;
-  background: #f2da1d;
-  color: #111510;
+  background: #111510;
+  color: #fff;
   border-bottom: 2px solid #111510;
   font-family: "DIN Alternate", ui-monospace, sans-serif;
   font-size: 11px;
@@ -360,17 +357,11 @@ html[data-theme="tqqq"] {
   border-bottom: 2px solid #111510 !important;
   font-size: 11px;
   letter-spacing: 0.03em;
-}html[data-theme="tqqq"] td { border-bottom: 1px solid #d5dbd1 !important; color: #111510 !important; font-weight: 600; }html[data-theme="tqqq"] tbody tr:hover td { background: #f8faf6 !important; }html[data-theme="tqqq"] tbody tr.hi td { background: #fffbe6 !important; }html[data-theme="tqqq"] .chart, html[data-theme="tqqq"] .macro-chart, html[data-theme="tqqq"] .chart-area {
+}html[data-theme="tqqq"] td { border-bottom: 1px solid #d5dbd1 !important; color: #111510 !important; font-weight: 600; }html[data-theme="tqqq"] tbody tr:hover td { background: #f8faf6 !important; }html[data-theme="tqqq"] tbody tr.hi td { background: #edf0ea !important; }html[data-theme="tqqq"] .chart, html[data-theme="tqqq"] .macro-chart, html[data-theme="tqqq"] .chart-area {
   background: #fdfefb !important;
   border: 1px solid #d5dbd1 !important;
   border-radius: 6px !important;
-}html[data-theme="tqqq"] .chart .grid-line { stroke: #e3e8e0 !important; }html[data-theme="tqqq"] .site-foot {
-  background: #f2f4ee;
-  border-top: 2px solid #111510;
-  color: #687168;
-  margin-top: 18px;
-  padding-bottom: 60px;
-}html[data-theme="tqqq"] .ver-pill { background: #b4232b; border: 2px solid #111510; color: #fff; border-radius: 5px; font-weight: 800; }html[data-theme="tqqq"] .cfg-dialog, html[data-theme="tqqq"] .chart-tip, html[data-theme="tqqq"] .etf-tt {
+}html[data-theme="tqqq"] .chart .grid-line { stroke: #e3e8e0 !important; }html[data-theme="tqqq"] .cfg-dialog, html[data-theme="tqqq"] .chart-tip, html[data-theme="tqqq"] .etf-tt {
   background: #fff !important;
   color: #111510 !important;
   border: 2px solid #111510 !important;
@@ -472,11 +463,7 @@ html[data-theme="cyberhud"] {
   background: rgba(8, 13, 23, 0.6) !important;
   border: 1px solid rgba(148, 163, 184, 0.14) !important;
   border-radius: 8px !important;
-}html[data-theme="cyberhud"] .chart .grid-line { stroke: rgba(148, 163, 184, 0.1) !important; }html[data-theme="cyberhud"] .site-foot {
-  border-top: 1px solid rgba(148, 163, 184, 0.14);
-  background: transparent;
-  color: #64748b;
-}html[data-theme="cyberhud"] .ver-pill { background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.45); color: #fbbf24; }html[data-theme="cyberhud"] .cfg-dialog, html[data-theme="cyberhud"] .chart-tip, html[data-theme="cyberhud"] .etf-tt {
+}html[data-theme="cyberhud"] .chart .grid-line { stroke: rgba(148, 163, 184, 0.1) !important; }html[data-theme="cyberhud"] .cfg-dialog, html[data-theme="cyberhud"] .chart-tip, html[data-theme="cyberhud"] .etf-tt {
   background: #0d1526 !important;
   color: #eef3fc !important;
   border: 1px solid rgba(245, 158, 11, 0.45) !important;
@@ -555,7 +542,7 @@ html[data-theme] .up { color: #f87171 !important; }html[data-theme] .down { colo
 html[data-theme="editorial"] .global-pin-banner .pin-pct.pos { color: #147a50; }
 html[data-theme="editorial"] .global-pin-banner .pin-pct.neg { color: #cf1322; }
 html[data-theme="tqqq"] .global-pin-banner .pin-num.up { color: #b4232b !important; background: rgba(180, 35, 43, 0.12) !important; }
-html[data-theme="tqqq"] .global-pin-banner .pin-num.warn { color: #8a4f00 !important; }
+html[data-theme="tqqq"] .global-pin-banner .pin-num.warn { color: #111510 !important; }
 /* 4) 浅底上的亮色 warn / info / fail 徽标改为主题深色，避免 #f5b942 / #7dd3fc 发白 */
 :is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(
   .mini-chip.warn,
@@ -654,6 +641,73 @@ html[data-theme="tqqq"] .global-pin-banner .pin-num.warn { color: #8a4f00 !impor
   color: #7a4700 !important;
   background: #fff7e2 !important;
   border-color: rgba(122, 71, 0, 0.4) !important;
+}
+/* V4 TQQQ：彻底移除黄色，浅底警告/强调统一为黑白 */
+html[data-theme="tqqq"] :is(
+  .mini-chip.warn,
+  .ui-verdict-pill.warn, .vol-verdict-pill.warn, .cta-verdict-pill.warn, .lead-verdict-pill.warn, .comm-verdict-pill.warn, .fed-verdict-pill.warn,
+  .ui-verdict-badge.warn, .vol-verdict-badge.warn, .cta-verdict-badge.warn, .lead-verdict-badge.warn, .comm-verdict-badge.warn, .fed-verdict-badge.warn,
+  .cta-regime-badge.warn, .semi-signal-badge.warn,
+  .lens-answer-tag.warn, .lens-chip.warn,
+  .pin-num.warn, .bb-tag-cash, .lh-score-pill.warn, .lh-alm-badge.warn,
+  .inst-news-cat.is-fin, .hist-level.warning
+) {
+  color: #111510 !important;
+  border-color: rgba(17, 21, 16, 0.32) !important;
+  background: rgba(17, 21, 16, 0.06) !important;
+}
+html[data-theme="tqqq"] .global-pin-banner .pin-tag {
+  background: #111510 !important;
+  color: #fff !important;
+  border-color: #111510 !important;
+}
+html[data-theme="tqqq"] :is(.error-banner, .err-banner) {
+  color: #111510 !important;
+  background: #edf0ea !important;
+  border-color: rgba(17, 21, 16, 0.32) !important;
+}
+html[data-theme="tqqq"] .bb-basis-conclusion {
+  background: rgba(17, 21, 16, 0.05) !important;
+}
+/* V4 TQQQ：其余旧页黄色告警/提示统一改为黑白 */
+html[data-theme="tqqq"] :is(
+  .etf-prem-badge.warn, .etf-tag.limit, .etf-rv-kpi b.warn, .an-warn, .rs-model.warn, .kl-prob-main.warn,
+  .cta-flow-banner.warn, .semi-banner.warn,
+  .vol-verdict-summary.warn, .vol-verdict-item.warn, .alert-row.warning .alert-icon,
+  .lead-verdict-item.warn, .comm-verdict-item.warn, .fed-verdict-item.warn,
+  .lead-verdict-summary.warn, .comm-verdict-summary.warn, .fed-verdict-summary.warn,
+  .bb-tag-cash, .bb-basis-conclusion-tag, .comm-ratio-fill, .vol-ticker .warn
+) {
+  color: #111510 !important;
+  border-color: rgba(17, 21, 16, 0.32) !important;
+  background: rgba(17, 21, 16, 0.06) !important;
+}
+html[data-theme="tqqq"] .comm-ratio-fill {
+  background: #111510 !important;
+}
+html[data-theme="tqqq"] .bb-basis-conclusion-tag {
+  background: rgba(17, 21, 16, 0.06) !important;
+  border-color: rgba(17, 21, 16, 0.4) !important;
+}
+html[data-theme="tqqq"] :is(.cfg-deploy-note) {
+  background: #f8faf6 !important;
+  border-color: #aab2a7 !important;
+  color: #2e352e !important;
+}
+html[data-theme="tqqq"] .cfg-src.src-unset,
+html[data-theme="tqqq"] .cfg-restart {
+  color: #111510 !important;
+  border-color: rgba(17, 21, 16, 0.32) !important;
+  background: rgba(17, 21, 16, 0.06) !important;
+}
+html[data-theme="tqqq"] .cfg-restart-btn {
+  background: #edf0ea !important;
+  border-color: rgba(17, 21, 16, 0.4) !important;
+  color: #111510 !important;
+}
+html[data-theme="tqqq"] .cfg-restart-btn:hover {
+  background: rgba(17, 21, 16, 0.12) !important;
+  border-color: #111510 !important;
 }
 /* 浅色主题：纳指监控 Mag7 卡片与详情折线图可读性 */
 :is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .mag7-card {

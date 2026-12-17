@@ -334,7 +334,6 @@
 .top-actions { gap: 8px; width: 100%; }
 .top-actions { gap: 6px; width: 100%; flex-wrap: nowrap; }
 .top-actions > * { flex-shrink: 0; }
-#liveText { display: inline-block; max-width: 46px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 /* 行情项去掉卡片边框，滚动时是连续文本流 */
 .tick { padding: 2px 0; border: 0; background: transparent; gap: 7px; }
 .tick .sym { font-size: 11.5px; }
@@ -342,9 +341,7 @@
 .tick .chg { font-size: 11.5px; }
 }@media (max-width: 380px) {
 .top-actions { gap: 4px; }
-#liveText { max-width: 40px; }
 }@media (max-width: 340px) {
-#liveText { display: none; }
 .top-actions { gap: 3px; }
 }.verdict-reason {
   margin-top: 12px;

@@ -40,7 +40,7 @@
 
 ## 页脚（强制）
 
-十页共用同一条底部页脚，由 `public/nav.js` 统一注入 `<footer class="site-foot">`，内容为部署版本号胶囊 `#appVer`（`APP_VERSION` = 版本 · 时间 · 基线 commit）。新增页面**不需要也不允许**手写版本号或重复页脚；顶栏不再展示版本号（小屏曾直接隐藏，无法用于部署核对）。版本号变更只改 `public/nav.js` 一处。
+全站 16 页共用同一条底部页脚，由共享组件 `public/site-footer.{js,css}` 统一注入 `<footer id="tcFooter" class="site-foot">`，内容为部署版本号一句话 `#appVer`（`APP_VERSION` + 括号免责声明），灰色纯文本、无背景色无边框。新增页面**不需要也不允许**手写版本号或重复页脚；版本号变更只改 `public/site-config.js` 一处。
 
 ## 区块顺序（强制）
 

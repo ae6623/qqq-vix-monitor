@@ -7,8 +7,9 @@
 | 组件 | 文件 | 作用域 | 关键契约 |
 |---|---|---|---|
 | 全站配置 | `public/site-config.js` | 全部页面 | `window.SITE_CONFIG`：`APP_VERSION`、`THEME_KEY`、`DEFAULT_THEME`、`THEMES`、`PACK_THEME_PATHS`、`TABS`、`PACKS`、`RAILS`（旧页页内锚点，键为 Tab href）。版本号/Tab/主题/页内锚点配置只改这里。 |
-| 全站页脚组件 | `public/site-footer.js` + `public/site-footer.css` | 全部 16 页 | `window.SiteFooter.mount()`：唯一页脚实现，旧页与主题页均生成 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer`（页脚只保留版本号，不附加风格/数据说明等话术）；版本号唯一来源 `SITE_CONFIG.APP_VERSION`，页脚免责声明唯一来源 `SITE_CONFIG.FOOTER_DISCLAIMER`，组件按 `版本号（免责声明）` 拼接（禁止把免责声明写进 `APP_VERSION` 或组件常量）；配色按 `html[data-pack]` / 旧页 `data-theme` 变量覆盖；≤720px 版本胶囊自动换行。禁止再维护 `.tc-footer/.tc-ver/.ver-pill` 第二套实现。 |
-| 全站顶部组件 | `public/site-header.css`（DOM 由 `nav.js` / `theme-chrome.js` 统一渲染） | 全部 16 页 | 唯一顶部样式来源：`header.topbar.site-header` + `div.ticker.site-header`（`nav.top-nav.ticker-nav` + ticker），按 `html[data-theme="editorial\|terminal\|briefing\|tqqq\|cyberhud"]` 提供与旧页一致的五主题品牌/导航/控件样式；旧页与主题页必须渲染同一套 class/DOM，禁止再维护第二套 `.tc-topbar/.tc-brand/.tc-nav` 样式。 |
+| 全站页脚组件 | `public/site-footer.js` + `public/site-footer.css` | 全部 16 页 | `window.SiteFooter.mount()`：唯一页脚实现，旧页与主题页均生成 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer`（页脚只保留版本号，不附加风格/数据说明等话术）；版本号唯一来源 `SITE_CONFIG.APP_VERSION`，页脚免责声明唯一来源 `SITE_CONFIG.FOOTER_DISCLAIMER`，组件按 `版本号（免责声明）` 拼接（禁止把免责声明写进 `APP_VERSION` 或组件常量）；页脚样式为纯文本一句话：无背景色、无边框、无胶囊底色，字体灰色（旧页 `var(--muted)` / 主题页 `var(--tc-muted)`），≤720px 自动换行。禁止再维护 `.tc-footer/.tc-ver/.ver-pill` 第二套或按主题覆盖页脚底色/边框。 |
+| 全站顶部组件 | `public/site-header.js` + `public/site-header.css` | 全部 16 页 | `window.SiteHeader.topbarHtml(opts)` + `formatAsof(value)`：唯一顶部栏 DOM 模板（品牌行 + `.top-actions`，控件顺序固定 LIVE/asof/QQQ 开关/设置/刷新/主题下拉，按 opts 能力开关；全部 16 页完整操作栏，主题页用 `tc*` 独立 id 避免重复），旧页 `nav.js` 与主题页 `theme-chrome.js` 必须复用，禁止各自拼接模板；`titleSub` 为空时不输出空 `<span>` 与多余空格。样式唯一来源 `public/site-header.css`：`header.topbar.site-header` + `div.ticker.site-header`，按 `html[data-theme="editorial\|terminal\|briefing\|tqqq\|cyberhud"]` 提供五主题品牌/导航/控件样式；旧页与主题页必须渲染同一套 class/DOM，禁止再维护第二套 `.tc-topbar/.tc-brand/.tc-nav` 样式。 |
+| 全站设置面板 | `public/site-settings.js` + `public/site-settings.css` | 全部 16 页 | `window.SiteSettings.mount(cfgBtn)` + `runAfterConfigLoad({ refreshId, cfgId })`：旧页与主题页共用同一 `#cfgModal` 设置面板与 API Key/运行配置交互，禁止在页面脚本复制弹窗实现；全部 16 页按 `site-header.{css,js}` 之后加载。 |
 | 策略置顶条 | `public/pin-banner.js` + `public/pin-banner.css` | 旧页（`nav.js`）与五风格主题页（`theme-chrome.js`） | `window.SitePinBanner.mount(el, { variant: 'legacy'\|'theme' })`；内部 DOM `.pin-tag` + `.pin-text`（含 `.pin-num`、`.pin-tier`、`.pin-pct.pos/.neg` 绿涨红跌）；数据固定 `/api/state`；跑马灯类 `.pin-marquee-host`/`.pin-track`/`.pin-copy`。 |
 | 旧页公共壳层 | `public/nav.js` + `public/ui-kit.js` + `public/components.css` + `site-header.css` | 旧页 11 个 HTML | `header.topbar.site-header`、`nav.top-nav.ticker-nav`、`#globalPinBanner`、`footer.site-foot`；只负责容器与视觉，不重复置顶条/配置逻辑。 |
 | 主题页公共壳层 | `public/etf-themed/theme-chrome.js` + `theme-chrome.css` + `site-header.css` | 5 个主题 HTML | `#tcTopbar.tc-shell-head` 内渲染与旧页同构的 `header.topbar.site-header` + `div.ticker.site-header`（独立第二行导航 + `#tcTicker`），随后 `nav.tc-subnav` 页内锚点、`section#globalPinBanner.tc-pin`、`footer#tcFooter`；`theme-chrome.js` 设置 `documentElement.dataset.theme = pack.theme` 复用旧页五主题变量；品牌文案读 `SITE_CONFIG.TABS` 的 `/etf` 项；交付包自带旧 header/topbar 用 `.topbar:not(.site-header)` 隐藏。 |
@@ -27,10 +28,13 @@
 <link rel="stylesheet" href="/page-rail.css">
 <link rel="stylesheet" href="/themes.css">
 <link rel="stylesheet" href="/site-header.css">
+<link rel="stylesheet" href="/site-settings.css">
 <link rel="stylesheet" href="/site-footer.css">
 ...
 <script src="/ui-kit.js"></script>
 <script src="/site-config.js"></script>
+<script src="/site-header.js"></script>
+<script src="/site-settings.js"></script>
 <script src="/site-footer.js"></script>
 <script src="/page-rail.js"></script>
 <script src="/pin-banner.js"></script>
@@ -42,6 +46,7 @@
 <link rel="stylesheet" href="/etf-themed/pack-overrides.css">
 <link rel="stylesheet" href="/etf-themed/theme-chrome.css">
 <link rel="stylesheet" href="/site-header.css">
+<link rel="stylesheet" href="/site-settings.css">
 <link rel="stylesheet" href="/site-footer.css">
 <link rel="stylesheet" href="/pin-banner.css">
 <link rel="stylesheet" href="/page-rail.css">
@@ -49,6 +54,8 @@
 ...
 <script src="/etf-pack-cache.js"></script>
 <script src="/site-config.js"></script>
+<script src="/site-header.js"></script>
+<script src="/site-settings.js"></script>
 <script src="/site-footer.js"></script>
 <script src="/pin-banner.js"></script>
 <script src="/page-rail.js"></script>
@@ -60,16 +67,21 @@
 旧页 `public/etf.html` 额外在 `etf.css` 后加载 `/site-forecast.css`，在 `/etf.js` 前加载 `/site-forecast.js`。
 
 - `site-header.css` 与 `site-footer.css` 全部 16 页必载：旧页放在 `themes.css` 之后，主题页放在 `theme-chrome.css` 之后，保证五主题样式最后生效；`site-footer.js` 必须在 `site-config.js` 之后、`nav.js` / `theme-chrome.js` 之前加载；
-- `site-config.js` 必须先于 `nav.js` / `theme-chrome.js` 加载；`pin-banner.js` / `page-rail.js` 必须先于 `nav.js` / `theme-chrome.js` 执行；旧页 `page-rail.css` 在 `pin-banner.css` 之后加载，主题页在 `theme-chrome.css` 之后加载以覆盖主容器左侧安全区。
+- `site-config.js` 必须先于 `site-header.js` 加载，`site-header.js` 必须先于 `nav.js` / `theme-chrome.js` 加载（顶部栏 DOM 统一由 `SiteHeader.topbarHtml` 生成）；`pin-banner.js` / `page-rail.js` 必须先于 `nav.js` / `theme-chrome.js` 执行；旧页 `page-rail.css` 在 `pin-banner.css` 之后加载，主题页在 `theme-chrome.css` 之后加载以覆盖主容器左侧安全区。
 - 新增公共脚本/样式必须同步更新全部相关 HTML（11 旧页 + 5 主题页），不得只改单页。
 
 ## 3. 组件行为约定
 
 ### 顶部组件 `SiteHeader`
+- 唯一 DOM 模板：`window.SiteHeader.topbarHtml(opts)`（`public/site-header.js`），生成品牌行（logo + `落雨 · <title> <titleSub?>` + 副标题）与 `.top-actions`；旧页 `nav.js` 与主题页 `theme-chrome.js` 只传 opts（标题/主题/是否显示 LIVE、QQQ 开关、设置、刷新 id、主题下拉 id），禁止再各自拼接顶部栏 HTML 或各写覆盖规则。旧页与五主题页均渲染完整操作栏（LIVE / 时间 / QQQ 开关 / 设置 / 刷新 / 主题下拉），主题页 ID 使用 `tcLivePill/tcLiveText/tcAsof/tcQqqToggle/tcCfgBtn/tcRefreshBtn/tcThemeSelect` 并挂载共享 `SiteSettings`。
+- 更新时间统一走 `SiteHeader.formatAsof(value)` 输出 `更新 YYYY-MM-DD HH:MM:SS`（本地时间）；桌面端 `.asof` 绝对定位在顶栏右上角、无边框/无底色，手机端隐藏。
+- QQQ 开关使用 `currentColor` 轨道/滑块，底色/边框/圆角/阴影必须与同主题最右侧主题选择按钮保持一致（复用同一主题规则，禁止写死黄色/主题色常量）；旧页与主题页交互均驱动各自图表。
 - 旧页与五主题页使用同一套 DOM：`header.topbar.site-header > .brand + .top-actions`，`div.ticker.site-header > nav.top-nav.ticker-nav + ticker`；旧页由 `nav.js` 给静态 `header.topbar` / `.ticker` 加 `.site-header` 类并渲染 11 Tab，主题页由 `theme-chrome.js` 生成同构 DOM 且设置 `html[data-theme]`。
 - 五主题顶部（logo/字号/字重/圆点/顶栏底色/分隔线/导航带/激活态）只写在 `public/site-header.css`；`theme-chrome.css` 仅保留主题页独有 `.tc-ticker`/`.tc-subnav`/`.tc-pin`，禁止恢复 `.tc-topbar/.tc-inner/.tc-navrow/.tc-brand*/.tc-nav*/.tc-pagebar` 旧样式。
-- 右上角 `.top-actions` 固定 `display:flex; align-items:center; flex-wrap:wrap`；`.refresh-btn` 与 `.theme-select-wrap` 统一高度 34px（V2 32px）、`width:auto; white-space:nowrap`、纵向居中，覆盖交付包内联 `.refresh-btn{width:40px;height:40px}`；≤720px 统一 32px 高、不折行。
-- 口径：同主题 `/etf?theme=x` 与 `/etf/x` 的 `.topbar.site-header/.brand/.brand-logo/h1/.brand-sub/.brand-dot/.ticker.site-header/.top-nav/nav a/active` 的 y/h/w/font/color/bg/padding/border/shadow 必须一致（实测 diffs=0）。
+- 右上角 `.top-actions` 固定 `display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; flex:1 1 auto; min-width:0`，整组控件始终贴右对齐；禁止给单个按钮写 `margin-left:auto` 分摊剩余空间。`.refresh-btn` 与 `.theme-select-wrap` 统一桌面 34px（V2 32px）、`width:auto; white-space:nowrap`、纵向居中，覆盖交付包内联 `.refresh-btn{width:40px;height:40px}`；`.live-text` 截断规则只写在 `site-header.css`。
+- 移动端 LIVE：隐藏背景/边框，固定贴操作栏最左（`margin-right:auto` 吃掉剩余空间，其余控件仍贴右），在 390px 必须完整显示 `LIVE · 15 分钟更新` 不截断；≤380/≤340 才允许收缩省略或隐藏文本。
+- 移动端（≤720px）：`.top-actions` 占满整行、`flex-wrap:nowrap`、`justify-content:flex-end`，操作栏控件（`live-pill` / `qqq-toggle` / `cfg-btn` / `refresh-btn` / 主题选择框）统一 32px 高且垂直居中，`cfg-btn` 固定 32×32 方形；≤380/≤340 断点仅收紧 padding/gap 与截断 liveText，不得改变对齐与高度。
+- 口径：同主题 `/etf?theme=x` 与 `/etf/x` 的 `.topbar.site-header/.brand/.brand-logo/h1/.brand-sub/.brand-dot/.ticker.site-header/.top-nav/nav a/active` 以及 `.top-actions` 的 y/h/w/font/color/bg/padding/border/shadow 必须一致（实测 diffs=0）。
 
 ### 置顶条 `SitePinBanner`
 - `mount` 负责占位文案、请求 `/api/state`、失败降级「策略数据暂不可用」、渲染公式、挂载 `ResizeObserver` 跑马灯。
@@ -86,7 +98,7 @@
 - 断点 `1180px`：`>=1180px` 显示左侧悬浮栏并隐藏顶部 `.tc-subnav`；`<1180px` 隐藏侧栏，主题页保留顶部 `.tc-subnav` 换行锚点，旧页由组件在 `main.wrap` 顶部生成 `nav.page-rail-mobile` 文字胶囊条（`flex-wrap: wrap`），避免手机窄屏挤压正文。
 - 激活态：点击立即高亮 rail 与移动锚点对应项（旧页 `.is-active`，主题 `.tc-active`）；滚动用 `requestAnimationFrame` 节流，**每次实时 `getElementById` 解析目标**（`#etfForecastModule`/`#etfPeersModule` 等模块在挂载后异步插入，禁止缓存节点），在 `top <= headerH + 120` 的目标中取 `top` 最大者高亮，触底高亮最后一项。`site-config.js` 中 `RAILS` 与 `PACKS[*].subs` 每项必须带显式第三项 `iconKey`，同页唯一。
 - 视觉（强制）：宽屏栏宽 56px、`left: 14px`、`padding: 8px`、`gap: 6px`、圆角 20px、按钮 38×38、圆角 11px；`backdrop-filter: blur(18px) saturate(1.15)`。
-- 主题化配色（强制，禁止全站写死单一深色栏）：通过 `--rail-bg/--rail-fg/--rail-border/--rail-shadow/--rail-hover-*/--rail-active-*/--rail-focus` 变量按 `html[data-pack="v1".."v5"]` 与旧页 `html[data-theme="editorial|terminal|briefing|tqqq|cyberhud"]` 覆盖；默认暗色与 V2/V5 用深色毛玻璃 + 亮图标（默认 `rgba(22,32,36,0.66)` + `#f1f5f9` + web 红 `#ff0000/#000000` 激活，5.25:1 / 7.11:1），V1/V3/V4 浅色主题必须用浅色透明框 + 深色图标并匹配各自强调色（V1 `rgba(255,255,255,0.78)` + `#4758e0` 激活 5.61:1；V3 `rgba(255,253,248,0.8)` + `#23468c` 激活 9.03:1；V4 黑框硬阴影 + `#111510/#f2da1d` 激活 13.02:1）；V2 激活 `#3b82f6/#06121f` 5.13:1，V5 金色 `#f59e0b/#1a1200` 8.65:1。所有常驻图标与激活态对比度必须 ≥ 4.5，禁止再出现浅色低对比图标或浅色页配深色栏。
+- 主题化配色（强制，禁止全站写死单一深色栏）：通过 `--rail-bg/--rail-fg/--rail-border/--rail-shadow/--rail-hover-*/--rail-active-*/--rail-focus` 变量按 `html[data-pack="v1".."v5"]` 与旧页 `html[data-theme="editorial|terminal|briefing|tqqq|cyberhud"]` 覆盖；默认暗色与 V2/V5 用深色毛玻璃 + 亮图标（默认 `rgba(22,32,36,0.66)` + `#f1f5f9` + web 红 `#ff0000/#000000` 激活，5.25:1 / 7.11:1），V1/V3/V4 浅色主题必须用浅色透明框 + 深色图标并匹配各自强调色（V1 `rgba(255,255,255,0.78)` + `#4758e0` 激活 5.61:1；V3 `rgba(255,253,248,0.8)` + `#23468c` 激活 9.03:1；V4 黑框硬阴影 + `#111510/#ffffff` 激活（约 17:1））；V2 激活 `#3b82f6/#06121f` 5.13:1，V5 金色 `#f59e0b/#1a1200` 8.65:1。所有常驻图标与激活态对比度必须 ≥ 4.5，禁止再出现浅色低对比图标或浅色页配深色栏。
 - 主容器避让集中在 `page-rail.css`：`html.has-page-rail[data-pack="v1".."v5"]` 对应主容器与 `html.has-page-rail:not([data-pack]) .wrap` 统一 `padding-left: calc(var(--page-rail-w) + 26px)`；旧页 `.wrap` 只改 `padding-left`，不改顶栏/置顶条/页脚全宽，不得在各页面内联复制。
 
 ### 顶部导航 / 主题切换
@@ -107,7 +119,7 @@
 ### 页脚 `SiteFooter`
 - 唯一实现：`public/site-footer.js` + `public/site-footer.css`，全部 16 页加载；旧页由 `nav.js` 与主题页由 `theme-chrome.js` 统一调用 `window.SiteFooter.mount()`；DOM 统一为 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer`，禁止添加 `.site-foot-note` 或其它页脚文案。
 - 版本号统一 `SITE_CONFIG.APP_VERSION`，禁止在页面/壳层重复写版本号或维护 `.tc-footer/.tc-ver` 第二套样式；≤720px `.ver-pill` 允许换行（`max-width:100%; white-space:normal; line-height:1.45; overflow-wrap:anywhere`），320px 起无横向溢出。
-- 配色：旧页沿用 `themes.css` 各 `html[data-theme] .site-foot/.ver-pill`；主题页由 `site-footer.css` 的 `html[data-pack]` 规则读取 `--tc-*` 变量；交付包自带 `.site-footer` 继续隐藏。
+- 配色：统一由 `site-footer.css` 单源控制——透明背景、零边框、灰色文字（旧页 `var(--muted)`、主题页 `var(--tc-muted)`），禁止任何主题在 `themes.css` 等文件再给页脚/版本号加背景色、边框或彩色胶囊；交付包自带 `.site-footer` 继续隐藏。
 
 ### 图表
 - 手写 SVG，零图表库；`viewBox` 宽度跟随容器实际宽度（按实际 `clientWidth` 重建，禁止固定宽度后靠 `width:100%;height:auto` 拉伸）；悬停 `requestAnimationFrame` 合并、缓存 `getBoundingClientRect`；折线末端/图例统一 `名称 (代码) 数值`。

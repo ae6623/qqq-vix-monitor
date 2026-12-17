@@ -75,7 +75,7 @@ html[data-pack="v4"] {
   --tc-border: #111510;
   --tc-border-soft: #d5dbd1;
   --tc-accent: #111510;
-  --tc-accent-soft: #f2da1d;
+  --tc-accent-soft: #111510;
   --tc-btn-bg: #ffffff;
   --tc-btn-border: #111510;
   --tc-shadow: 0 2px 0 #111510;
@@ -84,7 +84,7 @@ html[data-pack="v4"] {
   --tc-down: #087a52;
   --tc-pin-accent: #111510;
   --tc-pin-sky: #1d67b5;
-  --tc-pin-warn: #8a5a00;
+  --tc-pin-warn: #111510;
 }
 
 html[data-pack="v5"] {
@@ -232,6 +232,12 @@ html[data-pack="v4"] .tc-ticker { background: #fbfcf9; }
 html[data-pack="v4"] .tc-subnav a.tc-active {
   color: #111510;
   border-bottom-color: #111510;
+}
+html[data-pack="v4"] .tc-pin .pin-tag,
+html[data-pack="v4"] .tc-pin .pin-tier {
+  color: #fff;
+  background: #111510;
+  border-color: #111510;
 }
 
 /* 主题页统一「策略置顶」条（与旧页 globalPinBanner 同口径，配色走 --tc-* 变量） */

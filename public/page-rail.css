@@ -64,17 +64,17 @@ html[data-theme="briefing"] {
   --rail-focus: #23468c;
 }
 
-/* V4 TQQQ 十年：浅底 + 黑框 + 酸黄强调 */
+/* V4 TQQQ 十年：浅底 + 黑框 + 黑白强调 */
 html[data-pack="v4"],
 html[data-theme="tqqq"] {
   --rail-bg: rgba(255, 255, 255, 0.78);
   --rail-fg: #111510;
   --rail-border: rgba(17, 21, 16, 0.4);
   --rail-shadow: 0 3px 0 #111510, 0 10px 24px rgba(17, 21, 16, 0.12);
-  --rail-hover-bg: rgba(242, 218, 29, 0.35);
+  --rail-hover-bg: rgba(17, 21, 16, 0.08);
   --rail-hover-fg: #111510;
   --rail-active-bg: #111510;
-  --rail-active-fg: #f2da1d;
+  --rail-active-fg: #ffffff;
   --rail-active-shadow: none;
   --rail-focus: #111510;
 }

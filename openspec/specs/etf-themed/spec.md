@@ -69,7 +69,7 @@
 - V1 桌面端首屏利用率（≥961px）：`.hero` 拉满宽度时 `.hero-inner` 必须用两列 grid（左 kicker/标题/副标题，右 `.hero-badges` 两列铺满、奇数末项跨两列、垂直居中），避免右侧约 700px 空白；上下 padding 约 20/18px；≤960px 退回单列堆叠。
 - V3 `v3-briefing.html`：`--font-serif` 必须指向清晰 sans 栈（`Microsoft YaHei`/`PingFang SC` 优先，不得用 Songti/Noto Serif/Georgia 衬线），body 不得 `-webkit-font-smoothing: antialiased`；`site-forecast.css` V3 预判模块文字同步 sans。
 - V4 `v4-tqqq.html`：`.execution-strip` 与 `.broker-panel` 用浅色半透明表面 `rgba(17,21,16,0.05)` + `var(--line)` 边框，文字/涨跌色用 `var(--ink)/var(--muted)/var(--red)/var(--green)`，禁止大面积纯黑硬编码块与深色主题浅字色（含 JS 内联 `style` 颜色）。
-- 浅色三主题（editorial/briefing/tqqq）：`.error-banner/.err-banner/#etfQualityBanner` 警告横幅在 `themes.css` 浅色段统一深琥珀色（实测对比度 ≥ 4.5，`!important` 压过样式层）；`etf.html` 的 `#etfQualityBanner` 不得带内联黄色。
+- 浅色三主题（editorial/briefing/tqqq）：`.error-banner/.err-banner/#etfQualityBanner` 警告横幅在 `themes.css` 浅色段统一深琥珀色（实测对比度 ≥ 4.5，`!important` 压过样式层）；V4（tqqq）例外：警告/强调/置顶条/预判/对比模块全部使用黑白/中性灰，不得出现任何黄色，`etf.html` 的 `#etfQualityBanner` 不得带内联黄色。
 
 ## 全市场对比模块（`etf-peers.css` / `etf-peers.js`）
 

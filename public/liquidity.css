@@ -74,48 +74,6 @@
 .liq-text { color: #e2e8f0; font-weight: 600; }
 .liq-note { color: var(--muted); font-size: 12px; line-height: 1.6; display: inline-block; }
 
-/* 顶栏：QQQ 叠加开关 */
-.qqq-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 11px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(148, 163, 184, 0.08);
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: 0.18s ease;
-}
-.qqq-toggle:hover { border-color: rgba(245, 185, 66, 0.45); color: #e2e8f0; }
-.qqq-toggle-track {
-  width: 26px;
-  height: 14px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.25);
-  position: relative;
-  transition: 0.18s ease;
-}
-.qqq-toggle-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #94a3b8;
-  transition: 0.18s ease;
-}
-.qqq-toggle[aria-pressed="true"] {
-  color: #fde68a;
-  border-color: rgba(245, 185, 66, 0.5);
-  background: rgba(245, 185, 66, 0.12);
-}
-.qqq-toggle[aria-pressed="true"] .qqq-toggle-track { background: rgba(245, 185, 66, 0.45); }
-.qqq-toggle[aria-pressed="true"] .qqq-toggle-knob { left: 14px; background: #f5b942; }
-
 .liq-rating { display: flex; align-items: center; gap: 10px; }
 .liq-rating .stars { font-size: 17px; letter-spacing: 2px; color: #4b5563; }
 .liq-rating .stars b { color: #f5b942; font-weight: 400; }
@@ -306,10 +264,7 @@
 
 @media (max-width: 640px) {
   .liq-card { padding: 14px 12px 6px; }
-  .qqq-toggle { padding: 6px 9px; font-size: 11px; gap: 6px; }
-  .qqq-toggle-track { width: 22px; height: 12px; }
-  .qqq-toggle-knob { width: 8px; height: 8px; }
-  .qqq-toggle[aria-pressed="true"] .qqq-toggle-knob { left: 12px; }
+
   .liq-chart-legend { font-size: 10px; gap: 10px; }
   .liq-table { font-size: 12px; min-width: 560px; }
   .liq-table.cds-table { min-width: 620px; }

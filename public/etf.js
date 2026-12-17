@@ -1062,7 +1062,7 @@
       liveText.textContent = data.stale ? '缓存回退' : 'LIVE · 15 分钟更新';
     }
     if (data.updatedAt && $('asof')) {
-      $('asof').textContent = `更新 ${new Date(data.updatedAt).toLocaleTimeString('zh-CN', { hour12: false })}`;
+      $('asof').textContent = window.SiteHeader.formatAsof(new Date(data.updatedAt));
     }
     const errBanner = $('errBanner');
     if (errBanner) {

@@ -93,6 +93,10 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const t = pin.textContent || '';
       return t.includes('200日线') || t.includes('策略数据暂不可用');
     }, { timeout: 20000 }).catch(() => {});
+    await page.waitForFunction(() => {
+      const el = document.querySelector('#tcLiveText, #liveText');
+      return !!(el && el.textContent && el.textContent.trim() !== '连接中');
+    }, { timeout: 6000 }).catch(() => {});
     await page.waitForTimeout(600);
     info = await page.evaluate(({ kind }) => {
       const de = document.documentElement;
@@ -145,7 +149,59 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         }
       });
       const toc = (sel) => (sel ? Math.round(sel.getBoundingClientRect().height || 0) : null);
+      const actionBar = document.querySelector('.site-header .top-actions');
+      const actionKids = actionBar ? Array.from(actionBar.children).filter((el) => vis(el) && getComputedStyle(el).position !== 'absolute') : [];
+      const asofEl = document.querySelector('#tcAsof, #asof');
+      const asofText = asofEl ? (asofEl.textContent || '').trim() : '';
+      const asofCs = asofEl ? getComputedStyle(asofEl) : null;
+      const isTranspC = (c) => !!c && (c === 'transparent' || c.replace(/\s+/g, ' ') === 'rgba(0, 0, 0, 0)');
+      const asofPlain = !!(asofCs && isTranspC(asofCs.backgroundColor) && (asofCs.borderTopWidth === '0px' || isTranspC(asofCs.borderTopColor)));
+      const actionRects = actionKids.map((el) => el.getBoundingClientRect());
+      const actionRightGap = actionBar && actionRects.length ? Math.round(actionBar.getBoundingClientRect().right - actionRects[actionRects.length - 1].right) : null;
+      const actionGaps = actionRects.slice(1).map((r, i) => Math.round((r.left - actionRects[i].right) * 10) / 10);
+      const actionGapSpread = actionGaps.length > 1 ? Math.round((Math.max(...actionGaps) - Math.min(...actionGaps)) * 10) / 10 : 0;
+      const liveFirst = !!(actionKids[0] && actionKids[0].classList.contains('live-pill'));
+      const liveLeftGap = liveFirst ? Math.round(actionRects[0].left - actionBar.getBoundingClientRect().left) : null;
+      const controlRects = liveFirst ? actionRects.slice(1) : actionRects;
+      const controlGaps = controlRects.slice(1).map((r, i) => Math.round((r.left - controlRects[i].right) * 10) / 10);
+      const actionControlGapSpread = controlGaps.length > 1 ? Math.round((Math.max(...controlGaps) - Math.min(...controlGaps)) * 10) / 10 : 0;
+      const actionHeights = actionRects.map((r) => Math.round(r.height));
+      const topTitleEl = document.querySelector('.site-header h1');
+      const topTitle = topTitleEl ? (topTitleEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      const actionKinds = {
+        live: !!(actionBar && actionBar.querySelector('.live-pill')),
+        qqq: !!(actionBar && actionBar.querySelector('.qqq-toggle')),
+        cfg: !!(actionBar && actionBar.querySelector('.cfg-btn')),
+        refresh: !!(actionBar && actionBar.querySelector('.refresh-btn:not(.cfg-btn)')),
+        theme: !!(actionBar && actionBar.querySelector('.theme-select-wrap')),
+      };
+      const liveTextEl = document.querySelector('#tcLiveText, #liveText');
+      const liveText = liveTextEl ? (liveTextEl.textContent || '').trim() : '';
+      const liveTextOverflow = liveTextEl && vis(liveTextEl) ? liveTextEl.scrollWidth - liveTextEl.clientWidth : 0;
+      const livePillEl = actionBar ? actionBar.querySelector('.live-pill') : null;
+      const livePillCs = livePillEl ? getComputedStyle(livePillEl) : null;
+      const isTransp = (c) => !!c && (c === 'transparent' || c.replace(/s+/g, ' ') === 'rgba(0, 0, 0, 0)');
+      const livePillTransparent = !!(livePillCs && isTransp(livePillCs.backgroundColor) && isTransp(livePillCs.borderTopColor));
+      const idCounts = {};
+      document.querySelectorAll('[id]').forEach((el) => { idCounts[el.id] = (idCounts[el.id] || 0) + 1; });
+      const dupIds = Object.keys(idCounts).filter((k) => idCounts[k] > 1);
       return {
+        siteHeaderReady: !!(window.SiteHeader && typeof window.SiteHeader.topbarHtml === 'function'),
+        topTitle,
+        actionCount: actionKids.length,
+        actionKinds,
+        liveText,
+        asofText,
+        asofPlain,
+        dupIds,
+        hasCfgModal: !!document.getElementById('cfgModal'),
+        actionRightGap,
+        actionGapSpread,
+        actionControlGapSpread,
+        liveLeftGap,
+        liveTextOverflow,
+        livePillTransparent,
+        actionHeights,
         scrollWidth: de.scrollWidth,
         clientWidth: de.clientWidth,
         chartCompReady: !!(window.SiteChart && typeof window.SiteChart.line === 'function' && typeof window.SiteChart.bars === 'function' && typeof window.SiteChart.funnel === 'function' && typeof window.SiteChart.tip === 'function'),
@@ -208,6 +264,31 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
     if (/正在同步|策略数据暂不可用/.test(info.pinText)) fails.push('置顶条停留在占位/不可用');
     if (info.navLinks < 11) fails.push(`导航 Tab 可见数=${info.navLinks}`);
     if (!info.hasFooter || !info.footerHasVersion) fails.push('页脚缺统一版本号');
+    if (!info.siteHeaderReady) fails.push('未加载共享 SiteHeader 顶部组件');
+    if (/溢价与申赎监控/.test(info.topTitle)) fails.push('顶部标题仍含「溢价与申赎监控」');
+    if (route.startsWith('/etf') && !/纳指 ETF/.test(info.topTitle)) fails.push(`纳指 ETF 顶部标题异常: ${info.topTitle}`);
+    if (info.actionCount < 1) fails.push('顶部操作栏无可见控件');
+    const ak = info.actionKinds || {};
+    for (const k of ['live', 'cfg', 'refresh', 'theme']) {
+      if (!ak[k]) fails.push('顶部操作栏缺少控件: ' + k);
+    }
+    if (route.startsWith('/etf') && !ak.qqq) fails.push('纳指 ETF/主题页顶部操作栏缺 QQQ 开关');
+    if (!info.hasCfgModal) fails.push('未挂载共享设置面板 #cfgModal');
+    if (!info.liveText || info.liveText === '连接中') fails.push('顶部 LIVE 状态未更新: ' + (info.liveText || '空'));
+    if (vp.name === 'desktop') {
+      if (!/\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}/.test(info.asofText)) fails.push('顶部更新时间缺日期/时间: ' + (info.asofText || '空'));
+      if (!info.asofPlain) fails.push('顶部更新时间仍带边框/底色');
+    }
+    if (info.dupIds && info.dupIds.length) fails.push('页面存在重复 id: ' + info.dupIds.slice(0, 5).join(','));
+    if (info.actionRightGap != null && Math.abs(info.actionRightGap) > 1) fails.push(`顶部操作栏未贴右对齐 gap=${info.actionRightGap}px`);
+    if (vp.name === 'desktop' && info.actionGapSpread != null && info.actionGapSpread > 1) fails.push(`顶部操作栏控件间距不均 spread=${info.actionGapSpread}px`);
+    if (vp.name === 'mobile') {
+      if (info.actionControlGapSpread != null && info.actionControlGapSpread > 1) fails.push(`手机顶部操作栏右侧按钮间距不均 spread=${info.actionControlGapSpread}px`);
+      if (info.liveLeftGap != null && Math.abs(info.liveLeftGap) > 1) fails.push(`手机 LIVE 状态未贴左对齐 gap=${info.liveLeftGap}px`);
+      if (info.liveTextOverflow > 1) fails.push(`手机 LIVE 状态文案被截断 ${info.liveTextOverflow}px`);
+      if (!info.livePillTransparent) fails.push('手机 LIVE 状态仍带胶囊底色/边框');
+      if (info.actionHeights.some((h) => Math.abs(h - 32) > 1)) fails.push(`手机顶部操作栏控件高度不一致 [${info.actionHeights.join(',')}]`);
+    }
     if (vp.name === 'desktop') {
       if (info.pinHasTrack) fails.push('桌面 1440 置顶条触发跑马灯');
       if (info.pinTextOverflow != null && info.pinTextOverflow > 1) fails.push(`桌面 1440 置顶条被裁切 ${info.pinTextOverflow}px`);

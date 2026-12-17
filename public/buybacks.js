@@ -543,7 +543,7 @@
     }
     if (data.updatedAt) {
       const d = new Date(data.updatedAt);
-      $('asof').textContent = `更新 ${d.toLocaleTimeString('zh-CN', { hour12: false })}`;
+      $('asof').textContent = window.SiteHeader.formatAsof(d);
     }
     const errBanner = $('errBanner');
     if (Array.isArray(data.errors) && data.errors.length) {
