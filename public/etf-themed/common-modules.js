@@ -132,8 +132,15 @@
         return { e, loPct, hiPct, opPct, curPct, y: 34 + i * 44, col: colors[e.code] || c1 };
       });
       const allP = rows.flatMap(r => [r.loPct, r.hiPct, r.opPct, r.curPct, 0]);
-      const minP = Math.min(...allP) - 0.35;
-      const maxP = Math.max(...allP) + 0.35;
+      let minP = Math.min(...allP) - 0.35;
+      let maxP = Math.max(...allP) + 0.35;
+      if (maxP - minP < 1.0) maxP = minP + 1.0;
+      // 0% 虚线距左右刻度至少 86px，避免「昨收 0%」与两端最小/最大百分比标签重叠
+      const EDGE_GAP = 86;
+      if (minP < 0 && maxP > 0) {
+        if ((-minP / (maxP - minP)) * 352 < EDGE_GAP) minP = -(EDGE_GAP / (352 - EDGE_GAP)) * maxP;
+        if ((maxP / (maxP - minP)) * 352 < EDGE_GAP) maxP = (EDGE_GAP / (352 - EDGE_GAP)) * (-minP);
+      }
       const span = Math.max(maxP - minP, 1.0);
       const xOf = p => 126 + ((p - minP) / span) * 352;
       const xZero = xOf(0).toFixed(1);
