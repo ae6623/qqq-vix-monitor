@@ -1,5 +1,5 @@
 // 五风格主题页统一实时预判模块：从 /api/etf 读取 forecast / review / etfs，
-// 渲染「开盘/收盘/实时预判矩阵 + 09:00–15:00 实时预判历史折线图 + 每日复盘条」。
+// 渲染「开盘/收盘/实时预判矩阵 + 10:00–15:00 实时预判历史折线图 + 每日复盘条」。
 // 逻辑与旧版 public/etf.js 的 renderForecast/buildLiveHistoryChart 保持一致，类名以 efc- 隔离。
 (function () {
   'use strict';
@@ -202,8 +202,8 @@
       + '<span>误差 <b style="color:var(--efc-err-up)">+ 橙</b> / <b style="color:var(--efc-err-down)">− 蓝</b></span>'
       + '<span>线色区分 ETF · 价格旁括号为涨跌幅（红涨绿跌） · 悬停查看预测 / 收盘 / 误差</span></div>';
     const note = hasClose
-      ? '实线/圆点 = 每小时实时预判中枢（预测价）；最后一小段虚线与菱形 = 当日实际收盘价（从最新预测点连到收盘）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；涨跌数值红涨绿跌，误差 = 收盘 − 预测（价差与 pp，正值橙 / 负值蓝）；横轴按 09:00 → 15:00 正序，缺失小时不补点。'
-      : '实线/圆点 = 实时预判中枢（预测价）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；横轴按 09:00 → 15:00 正序，缺失小时不补点，折线仅连接已采集时点。';
+      ? '实线/圆点 = 每小时实时预判中枢（预测价）；最后一小段虚线与菱形 = 当日实际收盘价（从最新预测点连到收盘）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；涨跌数值红涨绿跌，误差 = 收盘 − 预测（价差与 pp，正值橙 / 负值蓝）；横轴按 10:00 → 15:00 正序，缺失小时不补点。'
+      : '实线/圆点 = 实时预判中枢（预测价）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；横轴按 10:00 → 15:00 正序，缺失小时不补点，折线仅连接已采集时点。';
     const tipForIndex = (i) => {
       const slot = slots[i] || '';
       const isClose = slot === '收盘';
@@ -303,7 +303,7 @@
         <div class="efc-legend">${legend}</div>
         ${keyHtml}
         <div class="efc-chart-box">
-          <svg class="efc-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="实时预判预测价与实际收盘价折线图，实线为预测价、虚线为实际收盘价，09:00 至 15:00 正序">
+          <svg class="efc-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="实时预判预测价与实际收盘价折线图，实线为预测价、虚线为实际收盘价，10:00 至 15:00 正序">
             ${gridSvg}${zeroSvg}${xTicksSvg}${closeSvg}${seriesSvg}
             <line class="efc-chart-guide" x1="0" y1="${mT}" x2="0" y2="${mT + plotH}" opacity="0"/>
             <rect class="efc-chart-hit" x="${mL - 8}" y="${mT}" width="${plotW + 16}" height="${plotH}" fill="transparent" style="cursor:crosshair"/>
@@ -543,9 +543,10 @@
 
     // 实时预判历史
     const hist = fc.liveHistory || {};
-    const ascHours = (Array.isArray(hist.hours) && hist.hours.length ? hist.hours : ['09', '10', '11', '12', '13', '14', '15'])
+    const ascHours = (Array.isArray(hist.hours) && hist.hours.length ? hist.hours : ['10', '11', '12', '13', '14', '15'])
       .slice()
-      .sort((a, b) => Number(a) - Number(b));
+      .sort((a, b) => Number(a) - Number(b))
+      .filter((h) => h !== '09');
     const histItems = Array.isArray(hist.items) ? hist.items : [];
     const byHour = new Map(histItems.map((x) => [x.hour, x]));
     const order = (fc.items || []).map((x) => ({ code: x.code, shortName: x.shortName }));
@@ -580,7 +581,7 @@
             <summary>
               <span class="efc-arrow" aria-hidden="true"></span>
               <span class="efc-hist-title">实时预判历史</span>
-              <span class="efc-hist-range">9点–15点</span>
+              <span class="efc-hist-range">10点–15点</span>
               <span class="efc-hist-count">${esc(countTxt)} · <span class="efc-when-closed">点击展开</span><span class="efc-when-open">点击收起</span></span>
             </summary>
             ${chart.html}
