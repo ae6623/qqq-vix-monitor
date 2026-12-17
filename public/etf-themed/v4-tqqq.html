@@ -225,23 +225,24 @@
     position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink);
   }
 
-  /* Black Execution Boundary Strip at bottom of Hero */
+  /* Light Execution Strip at bottom of Hero (was pure black block) */
   .execution-strip {
-    background: var(--ink);
-    color: #f5f7f1;
+    background: rgba(17, 21, 16, 0.05);
+    color: var(--ink);
+    border-top: 1px solid var(--line);
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .exec-col {
     padding: 13px 22px;
-    border-right: 1px solid #3d443d;
+    border-right: 1px solid var(--line);
   }
   .exec-col:last-child { border-right: none; }
-  .exec-k { font-size: 11px; font-weight: 700; color: #9ca79a; letter-spacing: 0.03em; }
-  .exec-v { font-size: 17px; margin-top: 2px; color: #f5f7f1; }
-  .exec-v .pos { color: #ff6975; }
-  .exec-v .safe { color: #36d598; }
-  .exec-s { font-size: 11.5px; color: #899486; margin-top: 2px; }
+  .exec-k { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 0.03em; }
+  .exec-v { font-size: 17px; margin-top: 2px; color: var(--ink); }
+  .exec-v .pos { color: #b4232b; }
+  .exec-v .safe { color: var(--green); }
+  .exec-s { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
   /* STANDARD SECTION CARD (1px Line + Subtle Elevation + Hairline Internal Grids) */
   .section {
@@ -389,24 +390,25 @@
   .lv-fill.down { background: var(--green); }
   .lv-fill.up { background: var(--red); }
 
-  /* Obsidian Dark Sub-Panel anchored directly inside white Section (TQQQ 10Y broker-panel motif) */
+  /* Light Sub-Panel anchored inside white Section (was pure black block) */
   .broker-panel {
-    background: #10150f;
-    color: #f5f7f1;
+    background: rgba(17, 21, 16, 0.05);
+    color: var(--ink);
+    border-top: 1px solid var(--line);
     padding: 16px 22px;
   }
   .bp-head {
     display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding-bottom: 10px; border-bottom: 1px solid #2b322a; margin-bottom: 12px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 12px;
   }
   .bp-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 14px;
   }
-  .bp-k { font-size: 11px; color: #9ca79a; font-weight: 700; }
-  .bp-v { font-size: 19px; margin-top: 2px; color: #f5f7f1; }
-  .bp-s { font-size: 11.5px; color: #899486; margin-top: 2px; }
+  .bp-k { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .bp-v { font-size: 19px; margin-top: 2px; color: var(--ink); }
+  .bp-s { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
   /* Chart Area */
   .chart-area { padding: 18px 22px; background: #fdfefb; }
@@ -498,7 +500,7 @@
   @media (max-width: 900px) {
     .decision-main, .condition-grid, .execution-strip, .proof-strip, .ledger-split, .rule-grid { grid-template-columns: 1fr; }
     .cond-cell, .exec-col, .proof-cell, .ls-pane, .rule-cell { border-right: none; border-bottom: 1px solid var(--line); }
-    .exec-col { border-bottom-color: #3d443d; }
+    .exec-col { border-bottom-color: var(--line); }
     .bp-grid { grid-template-columns: repeat(2, 1fr); }
   }
   @media (max-width: 640px) {
@@ -684,6 +686,7 @@
   </div>
   <div class="toast" id="toast"></div>
 
+  <script src="/etf-pack-cache.js"></script>
   <script src="/etf-themed/data.js"></script>
   <script src="/etf-themed/bundled-live-data.js"></script>
   <script src="/etf-themed/live-adapter.js"></script>
@@ -920,16 +923,16 @@
         document.getElementById("v4BrokerPanel").innerHTML = `
           <div class="bp-head">
             <div>
-              <span style="font-family:var(--number);font-size:10.5px;font-weight:900;color:#f2da1d;letter-spacing:0.08em;">FAIR VALUE &amp; ATTRIBUTION · 实时公允与收益归因</span>
-              <span style="margin-left:10px;font-size:12px;color:#aeb8ac;">${e.code} ${e.shortName} · ${t.benchmarkSource}</span>
+              <span style="font-family:var(--number);font-size:10.5px;font-weight:900;color:var(--ink);letter-spacing:0.08em;">FAIR VALUE &amp; ATTRIBUTION · 实时公允与收益归因</span>
+              <span style="margin-left:10px;font-size:12px;color:var(--muted);">${e.code} ${e.shortName} · ${t.benchmarkSource}</span>
             </div>
-            <span style="font-size:12px;color:#36d598;font-weight:800;">${t.beta}</span>
+            <span style="font-size:12px;color:var(--green);font-weight:800;">${t.beta}</span>
           </div>
           <div class="bp-grid">
             <div><div class="bp-k">${D.isLive ? '实时参考净值 IOPV' : '动态公允估算'}</div><div class="bp-v num">¥${e.dynamicFairValue.toFixed(4)}</div><div class="bp-s">${e.fairValueBand}</div></div>
-            <div><div class="bp-k">基准收益与溢价贡献</div><div class="bp-v num" style="color:#ff6975;">${t.expected}</div><div class="bp-s">${t.benchmarkDelta} · ${t.futuresDelta}</div></div>
+            <div><div class="bp-k">基准收益与溢价贡献</div><div class="bp-v num" style="color:var(--red);">${t.expected}</div><div class="bp-s">${t.benchmarkDelta} · ${t.futuresDelta}</div></div>
             <div><div class="bp-k">${t.attributionDate}</div><div class="bp-v num">${t.priceChg}</div><div class="bp-s">净值 ${t.navChg} + 溢价 ${t.premEffect.split(' ')[0]}</div></div>
-            <div><div class="bp-k">历史类比最大回撤</div><div class="bp-v num" style="color:#36d598;">${k.proof.maxDD.split(' / ')[0]}</div><div class="bp-s">${k.proof.maxDD.split(' / ')[1] || ''}</div></div>
+            <div><div class="bp-k">历史类比最大回撤</div><div class="bp-v num" style="color:var(--green);">${k.proof.maxDD.split(' / ')[0]}</div><div class="bp-s">${k.proof.maxDD.split(' / ')[1] || ''}</div></div>
           </div>
         `;
 

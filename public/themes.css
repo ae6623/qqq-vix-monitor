@@ -1275,3 +1275,18 @@ html[data-theme] .down { color: #34d399 !important; }
 :is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .liq-rating .stars b {
   color: var(--amber) !important;
 }
+
+/* ===== 浅色主题：降级/质量警告横幅可读配色（原 #fcd34d 在浅底不可见） ===== */
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.error-banner, .err-banner) {
+  color: #7a4700 !important;
+  background: #fff7e2 !important;
+  border-color: rgba(122, 71, 0, 0.4) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .etf-hist-chart {
+  --etf-pct-up: #b4232b;
+  --etf-pct-down: #147a50;
+  --etf-label-stroke: #ffffff;
+}
+html[data-theme="editorial"] .etf-hist-chart { --etf-pct-up: #cf1322; }
+html[data-theme="briefing"] .etf-hist-chart { --etf-pct-up: #b83b28; }
+html[data-theme="tqqq"] .etf-hist-chart { --etf-pct-up: #c2333e; }
