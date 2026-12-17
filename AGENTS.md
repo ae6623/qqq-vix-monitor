@@ -284,6 +284,7 @@ README 与本文件同步维护「更新说明（精简版）」，按日期倒�
 
 | 日期 | 核心迭代变化 |
 |---|---|
+| 2026-12-18 | V1 研究年鉴主题区块上下左右边框统一为灰色：新增单一 token `--v1-border: #8b92a0`（`site-header.css`，16 页共用），`themes.css` V1 区块与五主题页相关 token 全部改为 `var(--v1-border)`，改色只需改一处；保留 `2px/3px` 主线线宽与语义色红/蓝左边框 |
 | 2026-12-18 | 顶部抽取共享组件 `public/site-header.css`（全部 16 页加载），旧页与五主题页统一渲染 `header.topbar.site-header` + `div.ticker.site-header` 同构 DOM，主题页设置 `data-theme` 复用旧页五主题 token，五主题 `/etf?theme=x` vs `/etf/x` 顶部 11 项属性 0 diff；修复切主题后点纳指 ETF Tab 跳回默认主题（`?theme=` 解析后清除 + `/etf` 链接按当前主题映射 `PACK_THEME_PATHS`）；M5+ `.hero/.grid-2/.charts-grid` 改 `repeat(2,minmax(0,1fr))` 等宽；V1 研究年鉴卡片改 2px 黑上下边 + `#8b92a0` 灰框并加深内部结构/主题页/预判/对比 token；主题页策略置顶条补齐 `--tc-pin-*` 配色与浅色主题可读覆盖，200/250 日线百分比输出 `.pin-pct.pos|neg` 绿涨红跌，10 页合成背景对比度全部 ≥ 4.5；V1 5 日杀溢价评估默认三只并排（`killAllMode=true`，可切单只）；`verify-ui.js` 32/32 通过 |
 | 2026-12-18 | 五主题页顶部重构：品牌行补全 `落雨 · 纳指 ETF 溢价与申赎监控` + 副标题（读 `SITE_CONFIG.TABS`），导航移入独立全宽 `.tc-navrow` 第二行；V1–V5 品牌 logo/字号/圆点/顶栏底色/导航带/激活态 1:1 对齐旧页（V4 恢复 `#f2da1d` 黄带与黑框偏移 logo）；全站移除 `scrollIntoView`/横向滚动遮罩，修复移动端顶栏与网格 min-width、V4 fng 装饰圆等溢出源，6 主题全路由 320–1440 扫描 0 溢出，`verify-ui.js` 32/32 通过 |
 | 2026-12-18 | 图表统一为共享组件 `SiteChart`（`public/site-chart.{js,css}`：`line/bars/funnel/tip` + 全局 `--chart-*` 尺寸/配色配置 + `ResizeObserver` 自动重建），五主题页改调组件并删除 `etf-themed/charts.js` 与 V5 内联图表代码（统一主折线 270px/柱状 164px），`verify-ui.js` 增加主题页组件守门断言，全矩阵 32/32 通过；默认主题页内导航高亮改为 web 红（`#ff0000` 底 + 黑色图标，对比度 5.25:1） |

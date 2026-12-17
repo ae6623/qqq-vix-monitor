@@ -14,7 +14,7 @@
 - 核心监控行/芯片的突出色只能用主题化背景 + 左侧强调条，**不得替换文字原 token 颜色**。
 - 旧页与主题页的涨跌色语义不得互相污染；主题页 `--tc-up/--tc-down` 按各风格定义。
 - **策略置顶条配色（强制）**：主题页 `.tc-pin .pin-num.accent/.sky/.warn` 必须用 `--tc-pin-*` 主题色着色（不得只留透明灰底），浅色主题用深色可读值；200/250 日线还差/高出百分比输出 `.pin-pct.pos`（绿）/`.pin-pct.neg`（红），即绿涨红跌；所有 chip/百分比在合成半透明背景后对比度 ≥ 4.5（实测 editorial 4.59–5.95、terminal/briefing 4.85–8.23、tqqq 4.80–5.95、cyberhud 4.50–6.60）。
-- **V1 研究年鉴分隔线（强制）**：V1 卡片必须 `border: 1px solid #8b92a0` 且上下 `2px solid #1a1a1a` 黑线；内部结构（`.metric/.tier-card/.rule/.callout/.alert-row/.path/td/.action-box/.liq-table/.level-row/.progress` 等）用 `#8b92a0` 灰线分隔，禁止再用 `#e8e8e8/#f0f0f0` 一类近白边导致白茫茫；V1 主题页 `--tc-border/--tc-btn-border` 与 `--efc-border/--etp-border` 同为 `#8b92a0`。
+- **V1 研究年鉴分隔线（强制）**：V1 中性边框颜色唯一来源是 `public/site-header.css` 的 `html[data-theme="editorial"] { --v1-border: #8b92a0; }`（全站 16 页都加载）；`themes.css` V1 区块与主题页相关 token（`theme-chrome.css`/`etf-forecast.css`/`etf-peers.css`/`v1-editorial.html`）必须引用 `var(--v1-border, #8b92a0)`，禁止再硬编码 `#1a1a1a`/`#4b5563`/`#4758e0` 中性边框；卡片上下 2px/3px 主线、`.card-head`/`th`/`.level-row.head`/页脚顶线、`.ticker.site-header` 底线与内部结构（`.metric/.tier-card/.rule/.callout/.alert-row/.path/td/.action-box/.liq-table/.level-row/.progress` 等）统一为 `#8b92a0` 灰线；语义色（`action-box` 左侧红条、`.ui-verdict-summary` 左侧蓝条）保持原色。
 
 ## 2. 字体与排版
 

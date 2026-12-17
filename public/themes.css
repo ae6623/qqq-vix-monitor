@@ -14,8 +14,8 @@ html[data-theme="editorial"] {
   --bg-2: #fafafa;
   --card: #ffffff;
   --card-solid: #ffffff;
-  --line: #8b92a0;
-  --line-strong: #4b5563;
+  --line: var(--v1-border, #8b92a0);
+  --line-strong: var(--v1-border, #8b92a0);
   --text: #1a1a1a;
   --muted: #555963;
   --muted-2: #6b7280;
@@ -33,19 +33,19 @@ html[data-theme="editorial"] {
   font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
 }html[data-theme="editorial"] .bg-glow { background: none; }html[data-theme="editorial"] .tick, html[data-theme="editorial"] .pstat {
   background: #fafafa;
-  border: 1px solid #8b92a0;
+  border: 1px solid var(--v1-border, #8b92a0);
   color: #1a1a1a;
 }html[data-theme="editorial"] .wrap { gap: 22px; }html[data-theme="editorial"] .card {
   background: #fff !important;
-  border: 1px solid #8b92a0 !important;
-  border-top: 2px solid #1a1a1a !important;
-  border-bottom: 2px solid #1a1a1a !important;
+  border: 1px solid var(--v1-border, #8b92a0) !important;
+  border-top: 2px solid var(--v1-border, #8b92a0) !important;
+  border-bottom: 2px solid var(--v1-border, #8b92a0) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
   padding-left: 16px;
   padding-right: 16px;
 }html[data-theme="editorial"] .card > *:first-child { padding-top: 4px; }html[data-theme="editorial"] .card-head {
-  border-bottom: 2px solid #1a1a1a !important;
+  border-bottom: 2px solid var(--v1-border, #8b92a0) !important;
   padding: 14px 0 10px !important;
   margin-bottom: 14px;
 }html[data-theme="editorial"] .eyebrow {
@@ -59,7 +59,7 @@ html[data-theme="editorial"] {
   letter-spacing: -0.01em;
 }html[data-theme="editorial"] .ui-verdict-card, html[data-theme="editorial"] .etf-forecast-card, html[data-theme="editorial"] .vol-verdict-card, html[data-theme="editorial"] .lh-verdict-card {
   background: #fff !important;
-  border-top: 3px solid #1a1a1a !important;
+  border-top: 3px solid var(--v1-border, #8b92a0) !important;
 }html[data-theme="editorial"] .ui-verdict-summary, html[data-theme="editorial"] .vol-verdict-summary, html[data-theme="editorial"] .verdict-reason {
   background: #fafafa !important;
   border-left: 3px solid #4758e0 !important;
@@ -67,10 +67,10 @@ html[data-theme="editorial"] {
   color: #1a1a1a !important;
 }html[data-theme="editorial"] .pulse {
   background: #fff !important;
-  border-top: 3px solid #1a1a1a !important;
+  border-top: 3px solid var(--v1-border, #8b92a0) !important;
 }html[data-theme="editorial"] .hero { gap: 22px; }html[data-theme="editorial"] .action-box {
   background: #fafafa !important;
-  border: 1px solid #8b92a0 !important;
+  border: 1px solid var(--v1-border, #8b92a0) !important;
   border-left: 4px solid #cf1322 !important;
   border-radius: 0 !important;
 }html[data-theme="editorial"] .action-value, html[data-theme="editorial"] .tier-num, html[data-theme="editorial"] .pos-value, html[data-theme="editorial"] .metric .v, html[data-theme="editorial"] .metric-value {
@@ -78,31 +78,31 @@ html[data-theme="editorial"] {
   color: #1a1a1a !important;
 }html[data-theme="editorial"] .metric, html[data-theme="editorial"] .tier-card, html[data-theme="editorial"] .rule, html[data-theme="editorial"] .callout, html[data-theme="editorial"] .alert-row, html[data-theme="editorial"] .path {
   background: #fff !important;
-  border: 1px solid #8b92a0 !important;
+  border: 1px solid var(--v1-border, #8b92a0) !important;
   border-radius: 0 !important;
   color: #1a1a1a !important;
-}html[data-theme="editorial"] .level-row { border-bottom: 1px solid #8b92a0; border-radius: 0; }
-html[data-theme="editorial"] .level-row.head { border-bottom: 2px solid #1a1a1a; }
+}html[data-theme="editorial"] .level-row { border-bottom: 1px solid var(--v1-border, #8b92a0); border-radius: 0; }
+html[data-theme="editorial"] .level-row.head { border-bottom: 2px solid var(--v1-border, #8b92a0); }
 html[data-theme="editorial"] .level-row:last-child { border-bottom: none; }
-html[data-theme="editorial"] .progress { border: 1px solid #8b92a0; background: #fff; }
-html[data-theme="editorial"] .ledger-foot { border-top-color: #8b92a0; }
-html[data-theme="editorial"] .global-pin-banner { border-color: #8b92a0; background: #fafafa; }
+html[data-theme="editorial"] .progress { border: 1px solid var(--v1-border, #8b92a0); background: #fff; }
+html[data-theme="editorial"] .ledger-foot { border-top-color: var(--v1-border, #8b92a0); }
+html[data-theme="editorial"] .global-pin-banner { border-color: var(--v1-border, #8b92a0); background: #fafafa; }
 html[data-theme="editorial"] table { color: #1a1a1a; border-collapse: collapse; }html[data-theme="editorial"] th {
   background: #fafafa !important;
   color: #555963 !important;
-  border-bottom: 2px solid #1a1a1a !important;
+  border-bottom: 2px solid var(--v1-border, #8b92a0) !important;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   font-size: 11px;
-}html[data-theme="editorial"] td { border-bottom: 1px solid #8b92a0 !important; color: #1a1a1a !important; }html[data-theme="editorial"] tr:hover td { background: #f4f6ff !important; }html[data-theme="editorial"] .liq-table th, html[data-theme="editorial"] .liq-table td { border-color: #8b92a0 !important; }html[data-theme="editorial"] .chart, html[data-theme="editorial"] .macro-chart, html[data-theme="editorial"] .etf-hist-chart, html[data-theme="editorial"] .chart-area {
+}html[data-theme="editorial"] td { border-bottom: 1px solid var(--v1-border, #8b92a0) !important; color: #1a1a1a !important; }html[data-theme="editorial"] tr:hover td { background: #f4f6ff !important; }html[data-theme="editorial"] .liq-table th, html[data-theme="editorial"] .liq-table td { border-color: var(--v1-border, #8b92a0) !important; }html[data-theme="editorial"] .chart, html[data-theme="editorial"] .macro-chart, html[data-theme="editorial"] .etf-hist-chart, html[data-theme="editorial"] .chart-area {
   background: #fafafa !important;
-  border: 1px solid #8b92a0 !important;
+  border: 1px solid var(--v1-border, #8b92a0) !important;
   border-radius: 0 !important;
-}html[data-theme="editorial"] .chart .grid-line { stroke: #c2c7d0 !important; }html[data-theme="editorial"] .lk, html[data-theme="editorial"] .like { color: #555963; }html[data-theme="editorial"] .site-foot { border-top: 2px solid #1a1a1a; background: #fff; color: #555963; }html[data-theme="editorial"] .ver-pill { background: #fafafa; border-color: #8b92a0; color: #555963; }html[data-theme="editorial"] .cfg-dialog, html[data-theme="editorial"] .chart-tip, html[data-theme="editorial"] .etf-tt {
+}html[data-theme="editorial"] .chart .grid-line { stroke: #c2c7d0 !important; }html[data-theme="editorial"] .lk, html[data-theme="editorial"] .like { color: #555963; }html[data-theme="editorial"] .site-foot { border-top: 2px solid var(--v1-border, #8b92a0); background: #fff; color: #555963; }html[data-theme="editorial"] .ver-pill { background: #fafafa; border-color: var(--v1-border, #8b92a0); color: #555963; }html[data-theme="editorial"] .cfg-dialog, html[data-theme="editorial"] .chart-tip, html[data-theme="editorial"] .etf-tt {
   background: #fff !important;
   color: #1a1a1a !important;
-  border: 1px solid #8b92a0 !important;
+  border: 1px solid var(--v1-border, #8b92a0) !important;
   box-shadow: 0 12px 30px -14px rgba(0,0,0,.25) !important;
 }/* ===================== V2 精密终端（terminal） ===================== */
 html[data-theme="terminal"] {

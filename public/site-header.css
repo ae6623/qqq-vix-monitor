@@ -217,8 +217,11 @@
 @media (max-width: 720px) {
 .topbar.site-header, .ticker.site-header { padding-left: 12px; padding-right: 12px; }
 }
+/* V1 研究年鉴边框统一色：改这一处联动旧页与五主题页 */
+html[data-theme="editorial"] { --v1-border: #8b92a0; }
+
 html[data-theme="editorial"] .topbar.site-header {
-  border-bottom: 1px solid #e8e8e8;
+  border-bottom: 1px solid var(--v1-border);
   background: #fff;
   padding-top: 16px;
   padding-bottom: 12px;
@@ -230,7 +233,7 @@ html[data-theme="editorial"] .site-header h1 span { color: #555963; font-weight:
 html[data-theme="editorial"] .site-header .brand-sub { color: #6b7280; }
 html[data-theme="editorial"] .site-header .brand-logo { border-radius: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 html[data-theme="editorial"] .ticker.site-header {
-  border-bottom: 2px solid #1a1a1a;
+  border-bottom: 2px solid var(--v1-border);
   background: #fff;
   padding-top: 6px;
   padding-bottom: 6px;
@@ -251,7 +254,7 @@ html[data-theme="editorial"] .site-header .top-nav a.active {
 html[data-theme="editorial"] .site-header .top-nav a:hover { color: #1a1a1a; }
 html[data-theme="editorial"] .site-header .live-pill, html[data-theme="editorial"] .site-header .asof {
   background: #fafafa;
-  border: 1px solid #e8e8e8;
+  border: 1px solid var(--v1-border);
   color: #1a1a1a;
 }
 html[data-theme="editorial"] .site-header .live-pill .dot { background: #389e0d; box-shadow: none; }
@@ -264,7 +267,7 @@ html[data-theme="editorial"] .site-header .refresh-btn, html[data-theme="editori
 }
 html[data-theme="editorial"] .site-header .theme-select { color: #1a1a1a; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23555963' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
 html[data-theme="editorial"] .site-header .theme-select option { background: #fff; color: #1a1a1a; }
-html[data-theme="editorial"] .site-header .refresh-btn:hover { background: #fafafa; border-color: #1a1a1a; }
+html[data-theme="editorial"] .site-header .refresh-btn:hover { background: #fafafa; border-color: var(--v1-border); }
 html[data-theme="terminal"] .topbar.site-header {
   border-bottom: 1px solid rgba(255,255,255,.08);
   background: rgba(11, 12, 15, 0.92);

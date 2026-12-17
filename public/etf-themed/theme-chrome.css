@@ -12,12 +12,12 @@ html[data-pack="v1"] {
   --tc-bg-2: #fafafa;
   --tc-text: #1a1a1a;
   --tc-muted: #555963;
-  --tc-border: #8b92a0;
+  --tc-border: var(--v1-border, #8b92a0);
   --tc-border-soft: #c2c7d0;
   --tc-accent: #4758e0;
   --tc-accent-soft: rgba(71, 88, 224, 0.08);
   --tc-btn-bg: #ffffff;
-  --tc-btn-border: #8b92a0;
+  --tc-btn-border: var(--v1-border, #8b92a0);
   --tc-shadow: none;
   --tc-radius: 4px;
   --tc-up: #cf1322;
