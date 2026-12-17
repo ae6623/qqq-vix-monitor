@@ -13,7 +13,7 @@
 | `/etf/tqqq` | `public/etf-themed/v4-tqqq.html` | V4 TQQQ 十年 |
 | `/etf/cyberhud` | `public/etf-themed/v5-cyberhud.html` | V5 赛博视觉 |
 
-- 5 个主题页的脚本/样式一律走 `/etf-themed/*` 绝对路径；共享脚本（`live-adapter.js` / `charts.js` / `common-modules.js` / `bundled-live-data.js` / `data.js`）保持交付包原样，不修改其渲染逻辑。
+- 5 个主题页的脚本/样式一律走 `/etf-themed/*` 绝对路径；共享脚本（`live-adapter.js` / `charts.js` / `common-modules.js` / `bundled-live-data.js` / `data.js`）尽量保持交付包原样；本站扩展一律以独立文件 `theme-chrome.{css,js}`、`etf-forecast.{css,js}` 注入，不改交付包原有渲染逻辑。
 - 宽度拉满规则集中在 `public/etf-themed/pack-overrides.css`，只写在 `@media screen` 内，打印样式保持交付包原限宽。
 - 每个主题页必须带 `<link rel="icon" href="/logo.png" />`，避免 `/favicon.ico` 404 控制台报错。
 
@@ -36,15 +36,44 @@
 - **缓存**：`getPackFeedsJson()` 按 `etf` / `vol-snapshot` / `fear-greed` / `state` 的时间戳指纹缓存三个已序列化 JSON 字符串，指纹不变直接复用。
 - **归因**：`attribution_5d/20d` 用 `nav = close / (1 + premium)`，`premium_contrib = (1 + price_ret) / (1 + nav_ret) - 1`，`vs_qqq = price_ret - qqq_ret`。
 
+## 公共壳层（`theme-chrome.css` / `theme-chrome.js`）
+
+- 5 个主题页必须同时引入 `/etf-themed/theme-chrome.css` 与 `/etf-themed/theme-chrome.js`（head 中样式、body 末尾脚本）。
+- `theme-chrome.js` 注入：
+  - `header#tcTopbar`：品牌 + 全站 11 Tab（`nav.tc-nav`，链接与旧页 `nav.js` 的 `TABS` 保持一致，保留 `?token=`、主题由 localStorage 带过去）+ `#tcRefreshBtn` + 右上角 `#tcThemeSelect`（6 选项：默认 + V1–V5）+ 页内锚点 `nav.tc-subnav`；
+  - `footer#tcFooter`：版本号（沿用 `APP_VERSION` 口径）+ 当前风格 + 数据说明。
+- 主题切换统一入口：右上角 `#tcThemeSelect`。选中 V1–V5 写 `localStorage['__dashboard_theme']` 并跳 `/etf/<theme>`，选「默认暗色」跳 `/etf?theme=default`；保留当前 URL 的 `token`。
+- 交付包自带重复头部/侧栏/底栏/浮条（`.style-dock`、`.site-footer`、V1 `.sidebar/.cat-bar`、V2 `.topbar/.tape`、V3 `.masthead`、V4 `.topbar/.bottom-nav`、V5 `.top-sticky`）统一在 `theme-chrome.css` 隐藏，其 DOM 保留给交付包脚本引用；配色通过 `html[data-pack="v1".."v5"]` 的 `--tc-*` 变量随主题变化。
+- 顶栏为 sticky，`ResizeObserver` 回写 `--tc-h` 并设置 `scroll-padding-top`，锚点跳转不能被顶栏遮挡。
+- 公共刷新按钮先触发交付包原刷新逻辑（隐藏按钮），再调用 `window.refreshEtfForecast(true)`。
+
+## 实时预判模块（`etf-forecast.css` / `etf-forecast.js`）
+
+- 所有 5 个主题页必须渲染 `#etfForecastModule`（独立 `efc-` 前缀样式，按 `data-pack` 套用五风格配色），数据来自 `/api/etf` 的 `forecast` / `review` / `etfs`；交付包原有不完整预判区（V1/V5 `#sec-forecast`）隐藏。
+- 内容必须包含三块：
+  1. 今日预判矩阵（`.efc-table`）：开盘预判 / 收盘预判 / 实时预判三行 × 三只 ETF，区间与依据同 `/api/etf`；
+  2. 09:00→15:00 实时预判历史折线图（`.efc-chart-svg`，`details.efc-history` 默认展开）：三只 ETF 各色实线预测价、最后一段虚线实际收盘价（菱形 `.efc-chart-close-dot` + 标签）、缺失小时不补点、误差正橙负蓝、悬停 rAF 合并十字线与 `.efc-tip`；
+  3. 每日复盘条（`.efc-review` + `.efc-chip` / `.efc-chip-live`）。
+- 60s 轮询 + 页面可见时才请求；`refreshEtfForecast(force)` 按数据签名跳过无变化重绘；新增渲染值一律 `esc()` 转义。
+- 悬停/触摸交互必须自包含（缓存 `getBoundingClientRect`、`requestAnimationFrame` 合并、resize 更新缓存），不依赖交付包脚本。
+
+## 链接与浅色主题约束
+
+- `common-modules.js` 的模块下拉在 HTTP 环境只能使用本站路由：`/etf?theme=default`、`/etf/editorial|terminal|briefing|tqqq|cyberhud`、`/m5`、`/`、`/leading`；禁止出现 `/charts/public/...` 与交付包相对 `.html` 链接（`file:` 场景除外）。
+- V1/V3/V4 浅色主题下，组件内硬编码的亮色涨跌/警告文字必须由 `themes.css` 浅色段统一改深：涨 `.up/.tkr-up/.lg-up` → `var(--rose)`，跌 `.down/.tkr-down/.lg-down` → `var(--emerald)`，`.warn` 与 warn 徽标 → `var(--amber)`（V1 `--amber` 为 `#9a5b00` 保证对比度）；深底组件（`.vol-ticker`、`.fng-cell`、`.global-glossary`、`.lh-radar-wrap` 等）改 `var(--bg-2)` / `var(--card-solid)` 浅底。
+- 新增浅底硬编码颜色时，应同步在 `themes.css` 浅色段按 `:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"])` 覆盖，并用对比度审计脚本复验。
+
 ## 主题状态同步
 
 - 唯一存储键：`localStorage['__dashboard_theme']`。
 - 优先级：URL `?theme=` > localStorage > `default`；读到 `?theme=` 时写回 localStorage。
-- 主题页：`theme-sync.js` 按 pathname 写入当前主题；底部 `#styleDock` 链接改为：全站 `/`、默认 `/etf?theme=default`、V1–V5 各自 `/etf/<theme>`，点击时同步 localStorage。
-- 旧页面（`nav.js`）：在 `/etf` 上若当前主题属于 V1–V5，立即 `location.replace('/etf/<theme>')`；右上角主题下拉选中 V1–V5 时直接跳转对应主题页；选「默认」留在/回到旧页。
+- 主题页：`theme-sync.js` 仍按 pathname 写入当前主题；底部 `#styleDock` 已隐藏，主题入口由公共顶栏右上角 `#tcThemeSelect` 承接，选中即写 localStorage 并跳转。
+- 旧页面（`nav.js`）：在 `/etf` 上若当前主题属于 V1–V5，立即 `location.replace('/etf/<theme>')`；右上角 `.theme-select` 选中 V1–V5 时直接跳转对应主题页；选「默认」留在/回到旧页（`/etf?theme=default`）。
 
 ## 验收要点
 
 - 5 个主题页 × 桌面 1440×900 + 手机 390×844：console error 0、失败请求 0、`documentElement.scrollWidth === clientWidth`。
-- 页面展示的核心数值（现价、涨跌幅、实时溢价、官方溢价、VIX、QQQ、M5 档位）与 `/api/etf` / `state-cache.json` 一致。
-- `/etf?theme=editorial` → `/etf/editorial`；切换条与右上角下拉互相同步；`/etf?theme=default` 回到旧页默认主题。
+- 5 个主题页均显示公共顶栏（11 Tab + 右上角主题下拉 + 刷新）与公共页脚，无交付包重复头部/浮条残留。
+- 页面展示的核心数值（现价、涨跌幅、实时溢价、官方溢价、VIX、QQQ、M5 档位）与 `/api/etf` / `state-cache.json` 一致；预判矩阵/折线图/复盘条与 `/api/etf` 一致，5 主题悬停 tooltip 均可用。
+- 主题页内站内链接与模块下拉链接 0 个 404；`/etf?theme=editorial` → `/etf/editorial`、`/etf?theme=default` 回旧页；主题页点任意全站 Tab 后主题在旧页继续生效，旧页右上角切主题再进入 ETF 自动打开对应风格页。
+- 浅色三主题下不存在「浅底浅字 / 深底深字」残留：对比度审计脚本输出 0 个真实低对比元素。
