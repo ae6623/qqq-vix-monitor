@@ -571,7 +571,7 @@ function renderAll(s) {
   } else {
     showError('');
   }
-  $('asof').textContent = `行情 ${s.asOf.qqq} 收盘 · 宏观 ${s.asOf.fred} · 刷新 ${timeLabel(s.generatedAt)}`;
+  $('asof').textContent = `行情 ${s.asOf.qqq} 收盘 · 宏观 ${s.asOf.fred} · ${window.SiteHeader.formatAsof(s.generatedAt)}`;
   $('footTime').textContent = '服务端生成于 ' + new Date(s.generatedAt).toLocaleString('zh-CN', { hour12: false });
 
   renderTicker(s);

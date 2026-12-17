@@ -250,8 +250,8 @@ function render(s) {
   $('livePill').classList.toggle('stale', !!stale);
   $('liveText').textContent = stale ? '缓存数据' : 'LIVE · 30 分钟更新';
   $('asof').textContent = stale
-    ? '缓存 · ' + new Date(s.generatedAt).toLocaleString('zh-CN', { hour12: false })
-    : '纳指快照 · 数据截至 ' + (s.asOf || '--');
+    ? '缓存 · ' + window.SiteHeader.formatAsof(s.generatedAt)
+    : '纳指快照 · 数据截至 ' + (s.asOf || '--') + ' · ' + window.SiteHeader.formatAsof(s.generatedAt);
   $('footTime').textContent = '快照生成于 ' + new Date(s.generatedAt).toLocaleString('zh-CN', { hour12: false });
 }
 

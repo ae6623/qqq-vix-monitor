@@ -274,6 +274,7 @@ html[data-pack="v4"] .tc-pin .pin-tier {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+  font-size: 11.5px;
 }
 .tc-pin .pin-num {
   display: inline-block;
