@@ -57,7 +57,7 @@
     { key: 'chg1mPct', label: '月内涨幅', unit: '%', histKey: 'mo', kind: 'pctSigned' },
     { key: 'chgYtdPct', label: '今年涨幅', unit: '%', histKey: 'ytd', kind: 'pctSigned' },
     { key: 'iopv', label: 'IOPV', unit: '元', noHist: true, kind: 'price' },
-    { key: 'premiumPct', label: '实时溢价', unit: '%', noHist: true, kind: 'pctSigned' },
+    { key: 'premiumPct', label: '实时溢价', unit: '%', kind: 'pctSigned' },
     { key: 'sharesYi', label: '份额(亿份)', unit: '亿份', histKey: 'sh', kind: 'num' },
     { key: 'volumeWanLots', label: '成交量(万手)', unit: '万手', histKey: 'vol', kind: 'num' },
     { key: 'turnoverYi', label: '成交额(亿元)', unit: '亿元', histKey: 'amt', kind: 'num' },
@@ -161,6 +161,26 @@
     return Array.isArray(vals) ? vals : null;
   }
 
+  // 实时溢价：行情接口无历史 IOPV，以最新快照溢价为锚点按每日收盘价等比映射；
+  // 锚点取最后有收盘价的交易日（今天没有收盘就用昨天）
+  function premiumVals(series, item) {
+    if (!series || !Array.isArray(series.c) || !series.c.length) return null;
+    const prem = item ? item.premiumPct : null;
+    if (prem == null || !Number.isFinite(Number(prem))) return series.c.map(() => null);
+    let anchorI = -1;
+    for (let i = series.c.length - 1; i >= 0; i--) {
+      const c = series.c[i];
+      if (c != null && Number.isFinite(Number(c)) && Number(c) > 0) { anchorI = i; break; }
+    }
+    if (anchorI < 0) return series.c.map(() => null);
+    const anchorC = Number(series.c[anchorI]);
+    const scale = 1 + Number(prem) / 100;
+    return series.c.map((c) => {
+      if (c == null || !Number.isFinite(Number(c)) || Number(c) <= 0) return null;
+      return Math.round(((Number(c) / anchorC) * scale - 1) * 10000) / 100;
+    });
+  }
+
   function latestVal(vals) {
     if (!Array.isArray(vals)) return null;
     for (let i = vals.length - 1; i >= 0; i--) {
@@ -252,7 +272,10 @@
     const valMap = new Map();
     const latestMap = new Map();
     for (const code of histCodes) {
-      const vals = metricVals(hist.byCode[code], metric);
+      const it = metaOf.get(code);
+      const vals = metric.key === 'premiumPct'
+        ? premiumVals(hist.byCode[code], it)
+        : metricVals(hist.byCode[code], metric);
       valMap.set(code, vals);
       latestMap.set(code, latestVal(vals));
     }
@@ -297,7 +320,7 @@
         if (w > maxLabelW) maxLabelW = w;
       }
       const padL = compact ? 36 : 50;
-      const padR = Math.min(Math.round(width * 0.52), Math.max(48, Math.ceil(maxLabelW) + 15), Math.max(48, width - padL - 90));
+      const padR = Math.min(Math.round(width * 0.56), Math.max(48, Math.ceil(maxLabelW) + 20), Math.max(48, width - padL - 80));
       const pad = { l: padL, r: padR, t: 12, b: 22 };
       const plotW = width - pad.l - pad.r;
       const plotH = height - pad.t - pad.b;
@@ -396,7 +419,7 @@
       const v = latestMap.get(code);
       return chartChip(code, shortNameOf(code), !!it.core, colorOf[code] || '#94a3b8', metricFmt(v, metric), true, chartHidden.has(code), metric.label);
     }).join('');
-    if (sub) sub.textContent = `${metric.label} · ${String(dates[0])} → ${String(dates[dates.length - 1])} · 折线末端标注 名称(代码) 最新值，点击图例显隐 · 悬停图表读数`;
+    if (sub) sub.textContent = `${metric.label} · ${String(dates[0])} → ${String(dates[dates.length - 1])}${metric.key === 'premiumPct' ? ' · 估算口径：以最新快照溢价锚定每日收盘价，今日无收盘自动落到上一交易日' : ''} · 折线末端标注 名称(代码) 最新值，点击图例显隐 · 悬停图表读数`;
   }
 
   function onChartMove(ev) {
@@ -610,7 +633,7 @@
       </div>
       <div class="etp-foot">
         <span>口径：日内涨幅 = 现价相对上一交易日收盘；周内涨幅 = 现价相对上周最后一个交易日收盘；月内涨幅 = 现价相对上月最后一个交易日收盘；今年涨幅 = 现价相对上年最后一个交易日收盘（自然周期，基准缺失显示 —，悬停单元格可看基准日）；实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯；点击表头或顶部快捷按钮可切换升/降序，缺失值始终置底。</span>
-        <span>走势图取近 60 个交易日腾讯日 K：可切换指标与对比表表头一一对应（最新价、日内/周内/月内/今年涨幅、份额、成交量、成交额、换手率），涨跌口径按自然周期基准日收盘计算；IOPV / 实时溢价仅提供实时快照，图区给出按最新值降序的图例；图例直接显示当前指标最新值并按降序排列，点击可显隐标的，悬停图表读取逐日数值。</span>
+        <span>走势图取近 60 个交易日腾讯日 K：可切换指标与对比表表头一一对应（最新价、日内/周内/月内/今年涨幅、份额、成交量、成交额、换手率），涨跌口径按自然周期基准日收盘计算；IOPV 仅提供实时快照，图区给出按最新值降序的图例；实时溢价按最新快照溢价锚定每日收盘价估算（今日无收盘价则落到上一交易日），末点即实时快照值；图例直接显示当前指标最新值并按降序排列，点击可显隐标的，悬停图表读取逐日数值。</span>
         <span>代码 513100 / 513300 / 159509 为本站深度跟踪核心标的；其余为全市场纳指 ETF 横向对比，注意 159509（纳指科技）跟踪指数与纳指 100 不同；跟踪指数不可比的纳指生物科技 ETF 已从对比池剔除。</span>
       </div>`;
     paintChart();
