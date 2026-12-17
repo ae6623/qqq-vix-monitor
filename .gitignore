@@ -16,6 +16,7 @@ data/kv/
 # 上游原始响应缓存（运行时会被覆盖，可随时重新抓取）
 data/raw-*.txt
 data/state-cache.json
+data/_*.json
 data/vol/
 data/config-history/
 data/backup-*/
