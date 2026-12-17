@@ -476,6 +476,7 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
   const sgovRows = yahoo.SGOV.rows;
 
   const maSeries = smaSeries(qqqRows, 'adj', 200);
+  const ma250Series = smaSeries(qqqRows, 'adj', 250);
   const volSeries = rollingVolSeries(tqqqRows, 'adj', 30);
 
   const qqqLast = qqqRows[qqqRows.length - 1];
@@ -483,6 +484,7 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
   const tqqqLast = tqqqRows[tqqqRows.length - 1];
   const sgovLast = sgovRows[sgovRows.length - 1];
   const maLast = maSeries[maSeries.length - 1].value;
+  const ma250Last = ma250Series[ma250Series.length - 1]?.value || null;
   const volLast = volSeries[volSeries.length - 1].value;
 
   const dffSeries = changeSeries(fred.DFF, CONFIG.lookbackCalendarDays);
@@ -591,6 +593,7 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
   const qqqEntry = round(maLast, 2);
   const qqqExit = round(maLast, 2);
   const qqqDistancePct = round((maLast / qqqLast.adj - 1) * 100, 1);
+  const ma250GapPct = ma250Last ? round((ma250Last / qqqLast.adj - 1) * 100, 1) : null;
   const volGap = round(volLast - CONFIG.volLimit, 1);
 
   const maNext = qqqRows.length >= 200
@@ -734,6 +737,8 @@ async function buildState(allowNetwork = true, forceNetwork = false) {
         adjClose: round(qqqLast.adj, 2),
         ma200: round(maLast, 2),
         distancePct: qqqDistancePct,
+        ma250: ma250Last ? round(ma250Last, 2) : null,
+        ma250GapPct,
         maNext,
         maNextGapPct,
         series: chartData.qqq,
@@ -846,7 +851,7 @@ function fallbackState(error) {
       SGOV: { price: FALLBACK.sgovClose, changePct: 0 },
     },
     market: {
-      qqq: { close: FALLBACK.qqqClose, adjClose: FALLBACK.qqqClose, ma200: FALLBACK.qqqMa, distancePct: -5.11, maNext: null, maNextGapPct: null, series: [] },
+      qqq: { close: FALLBACK.qqqClose, adjClose: FALLBACK.qqqClose, ma200: FALLBACK.qqqMa, distancePct: -5.11, ma250: null, ma250GapPct: null, maNext: null, maNextGapPct: null, series: [] },
       tqqq: { close: FALLBACK.tqqqClose, vol30: FALLBACK.tqqqVol, volLimit: CONFIG.volLimit, volGap: round(FALLBACK.tqqqVol - CONFIG.volLimit, 1), series: [] },
       sgov: { close: FALLBACK.sgovClose },
     },

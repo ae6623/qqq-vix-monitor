@@ -891,11 +891,23 @@
         const d1Cls = m && m.chg1dPct >= 0 ? 'up' : 'down';
         const fngTxt = m && m.fngScore != null ? Math.round(m.fngScore) : '--';
         const vixTxt = m && m.vixRatio3m != null ? m.vixRatio3m.toFixed(3) : '--';
+        const qqq = (s.market && s.market.qqq) || {};
+        const qPri = qqq.adjClose != null && Number.isFinite(Number(qqq.adjClose)) ? Number(qqq.adjClose) : null;
+        const fmtMa = (v) => (v == null || !Number.isFinite(Number(v)) ? '--' : Number(v).toFixed(2));
+        const maGapTxt = (v) => {
+          if (qPri == null || v == null || !Number.isFinite(Number(v))) return '--';
+          const diff = Number(v) - qPri;
+          const pct = (diff / qPri) * 100;
+          if (Math.abs(diff) < 0.005) return '持平';
+          if (diff > 0) return `还差 ${diff.toFixed(2)} 点（+${pct.toFixed(1)}%）`;
+          return `高出 ${Math.abs(diff).toFixed(2)} 点（${pct.toFixed(1)}%）`;
+        };
+        const qqqPrefix = `QQQ 现价 <span class="pin-num accent">${fmtMa(qPri)}</span> · 200日线 <span class="pin-num sky">${fmtMa(qqq.ma200)}</span>（${maGapTxt(qqq.ma200)}） · 250日线 <span class="pin-num sky">${fmtMa(qqq.ma250)}</span>（${maGapTxt(qqq.ma250)}） · `;
         let formulaHtml = '';
         if (sig.tier === 4 && m) {
-          formulaHtml = `<b>${asOfDate}</b> QQQ 反弹 <span class="pin-num ${d1Cls}">${d1}</span> + CNN 极度恐慌 <span class="pin-num warn">${fngTxt}</span> + VIX 期限正价差 <span class="pin-num sky">${vixTxt}</span>，<b>${m.tacticalHits} 项共振</b>（<span class="pin-num accent">${m.tacticalHits}/3</span>）→ 输出 <span class="pin-tier" style="color:${color};border-color:${color}66;background:${color}1f">档位 4 · ${tier.name}（${tier.alloc}）</span>`;
+          formulaHtml = `<b>${asOfDate}</b> ${qqqPrefix}QQQ 反弹 <span class="pin-num ${d1Cls}">${d1}</span> + CNN 极度恐慌 <span class="pin-num warn">${fngTxt}</span> + VIX 期限正价差 <span class="pin-num sky">${vixTxt}</span>，<b>${m.tacticalHits} 项共振</b>（<span class="pin-num accent">${m.tacticalHits}/3</span>）→ 输出 <span class="pin-tier" style="color:${color};border-color:${color}66;background:${color}1f">档位 4 · ${tier.name}（${tier.alloc}）</span>`;
         } else {
-          formulaHtml = `<b>${asOfDate}</b> 技术灯 <span class="pin-num sky">${sig.techCount}/2</span> + 宏观灯 <span class="pin-num warn">${sig.macroCount}/3</span> + QQQ 1日 <span class="pin-num ${d1Cls}">${d1}</span> → 输出 <span class="pin-tier" style="color:${color};border-color:${color}66;background:${color}1f">档位 ${sig.tier} · ${tier.name}（${tier.alloc}）</span>`;
+          formulaHtml = `<b>${asOfDate}</b> ${qqqPrefix}技术灯 <span class="pin-num sky">${sig.techCount}/2</span> + 宏观灯 <span class="pin-num warn">${sig.macroCount}/3</span> + QQQ 1日 <span class="pin-num ${d1Cls}">${d1}</span> → 输出 <span class="pin-tier" style="color:${color};border-color:${color}66;background:${color}1f">档位 ${sig.tier} · ${tier.name}（${tier.alloc}）</span>`;
         }
         pin.innerHTML = `<span class="pin-tag">策略置顶</span><div class="pin-text">${formulaHtml}</div>`;
         if (window.UIKit && window.UIKit.mountPinMarquee) {

@@ -157,6 +157,73 @@
   `;
   document.body.insertBefore(header, document.body.firstChild);
 
+  // ===== 全站统一「策略置顶」条（与旧页 nav.js 同口径，五主题都显示） =====
+  const pin = document.createElement('section');
+  pin.id = 'globalPinBanner';
+  pin.className = 'tc-pin';
+  pin.innerHTML = '<span class="tc-pin-tag">策略置顶</span><div class="tc-pin-text">正在同步最新 M5+ 策略共振公式…</div>';
+  header.insertAdjacentElement('afterend', pin);
+  const pinText = pin.querySelector('.tc-pin-text');
+  const pinGap = 32;
+  const applyPinMarquee = () => {
+    if (pinText.dataset.pinRaw == null) pinText.dataset.pinRaw = pinText.innerHTML;
+    const raw = pinText.dataset.pinRaw;
+    const box = pinText.clientWidth;
+    if (!box) return;
+    const copy = pinText.querySelector(':scope > .tc-pin-track > .tc-pin-copy');
+    const w = copy ? copy.offsetWidth - pinGap : pinText.scrollWidth;
+    if (w > box + 1 && !copy) {
+      pinText.innerHTML = `<span class="tc-pin-track"><span class="tc-pin-copy">${raw}</span><span class="tc-pin-copy" aria-hidden="true">${raw}</span></span>`;
+      pinText.style.setProperty('--tc-pin-dur', `${Math.max(14, Math.round((w + pinGap) / 45))}s`);
+    } else if (w <= box + 1 && copy) {
+      pinText.innerHTML = raw;
+      pinText.style.removeProperty('--tc-pin-dur');
+    }
+  };
+  const mountPin = (html) => {
+    pinText.dataset.pinRaw = html;
+    pinText.innerHTML = html;
+    pinText.style.removeProperty('--tc-pin-dur');
+    applyPinMarquee();
+  };
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(applyPinMarquee).observe(pinText);
+  }
+  window.addEventListener('resize', applyPinMarquee, { passive: true });
+  const fmtPin = (v) => (v == null || !Number.isFinite(Number(v)) ? '--' : Number(v).toFixed(2));
+  fetch('/api/state')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((s) => {
+      if (!s || !s.signal) { mountPin('策略数据暂不可用'); return; }
+      const sig = s.signal;
+      const tier = (s.tiers && s.tiers[sig.tier]) || { name: sig.tierName || '--', alloc: sig.target || '--' };
+      const m = sig.momentum;
+      const asOfDate = (s.asOf && s.asOf.qqq) || '--';
+      const d1 = m ? `${m.chg1dPct >= 0 ? '+' : ''}${m.chg1dPct.toFixed(2)}%` : '--';
+      const d1Cls = m && m.chg1dPct >= 0 ? 'up' : 'down';
+      const fngTxt = m && m.fngScore != null ? Math.round(m.fngScore) : '--';
+      const vixTxt = m && m.vixRatio3m != null ? m.vixRatio3m.toFixed(3) : '--';
+      const qqq = (s.market && s.market.qqq) || {};
+      const qPri = qqq.adjClose != null && Number.isFinite(Number(qqq.adjClose)) ? Number(qqq.adjClose) : null;
+      const maGapTxt = (v) => {
+        if (qPri == null || v == null || !Number.isFinite(Number(v))) return '--';
+        const diff = Number(v) - qPri;
+        const pct = (diff / qPri) * 100;
+        if (Math.abs(diff) < 0.005) return '持平';
+        if (diff > 0) return `还差 ${diff.toFixed(2)} 点（+${pct.toFixed(1)}%）`;
+        return `高出 ${Math.abs(diff).toFixed(2)} 点（${pct.toFixed(1)}%）`;
+      };
+      const prefix = `QQQ 现价 <span class="tc-pin-num">${fmtPin(qPri)}</span> · 200日线 <span class="tc-pin-num">${fmtPin(qqq.ma200)}</span>（${maGapTxt(qqq.ma200)}） · 250日线 <span class="tc-pin-num">${fmtPin(qqq.ma250)}</span>（${maGapTxt(qqq.ma250)}） · `;
+      let formulaHtml = '';
+      if (sig.tier === 4 && m) {
+        formulaHtml = `<b>${asOfDate}</b> ${prefix}QQQ 反弹 <span class="tc-pin-num ${d1Cls}">${d1}</span> + CNN 极度恐慌 <span class="tc-pin-num">${fngTxt}</span> + VIX 期限正价差 <span class="tc-pin-num">${vixTxt}</span>，<b>${m.tacticalHits} 项共振</b>（<span class="tc-pin-num">${m.tacticalHits}/3</span>）→ 输出 <span class="tc-pin-tier">档位 4 · ${tier.name}（${tier.alloc}）</span>`;
+      } else {
+        formulaHtml = `<b>${asOfDate}</b> ${prefix}技术灯 <span class="tc-pin-num">${sig.techCount}/2</span> + 宏观灯 <span class="tc-pin-num">${sig.macroCount}/3</span> + QQQ 1日 <span class="tc-pin-num ${d1Cls}">${d1}</span> → 输出 <span class="tc-pin-tier">档位 ${sig.tier} · ${tier.name}（${tier.alloc}）</span>`;
+      }
+      mountPin(formulaHtml);
+    })
+    .catch(() => { mountPin('策略数据暂不可用'); });
+
   // ===== 公共页脚 =====
   const footer = document.createElement('footer');
   footer.className = 'tc-footer';

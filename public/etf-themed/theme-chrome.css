@@ -432,6 +432,77 @@ html[data-pack="v4"] .tc-subnav a.tc-active {
   border-bottom-color: #111510;
 }
 
+/* 主题页统一「策略置顶」条（与旧页 globalPinBanner 同口径，配色走 --tc-* 变量） */
+.tc-pin {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 56px);
+  max-width: 1384px;
+  margin: 10px auto 0;
+  padding: 9px 16px;
+  background: var(--tc-bg-2);
+  border: 1px solid var(--tc-border);
+  border-radius: var(--tc-radius);
+  color: var(--tc-text);
+  font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.tc-pin-tag {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--tc-accent);
+  background: var(--tc-accent-soft);
+  border: 1px solid var(--tc-accent);
+  border-radius: calc(var(--tc-radius) + 2px);
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.tc-pin-text {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tc-pin-text > .tc-pin-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: tc-pin-marquee var(--tc-pin-dur, 0s) linear infinite;
+  will-change: transform;
+}
+.tc-pin-text:hover > .tc-pin-track { animation-play-state: paused; }
+.tc-pin-text .tc-pin-copy { display: inline-block; padding-right: 32px; }
+@keyframes tc-pin-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.tc-pin-num {
+  display: inline-block;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--tc-accent-soft);
+  color: var(--tc-text);
+}
+.tc-pin-num.up { color: var(--tc-up); }
+.tc-pin-num.down { color: var(--tc-down); }
+.tc-pin-tier {
+  display: inline-block;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: calc(var(--tc-radius) + 2px);
+  border: 1px solid var(--tc-accent);
+  background: var(--tc-accent-soft);
+  color: var(--tc-accent);
+}
+@media (max-width: 768px) {
+  .tc-pin { width: calc(100% - 24px); padding: 8px 10px; gap: 8px; font-size: 12px; }
+}
+
 .tc-footer {
   width: 100%;
   background: var(--tc-bg);
@@ -603,6 +674,7 @@ html[data-pack="v5"] #sec-forecast {
 
 @media print {
   .tc-topbar,
+  .tc-pin,
   .tc-footer {
     display: none !important;
   }
