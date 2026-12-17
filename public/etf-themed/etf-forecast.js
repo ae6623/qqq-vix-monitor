@@ -33,7 +33,8 @@
 
   function buildLiveHistoryChart(ascHours, byHour, order, histRange, containerW, closeByCode, prevCloseByCode) {
     if (!ascHours.length || !order.length) return { html: '', bind: null };
-    const W = Math.max(300, Math.min(1400, Math.round((containerW || 760) - 24)));
+    // 宽度必须跟随容器实际宽度，不能设上限：viewBox 变窄而 SVG 被 CSS 拉到 100% 会等比放大高度
+    const W = Math.max(300, Math.round((containerW || 760) - 24));
     const compact = W < 560;
     const H = compact ? 230 : 310;
     const mL = 46;

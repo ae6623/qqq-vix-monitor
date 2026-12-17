@@ -42,7 +42,8 @@
 
   function buildLiveHistoryChart(ascHours, byHour, order, histRange, fmtS, fmtPrice, containerW, closeByCode, prevCloseByCode) {
     if (!ascHours.length || !order.length) return { html: '', bind: null };
-    const W = Math.max(300, Math.min(1400, Math.round((containerW || 760) - 24)));
+    // 宽度跟随容器实际宽度，viewBox 与容器同宽，避免宽屏下高度被等比放大
+    const W = Math.max(300, Math.round((containerW || 760) - 24));
     const compact = W < 520;
     const H = compact ? 220 : 310;
     const mL = 46;
