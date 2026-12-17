@@ -249,9 +249,10 @@
     try {
       let data = dataArg && dataArg.nasdaqEtfs ? dataArg : null;
       if (!data) {
-        const res = await fetch('/api/etf', { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        data = await res.json();
+        const cache = window.EtfPackCache;
+        data = cache && typeof cache.fetchApi === 'function'
+          ? await cache.fetchApi({ force: !!force })
+          : await fetch('/api/etf', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
       }
       const peers = data && data.nasdaqEtfs;
       if (!peers || !Array.isArray(peers.items)) throw new Error('接口未返回 nasdaqEtfs');
@@ -289,7 +290,7 @@
   });
 
   window.refreshEtfPeers = refreshEtfPeers;
-  refreshEtfPeers(true);
+  refreshEtfPeers(false);
   window.setInterval(() => {
     if (document.visibilityState === 'visible') refreshEtfPeers(false);
   }, 60000);

@@ -5,6 +5,8 @@
   window.ETF_SNAPSHOT_DATA = SNAPSHOT_BACKUP;
   window.ETF_DATA_MODE = "snapshot"; // "live" | "snapshot"
   window.ETF_LIVE_META = { ok: false, error: null, fetchedAt: null };
+  let cacheHydrated = false;
+  let cacheSkipUsed = false;
 
   const listeners = [];
   window.onEtfDataUpdated = function (fn) {
@@ -568,6 +570,12 @@
       return { ok: true, mode: "snapshot", updatedAt: window.ETF_DATA.meta.updatedAt };
     }
 
+    // 首屏已由 EtfPackCache 缓存 hydrate：自动调用跳过网络，后续手动刷新仍回源
+    if (cacheHydrated && forceMode !== "force" && forceMode !== "refresh" && !cacheSkipUsed) {
+      cacheSkipUsed = true;
+      return { ok: true, mode: "live", bundled: false, cached: true, updatedAt: window.ETF_DATA.meta.updatedAt };
+    }
+
     // In local file:// mode, hydrate immediately from embedded real data with ZERO CORS console errors
     const apiBase = new URLSearchParams(location.search).get("api") || "";
     if (location.protocol === "file:" && !apiBase) {
@@ -588,9 +596,13 @@
       }
       const volJson = rVol.status === "fulfilled" ? rVol.value : null;
       const m5Json = rM5.status === "fulfilled" ? rM5.value : null;
+      if (window.EtfPackCache && typeof window.EtfPackCache.setFeeds === "function") {
+        try { window.EtfPackCache.setFeeds(rEtf.value, volJson, m5Json); } catch (e) {}
+      }
       window.ETF_DATA = buildLiveDataset(rEtf.value, volJson, m5Json);
       window.ETF_DATA_MODE = "live";
       window.ETF_LIVE_META = { ok: true, bundled: false, error: null, fetchedAt: window.ETF_DATA.meta.updatedAt };
+      cacheSkipUsed = true;
       notifyUpdated();
       return { ok: true, mode: "live", bundled: false, updatedAt: window.ETF_DATA.meta.updatedAt };
     } catch (err) {
@@ -605,4 +617,22 @@
       return { ok: false, mode: "snapshot", error: err.message };
     }
   };
+
+  // 主题页首屏同步使用 EtfPackCache 中的新鲜 feeds，避免切换/刷新时二次等待
+  (function hydrateFeedsFromCache() {
+    const cache = window.EtfPackCache;
+    if (!cache || typeof cache.getFeeds !== "function") return;
+    const rec = cache.getFeeds();
+    if (!rec || !rec.value || !rec.value.etf || !rec.value.etf.etfs) return;
+    try {
+      const ds = buildLiveDataset(rec.value.etf, rec.value.vol, rec.value.m5);
+      window.ETF_DATA = ds;
+      window.ETF_DATA_MODE = "live";
+      window.ETF_LIVE_META = { ok: true, bundled: false, error: null, fetchedAt: ds.meta.updatedAt, cached: true };
+      cacheHydrated = true;
+      notifyUpdated();
+    } catch (e) {
+      cacheHydrated = false;
+    }
+  })();
 })();

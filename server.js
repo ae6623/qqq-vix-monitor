@@ -986,11 +986,29 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
-function serveFile(res, filePath) {
-  fs.readFile(filePath, (err, data) => {
-    if (err) return send(res, 404, 'not found', 'text/plain');
-    const ext = path.extname(filePath).toLowerCase();
-    send(res, 200, data, MIME[ext] || 'application/octet-stream');
+function etagOf(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return `W/"${str.length.toString(16)}-${h.toString(16)}"`;
+}
+
+function serveFile(req, res, filePath) {
+  fs.stat(filePath, (err, st) => {
+    if (err || !st.isFile()) return send(res, 404, 'not found', 'text/plain');
+    const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+    const inm = req && req.headers ? req.headers['if-none-match'] : '';
+    if (inm && String(inm).split(',').map((x) => x.trim()).includes(etag)) {
+      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+      return res.end();
+    }
+    fs.readFile(filePath, (err2, data) => {
+      if (err2) return send(res, 404, 'not found', 'text/plain');
+      const ext = path.extname(filePath).toLowerCase();
+      send(res, 200, data, MIME[ext] || 'application/octet-stream', { ETag: etag, 'Cache-Control': 'no-cache' });
+    });
   });
 }
 
@@ -1417,43 +1435,43 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/vol' || url.pathname === '/vol/') {
-    return serveFile(res, path.join(PUBLIC_DIR, 'vol.html'));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'vol.html'));
   }
 
   if (url.pathname === '/m5' || url.pathname === '/m5/') {
-    return serveFile(res, path.join(PUBLIC_DIR, 'index.html'));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'index.html'));
   }
 
   if (url.pathname === '/liquidity' || url.pathname === '/liquidity/') {
-    return serveFile(res, path.join(PUBLIC_DIR, 'liquidity.html'));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'liquidity.html'));
   }
 
   if (url.pathname === '/cta' || url.pathname === '/cta/') {
-    return serveFile(res, path.join(PUBLIC_DIR, 'cta.html'));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'cta.html'));
   }
 
   if (url.pathname === '/leading' || url.pathname === '/leading/') {
-    return serveFile(res, path.join(PUBLIC_DIR, 'leading.html'));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'leading.html'));
   }
 
   if (url.pathname === '/commodities' || url.pathname === '/commodities/') {
-    return serveFile(res, path.join(PUBLIC_DIR, 'commodities.html'));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'commodities.html'));
   }
 
   if (url.pathname === '/fed' || url.pathname === '/fed/') {
-    return serveFile(res, path.join(PUBLIC_DIR, 'fed.html'));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'fed.html'));
   }
 
   if (url.pathname === '/institutional' || url.pathname === '/institutional/') {
-    return serveFile(res, path.join(PUBLIC_DIR, 'institutional.html'));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'institutional.html'));
   }
 
   if (url.pathname === '/buybacks' || url.pathname === '/buybacks/') {
-    return serveFile(res, path.join(PUBLIC_DIR, 'buybacks.html'));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'buybacks.html'));
   }
 
   if (url.pathname === '/etf' || url.pathname === '/etf/') {
-    return serveFile(res, path.join(PUBLIC_DIR, 'etf.html'));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'etf.html'));
   }
 
   const ETF_THEME_PAGES = {
@@ -1464,7 +1482,7 @@ const server = http.createServer(async (req, res) => {
     '/etf/cyberhud': 'v5-cyberhud.html',
   };
   if (ETF_THEME_PAGES[url.pathname]) {
-    return serveFile(res, path.join(PUBLIC_DIR, 'etf-themed', ETF_THEME_PAGES[url.pathname]));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'etf-themed', ETF_THEME_PAGES[url.pathname]));
   }
 
   if (url.pathname === '/data/public_etf.json'
@@ -1474,11 +1492,17 @@ const server = http.createServer(async (req, res) => {
     if (!feeds) return send(res, 404, JSON.stringify({ error: 'etf cache not ready' }));
     const which = url.pathname.endsWith('public_etf.json') ? 'etf'
       : url.pathname.endsWith('public_vol.json') ? 'vol' : 'm5';
-    return send(res, 200, feeds[which]);
+    const etag = etagOf(`${feeds.key}|${which}|${feeds[which].length}`);
+    const inm = req.headers['if-none-match'] || '';
+    if (inm && String(inm).split(',').map((x) => x.trim()).includes(etag)) {
+      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+      return res.end();
+    }
+    return send(res, 200, feeds[which], 'application/json; charset=utf-8', { ETag: etag, 'Cache-Control': 'no-cache' });
   }
 
   if (url.pathname === '/lihuo' || url.pathname === '/lihuo/') {
-    return serveFile(res, path.join(PUBLIC_DIR, 'lihuo.html'));
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'lihuo.html'));
   }
 
   if (url.pathname === '/api/health') {
@@ -1501,11 +1525,7 @@ const server = http.createServer(async (req, res) => {
   if (filePath !== PUBLIC_DIR && !filePath.startsWith(PUBLIC_DIR + path.sep)) {
     return send(res, 403, 'forbidden', 'text/plain');
   }
-  fs.readFile(filePath, (err, data) => {
-    if (err) return send(res, 404, 'not found', 'text/plain');
-    const ext = path.extname(filePath).toLowerCase();
-    send(res, 200, data, MIME[ext] || 'application/octet-stream');
-  });
+  return serveFile(req, res, filePath);
 });
 
 ensureDirs();
@@ -1633,6 +1653,10 @@ function refreshEtf() {
 }
 const etfWarmed = warmupEtf();
 console.log(`[cache] 纳指ETF SQLite 预热=${etfWarmed ? 'yes' : 'no'}`);
+try {
+  const preFeeds = getPackFeedsJson();
+  console.log(`[cache] 主题页 feeds 预热=${preFeeds ? 'yes' : 'no'}`);
+} catch (e) { /* ignore */ }
 setTimeout(refreshEtf, etfWarmed ? 12000 : 1500);
 scheduleAligned(refreshEtf, ETF_REFRESH_MS);
 

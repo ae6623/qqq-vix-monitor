@@ -987,4 +987,27 @@
   if (mainEl && PAGE_GLOSSARY[curTab.href]) {
     renderGlossary(`${curTab.label} · 指标口径与分析说明`, PAGE_GLOSSARY[curTab.href]);
   }
+
+  // 首页/旧页加载完成后空闲预取主题页数据（feeds + /api/etf）写入 EtfPackCache
+  const scheduleIdle = (fn) => {
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout: 2500 });
+    else window.setTimeout(fn, 1200);
+  };
+  const warmPackCache = () => {
+    const run = () => {
+      try {
+        if (window.EtfPackCache && typeof window.EtfPackCache.warmAll === 'function') {
+          window.EtfPackCache.warmAll().catch(() => {});
+        }
+      } catch (e) {}
+    };
+    if (window.EtfPackCache) { scheduleIdle(run); return; }
+    const sc = document.createElement('script');
+    sc.src = '/etf-pack-cache.js';
+    sc.async = true;
+    sc.onload = () => scheduleIdle(run);
+    document.head.appendChild(sc);
+  };
+  if (document.readyState === 'complete') scheduleIdle(warmPackCache);
+  else window.addEventListener('load', () => scheduleIdle(warmPackCache), { once: true });
 })();
