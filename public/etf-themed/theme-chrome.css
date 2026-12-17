@@ -1,0 +1,495 @@
+/* 五风格主题页公共壳层：顶部全站导航 + 页内锚点 + 右上角主题切换 + 公共页脚。
+ * 由 theme-chrome.js 注入 DOM，配色按 html[data-pack="v1".."v5"] 的 --tc-* 变量适配五种主题。
+ * 同时隐藏交付包自带的重复头部/侧栏/底部导航/浮动切换条，避免与公共壳层打架。 */
+
+html[data-pack] {
+  --tc-h: 92px;
+  scroll-padding-top: calc(var(--tc-h) + 14px);
+}
+
+html[data-pack="v1"] {
+  --tc-bg: #ffffff;
+  --tc-bg-2: #fafafa;
+  --tc-text: #1a1a1a;
+  --tc-muted: #555963;
+  --tc-border: #e8e8e8;
+  --tc-border-soft: #f0f0f0;
+  --tc-accent: #4758e0;
+  --tc-accent-soft: rgba(71, 88, 224, 0.08);
+  --tc-btn-bg: #ffffff;
+  --tc-btn-border: #d4d7de;
+  --tc-shadow: none;
+  --tc-radius: 4px;
+}
+
+html[data-pack="v2"] {
+  --tc-bg: #0b0c0f;
+  --tc-bg-2: #111318;
+  --tc-text: #f3f5f8;
+  --tc-muted: #8b93a1;
+  --tc-border: rgba(255, 255, 255, 0.09);
+  --tc-border-soft: rgba(255, 255, 255, 0.05);
+  --tc-accent: #3b82f6;
+  --tc-accent-soft: rgba(59, 130, 246, 0.14);
+  --tc-btn-bg: #111318;
+  --tc-btn-border: rgba(255, 255, 255, 0.12);
+  --tc-shadow: none;
+  --tc-radius: 6px;
+}
+
+html[data-pack="v3"] {
+  --tc-bg: #ffffff;
+  --tc-bg-2: #faf8f4;
+  --tc-text: #14213d;
+  --tc-muted: #475467;
+  --tc-border: #e2ddd2;
+  --tc-border-soft: #f0ece4;
+  --tc-accent: #23468c;
+  --tc-accent-soft: rgba(35, 70, 140, 0.07);
+  --tc-btn-bg: #f5f2eb;
+  --tc-btn-border: #c9c1b2;
+  --tc-shadow: none;
+  --tc-radius: 3px;
+}
+
+html[data-pack="v4"] {
+  --tc-bg: #f2f4ee;
+  --tc-bg-2: #ffffff;
+  --tc-text: #111510;
+  --tc-muted: #4c554c;
+  --tc-border: #111510;
+  --tc-border-soft: #d5dbd1;
+  --tc-accent: #111510;
+  --tc-accent-soft: #f2da1d;
+  --tc-btn-bg: #ffffff;
+  --tc-btn-border: #111510;
+  --tc-shadow: 0 2px 0 #111510;
+  --tc-radius: 4px;
+}
+
+html[data-pack="v5"] {
+  --tc-bg: rgba(8, 13, 23, 0.96);
+  --tc-bg-2: rgba(15, 23, 40, 0.88);
+  --tc-text: #eef3fc;
+  --tc-muted: #94a3b8;
+  --tc-border: rgba(148, 163, 184, 0.16);
+  --tc-border-soft: rgba(148, 163, 184, 0.08);
+  --tc-accent: #f59e0b;
+  --tc-accent-soft: rgba(245, 158, 11, 0.14);
+  --tc-btn-bg: rgba(15, 23, 40, 0.9);
+  --tc-btn-border: rgba(148, 163, 184, 0.22);
+  --tc-shadow: 0 8px 30px -16px rgba(245, 158, 11, 0.35);
+  --tc-radius: 8px;
+}
+
+html[data-pack] body {
+  overflow-x: clip;
+}
+
+.tc-topbar,
+.tc-topbar * {
+  box-sizing: border-box;
+}
+
+.tc-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  width: 100%;
+  background: var(--tc-bg);
+  color: var(--tc-text);
+  border-bottom: 1px solid var(--tc-border);
+  box-shadow: var(--tc-shadow);
+  font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.tc-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  min-height: 46px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.tc-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  text-decoration: none;
+  color: var(--tc-text);
+  font-weight: 800;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.tc-brand img {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex: none;
+}
+
+.tc-brand-em {
+  font-style: normal;
+  font-weight: 500;
+  font-size: 11px;
+  color: var(--tc-muted);
+  padding-left: 8px;
+  border-left: 1px solid var(--tc-border);
+  margin-left: 2px;
+}
+
+.tc-nav {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tc-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.tc-nav a {
+  flex: none;
+  text-decoration: none;
+  color: var(--tc-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 9px;
+  border-radius: var(--tc-radius);
+  white-space: nowrap;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.tc-nav a:hover {
+  color: var(--tc-text);
+  background: var(--tc-accent-soft);
+}
+
+.tc-nav a.tc-active {
+  color: var(--tc-accent);
+  background: var(--tc-accent-soft);
+  font-weight: 700;
+}
+
+html[data-pack="v4"] .tc-nav a.tc-active {
+  color: #111510;
+  border: 1.5px solid #111510;
+  box-shadow: 1.5px 1.5px 0 #111510;
+  padding: 4px 8px;
+}
+
+.tc-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.tc-btn {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--tc-radius);
+  border: 1px solid var(--tc-btn-border);
+  background: var(--tc-btn-bg);
+  color: var(--tc-text);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background 0.14s ease, opacity 0.14s ease;
+}
+
+.tc-btn:hover {
+  border-color: var(--tc-accent);
+}
+
+.tc-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.tc-btn.tc-refreshing {
+  opacity: 0.7;
+}
+
+.tc-theme-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 3px 0 8px;
+  border-radius: var(--tc-radius);
+  border: 1px solid var(--tc-btn-border);
+  background: var(--tc-btn-bg);
+  color: var(--tc-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tc-theme-select {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tc-text);
+  background-color: transparent;
+  border: 0;
+  height: 26px;
+  padding: 0 18px 0 2px;
+  cursor: pointer;
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0 center;
+  background-size: 12px;
+  max-width: 138px;
+}
+
+html[data-pack="v1"] .tc-theme-select,
+html[data-pack="v3"] .tc-theme-select,
+html[data-pack="v4"] .tc-theme-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a1a1a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+
+html[data-pack="v1"] .tc-theme-select option,
+html[data-pack="v3"] .tc-theme-select option,
+html[data-pack="v4"] .tc-theme-select option {
+  background: #ffffff;
+  color: #111510;
+}
+
+html[data-pack="v2"] .tc-theme-select option,
+html[data-pack="v5"] .tc-theme-select option {
+  background: #0f172a;
+  color: #eef3fc;
+}
+
+.tc-theme-wrap:focus-within {
+  border-color: var(--tc-accent);
+}
+
+.tc-subnav {
+  display: flex;
+  align-items: center;
+  gap: 2px 14px;
+  padding: 7px 16px;
+  border-top: 1px solid var(--tc-border-soft);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  white-space: nowrap;
+  width: 100%;
+  max-width: 100%;
+}
+
+.tc-subnav::-webkit-scrollbar {
+  display: none;
+}
+
+.tc-subnav a {
+  flex: none;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tc-muted);
+  padding: 2px 0;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+
+.tc-subnav a:hover {
+  color: var(--tc-text);
+}
+
+.tc-subnav a.tc-active {
+  color: var(--tc-accent);
+  border-bottom-color: var(--tc-accent);
+  font-weight: 700;
+}
+
+html[data-pack="v4"] .tc-subnav a.tc-active {
+  color: #111510;
+  border-bottom-color: #111510;
+}
+
+.tc-footer {
+  width: 100%;
+  background: var(--tc-bg);
+  color: var(--tc-muted);
+  border-top: 1px solid var(--tc-border);
+  font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+
+.tc-foot-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 14px 16px 22px;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.tc-ver {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--tc-muted);
+  background: var(--tc-accent-soft);
+  border: 1px solid var(--tc-border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.tc-foot-note {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--tc-muted);
+}
+
+/* ===== 隐藏交付包自带重复头部 / 侧栏 / 底部导航 / 浮动主题条 / 旧页脚 ===== */
+html[data-pack] .style-dock,
+html[data-pack] .site-footer {
+  display: none !important;
+}
+
+html[data-pack="v1"] .sidebar,
+html[data-pack="v1"] .cat-bar {
+  display: none !important;
+}
+
+html[data-pack="v1"] .main-wrap {
+  margin-left: 0 !important;
+}
+
+html[data-pack="v2"] .topbar,
+html[data-pack="v2"] .tape {
+  display: none !important;
+}
+
+html[data-pack="v2"] .desk {
+  max-width: none !important;
+  padding-top: 16px !important;
+}
+
+html[data-pack="v3"] .masthead {
+  display: none !important;
+}
+
+html[data-pack="v3"] .page {
+  padding-top: 18px !important;
+  max-width: none !important;
+}
+
+html[data-pack="v4"] .topbar,
+html[data-pack="v4"] .bottom-nav {
+  display: none !important;
+}
+
+html[data-pack="v4"] .wrap {
+  padding-bottom: 36px !important;
+}
+
+html[data-pack="v5"] .top-sticky {
+  display: none !important;
+}
+
+html[data-pack="v5"] .shell {
+  padding-top: 16px !important;
+}
+
+/* 交付包自带的不完整预判区（由 etf-forecast.js 的统一实时预判模块替代） */
+html[data-pack="v1"] #sec-forecast,
+html[data-pack="v5"] #sec-forecast {
+  display: none !important;
+}
+
+@media (max-width: 900px) {
+  .tc-brand-em {
+    display: none;
+  }
+  .tc-inner {
+    padding: 0 10px;
+    gap: 8px;
+  }
+  .tc-nav a {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 720px) {
+  .tc-inner {
+    flex-wrap: wrap;
+    padding: 6px 10px 4px;
+    gap: 6px 8px;
+  }
+  .tc-brand {
+    order: 1;
+    font-size: 13px;
+  }
+  .tc-actions {
+    order: 2;
+    margin-left: auto;
+  }
+  .tc-nav {
+    order: 3;
+    flex: 0 0 100%;
+    width: 100%;
+    padding-bottom: 2px;
+  }
+  .tc-btn {
+    height: 28px;
+    padding: 0 8px;
+  }
+  .tc-theme-wrap {
+    height: 28px;
+    padding: 0 2px 0 6px;
+  }
+  .tc-theme-wrap > span {
+    display: none;
+  }
+  .tc-theme-select {
+    max-width: 122px;
+    font-size: 11.5px;
+    height: 24px;
+  }
+  .tc-subnav {
+    padding: 6px 10px;
+    gap: 2px 12px;
+  }
+  .tc-foot-inner {
+    padding: 12px 12px 20px;
+  }
+}
+
+@media print {
+  .tc-topbar,
+  .tc-footer {
+    display: none !important;
+  }
+  html[data-pack] {
+    --tc-h: 0px;
+  }
+}
