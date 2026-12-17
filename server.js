@@ -1392,7 +1392,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const force = url.searchParams.get('refresh') === '1';
       const out = await getEtf({ force });
-      const key = `${out.updatedAt}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+      const key = `${out.updatedAt}|${out.cached}|${out.stale}|${out.nasdaqEtfs?.stale ? 'p' : 'o'}|${(out.errors || []).join(';')}`;
       if (etfJson.key !== key) etfJson = { key, body: JSON.stringify(out) };
       return send(res, 200, etfJson.body);
     } catch (e) {
