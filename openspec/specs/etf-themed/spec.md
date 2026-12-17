@@ -60,9 +60,9 @@
 ## 全市场对比模块（`etf-peers.css` / `etf-peers.js`）
 
 - 旧页 `/etf` 与 5 个主题页都必须引入 `/etf-peers.css` 与 `/etf-peers.js`，并渲染唯一 `#etfPeersModule`（类名 `etp-` 隔离，不改交付包 DOM）；旧页在预判卡下方显式放置节点，主题页由脚本自动插到 `#etfForecastModule` 之后。
-- 数据只读 `/api/etf` 的 `nasdaqEtfs`（不得前端直连东财/腾讯）；展示 5 个汇总卡 + 全部标的对比表（代码/名称/市场/跟踪指数标签、最新价、涨跌幅、IOPV、实时溢价、份额、成交量、成交额、换手率）。
-- 排序（强制）：9 列表头均可点击排序（`button.etp-th-btn[data-sort]`，`th[aria-sort]`），代码列按代码升序默认、数值列默认降序，再次点击同列切换升/降序；顶部成交额/份额/溢价/涨跌快捷按钮与表头状态双向同步并显示 `↑/↓`；缺失值无论升降序始终置底，同值按成交额/份额降序兜底；默认 `turnoverYi desc` 保持首屏顺序不变；排序为纯前端重排，不新增接口、不改动 `/api/etf` 缓存。
-- 60s 可见轮询，暴露 `window.refreshEtfPeers(force, data)`；旧页 `renderAll` 复用同一份 `/api/etf` 响应；数据签名需包含 `sortKey` 与 `sortDir`。
+- 数据只读 `/api/etf` 的 `nasdaqEtfs`（不得前端直连东财/腾讯）；展示 5 个汇总卡 + 全部标的对比表（代码/名称/市场/跟踪指数标签、最新价、日内涨幅、周内涨幅、月内涨幅、今年涨幅、IOPV、实时溢价、份额、成交量、成交额、换手率）；周期涨幅取 `nasdaqEtfs.items[].chg1wPct/chg1mPct/chgYtdPct`（null 显示 `—`），单元格 `title` 展示 `periodBase` 基准日。
+- 排序（强制）：12 列表头均可点击排序（`button.etp-th-btn[data-sort]`，`th[aria-sort]`），代码列按代码升序默认、数值列默认降序（含日内/周内/月内/今年涨幅列），再次点击同列切换升/降序；顶部成交额/份额/溢价/涨跌快捷按钮与表头状态双向同步并显示 `↑/↓`；缺失值无论升降序始终置底，同值按成交额/份额降序兜底；默认 `turnoverYi desc` 保持首屏顺序不变；排序为纯前端重排，不新增接口、不改动 `/api/etf` 缓存。
+- 60s 可见轮询，暴露 `window.refreshEtfPeers(force, data)`；旧页 `renderAll` 复用同一份 `/api/etf` 响应；数据签名需包含 `sortKey`、`sortDir`、`chg1wPct/chg1mPct/chgYtdPct` 与 `periodBase`。
 - 主题配色按 `html[data-pack="v1".."v5"] .etp-module` 五套变量（V1/V3/V4 浅色、V2/V5 深色，V5 用更亮涨跌/溢价色）；溢价徽标与文字对比度须 ≥ 4.5；表格仅容器内横向滚动，桌面 1440×900 / 手机 390×844 页面无横向溢出。
 - `theme-chrome.js` 的 5 套 `PACKS[].subs` 必须包含 `['全市场对比', '#etfPeersModule']`，公共刷新联动 `refreshEtfPeers(true)`。
 
@@ -84,6 +84,6 @@
 - 5 个主题页 × 桌面 1440×900 + 手机 390×844：console error 0、失败请求 0、`documentElement.scrollWidth === clientWidth`。
 - 5 个主题页均显示公共顶栏（11 Tab + 右上角主题下拉 + 刷新）与公共页脚，无交付包重复头部/浮条残留。
 - 页面展示的核心数值（现价、涨跌幅、实时溢价、官方溢价、VIX、QQQ、M5 档位）与 `/api/etf` / `state-cache.json` 一致；预判矩阵/折线图/复盘条与 `/api/etf` 一致，5 主题悬停 tooltip 均可用。
-- 旧页 + 5 主题页均显示全市场对比模块 14 只标的、5 张汇总卡与排序交互，数值与 `/api/etf.nasdaqEtfs` 逐项一致；9 列表头与快捷按钮升降序切换后顺序与 API 数据同规则排序一致；公共刷新与旧页刷新后数据保留，浅色/深色主题对比度审计（含量化排序表头/按钮）≥ 4.5。
+- 旧页 + 5 主题页均显示全市场对比模块 14 只标的、5 张汇总卡与排序交互，数值（含日内/周内/月内/今年涨幅与基准日 title）与 `/api/etf.nasdaqEtfs` 逐项一致；12 列表头与快捷按钮升降序切换后顺序与 API 数据同规则排序一致；公共刷新与旧页刷新后数据保留，浅色/深色主题对比度审计（含量化排序表头/按钮与周期涨跌文字）≥ 4.5。
 - 主题页内站内链接与模块下拉链接 0 个 404；`/etf?theme=editorial` → `/etf/editorial`、`/etf?theme=default` 回旧页；主题页点任意全站 Tab 后主题在旧页继续生效，旧页右上角切主题再进入 ETF 自动打开对应风格页。
 - 浅色三主题下不存在「浅底浅字 / 深底深字」残留：对比度审计脚本输出 0 个真实低对比元素。
