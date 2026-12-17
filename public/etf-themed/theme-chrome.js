@@ -148,7 +148,7 @@
       </div>
     </div>
     <div class="tc-pagebar">
-      <div class="tc-page-title">纳指 ETF <span>· ${esc(pack.name)}</span></div>
+      <div class="tc-page-title">纳指 ETF</div>
       <div class="tc-ticker" id="tcTicker" aria-label="纳指ETF实时行情"><span class="tc-ticker-sk">行情加载中…</span></div>
     </div>
     <nav class="tc-subnav" aria-label="页面内导航">
