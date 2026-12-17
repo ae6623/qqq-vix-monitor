@@ -187,7 +187,10 @@
   function estimateTextW(text, fontSize) {
     let w = 0;
     for (const ch of String(text)) {
-      w += /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch) ? fontSize : fontSize * 0.58;
+      if (/[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch)) w += fontSize;
+      else if (/[0-9A-Za-z]/.test(ch)) w += fontSize * 0.62;
+      else if (ch === ' ') w += fontSize * 0.32;
+      else w += fontSize * 0.42;
     }
     return w;
   }
@@ -203,7 +206,7 @@
 
   function chartChip(code, name, core, color, valTxt, clickable, hidden, metricLabel) {
     const title = esc([code, name, metricLabel, valTxt].filter(Boolean).join(' '));
-    const inner = `<span class="etp-chart-dot" style="background:${color}"></span><span class="etp-chart-code">${esc(name)}</span>${core ? '<span class="etp-chart-core">核心</span>' : ''}<span class="etp-chart-val">(${esc(valTxt)})</span>`;
+    const inner = `<span class="etp-chart-dot" style="background:${color}"></span><span class="etp-chart-code">${esc(name)} (${esc(code)})</span>${core ? '<span class="etp-chart-core">核心</span>' : ''}<span class="etp-chart-val">${esc(valTxt)}</span>`;
     if (!clickable) return `<span class="etp-chart-chip static" title="${title}">${inner}</span>`;
     return `<button type="button" class="etp-chart-chip${hidden ? ' off' : ''}" data-code="${esc(code)}" aria-pressed="${!hidden}" title="${title}">${inner}</button>`;
   }
@@ -279,20 +282,23 @@
     if (!series.size || !Number.isFinite(min) || !Number.isFinite(max)) {
       box.innerHTML = '<div class="etp-chart-empty">当前指标暂无可用数据，可切换其他指标或稍后刷新</div>';
     } else {
-      const width = Math.max(280, Math.round(box.clientWidth || 960));
+      const boxCs = getComputedStyle(box);
+      const innerW = box.clientWidth - parseFloat(boxCs.paddingLeft || '0') - parseFloat(boxCs.paddingRight || '0');
+      const width = Math.max(280, Math.round(innerW || 960));
       const compact = width < 560;
       const height = compact ? 236 : 300;
-      const fontSize = compact ? 9 : 10.5;
+      const fontSize = compact ? 8.5 : 10.5;
       const labelTexts = new Map();
       let maxLabelW = 0;
       for (const code of series.keys()) {
-        const txt = `${shortNameOf(code)} (${metricFmt(latestMap.get(code), metric)})`;
+        const txt = `${shortNameOf(code)} (${code}) ${metricFmt(latestMap.get(code), metric)}`;
         labelTexts.set(code, txt);
         const w = estimateTextW(txt, fontSize);
         if (w > maxLabelW) maxLabelW = w;
       }
-      const padR = Math.min(Math.round(width * 0.44), Math.max(48, Math.ceil(maxLabelW) + 15));
-      const pad = { l: compact ? 36 : 50, r: padR, t: 12, b: 22 };
+      const padL = compact ? 36 : 50;
+      const padR = Math.min(Math.round(width * 0.52), Math.max(48, Math.ceil(maxLabelW) + 15), Math.max(48, width - padL - 90));
+      const pad = { l: padL, r: padR, t: 12, b: 22 };
       const plotW = width - pad.l - pad.r;
       const plotH = height - pad.t - pad.b;
       if (min === max) {
@@ -390,7 +396,7 @@
       const v = latestMap.get(code);
       return chartChip(code, shortNameOf(code), !!it.core, colorOf[code] || '#94a3b8', metricFmt(v, metric), true, chartHidden.has(code), metric.label);
     }).join('');
-    if (sub) sub.textContent = `${metric.label} · ${String(dates[0])} → ${String(dates[dates.length - 1])} · 折线末端标注 名称(最新值)，点击图例显隐 · 悬停图表读数`;
+    if (sub) sub.textContent = `${metric.label} · ${String(dates[0])} → ${String(dates[dates.length - 1])} · 折线末端标注 名称(代码) 最新值，点击图例显隐 · 悬停图表读数`;
   }
 
   function onChartMove(ev) {
@@ -436,7 +442,7 @@
     dots.innerHTML = dotParts.join('');
     rows.sort((a, b) => b.v - a.v);
     tip.innerHTML = `<div class="etp-chart-tip-date">${esc(String(g.dates[idx]))}<span>${esc(g.metric.label)}</span></div>`
-      + rows.map(({ code, v }) => `<div class="etp-chart-tip-row"><span class="etp-chart-dot" style="background:${g.colorOf[code] || '#94a3b8'}"></span><span class="etp-chart-tip-code" title="${esc(code)}">${esc(g.shortNameOf(code))}</span><span class="etp-chart-tip-val">(${esc(metricFmt(v, g.metric))})</span></div>`).join('')
+      + rows.map(({ code, v }) => `<div class="etp-chart-tip-row"><span class="etp-chart-dot" style="background:${g.colorOf[code] || '#94a3b8'}"></span><span class="etp-chart-tip-code" title="${esc(code)}">${esc(g.shortNameOf(code))} (${esc(code)})</span><span class="etp-chart-tip-val">${esc(metricFmt(v, g.metric))}</span></div>`).join('')
       + `<div class="etp-chart-tip-unit">单位：${esc(g.metric.unit)}</div>`;
     tip.hidden = false;
     const localX = ev.clientX - g.bodyRect.left;
