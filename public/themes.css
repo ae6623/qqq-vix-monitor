@@ -84,7 +84,7 @@ html[data-theme="editorial"] {
   --sky: #4758e0;
   --cyan: #4758e0;
   --emerald: #389e0d;
-  --amber: #d48806;
+  --amber: #9a5b00;
   --rose: #cf1322;
   --violet: #6d5ce7;
   --radius: 4px;
@@ -1025,3 +1025,253 @@ html[data-theme="cyberhud"] .etf-tt {
 /* ===== 语义色保持全站统一：涨红 / 跌绿（不随主题改写） ===== */
 html[data-theme] .up { color: #f87171 !important; }
 html[data-theme] .down { color: #34d399 !important; }
+
+/* ===================== 浅色三主题（editorial / briefing / tqqq）深底残留与低对比度修复 ===================== */
+/* 1) 浅色主题下的涨跌文字改用各主题更深的红/绿，避免 #f87171 / #34d399 落在白底上看不清 */
+/* [class] 提升特异性，压过各组件里 .parent b.down / .ticker .vol-ticker .down 等硬编码规则 */
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.up, .tkr-up, .lg-up)[class] { color: var(--rose) !important; }
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.down, .tkr-down, .lg-down)[class] { color: var(--emerald) !important; }
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .warn[class] { color: var(--amber) !important; }
+
+/* 2) 深色底残留组件统一改为浅底卡片 */
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.vol-ticker, .fng-cell, .ui-brush-track, .inst-news-tabs, .pos-bar-stacked, .mom-pill, .mini-chip, .light-score, .light, .bb-brief-item, .bb-basis-item, .bb-basis-note, .bb-kpi-card, .bb-periodic-panel, .lh-radar-wrap, .lh-alm-box, .lh-day-item, .lh-asset-card, .global-glossary, .gg-item, .semi-stat-card, .semi-banner, .cta-flow-banner, .lens-layer, .ui-cat-tag, .lead-cat-tag, .comm-cat-tag, .fed-cat-tag) {
+  background: var(--bg-2) !important;
+  border-color: var(--line) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.global-glossary, .gg-item) {
+  background: var(--card-solid) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.bb-kpi-card:hover, .bb-kpi-card.active) {
+  background: rgba(56, 189, 248, 0.07) !important;
+  border-color: var(--sky) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lh-asset-card:hover,
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lh-asset-card.active {
+  background: rgba(167, 139, 250, 0.1) !important;
+  border-color: var(--violet) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lh-day-item.today {
+  background: rgba(167, 139, 250, 0.12) !important;
+  border-color: rgba(167, 139, 250, 0.55) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .bb-basis-conclusion {
+  background: rgba(245, 185, 66, 0.1) !important;
+  box-shadow: none !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.vcard.hot, .vcard.danger) {
+  background: var(--bg-2) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.ov-tip, .range-tabs) {
+  background: var(--card-solid) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--text) !important;
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.25) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .ov-tip-date { color: var(--muted-2) !important; }
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .ov-tip-row b { color: var(--text) !important; }
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .range-tabs button.active {
+  color: var(--text) !important;
+  border-color: var(--sky) !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+}
+
+/* 3) 深底组件里的浅色文字改为主题正文色 */
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(
+  .vol-ticker b, .fng-cell b, .light-value, .lh-hours b, .bb-basis-conclusion-head, .bb-brief-item code,
+  .liq-text, .liq-val, .cta-vol-main, .cta-pos, .semi-stat-sym, .semi-stat-price, .semi-chart-title,
+  .inst-news-item, .inst-news-title, .inst-news-tabs button.on, .term-legend b,
+  .ui-verdict-item-title, .vol-verdict-item-title, .cta-verdict-item-title, .lead-verdict-item-title, .comm-verdict-item-title, .fed-verdict-item-title,
+  .ui-verdict-metric, .vol-verdict-metric, .cta-verdict-metric, .lead-verdict-metric, .comm-verdict-metric, .fed-verdict-metric,
+  .ui-verdict-summary, .vol-verdict-summary, .cta-verdict-summary, .lead-verdict-summary, .comm-verdict-summary, .fed-verdict-summary,
+  .path-result, .tier-card .t-name, .tier-card .t-alloc, .progress-top span:last-child,
+  .lh-detail, .lh-day-top, .lh-alm-v, .lh-asset-name, .bb-brief-title, .bb-brief-item strong, .bb-kpi-val, .bb-basis-v,
+  .semi-banner, .cta-flow-banner, .lens-layer-text, .lens-note, .lens-answer-asof,
+  .inst-asof-chip, .mag7-summary-chip, .inst-news-body, .inst-news-source
+) {
+  color: var(--text) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(
+  .ui-verdict-rule, .vol-verdict-rule, .cta-verdict-rule, .lead-verdict-rule, .comm-verdict-rule, .fed-verdict-rule,
+  .ui-verdict-pill, .vol-verdict-pill, .cta-verdict-pill, .lead-verdict-pill, .comm-verdict-pill, .fed-verdict-pill,
+  .ui-verdict-score, .cta-verdict-score, .lead-verdict-score,
+  .inst-sub-line, .inst-news-meta, .inst-news-idx, .semi-stat-name, .semi-stat-foot, .semi-chart-sub,
+  .liq-val.prev, .lh-alm-k, .lh-asset-pillar, .lh-day-rel, .lh-alm-sub, .bb-basis-k, .bb-basis-s,
+  .light-detail, .light-name, .light.off .light-value, .mini-chip, .mom-pill
+) {
+  color: var(--muted) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .mom-pill b {
+  color: var(--text) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .light.off .light-value {
+  color: var(--muted-2) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.ui-verdict-summary, .vol-verdict-summary, .cta-verdict-summary, .lead-verdict-summary, .comm-verdict-summary, .fed-verdict-summary) {
+  background: var(--bg-2) !important;
+  border-left-color: var(--line-strong) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.ui-verdict-item, .vol-verdict-item, .cta-verdict-item, .lead-verdict-item, .comm-verdict-item, .fed-verdict-item) {
+  border-color: var(--line) !important;
+  background: var(--bg-2) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.lens-answer-asof) {
+  color: var(--muted-2) !important;
+}
+
+/* 4) 浅底上的亮色 warn / info / fail 徽标改为主题深色，避免 #f5b942 / #7dd3fc 发白 */
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(
+  .mini-chip.warn,
+  .ui-verdict-pill.warn, .vol-verdict-pill.warn, .cta-verdict-pill.warn, .lead-verdict-pill.warn, .comm-verdict-pill.warn, .fed-verdict-pill.warn,
+  .ui-verdict-badge.warn, .vol-verdict-badge.warn, .cta-verdict-badge.warn, .lead-verdict-badge.warn, .comm-verdict-badge.warn, .fed-verdict-badge.warn,
+  .cta-regime-badge.warn, .semi-signal-badge.warn,
+  .lens-answer-tag.warn, .lens-chip.warn,
+  .pin-num.warn, .bb-tag-cash, .lh-score-pill.warn, .lh-alm-badge.warn,
+  .inst-news-cat.is-fin, .hist-level.warning
+) {
+  color: var(--amber) !important;
+  border-color: currentColor !important;
+  background: rgba(245, 185, 66, 0.12) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.mini-chip.ok, .light-badge.ok) {
+  color: var(--emerald) !important;
+  border-color: currentColor !important;
+  background: rgba(34, 197, 94, 0.1) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .bb-tag-liq {
+  color: var(--sky) !important;
+  border-color: currentColor !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .bb-tag-long {
+  color: var(--rose) !important;
+  border-color: currentColor !important;
+  background: rgba(239, 68, 68, 0.1) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.mini-chip, .ui-verdict-pill, .vol-verdict-pill, .cta-verdict-pill, .lead-verdict-pill, .comm-verdict-pill, .fed-verdict-pill, .inst-asof-chip, .mag7-summary-chip, .ui-cat-tag, .lead-cat-tag, .comm-cat-tag, .fed-cat-tag) {
+  border-color: var(--line-strong) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.light-badge.fail, .hist-level.critical, .side.sell, .inst-news-cat.is-fin) {
+  color: var(--rose) !important;
+  background: rgba(239, 68, 68, 0.1) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .inst-news-cat.is-fin {
+  color: var(--amber) !important;
+  background: rgba(245, 185, 66, 0.12) !important;
+  border: 1px solid rgba(245, 185, 66, 0.45) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.inst-news-cat.is-ai, .hist-level.info, .side.hold) {
+  color: var(--sky) !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.side.buy, .alert-none) {
+  color: var(--emerald) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .alert-none {
+  background: rgba(34, 197, 94, 0.08) !important;
+  border-color: rgba(34, 197, 94, 0.3) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .pin-tag,
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.etf-pin-strip, .etf-review-box, .fc-scene) .pin-tag {
+  color: var(--amber) !important;
+  background: rgba(245, 185, 66, 0.14) !important;
+  border-color: rgba(245, 185, 66, 0.45) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lh-score-pill {
+  border-color: currentColor !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .inst-news-tabs {
+  background: var(--bg-2) !important;
+  border-color: var(--line) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .inst-news-tabs button.on {
+  background: rgba(56, 189, 248, 0.14) !important;
+  color: var(--text) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.inst-news-list, .inst-news-item, .hist-row) {
+  border-color: var(--line) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .inst-news-idx,
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .inst-news-meta,
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .inst-sub-line,
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .semi-stat-foot,
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .semi-chart-sub {
+  color: var(--muted-2) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lens-note {
+  background: rgba(56, 189, 248, 0.07) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .ui-brush-handle {
+  border-color: var(--card-solid) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .ui-brush-track {
+  border-color: var(--line-strong) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .fng-compare {
+  background: var(--line) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lh-radar-note {
+  border-top-color: var(--line) !important;
+}
+/* 5) 兜底零散硬编码浅色文字 / 组件 */
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.ui-cat-tag, .lead-cat-tag, .comm-cat-tag, .fed-cat-tag) {
+  color: var(--muted) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .foot h3 {
+  color: var(--text) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .qqq-toggle {
+  background: var(--bg-2) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--muted) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .qqq-toggle:hover {
+  color: var(--text) !important;
+  border-color: var(--amber) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .qqq-toggle[aria-pressed="true"] {
+  color: var(--amber) !important;
+  border-color: var(--amber) !important;
+  background: rgba(245, 185, 66, 0.12) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .qqq-toggle-track {
+  background: var(--line-strong) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .qqq-toggle-knob {
+  background: var(--muted-2) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .qqq-toggle[aria-pressed="true"] .qqq-toggle-track {
+  background: rgba(245, 185, 66, 0.35) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .qqq-toggle[aria-pressed="true"] .qqq-toggle-knob {
+  background: var(--amber) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .cta-weight b {
+  color: var(--amber) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .chart-note b {
+  color: var(--text) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lh-kline-hint {
+  color: var(--muted-2) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lh-wx-pill em {
+  color: var(--text) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lh-wx-pill em.warn {
+  color: var(--amber) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lh-radar-note b {
+  color: var(--text) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lh-radar-note b.down {
+  color: var(--emerald) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .lh-radar-note b.up {
+  color: var(--rose) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .liq-rating .stars {
+  color: var(--muted-2) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .liq-rating .stars b {
+  color: var(--amber) !important;
+}
