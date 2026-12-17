@@ -1,8 +1,8 @@
 // Lightweight, crisp, theme-aware interactive SVG chart engine (zero external dependencies)
 (function () {
-  function fmtPct(v, showPlus) {
+  function fmtPct(v, showPlus, unit) {
     if (v === null || v === undefined || Number.isNaN(v)) return "—";
-    const s = v.toFixed(2) + "%";
+    const s = v.toFixed(2) + (unit == null ? "%" : unit);
     return showPlus && v > 0 ? "+" + s : s;
   }
 
@@ -122,7 +122,7 @@
         dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${s.color}" stroke="${theme.tooltipBg}" stroke-width="1.5" />`;
         tipHtml += `<div style="display:flex;justify-content:space-between;gap:12px;align-items:center">
           <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:7px;height:7px;border-radius:50%;background:${s.color};display:inline-block"></i>${s.label}</span>
-          <strong>${fmtPct(val, showPlus)}</strong>
+          <strong>${fmtPct(val, showPlus, ySuffix)}</strong>
         </div>`;
       });
       dotsG.innerHTML = dotsHtml;

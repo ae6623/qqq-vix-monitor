@@ -15,7 +15,7 @@
   let flowMonths = 6;
   let activeCardCode = null;
   let klineMonths = 6;
-  let activeSrCode = null;
+  let activeSrCode = '513100';
   let showQqq = true;
 
   const fmtP = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(3));
@@ -460,41 +460,74 @@
 
     if (rvBox && rv && Array.isArray(rv.items) && rv.items.length) {
       const allDir = rv.totalCount > 0 && rv.hitCount === rv.totalCount;
-      const badgeCls = allDir ? 'ok' : 'warn';
       const rtSum = rv.realtime || {};
-      const rangeTxtR = rv.rangeTotalCount > 0 ? ` · 盘前区间 ${rv.rangeHitCount}/${rv.rangeTotalCount}` : '';
-      const rtBadgeTxt = rtSum.available ? ` · 实时预判 ${rtSum.dirHitCount}/${rtSum.dirTotalCount}` : '';
-      const badgeTxt = `${allDir ? '✅ ' : ''}开盘预判 ${rv.hitCount}/${rv.totalCount}${rangeTxtR}${rtBadgeTxt}${rv.avgAbsErr != null ? ` · 开盘MAE ${rv.avgAbsErr.toFixed(2)}pp` : ''}`;
-      const rowsHtml = rv.items.map((x) => {
-        const hitIcon = x.hit === true ? '<span class="rv-ok">方向✅</span>' : x.hit === false ? '<span class="rv-miss">方向❌</span>' : '方向—';
-        const rangeIcon = x.rangeHit === true ? '<span class="rv-ok">区间✅</span>' : x.rangeHit === false ? '<span class="rv-miss">区间❌</span>' : '<span title="无盘前冻结快照">区间—</span>';
-        const errTxt = x.openAbsErr != null ? ` · 开盘误差 ${x.openAbsErr.toFixed(2)}pp` : '';
+      const rtOk = rtSum.available && rtSum.dirTotalCount > 0 && rtSum.dirHitCount === rtSum.dirTotalCount;
+      const stateTag = (text, ok) => `<span class="etf-rv-state ${ok === true ? 'ok' : ok === false ? 'miss' : 'na'}">${esc(text)}</span>`;
+      const fmtTime = (at) => {
+        if (!at) return '';
+        const dt = new Date(at);
+        if (Number.isNaN(dt.getTime())) return '';
+        return dt.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai' });
+      };
+      const kpis = [];
+      kpis.push(`<span class="etf-rv-kpi"><i>开盘预判</i><b class="${allDir ? 'ok' : 'warn'}">${rv.hitCount}/${rv.totalCount}</b></span>`);
+      if (rv.rangeTotalCount > 0) kpis.push(`<span class="etf-rv-kpi"><i>盘前区间</i><b>${rv.rangeHitCount}/${rv.rangeTotalCount}</b></span>`);
+      if (rv.avgAbsErr != null) kpis.push(`<span class="etf-rv-kpi"><i>开盘 MAE</i><b>${rv.avgAbsErr.toFixed(2)}pp</b></span>`);
+      if (rtSum.available) {
+        kpis.push(`<span class="etf-rv-kpi"><i>实时方向</i><b class="${rtOk ? 'ok' : 'warn'}">${rtSum.dirHitCount}/${rtSum.dirTotalCount}</b></span>`);
+        if (rtSum.rangeTotalCount > 0) kpis.push(`<span class="etf-rv-kpi"><i>实时区间</i><b class="${rtSum.rangeHitCount === rtSum.rangeTotalCount ? 'ok' : 'warn'}">${rtSum.rangeHitCount}/${rtSum.rangeTotalCount}</b></span>`);
+        if (rtSum.avgAbsErr != null) kpis.push(`<span class="etf-rv-kpi"><i>实时 MAE</i><b>${rtSum.avgAbsErr.toFixed(2)}pp</b></span>`);
+      }
+      const cards = rv.items.map((x) => {
+        const rt = x.realtime || null;
+        const t = rt ? fmtTime(rt.capturedAt) : '';
+        const closePriceTxt = x.actualClosePrice != null ? `¥${Number(x.actualClosePrice).toFixed(3)}` : '';
+        const openPriceTxt = x.actualOpenPrice != null ? `¥${Number(x.actualOpenPrice).toFixed(3)}` : '';
         const rate = x.tot5 > 0 ? `${x.win5}/${x.tot5}` : '--';
-        const premTxt = x.openPremPct != null && x.closePremPct != null
-          ? ` ｜ 溢价 ${x.openPremPct.toFixed(1)}%→${x.closePremPct.toFixed(1)}% (<em class="${toneCls(x.premIntradayChg)}">${fmtS(x.premIntradayChg)}</em>)`
-          : '';
-        const closePriceTxt = x.actualClosePrice != null ? ` (¥${Number(x.actualClosePrice).toFixed(3)})` : '';
-        const headChip = `<span class="rv-chip"><b>${esc(x.shortName)}</b> 预判${esc(x.predDir)}${x.predSource === 'legacy_rule' ? '（旧规则）' : ''} → 实盘开 <em class="${toneCls(x.actualOpenPct)}">${fmtS(x.actualOpenPct)}</em> / 收 <em class="${toneCls(x.actualClosePct)}">${fmtS(x.actualClosePct)}</em>${closePriceTxt}${premTxt} · ${hitIcon} ${rangeIcon}${errTxt}（近5日方向 ${rate}）</span>`;
-        const rt = x.realtime;
-        let liveChip;
+        const hitTxt = x.hit === true ? '开盘命中' : x.hit === false ? '开盘偏离' : '开盘—';
+        let liveHtml;
         if (rt) {
-          const t = rt.capturedAt ? new Date(rt.capturedAt).toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai' }) : '';
           const loHi = rt.predLowPct === rt.predHighPct ? fmtS(rt.predLowPct) : `${fmtS(rt.predLowPct)}~${fmtS(rt.predHighPct)}`;
-          const dirIcon = rt.dirHit === true ? '<span class="rv-ok">收盘方向✅</span>' : rt.dirHit === false ? '<span class="rv-miss">收盘方向❌</span>' : '收盘方向—';
-          const rngIcon = rt.rangeHit === true ? '<span class="rv-ok">区间✅</span>' : rt.rangeHit === false ? '<span class="rv-miss">区间❌</span>' : '区间—';
-          liveChip = `<span class="rv-chip rv-chip-live"><b>${esc(x.shortName)}</b> <span class="rv-live-tag">实时预判</span>${t ? `（${esc(t)} 快照）` : ''} ${loHi} → 实收 <em class="${toneCls(x.actualClosePct)}">${fmtS(x.actualClosePct)}</em>${closePriceTxt} · ${dirIcon} ${rngIcon}${rt.absErr != null ? ` · 误差 ${rt.absErr.toFixed(2)}pp` : ''}</span>`;
+          liveHtml = `<div class="etf-rv-live">
+            <span class="rv-live-tag">实时预判</span>
+            ${t ? `<span class="etf-rv-time">${esc(t)} 快照</span>` : ''}
+            <span>区间 <b>${esc(loHi)}</b></span>
+            ${stateTag(`方向${rt.dirHit === true ? '命中' : rt.dirHit === false ? '偏离' : '—'}`, rt.dirHit)}
+            ${stateTag(`区间${rt.rangeHit === true ? '命中' : rt.rangeHit === false ? '偏离' : '—'}`, rt.rangeHit)}
+            ${rt.absErr != null ? `<span class="etf-rv-err">误差 <b>${rt.absErr.toFixed(2)}pp</b></span>` : ''}
+          </div>`;
         } else {
-          liveChip = `<span class="rv-chip rv-chip-live"><b>${esc(x.shortName)}</b> <span class="rv-live-tag">实时预判</span> 盘中快照未捕获 → 实收 <em class="${toneCls(x.actualClosePct)}">${fmtS(x.actualClosePct)}</em>${closePriceTxt}</span>`;
+          liveHtml = `<div class="etf-rv-live"><span class="rv-live-tag">实时预判</span><span class="rv-miss">盘中快照未捕获</span></div>`;
         }
-        return headChip + liveChip;
+        const extra = [];
+        if (x.openAbsErr != null) extra.push(`开盘误差 ${x.openAbsErr.toFixed(2)}pp`);
+        if (x.predLowPct != null && x.predHighPct != null) extra.push(`盘前区间 ${fmtS(x.predLowPct)}~${fmtS(x.predHighPct)}`);
+        if (x.openPremPct != null && x.closePremPct != null) extra.push(`溢价 ${x.openPremPct.toFixed(1)}%→${x.closePremPct.toFixed(1)}%（${fmtS(x.premIntradayChg)}）`);
+        return `<div class="etf-rv-card">
+          <div class="etf-rv-card-head">
+            <span class="etf-rv-name"><b>${esc(x.shortName)}</b><em>${esc(x.code || '')}</em></span>
+            ${stateTag(hitTxt, x.hit)}
+          </div>
+          <div class="etf-rv-metrics">
+            <div class="etf-rv-m"><span>预判方向</span><b>${esc(x.predDir || '--')}${x.predSource === 'legacy_rule' ? '<small>旧规则</small>' : ''}</b></div>
+            <div class="etf-rv-m"><span>实盘开盘</span><b class="${toneCls(x.actualOpenPct)}">${fmtS(x.actualOpenPct)}</b>${openPriceTxt ? `<small>${esc(openPriceTxt)}</small>` : ''}</div>
+            <div class="etf-rv-m"><span>实际收盘</span><b class="${toneCls(x.actualClosePct)}">${fmtS(x.actualClosePct)}</b>${closePriceTxt ? `<small>${esc(closePriceTxt)}</small>` : ''}</div>
+            <div class="etf-rv-m"><span>近5日方向</span><b>${esc(rate)}</b></div>
+          </div>
+          ${liveHtml}
+          ${extra.length ? `<div class="etf-rv-extra">${esc(extra.join(' · '))}</div>` : ''}
+        </div>`;
       }).join('');
       rvBox.innerHTML = `
         <div class="etf-rv-head">
-          <span class="pin-tag rv-tag">每日复盘</span>
-          <span class="etf-rv-desc">校验 <b>${esc(rv.cnDate)}</b> 已收盘 A 股实盘（依据前晚 ${esc(rv.usDate)} QQQ ${fmtS(rv.usChgPct)}；实时预判取收盘前最后盘中快照 vs 实收）</span>
-          <span class="etf-rv-badge ${badgeCls}">${badgeTxt}</span>
+          <div class="etf-rv-title">
+            <span class="pin-tag rv-tag">每日复盘</span>
+            <b class="etf-rv-date">${esc(rv.cnDate || '--')}</b>
+            <span class="etf-rv-desc">依据前晚 ${esc(rv.usDate || '--')} QQQ <em class="${toneCls(rv.usChgPct)}">${fmtS(rv.usChgPct)}</em> · 实时预判取收盘前最后盘中快照 vs 实收</span>
+          </div>
+          <div class="etf-rv-kpis">${kpis.join('')}</div>
         </div>
-        <div class="etf-rv-list">${rowsHtml}</div>
+        <div class="etf-rv-grid">${cards}</div>
       `;
     }
   }
@@ -675,6 +708,73 @@
     box.innerHTML = `<div class="an-top">${fxLine}${warns.map((w) => `<div class="an-warn">${esc(w)}</div>`).join('')}<div class="an-note">以上均为服务端派生模型估算，独立于上方开盘/收盘/实时预判；旧预判逻辑未改动。数据不足时不计算、不填 0。</div></div>${items}`;
   }
 
+  // 轻量 SVG 分组柱状图（零依赖，原生 <title> 悬停提示；缺失值不补 0）
+  function buildBarChartSvg(opts) {
+    const o = opts || {};
+    const series = Array.isArray(o.series) ? o.series : [];
+    const groups = Array.isArray(o.groups) ? o.groups : [];
+    const vals = [];
+    for (const g of groups) {
+      for (const v of g.values || []) if (v != null && Number.isFinite(Number(v))) vals.push(Number(v));
+    }
+    if (!groups.length || !series.length || !vals.length) {
+      return '<div class="rs-chart-empty">暂无可绘制数据</div>';
+    }
+    const W = 600;
+    const H = o.height || 180;
+    const mL = 44, mR = 12, mT = 14, mB = 40;
+    const plotW = W - mL - mR, plotH = H - mT - mB;
+    let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+    if (hi === lo) hi = lo + 1;
+    const pad = (hi - lo) * 0.12;
+    hi += pad;
+    if (lo < 0) lo -= pad;
+    const yOf = (v) => mT + plotH * (1 - (v - lo) / (hi - lo));
+    const zeroY = yOf(0);
+    const fmt = o.valueFmt || ((v) => (Number.isFinite(v) ? (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2)) : '—'));
+    const ticks = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4);
+    let svg = `<svg class="rs-chart-svg" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc(o.title || '柱状图')}" preserveAspectRatio="xMidYMid meet">`;
+    ticks.forEach((tv) => {
+      const y = yOf(tv).toFixed(1);
+      svg += `<line x1="${mL}" y1="${y}" x2="${W - mR}" y2="${y}" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>`;
+      const lbl = Math.abs(tv) >= 100 ? tv.toFixed(0) : Math.abs(tv) >= 10 ? tv.toFixed(1) : tv.toFixed(2);
+      svg += `<text x="${mL - 6}" y="${Number(y) + 3}" text-anchor="end" fill="#94a3b8" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(lbl)}</text>`;
+    });
+    if (lo < 0 && hi > 0) {
+      svg += `<line x1="${mL}" y1="${zeroY.toFixed(1)}" x2="${W - mR}" y2="${zeroY.toFixed(1)}" stroke="rgba(148,163,184,0.45)" stroke-width="1" stroke-dasharray="3 3"/>`;
+    }
+    const slotW = plotW / groups.length;
+    const barAreaW = Math.min(slotW * 0.74, series.length * 34);
+    const barW = Math.max(4, Math.min(22, barAreaW / series.length - 3));
+    const groupBarW = barW * series.length + 3 * (series.length - 1);
+    groups.forEach((g, gi) => {
+      const gx = mL + slotW * gi + (slotW - groupBarW) / 2;
+      (g.values || []).forEach((raw, si) => {
+        if (si >= series.length) return;
+        if (raw == null || !Number.isFinite(Number(raw))) return;
+        const v = Number(raw);
+        const ser = series[si];
+        const color = o.colorBySign ? (v >= 0 ? (o.upColor || '#f87171') : (o.downColor || '#34d399')) : ser.color;
+        const x = gx + si * (barW + 3);
+        const y = v >= 0 ? yOf(v) : zeroY;
+        const h = Math.max(1.5, Math.abs(yOf(v) - zeroY));
+        svg += `<g><title>${esc(`${o.title || ''} · ${g.label} · ${ser.name}: ${fmt(v)}${o.unit || ''}`)}</title>`
+          + `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${color}" fill-opacity="0.86"/>`
+          + (barW >= 10 ? `<text x="${(x + barW / 2).toFixed(1)}" y="${(v >= 0 ? y - 3 : y + h + 9).toFixed(1)}" text-anchor="middle" fill="${color}" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(fmt(v))}</text>` : '')
+          + `</g>`;
+      });
+      const lx = mL + slotW * (gi + 0.5);
+      const label = String(g.label == null ? '' : g.label);
+      svg += `<text x="${lx.toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="#cbd5e1" font-size="10.5">${esc(label.length > 12 ? label.slice(0, 11) + '…' : label)}</text>`;
+      if (g.sub) {
+        svg += `<text x="${lx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="9.5">${esc(g.sub)}</text>`;
+      }
+    });
+    svg += '</svg>';
+    const legend = series.map((ser) => `<span><i style="background:${ser.color}"></i>${esc(ser.name)}</span>`).join('');
+    return `<div class="rs-chart-box"><div class="rs-chart-legend">${legend}${o.title ? `<em>${esc(o.title)}</em>` : ''}</div>${svg}</div>`;
+  }
+
   function renderResearch(res) {
     const box = $('etfResearchBody');
     if (!box || !res) return;
@@ -695,8 +795,16 @@
             <td>${g.h5.n ? `${pp(g.h5.medianPp)} <em>(${Math.round(g.h5.downRate * 100)}%降)</em>` : '—'}</td>
             <td>${g.h20.n ? `${pp(g.h20.medianPp)} <em>(${Math.round(g.h20.downRate * 100)}%降)</em>` : '—'}</td>
           </tr>`).join('');
+        const med = (g, h) => (g[h] && g[h].n ? g[h].medianPp : null);
+        const dimChart = buildBarChartSvg({
+          title: `${it.shortName} · ${dim.label} 未来 Δ 溢价中位（pp）`,
+          series: [{ name: '1日', color: '#38bdf8' }, { name: '5日', color: '#a78bfa' }, { name: '20日', color: '#f5b942' }],
+          groups: (dim.groups || []).map((g) => ({ label: g.key, sub: `n=${g.count}`, values: [med(g, 'h1'), med(g, 'h5'), med(g, 'h20')] })),
+          valueFmt: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}pp`,
+        });
         return `<div class="rs-dim">
           <div class="rs-dim-title">${esc(dim.label)}</div>
+          <div class="rs-chart-wrap">${dimChart}</div>
           <div class="rs-table-wrap"><table class="rs-table">
             <thead><tr><th>分组</th><th>样本</th><th>1日Δ中位</th><th>5日Δ中位</th><th>20日Δ中位</th></tr></thead>
             <tbody>${rows}</tbody>
@@ -741,7 +849,49 @@
           <thead><tr><th>口径</th><th>样本</th><th>方向命中</th><th>区间覆盖</th><th>MAE(pp)</th><th>基线MAE(pp)</th><th>MAE改善</th></tr></thead>
           <tbody>${metricRow('开盘预判', bt.open || {})}${metricRow('实时预判', bt.realtime || {})}</tbody>
         </table></div>
+        <div class="rs-chart-grid">
+          <div class="rs-chart-wrap">${buildBarChartSvg({
+            title: '回测命中率（%）',
+            series: [{ name: '方向命中率', color: '#38bdf8' }, { name: '区间命中率', color: '#a78bfa' }],
+            groups: [
+              { label: '开盘预判', sub: `n=${bt.open?.samples ?? 0}`, values: [bt.open?.dirAccuracyPct ?? null, bt.open?.rangeHitRatePct ?? null] },
+              { label: '实时预判', sub: `n=${bt.realtime?.samples ?? 0}`, values: [bt.realtime?.dirAccuracyPct ?? null, bt.realtime?.rangeHitRatePct ?? null] },
+            ],
+            valueFmt: (v) => `${v.toFixed(1)}%`, unit: '%', height: 168,
+          })}</div>
+          <div class="rs-chart-wrap">${buildBarChartSvg({
+            title: '回测 MAE（pp，越低越好）',
+            series: [{ name: 'MAE', color: '#f59e0b' }, { name: '基线MAE', color: '#94a3b8' }],
+            groups: [
+              { label: '开盘预判', sub: `n=${bt.open?.samples ?? 0}`, values: [bt.open?.maePp ?? null, bt.open?.baselineMaePp ?? null] },
+              { label: '实时预判', sub: `n=${bt.realtime?.samples ?? 0}`, values: [bt.realtime?.maePp ?? null, bt.realtime?.baselineMaePp ?? null] },
+            ],
+            valueFmt: (v) => v.toFixed(2), unit: 'pp', height: 168,
+          })}</div>
+        </div>
         <div class="an-note">基线：开盘用隔夜 QQQ 映射误差，实时用收盘预判误差；样本不足 20 个交易日时数字仅供参考，不作模型结论。</div>
+        <div class="rs-kill-charts">
+          <div class="rs-chart-wrap">${buildBarChartSvg({
+            title: '杀溢价信号后 5 日价格均值（%）',
+            series: [{ name: '单日溢价降≥2pp', color: '#38bdf8' }, { name: '溢价≥30%', color: '#f5b942' }],
+            groups: (bt.killSignals || []).map((k) => ({
+              label: `${k.code} ${k.shortName}`,
+              sub: `n=${k.drop2pp?.sampleCount ?? 0}/${k.high30?.sampleCount ?? 0}`,
+              values: [k.drop2pp?.avgNext5dPricePct ?? null, k.high30?.avgNext5dPricePct ?? null],
+            })),
+            valueFmt: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`, unit: '%', height: 168,
+          })}</div>
+          <div class="rs-chart-wrap">${buildBarChartSvg({
+            title: '杀溢价信号后 5 日下跌占比（%）',
+            series: [{ name: '单日溢价降≥2pp', color: '#38bdf8' }, { name: '溢价≥30%', color: '#f5b942' }],
+            groups: (bt.killSignals || []).map((k) => ({
+              label: `${k.code} ${k.shortName}`,
+              sub: `n=${k.drop2pp?.sampleCount ?? 0}/${k.high30?.sampleCount ?? 0}`,
+              values: [k.drop2pp?.downRateNext5d ?? null, k.high30?.downRateNext5d ?? null],
+            })),
+            valueFmt: (v) => `${v.toFixed(1)}%`, unit: '%', height: 168,
+          })}</div>
+        </div>
         <div class="rs-kills">${killRows}</div>
       </div>`;
 
@@ -771,6 +921,20 @@
           <thead><tr><th>标的</th><th>基准</th><th>溢价</th><th>成交额</th><th>换手率</th><th>申赎</th><th>费率</th></tr></thead>
           <tbody>${cmpRows}</tbody>
         </table></div>
+        <div class="rs-compare-charts">
+          <div class="rs-chart-wrap">${buildBarChartSvg({
+            title: '替代 ETF 溢价对比（%）',
+            series: [{ name: '溢价', color: '#f5b942' }],
+            groups: (cmp.rows || []).map((r) => ({ label: `${r.code} ${r.shortName}`, sub: r.benchmark || '', values: [r.premiumPct != null ? r.premiumPct : (r.navPremiumPct != null ? r.navPremiumPct : null)] })),
+            valueFmt: (v) => `${v.toFixed(2)}%`, unit: '%', height: 168,
+          })}</div>
+          <div class="rs-chart-wrap">${buildBarChartSvg({
+            title: '替代 ETF 成交额对比（亿元）',
+            series: [{ name: '成交额', color: '#38bdf8' }],
+            groups: (cmp.rows || []).map((r) => ({ label: `${r.code} ${r.shortName}`, sub: r.sgLabel || '', values: [r.turnoverYi ?? null] })),
+            valueFmt: (v) => `${v.toFixed(2)}`, unit: '亿', height: 168,
+          })}</div>
+        </div>
         <div class="an-note">费率：${esc((cmp.rows || [])[0]?.feeNote || '费率未获取')}。切换成本为假设：双边佣金 ${num(as.commissionRoundTripPct)}% + 双边滑点 ${num(as.slippageRoundTripPct)}%，合计 ${num(sw.roundTripPct)}%；非交易建议。</div>
         ${estRows}
         ${sw.crossBenchmark ? `<div class="an-warn">${esc(sw.crossBenchmark.note || '跨基准不可直接切换')}</div>` : ''}

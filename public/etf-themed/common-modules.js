@@ -221,6 +221,56 @@
             return `<div style="border-top:1px solid ${border};padding-top:8px;"><strong>${e.code}（急降≥2pp共 ${p.count} 次）</strong>：后5日均涨 <strong style="color:${up}">${p.avg5d}</strong> · 下跌占比 ${p.downPct} · Δ溢价 ${p.deltaPrem}</div>`;
           }).join("")}
         </div>
+        ${(() => {
+          const esc2 = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+          const num = (v) => { const m = String(v == null ? "" : v).replace(/,/g, "").match(/[-+]?\d+(?:\.\d+)?/); return m ? parseFloat(m[0]) : null; };
+          const rows = etfs.map(e => {
+            const p = e.research.postDrop5d || {};
+            return { code: e.code || e.shortName || "", count: p.count, avg: num(p.avg5d), down: num(p.downPct) };
+          }).filter(r => r.avg != null || r.down != null);
+          if (!rows.length) return "";
+          const makeChart = (title, key, unit, colorFn) => {
+            const vals = rows.map(r => r[key]).filter(v => v != null && Number.isFinite(v));
+            if (!vals.length) return "";
+            const W = 300, H = 150, mL = 38, mR = 10, mT = 22, mB = 30;
+            const pw = W - mL - mR, ph = H - mT - mB;
+            let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+            if (hi === lo) hi = lo + 1;
+            const pad = (hi - lo) * 0.14; hi += pad; if (lo < 0) lo -= pad;
+            const yOf = (v) => mT + ph * (1 - (v - lo) / (hi - lo));
+            const zy = yOf(0);
+            const step = pw / rows.length;
+            const bw = Math.max(10, Math.min(34, step * 0.46));
+            let out = `<div style="min-width:0;"><div style="font-size:11.5px;color:${muted};margin:10px 0 3px;font-weight:600;">${esc2(title)}</div>`
+              + `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc2(title)}" style="display:block;max-width:100%;">`;
+            [lo, 0, hi].forEach((tv) => {
+              const y = yOf(tv);
+              if (tv === 0 || (lo < 0 && hi > 0)) out += `<line x1="${mL}" x2="${W - mR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${border}" stroke-dasharray="${tv === 0 ? "" : "3 3"}"/>`;
+              out += `<text x="${mL - 5}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="${muted}" font-size="9">${tv.toFixed(1)}</text>`;
+            });
+            rows.forEach((r, i) => {
+              const v = r[key];
+              const cx = mL + step * (i + 0.5);
+              if (v != null && Number.isFinite(v)) {
+                const y = v >= 0 ? yOf(v) : zy;
+                const h = Math.max(1.5, Math.abs(yOf(v) - zy));
+                const col = colorFn(v);
+                out += `<g><title>${esc2(`${title} · ${r.code}: ${v >= 0 ? "+" : ""}${v.toFixed(2)}${unit}`)}</title>`
+                  + `<rect x="${(cx - bw / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${col}" fill-opacity="0.88"/>`
+                  + `<text x="${cx.toFixed(1)}" y="${(v >= 0 ? y - 4 : y + h + 11).toFixed(1)}" text-anchor="middle" fill="${col}" font-size="10" font-family="ui-monospace,monospace">${v >= 0 ? "+" : ""}${v.toFixed(2)}${unit}</text></g>`;
+              } else {
+                out += `<text x="${cx.toFixed(1)}" y="${(zy - 4).toFixed(1)}" text-anchor="middle" fill="${muted}" font-size="10">—</text>`;
+              }
+              out += `<text x="${cx.toFixed(1)}" y="${H - 9}" text-anchor="middle" fill="${muted}" font-size="10">${esc2(r.code)}</text>`;
+            });
+            out += "</svg></div>";
+            return out;
+          };
+          const c1 = makeChart("急降后 5 日平均涨幅（%）", "avg", "%", (v) => (v >= 0 ? up : down));
+          const c2 = makeChart("急降后 5 日下跌占比（%）", "down", "%", () => "#d97706");
+          if (!c1 && !c2) return "";
+          return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:10px;">${c1}${c2}</div>`;
+        })()}
       </div>
     `;
   };
