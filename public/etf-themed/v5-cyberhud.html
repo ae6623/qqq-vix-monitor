@@ -493,8 +493,12 @@
   @media (max-width: 640px) {
     .top-inner, .shell { padding-left: 12px; padding-right: 12px; }
     .hc-head > * { max-width: 100%; min-width: 0; }
-    .constellation { grid-template-columns: 1fr; grid-template-rows: auto; }
-    .hub-core { grid-column: 1; grid-row: 1; margin-bottom: 6px; }
+    .constellation { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 8px; }
+    /* 卡片的内联 grid-column/grid-row 优先于类选择器，移动端必须 !important 重置为单列纵向 */
+    .constellation > .node-card,
+    .constellation > .hub-core { grid-column: 1 !important; grid-row: auto !important; min-width: 0; }
+    .hub-core { order: -1; width: 124px; height: 124px; margin: 2px auto 6px; padding: 8px; }
+    .hub-core strong { font-size: 13px !important; }
     .const-bg-svg { display: none; }
     .verdict-4, .metric-3 { grid-template-columns: 1fr; }
     .v4-cell { border-right: none; }
