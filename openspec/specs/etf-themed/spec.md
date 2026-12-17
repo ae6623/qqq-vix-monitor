@@ -86,9 +86,17 @@
 ## 主题状态同步
 
 - 唯一存储键：`localStorage['__dashboard_theme']`。
-- 优先级：URL `?theme=` > localStorage > `default`；读到 `?theme=` 时写回 localStorage。
+- 优先级：URL `?theme=` > localStorage > `cyberhud`（缺省 V5）；读到 `?theme=` 时写回 localStorage。显式 `?theme=default` 仍进入默认暗色旧页。
 - 主题页：`theme-sync.js` 仍按 pathname 写入当前主题；底部 `#styleDock` 已隐藏，主题入口由公共顶栏右上角 `#tcThemeSelect` 承接，选中即写 localStorage 并跳转。
-- 旧页面（`nav.js`）：在 `/etf` 上若当前主题属于 V1–V5，立即 `location.replace('/etf/<theme>')`；右上角 `.theme-select` 选中 V1–V5 时直接跳转对应主题页；选「默认」留在/回到旧页（`/etf?theme=default`）。
+- 旧页面（`nav.js`）：缺省主题回退 `cyberhud`；在 `/etf` 上若当前主题属于 V1–V5，立即 `location.replace('/etf/<theme>')`（无保存主题时即 `/etf/cyberhud`）；右上角 `.theme-select` 选中 V1–V5 时直接跳转对应主题页；选「默认」留在/回到旧页（`/etf?theme=default`）。`theme-sync.js` 只在主题页路径写 localStorage，非主题页不得写入 `default` 覆盖用户选择。
+
+## V5 漏斗 / 每日复盘 / 图表（theme-ux-round2）
+
+- V5 Zone 2 必须使用动态 `#funnelBox`（手写 SVG 四层漏斗 + `#funnelTop/#funnelBot`），展示当前选中标的实时溢价与 1 年分位、5 日杀溢价概率/样本、2.5pp 压力位/收敛目标、扣费切换净优势；`renderAll` 与 `selectEtf` 必须联动刷新，禁止恢复静态装饰文案。
+- 每日复盘唯一数据源为 `/api/etf.review`：5 个主题页公共 `etf-forecast.js` 渲染 KPI + 三标的卡片；`etf-forecast.js` 拉取后必须写 `window.__etfApiData` 并派发 `etf-api-data` 事件；V5 `#nodeReview`（及隐藏区 `#fcReviewBox/#reviewTbody`）监听事件显示 `cnDate`、开盘/实时方向/区间命中与 MAE；V1–V4 交付包旧「昨日复盘 (12-16)」Tab 与 `#forecastReviewWrap` 由 `theme-chrome.js` 隐藏。
+- 研究/回测/对比图表一律手写 SVG 分组柱状图 + 原生 `<title>`：旧页条件统计每维度 1/5/20 日 Δ 中位、回测方向/区间命中率与 MAE、杀溢价信号后 5 日均价/下跌占比、替代 ETF 溢价/成交额；V5 `renderFactors()` 因子表上方同口径柱状图；`common-modules.js renderRollingStatsHtml()` 增加急降后 5 日均涨/下跌占比柱状图。缺失值不补 0，保留原有表格、ID 与文案。
+- 资金流：腾讯日 K 统一走 `newfqkline/get`，`lib/tencent-kline.js` 解析第 8/9 列换手率与成交额并派生 `sharesYi/amtYi`；`lib/etf-pack-feed.js` 只读导出 `flow_history`，`live-adapter.js` 映射 `flowHistory/flowSummary`；旧页 `activeSrCode` 默认 `513100` 使资金流柱状图首屏可见；V5 flow 页签用真实 `netAmtYi` 多线折线图，空数据才显示空态；不得用示例数据填充。
+- 布局：`public/styles.css` `.charts-grid` 桌面必须为等宽两列（`repeat(2, minmax(0, 1fr))`），移动端单列。
 
 ## 验收要点
 
