@@ -7,7 +7,7 @@
 | 路径 | 页面文件 | 风格 |
 |---|---|---|
 | `/etf` | `public/etf.html` | 默认暗色旧页（`themes.css` 主题层） |
-| `/etf/editorial` | `public/etf-themed/v1-editorial.html` | V1 研究年鉴 |
+| `/etf/editorial` | `public/etf-themed/v1-editorial.html` | V1 研究年鉴（5 日杀溢价评估默认三只并排 `killAllMode=true`） |
 | `/etf/terminal` | `public/etf-themed/v2-terminal.html` | V2 精密终端 |
 | `/etf/briefing` | `public/etf-themed/v3-briefing.html` | V3 财富简报 |
 | `/etf/tqqq` | `public/etf-themed/v4-tqqq.html` | V4 TQQQ 十年 |
@@ -40,7 +40,7 @@
 
 - 5 个主题页必须同时引入 `/etf-themed/theme-chrome.css` 与 `/etf-themed/theme-chrome.js`（head 中样式、body 末尾脚本）。
 - `theme-chrome.js` 注入：
-  - `header#tcTopbar` 固定三行：`tc-inner`（品牌 + 全站 11 Tab（`nav.tc-nav`，链接与旧页 `nav.js` 的 `TABS` 保持一致，保留 `?token=`、主题由 localStorage 带过去）+ `#tcRefreshBtn` + 右上角 `#tcThemeSelect`（6 选项：默认 + V1–V5））、`tc-pagebar`（左 `.tc-page-title` 页面标题独立一行，仅显示「纳指 ETF」，禁止在标题/Tab 旁追加主题名如「· V5 赛博 HUD」；右 `#tcTicker` 行情跑马灯）、`nav.tc-subnav` 页内锚点（仅窄屏显示）；页面标题不得与 logo/品牌同行；`.tc-nav` / `.tc-subnav` 必须 `flex-wrap: wrap` 换行显示、不得用 `overflow-x: auto` 裁切右侧 Tab；
+  - 顶部统一使用共享组件 `public/site-header.css`：`#tcTopbar.tc-shell-head` 内为与旧页同构的 `header.topbar.site-header`（品牌行，文案读 `SITE_CONFIG.TABS` `/etf` 项）与独立第二行 `div.ticker.site-header`（`nav.top-nav.ticker-nav` 11 Tab + `#tcTicker` 行情），随后 `nav.tc-subnav` 页内锚点（仅窄屏显示）；`theme-chrome.js` 设置 `html[data-theme]=pack.theme` 复用旧页 token；删除 `.tc-topbar/.tc-inner/.tc-navrow/.tc-brand*/.tc-nav*/.tc-pagebar/.tc-page-title`；`.top-nav`/`.tc-subnav` 必须 `flex-wrap: wrap` 换行、不裁切 Tab；
   - `footer#tcFooter`：版本号（沿用 `APP_VERSION` 口径）+ 当前风格 + 数据说明。
 - 页内导航（2026-12-17 起）：锚点配置来自 `SITE_CONFIG.PACKS[pack].subs`，由共享组件 `public/page-rail.js` + `page-rail.css` 渲染。宽屏（≥1180px）顶部 `.tc-subnav` 隐藏，改为左侧垂直居中悬浮纯图标栏 `#pageRail`（宽 56px、38×38 图标按钮、圆角药丸毛玻璃框 + blur(18px)、仅悬停 title 提示、不显示可见文字）；配色跟随主题：V1/V3/V4 浅色主题用浅色透明框 + 深色图标 + 各自强调色激活，V2/V5 用深色玻璃 + 各自蓝/金强调色；默认主题旧页 `/etf?theme=default` 也通过 `SITE_CONFIG.RAILS['/etf']` 使用同一组件（深色毛玻璃 + 薄荷绿激活）。五主题主容器在 `page-rail.css` 内统一预留左侧安全区；窄屏（<1180px，含 390px 手机）隐藏 `#pageRail`，保留顶部 `.tc-subnav` 横向换行锚点，不挤压正文。禁止在 `theme-chrome.js` 里重复写锚点高亮逻辑。
 - 五主题页必须与旧页一致显示全站「策略置顶」条：`theme-chrome.js` 在顶栏后注入 `section#globalPinBanner.tc-pin`，由共享组件 `public/pin-banner.js` 请求 `/api/state` 并渲染（`variant: 'theme'`），文案开头固定为 `QQQ 现价 <adjClose> · 200日线 <ma200>（还差/高出 X / ±Y%） · 250日线 <ma250>（…）`（`/api/state.market.qqq` 提供 `ma250`/`ma250GapPct`），再接既有策略公式；内部结构统一 `.pin-tag` + `.pin-text`（`.pin-num`/`.pin-tier`），配色全部走 `--tc-*` 变量；`.tc-pin` 必须拉满宽度（不得限宽 1384 居中），文案压缩到 12px 字号、常规桌面 1440 下完整单行显示且不触发跑马灯，仅确实放不下（手机）时使用共享 `pin-banner.css` 的 `.pin-marquee-host`/`.pin-track`/`.pin-copy` 双份跑马灯（hover 暂停、`ResizeObserver` 重算），打印隐藏。版本号/主题/TAB/页内锚点配置统一来自 `public/site-config.js` 的 `window.SITE_CONFIG`，禁止在 `theme-chrome.js` 里重复定义。
