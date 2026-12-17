@@ -26,11 +26,22 @@
     return `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)}`;
   }
 
-  const SORTS = [
+  const QUICK_SORTS = [
     ['turnoverYi', '成交额'],
     ['sharesYi', '份额'],
     ['premiumPct', '溢价'],
     ['chgPct', '涨跌'],
+  ];
+  const COLUMNS = [
+    { key: 'code', label: '代码 / 名称', left: true, type: 'text', def: 'asc' },
+    { key: 'price', label: '最新价', def: 'desc' },
+    { key: 'chgPct', label: '涨跌幅', def: 'desc' },
+    { key: 'iopv', label: 'IOPV', def: 'desc' },
+    { key: 'premiumPct', label: '实时溢价', def: 'desc' },
+    { key: 'sharesYi', label: '份额(亿份)', def: 'desc' },
+    { key: 'volumeWanLots', label: '成交量(万手)', def: 'desc' },
+    { key: 'turnoverYi', label: '成交额(亿元)', def: 'desc' },
+    { key: 'turnoverRate', label: '换手率', def: 'desc' },
   ];
 
   function ensureRoot() {
@@ -69,18 +80,44 @@
   let lastData = null;
   let lastSig = '';
   let sortKey = 'turnoverYi';
+  let sortDir = 'desc';
+
+  const isNum = (v) => v != null && Number.isFinite(Number(v));
 
   function sortItems(items) {
     const key = sortKey;
+    const dir = sortDir === 'asc' ? 1 : -1;
+    const col = COLUMNS.find((c) => c.key === key);
+    const text = !!(col && col.type === 'text');
     return items.slice().sort((a, b) => {
-      const av = a[key] == null || !Number.isFinite(Number(a[key])) ? -Infinity : Number(a[key]);
-      const bv = b[key] == null || !Number.isFinite(Number(b[key])) ? -Infinity : Number(b[key]);
-      if (bv !== av) return bv - av;
-      const at = a.turnoverYi == null ? -Infinity : a.turnoverYi;
-      const bt = b.turnoverYi == null ? -Infinity : b.turnoverYi;
-      return bt - at;
+      let cmp = 0;
+      if (text) {
+        cmp = String(a[key] || '').localeCompare(String(b[key] || ''));
+      } else {
+        const av = a[key];
+        const bv = b[key];
+        const aOk = isNum(av);
+        const bOk = isNum(bv);
+        if (!aOk && !bOk) cmp = 0;
+        else if (!aOk) return 1;
+        else if (!bOk) return -1;
+        else cmp = Number(av) - Number(bv);
+      }
+      if (cmp !== 0) return cmp * dir;
+      const at = isNum(a.turnoverYi) ? Number(a.turnoverYi) : -Infinity;
+      const bt = isNum(b.turnoverYi) ? Number(b.turnoverYi) : -Infinity;
+      if (bt !== at) return bt - at;
+      const as = isNum(a.sharesYi) ? Number(a.sharesYi) : -Infinity;
+      const bs = isNum(b.sharesYi) ? Number(b.sharesYi) : -Infinity;
+      return bs - as;
     });
   }
+
+  const sortInd = (key) => {
+    if (sortKey !== key) return '<span class="etp-sort-ind" aria-hidden="true">↕</span>';
+    return `<span class="etp-sort-ind on" aria-hidden="true">${sortDir === 'asc' ? '▲' : '▼'}</span>`;
+  };
+  const ariaSort = (key) => (sortKey === key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
 
   function render(data) {
     const peers = data && data.nasdaqEtfs;
@@ -137,9 +174,13 @@
       <div class="etp-toolbar">
         <div class="etp-sort" role="group" aria-label="对比表排序">
           <span>排序：</span>
-          ${SORTS.map(([key, label]) => `<button type="button" class="etp-sort-btn${key === sortKey ? ' on' : ''}" data-sort="${key}" aria-pressed="${key === sortKey}">${esc(label)}</button>`).join('')}
+          ${QUICK_SORTS.map(([key, label]) => {
+            const on = key === sortKey;
+            const dirTxt = on ? (sortDir === 'asc' ? '升序' : '降序') : '降序';
+            return `<button type="button" class="etp-sort-btn${on ? ' on' : ''}" data-sort="${key}" aria-pressed="${on}" title="按${esc(label)}${dirTxt}排序，再次点击切换方向">${esc(label)}${on ? `<span class="etp-sort-ind on" aria-hidden="true">${sortDir === 'asc' ? '↑' : '↓'}</span>` : ''}</button>`;
+          }).join('')}
         </div>
-        <span class="etp-scroll-hint">左右滑动查看完整对比 →</span>
+        <span class="etp-scroll-hint">左右滑动查看完整对比 · 点击表头排序 →</span>
       </div>`;
 
     const rowsHtml = items.map((it) => {
@@ -184,22 +225,14 @@
         <table class="etp-table" aria-label="A股全市场纳指ETF对比表">
           <thead>
             <tr>
-              <th class="etp-th-left">代码 / 名称</th>
-              <th>最新价</th>
-              <th>涨跌幅</th>
-              <th>IOPV</th>
-              <th>实时溢价</th>
-              <th>份额(亿份)</th>
-              <th>成交量(万手)</th>
-              <th>成交额(亿元)</th>
-              <th>换手率</th>
+              ${COLUMNS.map((c) => `<th class="${c.left ? 'etp-th-left' : ''}" aria-sort="${ariaSort(c.key)}"><button type="button" class="etp-th-btn" data-sort="${c.key}" title="点击排序，再次点击切换升降序">${esc(c.label)}${sortInd(c.key)}</button></th>`).join('')}
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
       </div>
       <div class="etp-foot">
-        <span>口径：实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯。</span>
+        <span>口径：实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯；点击表头或顶部快捷按钮可切换升/降序，缺失值始终置底。</span>
         <span>代码 513100 / 513300 / 159509 为本站深度跟踪核心标的；其余为全市场同主题 ETF 横向对比，注意 159509（纳指科技）、513290（纳指生物科技）跟踪指数与纳指 100 不同。</span>
       </div>`;
   }
@@ -220,6 +253,7 @@
         peers.stale,
         peers.source,
         sortKey,
+        sortDir,
         peers.items.map((x) => [x.code, x.price, x.chgPct, x.premiumPct, x.sharesYi, x.volumeWanLots, x.turnoverYi, x.turnoverRate]),
       ]);
       if (!force && sig === lastSig) return;
@@ -232,11 +266,17 @@
   }
 
   root.addEventListener('click', (ev) => {
-    const btn = ev.target && ev.target.closest ? ev.target.closest('.etp-sort-btn') : null;
-    if (!btn) return;
+    const btn = ev.target && ev.target.closest ? ev.target.closest('[data-sort]') : null;
+    if (!btn || !root.contains(btn)) return;
     const next = btn.getAttribute('data-sort');
-    if (!next || next === sortKey) return;
-    sortKey = next;
+    const col = COLUMNS.find((c) => c.key === next);
+    if (!col) return;
+    if (next === sortKey) {
+      sortDir = sortDir === 'desc' ? 'asc' : 'desc';
+    } else {
+      sortKey = next;
+      sortDir = col.def || 'desc';
+    }
     if (lastData) render(lastData);
   });
 
