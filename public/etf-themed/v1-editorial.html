@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-pack="v1">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>落雨 · 纳指 ETF 监控 — V1 研究年鉴风（参考老钱日日谈）</title>
+<link rel="icon" href="/logo.png" />
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-section: #fafafa;
+    --card-bg: #ffffff;
+    --header-bg: rgba(255, 255, 255, 0.94);
+    --text: #1a1a1a;
+    --text-secondary: #555963;
+    --gray: #6b7280;
+    --border: #e8e8e8;
+    --border-strong: #d4d7de;
+    --accent: #4758e0;
+    --accent-light: rgba(71, 88, 224, 0.08);
+    --up: #cf1322;        /* 中国市场红涨/高危 */
+    --up-soft: #fff1f0;
+    --down: #389e0d;      /* 中国市场绿跌/安全 */
+    --down-soft: #f6ffed;
+    --warn: #d48806;
+    --warn-soft: #fffbe6;
+    --row-active: rgba(250, 173, 20, 0.14);
+    --table-hover: #f4f6ff;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    --sidebar-w: 168px;
+    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; font-size: 14px; }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .tnum { font-variant-numeric: tabular-nums; }
+  .c-up { color: var(--up); }
+  .c-down { color: var(--down); }
+  .c-warn { color: var(--warn); }
+  .c-muted { color: var(--gray); }
+
+  /* Fixed Left Sidebar (Laoqian Big Picture Grammar) */
+  .sidebar {
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    width: var(--sidebar-w);
+    background: var(--header-bg);
+    backdrop-filter: blur(12px);
+    border-right: 1px solid var(--border);
+    padding: 18px 12px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 100;
+    overflow-y: auto;
+  }
+  .sb-brand {
+    padding: 2px 8px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sb-brand-title {
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .sb-brand-sub {
+    font-size: 12px;
+    color: var(--gray);
+    margin-top: 2px;
+  }
+  .sb-fresh {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    background: var(--bg-section);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .fresh-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--down);
+    flex-shrink: 0;
+  }
+  .sb-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .sb-link {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background 150ms ease, color 150ms ease;
+  }
+  .sb-link:hover { background: var(--bg-section); color: var(--text); }
+  .sb-link.active {
+    background: var(--accent-light);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .sb-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--gray);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sb-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sb-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Main wrapper offset by sidebar */
+  .main-wrap {
+    margin-left: var(--sidebar-w);
+    min-height: 100vh;
+  }
+
+  /* Dark Editorial Hero Banner (sole high-contrast anchor) */
+  .hero {
+    background: linear-gradient(135deg, #17181d 0%, #272a36 100%);
+    color: #fff;
+    padding: 40px 28px 34px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px);
+    background-size: 24px 24px;
+    opacity: 0.35;
+    pointer-events: none;
+  }
+  .hero-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+  .hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: rgba(255,255,255,0.72);
+    letter-spacing: 0.04em;
+    margin-bottom: 10px;
+  }
+  .hero-kicker strong { color: #ffd666; font-weight: 600; }
+  .hero-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .hero h1 {
+    margin: 0;
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.22;
+    letter-spacing: -0.02em;
+  }
+  .hero-sub {
+    margin: 8px 0 0;
+    font-size: 14px;
+    color: rgba(255,255,255,0.72);
+    max-width: 68ch;
+  }
+  .hero-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 22px;
+  }
+  .hero-pill {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(8px);
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  .hero-pill .hp-lbl { color: rgba(255,255,255,0.68); }
+  .hero-pill .hp-val { font-weight: 700; color: #fff; }
+  .hero-pill .hp-val.up { color: #ffa39e; }
+  .hero-pill .hp-val.warn { color: #ffd666; }
+  .hero-pill .hp-val.down { color: #95de64; }
+
+  /* Sticky Category Bar (Single-Row Scrollable, never crushed) */
+  .cat-bar {
+    position: sticky;
+    top: 0;
+    z-index: 80;
+    background: var(--header-bg);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .cat-bar-inner {
+    max-width: 1256px;
+    margin: 0 auto;
+    padding: 10px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .cat-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .cat-pills::-webkit-scrollbar { display: none; }
+  .cat-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 150ms ease;
+  }
+  .cat-pill:hover { border-color: var(--border-strong); color: var(--text); }
+  .cat-pill.active {
+    border-color: var(--accent);
+    background: var(--accent-light);
+    color: var(--accent);
+  }
+  .cat-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .mobile-menu-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 34px; height: 34px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* Alternating Editorial Panels */
+  .panel {
+    padding: 44px 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .panel:nth-of-type(even) { background: var(--bg-section); }
+  .panel-inner {
+    max-width: 1256px;
+    margin: 0 auto;
+    padding: 0 28px;
+  }
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .panel-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .panel h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.015em;
+  }
+  .panel-desc {
+    margin: 4px 0 0;
+    font-size: 13.5px;
+    color: var(--text-secondary);
+  }
+  .copy-anchor {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--gray);
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .copy-anchor:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Joined Segmented Control (.btn-group) */
+  .btn-group {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .btn-group::-webkit-scrollbar { display: none; }
+  .panel-header > *, .verdict-grid > *, .kill-grid > *, .factor-grid > * { min-width: 0; }
+  .main-wrap { overflow-x: clip; }
+  .btn-group button {
+    height: 32px;
+    padding: 0 13px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    margin-left: -1px;
+    transition: all 140ms ease;
+  }
+  .btn-group button:first-child { margin-left: 0; border-radius: 6px 0 0 6px; }
+  .btn-group button:last-child { border-radius: 0 6px 6px 0; }
+  .btn-group button:hover { color: var(--text); z-index: 1; }
+  .btn-group button.active {
+    background: var(--accent-light);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+    z-index: 2;
+  }
+
+  /* Strategy & Data Notice Strip */
+  .notice-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: #fff;
+    margin-bottom: 20px;
+    font-size: 13.5px;
+  }
+  .notice-bar.strategy {
+    border-left: 3px solid var(--accent);
+    background: #fff;
+  }
+  .notice-bar.warn {
+    border-left: 3px solid var(--warn);
+    background: var(--warn-soft);
+    color: #7c5206;
+    font-size: 13px;
+  }
+  .strategy-tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-light);
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-right: 8px;
+    white-space: nowrap;
+  }
+
+  /* Metric Strip (Laoqian Signature 3-col white list container) */
+  .metric-strip {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .metric-row {
+    display: grid;
+    grid-template-columns: 180px 160px 1fr;
+    align-items: center;
+    gap: 16px;
+    padding: 13px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  .metric-row:last-child { border-bottom: none; }
+  .metric-label { font-size: 13.5px; font-weight: 600; color: var(--text); }
+  .metric-val { font-size: 16px; font-weight: 700; text-align: right; }
+  .metric-note { font-size: 13px; color: var(--gray); text-align: right; }
+
+  /* Two-Column Decision Split */
+  .verdict-grid {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 20px;
+    align-items: stretch;
+  }
+  .verdict-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .verdict-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .verdict-score {
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--up);
+  }
+  .verdict-score span { font-size: 15px; font-weight: 500; color: var(--gray); }
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid rgba(212,136,6,0.22); }
+  .badge-danger { background: var(--up-soft); color: var(--up); border: 1px solid rgba(207,19,34,0.2); }
+  .badge-good { background: var(--down-soft); color: var(--down); border: 1px solid rgba(56,158,13,0.2); }
+  .badge-neutral { background: var(--bg-section); color: var(--text-secondary); border: 1px solid var(--border); }
+
+  /* Clean Editorial Data Tables (Zero pill soup, heatmap-tinted cells) */
+  .table-wrap {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow-x: auto;
+  }
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 660px;
+  }
+  .data-table th {
+    text-align: left;
+    padding: 11px 14px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: #fff;
+    border-bottom: 2px solid var(--border);
+    white-space: nowrap;
+  }
+  .data-table th.num, .data-table td.num { text-align: right; }
+  .data-table td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .data-table tbody tr:last-child td { border-bottom: none; }
+  .data-table tbody tr:nth-child(even) { background: #fcfcfd; }
+  .data-table tbody tr:hover { background: var(--table-hover); }
+  .data-table tbody tr.row-highlight { background: var(--row-active); }
+  .data-table tbody tr.clickable { cursor: pointer; }
+  .data-table tbody tr.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  .ticker-code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--gray);
+    margin-left: 6px;
+  }
+  .hm-cell {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Kill-5D Split Layout */
+  .kill-grid {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+  .kpi-box {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .kpi-big {
+    font-size: 40px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    margin: 6px 0 4px;
+  }
+  .prob-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .prob-bar-row {
+    display: grid;
+    grid-template-columns: 165px 1fr 78px;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+  }
+  .prob-track {
+    height: 8px;
+    background: #f0f1f4;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .prob-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 260ms ease;
+  }
+  .prob-fill.down { background: #389e0d; }
+  .prob-fill.up { background: #cf1322; }
+
+  /* 5-day heatmap strip */
+  .strip-5d {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 14px;
+  }
+  .strip-cell {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 2px;
+    text-align: center;
+    background: var(--bg-section);
+  }
+  .strip-cell .sc-d { font-size: 11px; color: var(--gray); }
+  .strip-cell .sc-v { font-size: 12.5px; font-weight: 700; margin-top: 2px; }
+
+  /* Driver list */
+  .driver-list {
+    list-style: none;
+    padding: 0;
+    margin: 12px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .driver-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 13.5px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .driver-list li:last-child { border-bottom: none; padding-bottom: 0; }
+  .d-tag {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  /* Chart card */
+  .chart-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+  }
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 10px;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .legend-dot {
+    width: 10px; height: 3px; border-radius: 2px;
+  }
+  .chart-empty {
+    min-height: 224px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--gray);
+    font-size: 13.5px;
+    background: var(--bg-section);
+    border-radius: 6px;
+    border: 1px dashed var(--border-strong);
+  }
+
+  /* Progressive disclosure <details> (Laoqian signature) */
+  details.panel-notes {
+    margin-top: 16px;
+    border-top: 1px dashed var(--border-strong);
+    padding-top: 12px;
+  }
+  details.panel-notes summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    user-select: none;
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  details.panel-notes summary::-webkit-details-marker { display: none; }
+  details.panel-notes summary::before { content: "▸"; font-size: 12px; }
+  details.panel-notes[open] summary::before { content: "▾"; }
+  .notes-body {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+
+  /* 2-col research factor grid */
+  .factor-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .factor-box {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .factor-box h4 {
+    margin: 0;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    background: var(--bg-section);
+    border-bottom: 1px solid var(--border);
+  }
+  .factor-box table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+  .factor-box th, .factor-box td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  .factor-box th:first-child, .factor-box td:first-child { text-align: left; }
+  .factor-box tr:last-child td { border-bottom: none; }
+
+  /* Preview Style Switcher (Deliverable Floating Dock, Dismissible) */
+  .style-dock {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 6px;
+    background: rgba(23, 24, 29, 0.92);
+    backdrop-filter: blur(10px);
+    color: #fff;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: 0 10px 28px rgba(0,0,0,0.22);
+    font-size: 12px;
+  }
+  .style-dock a {
+    color: rgba(255,255,255,0.75);
+    text-decoration: none;
+    padding: 5px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .style-dock a:hover { color: #fff; background: rgba(255,255,255,0.1); }
+  .style-dock a.curr { background: #4758e0; color: #fff; font-weight: 600; }
+  .style-dock button {
+    border: none; background: transparent; color: rgba(255,255,255,0.55);
+    cursor: pointer; padding: 4px 7px; font-size: 14px; line-height: 1;
+  }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%);
+    background: #1a1a1a; color: #fff; padding: 8px 16px; border-radius: 6px;
+    font-size: 13px; z-index: 300; opacity: 0; pointer-events: none; transition: opacity 180ms ease;
+  }
+  .toast.show { opacity: 1; }
+
+  .site-footer {
+    padding: 24px 28px 80px;
+    font-size: 12.5px;
+    color: var(--gray);
+    text-align: center;
+    background: var(--bg-section);
+  }
+
+  @media (max-width: 960px) {
+    .sidebar { transform: translateX(-100%); transition: transform 200ms ease; width: 220px; box-shadow: 8px 0 30px rgba(0,0,0,0.12); }
+    .sidebar.open { transform: translateX(0); }
+    .main-wrap { margin-left: 0; }
+    .mobile-menu-btn { display: inline-flex; }
+    .cat-bar-inner { flex-wrap: wrap; gap: 8px 12px; }
+    .cat-actions { width: 100%; justify-content: flex-start; }
+    .verdict-grid, .kill-grid, .factor-grid { grid-template-columns: 1fr; }
+    .metric-row { grid-template-columns: 1fr auto; gap: 4px 12px; }
+    .metric-note { grid-column: 1 / -1; text-align: left; font-size: 12px; }
+  }
+  @media (max-width: 640px) {
+    .hero { padding: 28px 16px 24px; }
+    .hero h1 { font-size: 22px; }
+    .cat-bar-inner, .panel-inner { padding-left: 16px; padding-right: 16px; }
+    .panel { padding: 30px 0; }
+    .panel h2 { font-size: 19px; }
+    .prob-bar-row { grid-template-columns: 130px 1fr 64px; gap: 8px; font-size: 12px; }
+    .style-dock { left: 12px; right: 12px; bottom: 12px; justify-content: center; overflow-x: auto; }
+  }
+
+  @page { size: A4 landscape; margin: 7mm; }
+  @media print {
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    html { zoom: 0.72; }
+    .sidebar, .cat-bar, .style-dock, .toast, .copy-anchor { display: none !important; }
+    .main-wrap { margin-left: 0 !important; }
+    .hero { padding: 26px 24px 22px; break-inside: avoid; border-radius: 8px; }
+    .panel { padding: 22px 0; break-inside: avoid; }
+    .panel-inner { max-width: 1360px; padding: 0 12px; }
+    .verdict-grid { grid-template-columns: 1.15fr 1fr !important; }
+    .kill-grid { grid-template-columns: 320px 1fr !important; }
+    .factor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+    .site-footer { padding-bottom: 12px; }
+  }
+</style>
+  <link rel="stylesheet" href="/etf-themed/pack-overrides.css">
+</head>
+<body>
+  <!-- Fixed Left Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-brand">
+      <div class="sb-brand-title">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4758e0" stroke-width="2.2" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+        落雨图谱
+      </div>
+      <div class="sb-brand-sub">纳指 QDII 溢价监控</div>
+    </div>
+    <div class="sb-fresh tnum" id="v1SbFresh"><span class="fresh-dot"></span>加载实时数据…</div>
+    <nav class="sb-nav" id="sbNav">
+      <a class="sb-link active" href="#sec-verdict">综合判定与策略</a>
+      <a class="sb-link" href="#sec-watchlist">三标的溢价总表</a>
+      <a class="sb-link" href="#sec-forecast">今日实盘与复盘</a>
+      <a class="sb-link" href="#sec-kill5d">5 日杀溢价评估</a>
+      <a class="sb-link" href="#sec-fairvalue">公允价值与归因</a>
+      <a class="sb-link" href="#sec-charts">历史走势与溢价</a>
+      <a class="sb-link" href="#sec-research">条件统计与切换</a>
+    </nav>
+    <div class="sb-footer">
+      <button class="sb-btn" id="btnRefresh">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
+        刷新实时数据
+      </button>
+      <span id="v1Cadence">直连服务端实时拉取</span>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <!-- Dark Editorial Hero (Sole high-contrast visual anchor) -->
+    <header class="hero">
+      <div class="hero-inner">
+        <div class="hero-kicker" id="v1HeroKicker">
+          <span>正在连接实时服务端…</span>
+        </div>
+        <div class="hero-top-row">
+          <div>
+            <h1>纳指 ETF 溢价与申赎研究看板</h1>
+            <p class="hero-sub">聚焦国泰 513100、华夏 513300 与景顺纳指科技 159509：实时拉取腾讯 IOPV 与 281 日历史序列，现场计算综合判定、杀溢价分位与切换净优势。</p>
+          </div>
+        </div>
+        <div class="hero-badges tnum" id="v1HeroBadges"></div>
+      </div>
+    </header>
+
+    <!-- Sticky Category Bar -->
+    <div class="cat-bar">
+      <div class="cat-bar-inner">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+          <button class="mobile-menu-btn" id="btnMenu" aria-label="打开导航">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="cat-pills">
+            <a class="cat-pill active" href="#sec-verdict">纳指ETF</a>
+            <a class="cat-pill" href="#sec-watchlist">溢价总览</a>
+            <a class="cat-pill" href="#sec-kill5d">杀溢价模型</a>
+            <a class="cat-pill" href="#sec-charts">历史曲线</a>
+            <a class="cat-pill" href="#sec-research">因子回测</a>
+            <button class="cat-pill" id="btnMoreModules" type="button">更多模块 (6) ▾</button>
+          </div>
+        </div>
+        <div class="cat-actions">
+          <div class="btn-group" id="globalEtfSwitch" aria-label="切换研究标的">
+            <button class="active" data-code="513100">513100 国泰</button>
+            <button data-code="513300">513300 华夏</button>
+            <button data-code="159509">159509 科技</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel 1: L1 Verdict & Pinned Strategy -->
+    <section class="panel" id="sec-verdict">
+      <div class="panel-inner">
+        <div class="notice-bar strategy" id="v1StrategyBar"></div>
+
+        <div class="panel-header">
+          <div>
+            <div class="panel-title-row">
+              <h2>场内纳指 ETF 综合判定</h2>
+              <button class="copy-anchor" data-anchor="#sec-verdict">复制链接</button>
+            </div>
+            <p class="panel-desc">3 秒决策总览：先看溢价水位、申赎套利通道与 20 日偏离，再决定是否追高或切换低溢价同源标的。</p>
+          </div>
+          <span class="status-badge badge-warn">中性观察 · 警惕高溢价</span>
+        </div>
+
+        <div class="verdict-grid">
+          <div class="verdict-card">
+            <div>
+              <div class="verdict-head">
+                <span style="font-size:13px;font-weight:600;color:var(--gray);">四维综合风控得分</span>
+                <span class="status-badge badge-danger">套利受阻 · 1 暂停 / 2 仅场内</span>
+              </div>
+              <div class="verdict-score tnum" style="margin-top:8px;">-1 <span>/ 4 分</span></div>
+              <p style="margin:12px 0 0;font-size:14px;color:var(--text-secondary);" id="verdictSummary"></p>
+            </div>
+            <div class="notice-bar warn" style="margin:0;">
+              <span><strong>口径提醒：</strong>当前行情源未返回实时 IOPV，所有溢价均基于 12-15 官方净值或动态公允估算。</span>
+            </div>
+          </div>
+
+          <div class="metric-strip" id="verdictStrip"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 2: Unified Single-Source Watchlist Table -->
+    <section class="panel" id="sec-watchlist">
+      <div class="panel-inner">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title-row">
+              <h2>三只核心 ETF 溢价与申赎总表</h2>
+              <button class="copy-anchor" data-anchor="#sec-watchlist">复制链接</button>
+            </div>
+            <p class="panel-desc">合并原页面 4 处重复卡片：点击任意行可联动切换下方「5 日杀溢价」「公允价值」与「条件统计」深度视图。</p>
+          </div>
+          <span class="c-muted" style="font-size:12.5px;">单位：价格(元) · 溢价(%) · 点击行联动详情</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table tnum" id="watchlistTable">
+            <thead>
+              <tr>
+                <th>标的 / 跟踪基准</th>
+                <th class="num">现价</th>
+                <th class="num">官方净值 (12-15)</th>
+                <th class="num">官方净值溢价</th>
+                <th class="num">动态公允溢价</th>
+                <th class="num">120日分位</th>
+                <th class="num">5日杀溢价概率</th>
+                <th>申购状态</th>
+                <th class="num">近30日暂停</th>
+              </tr>
+            </thead>
+            <tbody id="watchlistBody"></tbody>
+          </table>
+        </div>
+
+        <details class="panel-notes">
+          <summary>看板说明 · 数据源与溢价口径差异</summary>
+          <div class="notes-body" id="dataQualityBox"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Panel 3: Today Forecast & Daily Review -->
+    <section class="panel" id="sec-forecast">
+      <div class="panel-inner">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title-row">
+              <h2>今日开收盘预判与昨日复盘</h2>
+              <button class="copy-anchor" data-anchor="#sec-forecast">复制链接</button>
+            </div>
+            <p class="panel-desc">隔夜 QQQ +1.98% 驱动高开，高溢价区盘中谨防获利盘回吐；昨日（12-16）开盘与实时预判方向均 3/3 命中。</p>
+          </div>
+          <div class="btn-group" id="forecastViewTabs">
+            <button class="active" data-tab="matrix">今日预判矩阵</button>
+            <button data-tab="review">昨日复盘 (12-16)</button>
+          </div>
+        </div>
+
+        <div id="forecastMatrixWrap">
+          <div class="table-wrap">
+            <table class="data-table tnum" id="forecastTable">
+              <thead>
+                <tr>
+                  <th>标的</th>
+                  <th>日内节奏判定</th>
+                  <th class="num">开盘预判 (09:30)</th>
+                  <th class="num">收盘预判 (15:00)</th>
+                  <th class="num">实时预判 (10:30)</th>
+                  <th class="num">10:00 预判点</th>
+                </tr>
+              </thead>
+              <tbody id="forecastBody"></tbody>
+            </table>
+          </div>
+          <div class="notice-bar" style="margin-top:14px;margin-bottom:0;display:block;" id="v1IntradayBox"></div>
+        </div>
+
+        <div id="forecastReviewWrap" style="display:none;">
+          <div class="table-wrap">
+            <table class="data-table tnum">
+              <thead>
+                <tr>
+                  <th>标的</th>
+                  <th>前晚规则预判</th>
+                  <th class="num">12-16 实盘开/收</th>
+                  <th class="num">14:01 实时预判区间</th>
+                  <th class="num">误差</th>
+                  <th>校验结果</th>
+                </tr>
+              </thead>
+              <tbody id="reviewBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 4: 5-Day Kill-Premium (Selected ETF Drill-Down) -->
+    <section class="panel" id="sec-kill5d">
+      <div class="panel-inner">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title-row">
+              <h2>5 日杀溢价评估 · <span id="killEtfTitle" style="color:var(--accent);">513100 国泰纳指</span></h2>
+              <button class="copy-anchor" data-anchor="#sec-kill5d">复制链接</button>
+            </div>
+            <p class="panel-desc">未来 5 个交易日任一天同口径动态溢价回落 ≥2.0pp 的历史频率与档位分布（顶部或下方随时切换标的）。</p>
+          </div>
+          <div class="btn-group etf-local-switch">
+            <button class="active" data-code="513100">513100</button>
+            <button data-code="513300">513300</button>
+            <button data-code="159509">159509</button>
+            <button data-code="ALL" id="v1KillAllBtn">三只并排</button>
+          </div>
+        </div>
+
+        <div class="kill-grid" id="killContent"></div>
+
+        <details class="panel-notes">
+          <summary>看板说明 · 模型门控状态、触发条件与完整历史回测证据</summary>
+          <div class="notes-body" id="killNotes"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Panel 5: Dynamic Fair Value & Return Attribution -->
+    <section class="panel" id="sec-fairvalue">
+      <div class="panel-inner">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title-row">
+              <h2>动态公允价值 · 传导对齐与收益归因</h2>
+              <button class="copy-anchor" data-anchor="#sec-fairvalue">复制链接</button>
+            </div>
+            <p class="panel-desc">按标的拆解“官方净值 + 隔夜指数 + 汇率变化 → 公允锚点”与 2026-12-15 收益归因。</p>
+          </div>
+          <span class="c-muted tnum" id="v1FairFxNote" style="font-size:13px;">USD/CNY · 实时 IOPV 与收益归因</span>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table tnum">
+            <thead>
+              <tr>
+                <th>标的</th>
+                <th class="num">动态公允估算 (误差带)</th>
+                <th class="num">动态溢价 (区间)</th>
+                <th class="num">隔夜基准 / 期货</th>
+                <th class="num">Beta / 对齐预期</th>
+                <th class="num">12-15 价格 = 净值 + 溢价效应</th>
+              </tr>
+            </thead>
+            <tbody id="fairValueBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 6: Interactive Historical Charts -->
+    <section class="panel" id="sec-charts">
+      <div class="panel-inner">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title-row">
+              <h2>历史走势与官方溢价对比</h2>
+              <button class="copy-anchor" data-anchor="#sec-charts">复制链接</button>
+            </div>
+            <p class="panel-desc">合并原页面 3 张独立大图表卡片为一个可切换工作区，悬停查看精确日期数值，移动端保持可读高度。</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;max-width:100%;">
+            <div class="btn-group" id="chartTypeTabs">
+              <button class="active" data-chart="premium">官方溢价 (%)</button>
+              <button data-chart="return">累计涨跌 vs QQQ</button>
+              <button data-chart="flow">资金流</button>
+            </div>
+            <div class="btn-group" id="chartRangeTabs">
+              <button data-range="1M">1M</button>
+              <button data-range="3M">3M</button>
+              <button class="active" data-range="6M">6M</button>
+              <button data-range="1Y">1Y</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-legend" id="chartLegend"></div>
+          <div id="mainChartBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel 7: Research Factors & Switching Cost -->
+    <section class="panel" id="sec-research">
+      <div class="panel-inner">
+        <div class="panel-header">
+          <div>
+            <div class="panel-title-row">
+              <h2>历史条件统计与同类切换测算</h2>
+              <button class="copy-anchor" data-anchor="#sec-research">复制链接</button>
+            </div>
+            <p class="panel-desc">按当前选中标的展示条件分布（告别 18 张表同时刷屏），右侧附同基准 513100 → 513300 扣除摩擦成本后的净溢价优势。</p>
+          </div>
+          <div class="btn-group etf-local-switch">
+            <button class="active" data-code="513100">513100</button>
+            <button data-code="513300">513300</button>
+            <button data-code="159509">159509</button>
+          </div>
+        </div>
+
+        <div class="notice-bar" style="border-left:3px solid var(--down);">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <strong style="color:var(--down);" id="v1SwitchPair">同类切换测算（513100 → 513300）：</strong>
+            <span>溢价差 <strong class="tnum" id="v1SpreadVal">2.72pp</strong>（<span id="v1SpreadDetail">21.19% vs 18.47%</span>）· 双边成本</span>
+            <input id="v1FeeInput" type="number" step="0.02" min="0" max="2" value="0.10" style="width:66px;padding:3px 6px;border:1px solid var(--border-strong);border-radius:4px;text-align:right;font-family:var(--font-mono);font-size:12.5px;" />
+            <span>% → 扣费净优势 <strong id="v1NetEdge" class="c-down tnum">+2.62pp</strong></span>
+          </div>
+          <span class="c-muted" style="font-size:12.5px;" id="v1SwitchWarn">159509 基准不同，不可直接平替</span>
+        </div>
+
+        <div id="v1RollingStats" style="margin-bottom:16px;"></div>
+
+        <div class="factor-grid" id="researchFactors"></div>
+
+        <details class="panel-notes">
+          <summary>看板说明 · 滚动样本外检验与指标术语表</summary>
+          <div class="notes-body" id="glossaryBody"></div>
+        </details>
+      </div>
+    </section>
+
+    <footer class="site-footer" id="v1Footer">
+      落雨 · 纳指 ETF 监控（V1 研究年鉴风 · 参考老钱日日谈） · 实时数据联动 · 仅供量化研究，不构成投资建议
+    </footer>
+  </div>
+
+  <!-- Deliverable Style Switcher Dock -->
+  <div class="style-dock" id="styleDock">
+    <a href="/" data-theme="keep">← 全站</a>
+    <a href="/etf?theme=default" data-theme="default">默认</a>
+    <a href="/etf/editorial" data-theme="editorial" class="curr">V1 研究年鉴</a>
+    <a href="/etf/terminal" data-theme="terminal">V2 精密终端</a>
+    <a href="/etf/briefing" data-theme="briefing">V3 财富简报</a>
+    <a href="/etf/tqqq" data-theme="tqqq">V4 TQQQ十年</a>
+    <a href="/etf/cyberhud" data-theme="cyberhud">V5 赛博视觉</a>
+    <button title="隐藏切换条" onclick="document.getElementById('styleDock').style.display='none'">×</button>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script src="/etf-themed/data.js"></script>
+  <script src="/etf-themed/bundled-live-data.js"></script>
+  <script src="/etf-themed/live-adapter.js"></script>
+  <script src="/etf-themed/charts.js"></script>
+  <script src="/etf-themed/common-modules.js"></script>
+  <script src="/etf-themed/theme-sync.js"></script>
+  <script>
+    (function () {
+      let D = window.ETF_DATA;
+      let selectedCode = "513100";
+      let killAllMode = false;
+      let activeChart = "premium";
+      let activeRange = "6M";
+      let showQqq = true;
+
+      function toast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove("show"), 2200);
+      }
+
+      function premTint(val) {
+        if (val >= 30) return "background:#cf1322;color:#fff;";
+        if (val >= 20) return "background:#ffccc7;color:#820014;";
+        if (val >= 15) return "background:#fff1f0;color:#cf1322;";
+        return "background:#f6ffed;color:#389e0d;";
+      }
+      function probTint(val) {
+        if (val >= 40) return "background:#fff1f0;color:#cf1322;";
+        if (val >= 25) return "background:#fffbe6;color:#ad6800;";
+        return "background:#f6ffed;color:#389e0d;";
+      }
+      function fmtChg(v) {
+        const n = Number(v || 0);
+        return (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+      }
+
+      function renderHeaderAndStatic() {
+        const modeTag = D.isBundledOffline ? "离线内置" : (D.isLive ? "LIVE 实时" : "静态快照");
+        document.getElementById("v1SbFresh").innerHTML = `<span class="fresh-dot" style="background:${D.isLive ? "#12b76a" : "#f59e0b"}"></span>${modeTag} · ${D.meta.updatedAt}`;
+        document.getElementById("v1Cadence").textContent = D.isBundledOffline ? `交付包内置 281 日实盘数据` : (D.isLive ? `已直连 /data/public_etf.json` : `静态快照模式`);
+        document.getElementById("v1HeroKicker").innerHTML = `<span>${D.meta.sessionNote}</span> · <span>USD/CNY <strong class="tnum">${D.meta.usdCny.value} (${D.meta.usdCny.change})</strong></span> · <span>美股 QQQ <strong>${D.meta.qqq.value} (${D.meta.qqq.change})</strong></span>`;
+
+        const vCls = D.verdict.tone === "danger" ? "up" : D.verdict.tone === "warn" ? "warn" : "down";
+        document.getElementById("v1HeroBadges").innerHTML = `
+          <div class="hero-pill"><span class="hp-lbl">综合判定</span><span class="hp-val ${vCls}">${D.verdict.title.split("·")[0].trim()} (${D.verdict.score}/${D.verdict.maxScore})</span></div>
+          <div class="hero-pill"><span class="hp-lbl">${D.isLive ? "VIX / CNN" : "NQ=F 期货"}</span><span class="hp-val up">${D.meta.nqFutures.value} (${D.meta.nqFutures.change})</span></div>
+          ${D.etfs.map(e => `<div class="hero-pill"><span class="hp-lbl">${e.code} ${D.isLive ? "实时IOPV溢价" : "动态溢价"}</span><span class="hp-val up">+${e.dynamicPremium.toFixed(2)}%</span></div>`).join("")}
+        `;
+
+        const ps = D.pinnedStrategy;
+        document.getElementById("v1StrategyBar").innerHTML = `
+          <div>
+            <span class="strategy-tag">${ps.badge} · ${ps.resonance}</span>
+            <span>${ps.date} ${ps.signals.map(s => `${s.label} <strong class="${s.tone === "up" ? "c-up" : s.tone === "warn" ? "c-warn" : ""} tnum">${s.value}</strong>`).join(" + ")}</span>
+          </div>
+          <div style="font-weight:700;color:var(--accent);white-space:nowrap;">${ps.action}（${ps.allocation}）</div>
+        `;
+
+        document.getElementById("verdictSummary").textContent = D.verdict.summary;
+        document.getElementById("verdictStrip").innerHTML = D.verdict.dimensions.map(d => {
+          const cls = d.tone === "danger" ? "c-up" : d.tone === "warn" ? "c-warn" : d.tone === "good" ? "c-down" : "";
+          return `<div class="metric-row">
+            <div class="metric-label">${d.label}</div>
+            <div class="metric-val tnum ${cls}">${d.value}</div>
+            <div class="metric-note">${d.status} · ${d.sub}</div>
+          </div>`;
+        }).join("");
+
+        document.getElementById("dataQualityBox").innerHTML = `<p style="margin:0;">${D.dataQualityWarning}</p>`;
+        document.getElementById("v1FairFxNote").textContent = `USD/CNY ${D.meta.usdCny.value} (${D.meta.usdCny.change}) · ${D.isLive ? "实时腾讯 IOPV + 5D/20D 归因" : "滚动 60 日 Beta 传导"}`;
+
+        document.getElementById("forecastBody").innerHTML = D.etfs.map(e => `
+          <tr>
+            <td><strong>${e.shortName}</strong><span class="ticker-code">${e.code}</span></td>
+            <td><span style="font-weight:600;color:var(--warn);">${e.forecast.verdict}</span><div style="font-size:12px;color:var(--gray);max-width:340px;">${e.forecast.rationale}</div></td>
+            <td class="num"><strong class="c-up">${e.forecast.openRange}</strong><div style="font-size:12px;color:var(--gray);">${e.forecast.openPremium}</div></td>
+            <td class="num"><strong class="c-up">${e.forecast.closeRange}</strong><div style="font-size:12px;color:var(--down);">${e.forecast.closeDelta}</div></td>
+            <td class="num"><strong class="c-up">${e.forecast.liveRange}</strong><div style="font-size:12px;color:var(--gray);">${e.forecast.liveDeltaClose}</div></td>
+            <td class="num">¥${e.forecast.intraday10.price}<div style="font-size:12px;color:var(--up);">${e.forecast.intraday10.pct}</div></td>
+          </tr>
+        `).join("");
+
+        document.getElementById("reviewBody").innerHTML = D.etfs.map(e => `
+          <tr>
+            <td><strong>${e.shortName}</strong><span class="ticker-code">${e.code}</span></td>
+            <td>${e.review1216.oldRule} <span class="c-muted">(${e.review1216.dir5d})</span></td>
+            <td class="num">${e.review1216.actualOpen} / ${e.review1216.actualClose}</td>
+            <td class="num">${e.review1216.liveSnap}</td>
+            <td class="num">${e.review1216.errPp}</td>
+            <td><span class="status-badge ${e.review1216.rangeOk ? 'badge-good' : 'badge-warn'}">${D.isLive ? e.forecast.verdict : (e.review1216.dirOk ? '方向命中' : '偏差')}</span></td>
+          </tr>
+        `).join("");
+
+        document.getElementById("fairValueBody").innerHTML = D.etfs.map(e => `
+          <tr>
+            <td><strong>${e.shortName}</strong><span class="ticker-code">${e.code}</span></td>
+            <td class="num"><strong>¥${e.dynamicFairValue.toFixed(4)}</strong><div style="font-size:12px;color:var(--gray);">${e.fairValueBand}</div></td>
+            <td class="num"><strong class="c-up">+${e.dynamicPremium.toFixed(2)}%</strong><div style="font-size:12px;color:var(--gray);">${e.dynamicPremiumBand}</div></td>
+            <td class="num"><span class="c-up">${e.transmission.benchmarkDelta}</span> / <span class="c-up">${e.transmission.futuresDelta}</span><div style="font-size:12px;color:var(--gray);">${e.transmission.benchmarkSource}</div></td>
+            <td class="num">${e.transmission.beta} · <strong class="c-up">${e.transmission.expected}</strong></td>
+            <td class="num">${e.transmission.priceChg} = ${e.transmission.navChg} + <strong>${e.transmission.premEffect.split(' ')[0]}</strong><div style="font-size:12px;color:var(--gray);">${e.transmission.residual}</div></td>
+          </tr>
+        `).join("");
+
+        const sw = D.switching;
+        document.getElementById("v1SwitchPair").textContent = `同类切换测算（${sw.pair}）：`;
+        document.getElementById("v1SpreadVal").textContent = sw.spread;
+        document.getElementById("v1SpreadDetail").textContent = `${sw.highPrem} vs ${sw.lowPrem}`;
+        document.getElementById("v1SwitchWarn").textContent = sw.warning;
+        updateV1Fee();
+
+        document.getElementById("v1IntradayBox").innerHTML = window.renderIntradayForecastSvg({ dark: false });
+        document.getElementById("v1RollingStats").innerHTML = window.renderRollingStatsHtml({ border: "#e8e8e8", muted: "#555963", up: "#cf1322", down: "#389e0d" });
+
+        document.getElementById("glossaryBody").innerHTML = `
+          <p style="margin:0 0 10px;"><strong>数据覆盖与评估（${D.rollingEval.sampleNote}）：</strong>${D.rollingEval.liveDirection} · ${D.rollingEval.liveCoverage} · ${D.rollingEval.liveMae}。</p>
+          ${D.glossary.map(g => `<p style="margin:0 0 8px;"><strong>${g.title}：</strong>${g.body}</p>`).join("")}
+        `;
+        document.getElementById("v1Footer").textContent = `落雨 · 纳指 ETF 监控（V1 研究年鉴风） · ${D.isLive ? "实时服务端数据" : "离线静态快照"} ${D.meta.date} ${D.meta.updatedAt} · 仅供量化研究，不构成投资建议`;
+      }
+
+      function renderWatchlist() {
+        const tbody = document.getElementById("watchlistBody");
+        tbody.innerHTML = D.etfs.map(e => {
+          const sel = e.code === selectedCode ? "selected row-highlight" : "";
+          const subBadge = e.subStatus.includes("暂停") ? "badge-danger" : "badge-warn";
+          const chgCls = e.changePct > 0 ? "c-up" : e.changePct < 0 ? "c-down" : "c-muted";
+          return `<tr class="clickable ${sel}" data-code="${e.code}">
+            <td><strong>${e.name}</strong><span class="ticker-code">${e.code}</span><div style="font-size:12px;color:var(--gray);">${e.benchmark} · 成交 ${e.volumeText}</div></td>
+            <td class="num"><strong>¥${e.price.toFixed(3)}</strong><div style="font-size:12px;" class="${chgCls}">${fmtChg(e.changePct)}</div></td>
+            <td class="num">¥${e.nav.toFixed(3)}<div style="font-size:11.5px;color:var(--gray);">IOPV ¥${e.dynamicFairValue.toFixed(3)}</div></td>
+            <td class="num"><span class="hm-cell" style="${premTint(e.officialPremium)}">+${e.officialPremium.toFixed(2)}%</span></td>
+            <td class="num"><span class="hm-cell" style="${premTint(e.dynamicPremium)}">+${e.dynamicPremium.toFixed(2)}%</span></td>
+            <td class="num">${e.pct120d}%</td>
+            <td class="num"><span class="hm-cell" style="${probTint(e.kill5d.probPct)}">${e.kill5d.probPct}%</span></td>
+            <td><span class="status-badge ${subBadge}">${e.subStatus}</span></td>
+            <td class="num">${e.suspend30d} 天</td>
+          </tr>`;
+        }).join("");
+
+        tbody.querySelectorAll("tr[data-code]").forEach(tr => {
+          tr.addEventListener("click", () => setSelectedEtf(tr.dataset.code));
+        });
+      }
+
+      function renderKillAll() {
+        document.getElementById("killEtfTitle").textContent = "三只标的并排全景对比";
+        document.getElementById("killContent").style.gridTemplateColumns = "repeat(auto-fit, minmax(300px, 1fr))";
+        document.getElementById("killContent").innerHTML = D.etfs.map(e => {
+          const k = e.kill5d;
+          const pCls = k.probPct >= 40 ? "c-up" : k.probPct >= 25 ? "c-warn" : "c-down";
+          return `<div class="kpi-box tnum">
+            <div style="display:flex;justify-content:space-between;align-items:center;"><strong>${e.code} ${e.shortName}</strong><span class="status-badge ${e.subStatus.includes('暂停')?'badge-danger':'badge-warn'}">${e.subStatus}</span></div>
+            <div class="kpi-big ${pCls}" style="font-size:34px;">${k.probPct}%</div>
+            <div style="font-size:12px;color:var(--gray);">${k.ci80} · 样本 ${k.samples} · 溢价 +${e.dynamicPremium.toFixed(2)}%</div>
+            <div class="prob-bars" style="margin-top:10px;">
+              ${k.levels.map(lv => `<div class="prob-bar-row" style="grid-template-columns:138px 1fr 56px;font-size:12px;"><span>${lv.label}</span><div class="prob-track"><div class="prob-fill ${lv.dir}" style="width:${Math.max(lv.pct,2)}%"></div></div><strong style="text-align:right;">${lv.pct.toFixed(1)}%</strong></div>`).join("")}
+            </div>
+            <div style="margin-top:10px;font-size:12px;color:var(--gray);border-top:1px solid var(--border);padding-top:8px;">回测：${k.proof.dropGe2} · 最大回撤 ${k.proof.maxDD}</div>
+          </div>`;
+        }).join("");
+      }
+
+      function renderSelectedEtf() {
+        const e = D.etfs.find(x => x.code === selectedCode) || D.etfs[0];
+        if (killAllMode) {
+          renderKillAll();
+        } else {
+          document.getElementById("killContent").style.gridTemplateColumns = "";
+          document.getElementById("killEtfTitle").textContent = `${e.code} ${e.shortName}`;
+          const k = e.kill5d;
+          const probColor = k.probPct >= 40 ? "c-up" : k.probPct >= 25 ? "c-warn" : "c-down";
+          document.getElementById("killContent").innerHTML = `
+            <div class="kpi-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:13px;font-weight:600;color:var(--gray);">5 日杀溢价概率 (≥2pp)</span>
+                <span class="status-badge badge-neutral">置信度 · ${k.confidence}</span>
+              </div>
+              <div class="kpi-big tnum ${probColor}">${k.probPct}%</div>
+              <div style="font-size:12.5px;color:var(--gray);" class="tnum">${k.ci80} · 相似样本 ${k.samples}</div>
+              <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:8px;" class="tnum">
+                <div><div class="c-muted" style="font-size:12px;">当前实时溢价</div><strong>+${e.dynamicPremium.toFixed(2)}%</strong></div>
+                <div><div class="c-muted" style="font-size:12px;">近 5 日变化</div><strong class="${e.chg5dPremium >= 0 ? 'c-up' : 'c-down'}">${e.chg5dPremium >= 0 ? '+' : ''}${e.chg5dPremium.toFixed(2)}pp</strong></div>
+                <div><div class="c-muted" style="font-size:12px;">若杀 2.5pp 价格冲击</div><strong class="c-down">${k.pressure25}</strong></div>
+                <div><div class="c-muted" style="font-size:12px;">若杀 3.5pp 价格冲击</div><strong class="c-down">${k.pressure35}</strong></div>
+              </div>
+              <div style="margin-top:14px;font-size:12px;color:var(--gray);font-weight:600;">近 5 日溢价轨迹</div>
+              <div class="strip-5d tnum">
+                ${k.strip5d.map(s => `<div class="strip-cell"><div class="sc-d">${s.date}</div><div class="sc-v">${s.val.toFixed(1)}%</div></div>`).join("")}
+              </div>
+            </div>
+
+            <div class="kpi-box">
+              <div style="font-size:14px;font-weight:700;margin-bottom:4px;">未来 5 日触及各溢价档位概率</div>
+              <div style="font-size:12.5px;color:var(--gray);">${k.modelNote}</div>
+              <div class="prob-bars tnum">
+                ${k.levels.map(lv => `
+                  <div class="prob-bar-row">
+                    <span>${lv.label}</span>
+                    <div class="prob-track"><div class="prob-fill ${lv.dir}" style="width:${Math.max(lv.pct, 2)}%"></div></div>
+                    <strong style="text-align:right;">${lv.pct.toFixed(1)}% <span class="c-muted" style="font-weight:400;font-size:11.5px;">(${lv.count})</span></strong>
+                  </div>
+                `).join("")}
+              </div>
+              <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--border);">
+                <div style="font-size:14px;font-weight:700;">核心驱动与缓冲因子（Why Now）</div>
+                <ul class="driver-list">
+                  ${k.drivers.map(dr => {
+                    const cls = dr.tone === "danger" ? "badge-danger" : dr.tone === "good" ? "badge-good" : "badge-neutral";
+                    return `<li><span class="d-tag ${cls}">${dr.tag}</span><span>${dr.text}</span></li>`;
+                  }).join("")}
+                </ul>
+              </div>
+            </div>
+          `;
+        }
+
+        const k = e.kill5d;
+        document.getElementById("killNotes").innerHTML = `
+          <p style="margin:0 0 8px;"><strong>历史相似样本证据（${k.proof.samples} 条）：</strong>回落 ≥2pp 发生 ${k.proof.dropGe2}，回落 ≥3.5pp 发生 ${k.proof.dropGe35}；最大回撤 ${k.proof.maxDD}；最大上冲 ${k.proof.maxSurge}；5 日后中位溢价 ${k.proof.post5dMedian}。</p>
+          <p style="margin:0 0 8px;"><strong>路径与样本口径：</strong>${k.proof.pathSimilar}</p>
+          <p style="margin:0 0 8px;"><strong>触发风险条件：</strong>${D.sharedRules.trigger} ｜ <strong>缓解条件：</strong>${D.sharedRules.mitigation}</p>
+          <p style="margin:0;color:var(--gray);"><strong>模型说明：</strong>${k.proof.gating}</p>
+        `;
+
+        document.getElementById("researchFactors").innerHTML = e.research.factors.map(f => `
+          <div class="factor-box">
+            <h4>${e.code} · ${f.name} <span style="float:right;font-weight:400;color:var(--gray);font-size:12px;">${e.research.oosAcc}</span></h4>
+            <table class="tnum">
+              <thead><tr><th>分桶</th><th>样本</th><th>次日Δ溢价</th><th>3日Δ溢价</th><th>5日Δ溢价</th></tr></thead>
+              <tbody>
+                ${f.rows.map(r => `<tr class="${r[0].includes('当前') ? 'row-highlight' : ''}"><td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        `).join("");
+      }
+
+      function renderActiveChart() {
+        const box = document.getElementById("mainChartBox");
+        const legend = document.getElementById("chartLegend");
+        const lightTheme = {
+          grid: "#f0f0f0", axis: "#6b7280", tooltipBg: "#1a1a1a",
+          tooltipBorder: "rgba(255,255,255,0.14)", tooltipText: "#ffffff", crosshair: "#9ca3af"
+        };
+
+        if (activeChart === "flow") {
+          legend.innerHTML = `<span class="c-muted">场内净申购 / 净赎回估算（亿元）</span>`;
+          box.innerHTML = `<div class="chart-empty"><strong>暂无足够历史资金流数据</strong><span>当前标的申赎受限且交易所 PCF 净申赎明细未公开返回，已自动收敛为空状态。</span></div>`;
+          return;
+        }
+
+        const slice = window.getChartSlice(activeChart, activeRange);
+        const list = [
+          { key: "513100", label: "513100 国泰纳指", color: "#4758e0", values: slice.series["513100"] },
+          { key: "513300", label: "513300 华夏纳指", color: "#0d9488", values: slice.series["513300"] },
+          { key: "159509", label: "159509 纳指科技", color: "#cf1322", values: slice.series["159509"] }
+        ];
+        if (activeChart === "return" && showQqq && slice.series["QQQ"]) {
+          list.push({ key: "QQQ", label: "QQQ 基准(虚线)", color: "#6b7280", values: slice.series["QQQ"], dashed: true });
+        }
+        legend.innerHTML = list.map(s => `<span class="legend-item"><i class="legend-dot" style="background:${s.color}"></i>${s.label}</span>`).join("") +
+          `<span class="c-muted tnum" style="margin-left:auto;font-size:12px;">${activeRange} · ${slice.dates.length} 交易日</span>` +
+          (activeChart === "return" ? `<button class="copy-anchor" id="toggleQqqBtn">${showQqq ? "隐藏" : "叠加"} QQQ</button>` : "");
+        if (document.getElementById("toggleQqqBtn")) {
+          document.getElementById("toggleQqqBtn").onclick = () => { showQqq = !showQqq; renderActiveChart(); };
+        }
+        window.renderLineChart(box, { dates: slice.dates, fullDates: slice.fullDates, seriesList: list, showPlus: true, zeroLine: activeChart === "return", height: 270, theme: lightTheme });
+      }
+
+      function updateV1Fee() {
+        const v = parseFloat(document.getElementById("v1FeeInput").value);
+        const spread = window.getLiveSpreadNum();
+        const net = Number.isFinite(v) ? (spread - v) : (spread - 0.10);
+        const el = document.getElementById("v1NetEdge");
+        el.textContent = (net >= 0 ? "+" : "") + net.toFixed(2) + "pp";
+        el.className = (net >= 0 ? "c-down" : "c-up") + " tnum";
+      }
+
+      function renderAll() {
+        D = window.ETF_DATA;
+        renderHeaderAndStatic();
+        renderWatchlist();
+        renderSelectedEtf();
+        renderActiveChart();
+      }
+
+      function setSelectedEtf(code) {
+        selectedCode = code;
+        killAllMode = false;
+        document.querySelectorAll("#globalEtfSwitch button, .etf-local-switch button").forEach(b => {
+          b.classList.toggle("active", b.dataset.code === code);
+        });
+        renderWatchlist();
+        renderSelectedEtf();
+      }
+
+      document.querySelectorAll("#globalEtfSwitch button, .etf-local-switch button:not(#v1KillAllBtn)").forEach(b => {
+        b.addEventListener("click", () => setSelectedEtf(b.dataset.code));
+      });
+      document.getElementById("v1KillAllBtn").addEventListener("click", () => {
+        killAllMode = true;
+        document.querySelectorAll(".etf-local-switch button").forEach(b => b.classList.toggle("active", b.dataset.code === "ALL"));
+        renderKillAll();
+      });
+
+      document.querySelectorAll("#forecastViewTabs button").forEach(b => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll("#forecastViewTabs button").forEach(x => x.classList.remove("active"));
+          b.classList.add("active");
+          document.getElementById("forecastMatrixWrap").style.display = b.dataset.tab === "matrix" ? "" : "none";
+          document.getElementById("forecastReviewWrap").style.display = b.dataset.tab === "review" ? "" : "none";
+        });
+      });
+
+      document.querySelectorAll("#chartTypeTabs button").forEach(b => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll("#chartTypeTabs button").forEach(x => x.classList.remove("active"));
+          b.classList.add("active");
+          activeChart = b.dataset.chart;
+          renderActiveChart();
+        });
+      });
+      document.querySelectorAll("#chartRangeTabs button").forEach(b => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll("#chartRangeTabs button").forEach(x => x.classList.remove("active"));
+          b.classList.add("active");
+          activeRange = b.dataset.range;
+          renderActiveChart();
+        });
+      });
+
+      document.querySelectorAll(".copy-anchor").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const url = location.origin + location.pathname + location.search + btn.dataset.anchor;
+          location.hash = btn.dataset.anchor;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(() => toast("已复制链接 " + btn.dataset.anchor)).catch(() => toast("已定位至 " + btn.dataset.anchor));
+          } else {
+            toast("已定位至 " + btn.dataset.anchor);
+          }
+        });
+      });
+
+      document.getElementById("btnRefresh").addEventListener("click", async () => {
+        const btn = document.getElementById("btnRefresh");
+        btn.disabled = true;
+        const res = await window.loadLiveEtfData("live");
+        btn.disabled = false;
+        window.flashRefresh(document.querySelector(".main-wrap"));
+        toast(res.ok ? `已拉取实时数据（${res.updatedAt}）` : `实时接口暂不可达，已保持快照（${res.error || ""}）`);
+      });
+
+      window.bindModuleDropdown(document.getElementById("btnMoreModules"), { dark: false });
+      document.getElementById("v1FeeInput").addEventListener("input", updateV1Fee);
+
+      const sidebar = document.getElementById("sidebar");
+      document.getElementById("btnMenu").addEventListener("click", () => sidebar.classList.toggle("open"));
+      sidebar.querySelectorAll(".sb-link").forEach(a => {
+        a.addEventListener("click", () => {
+          sidebar.querySelectorAll(".sb-link").forEach(x => x.classList.remove("active"));
+          a.classList.add("active");
+          sidebar.classList.remove("open");
+        });
+      });
+
+      window.addEventListener("resize", () => renderActiveChart());
+      window.onEtfDataUpdated(renderAll);
+
+      renderAll();
+      window.loadLiveEtfData("live");
+    })();
+  </script>
+</body>
+</html>

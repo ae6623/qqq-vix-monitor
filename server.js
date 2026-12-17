@@ -20,6 +20,7 @@ const { getFed } = require('./lib/fed');
 const { getInstitutional } = require('./lib/institutional');
 const { getBuybacks, warmupBuybacks } = require('./lib/buybacks');
 const { getEtf, warmupEtf, TTL_MS: ETF_REFRESH_MS } = require('./lib/etf');
+const { getPackFeedsJson } = require('./lib/etf-pack-feed');
 const { scheduleAligned } = require('./lib/schedule');
 const { getLihuo, warmupLihuo } = require('./lib/lihuo');
 const { getVolState, getFearGreed, getOverlay, volStateJson, stats: cacheStats, warmup: cacheWarmup } = apiCache;
@@ -1453,6 +1454,27 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/etf' || url.pathname === '/etf/') {
     return serveFile(res, path.join(PUBLIC_DIR, 'etf.html'));
+  }
+
+  const ETF_THEME_PAGES = {
+    '/etf/editorial': 'v1-editorial.html',
+    '/etf/terminal': 'v2-terminal.html',
+    '/etf/briefing': 'v3-briefing.html',
+    '/etf/tqqq': 'v4-tqqq.html',
+    '/etf/cyberhud': 'v5-cyberhud.html',
+  };
+  if (ETF_THEME_PAGES[url.pathname]) {
+    return serveFile(res, path.join(PUBLIC_DIR, 'etf-themed', ETF_THEME_PAGES[url.pathname]));
+  }
+
+  if (url.pathname === '/data/public_etf.json'
+    || url.pathname === '/data/public_vol.json'
+    || url.pathname === '/data/public_m5.json') {
+    const feeds = getPackFeedsJson();
+    if (!feeds) return send(res, 404, JSON.stringify({ error: 'etf cache not ready' }));
+    const which = url.pathname.endsWith('public_etf.json') ? 'etf'
+      : url.pathname.endsWith('public_vol.json') ? 'vol' : 'm5';
+    return send(res, 200, feeds[which]);
   }
 
   if (url.pathname === '/lihuo' || url.pathname === '/lihuo/') {

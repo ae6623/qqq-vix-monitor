@@ -13,12 +13,12 @@
 
   // 0. 全站主题切换（纯展示层：只改 html[data-theme] 与 localStorage，不触碰业务逻辑）
   const THEMES = [
-    { id: 'default', name: '默认暗色' },
-    { id: 'editorial', name: 'V1 研究年鉴' },
-    { id: 'terminal', name: 'V2 精密终端' },
-    { id: 'briefing', name: 'V3 私人财富简报' },
-    { id: 'tqqq', name: 'V4 TQQQ 十年' },
-    { id: 'cyberhud', name: 'V5 赛博 HUD' },
+    { id: 'default', name: '默认暗色', hint: '原始星空布局' },
+    { id: 'editorial', name: 'V1 研究年鉴', hint: '白底年报风 · 细线分栏' },
+    { id: 'terminal', name: 'V2 精密终端', hint: 'Linear 哑光黑 · 数据密表' },
+    { id: 'briefing', name: 'V3 私财简报', hint: '暖纸衬线 · 投行研报' },
+    { id: 'tqqq', name: 'V4 TQQQ 十年', hint: '酸黄顶带 · 黑框硬阴影' },
+    { id: 'cyberhud', name: 'V5 赛博 HUD', hint: '深空金边 · 发光面板' },
   ];
   const THEME_KEY = '__dashboard_theme';
   const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
@@ -28,12 +28,30 @@
     else document.documentElement.dataset.theme = t.id;
     return t;
   };
+  const PACK_THEME_PATHS = {
+    editorial: '/etf/editorial',
+    terminal: '/etf/terminal',
+    briefing: '/etf/briefing',
+    tqqq: '/etf/tqqq',
+    cyberhud: '/etf/cyberhud',
+  };
   let curTheme = THEMES[0];
+  let qTheme = '';
   try {
-    const qTheme = new URLSearchParams(location.search).get('theme');
+    qTheme = new URLSearchParams(location.search).get('theme') || '';
     const saved = qTheme || localStorage.getItem(THEME_KEY);
+    if (qTheme) localStorage.setItem(THEME_KEY, qTheme);
     curTheme = applyTheme(saved || 'default');
   } catch { curTheme = applyTheme('default'); }
+  const normPathForTheme = (p) => String(p || '/').replace(/\/+$/, '') || '/';
+  const onOldEtfPage = normPathForTheme(location.pathname) === '/etf';
+  if (onOldEtfPage && PACK_THEME_PATHS[curTheme.id]) {
+    const q = new URLSearchParams(location.search);
+    q.delete('theme');
+    const qsLeft = q.toString();
+    location.replace(PACK_THEME_PATHS[curTheme.id] + (qsLeft ? '?' + qsLeft : '') + location.hash);
+    return;
+  }
 
   const TABS = [
     {
@@ -162,21 +180,26 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           刷新
         </button>
-        <button class="refresh-btn theme-btn" id="themeBtn" type="button" title="切换界面主题（当前：${curTheme.name}）" aria-label="切换主题">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 4.5 4.5 0 0 1 0-9 4.5 4.5 0 0 0 0-9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.5" cy="10" r="1.1" fill="currentColor"/><circle cx="11" cy="6.5" r="1.1" fill="currentColor"/><circle cx="15" cy="8" r="1.1" fill="currentColor"/></svg>
-          <span class="theme-btn-label" id="themeBtnLabel">${curTheme.name}</span>
-        </button>
+        <label class="theme-select-wrap" title="界面主题（整页样式随主题切换）">
+          <span class="theme-select-label" aria-hidden="true">主题</span>
+          <select class="theme-select" id="themeSelect" aria-label="界面主题">
+            ${THEMES.map((t) => `<option value="${t.id}"${t.id === curTheme.id ? ' selected' : ''}>${t.name}</option>`).join('')}
+          </select>
+        </label>
       </div>
     `;
-    const themeBtn = header.querySelector('#themeBtn');
-    const themeLabel = header.querySelector('#themeBtnLabel');
-    if (themeBtn) {
-      themeBtn.addEventListener('click', () => {
-        const idx = THEMES.findIndex((t) => t.id === curTheme.id);
-        curTheme = applyTheme(THEMES[(idx + 1) % THEMES.length].id);
+    const themeSelect = header.querySelector('#themeSelect');
+    if (themeSelect) {
+      themeSelect.addEventListener('change', () => {
+        curTheme = applyTheme(themeSelect.value);
         try { localStorage.setItem(THEME_KEY, curTheme.id); } catch { /* ignore */ }
-        if (themeLabel) themeLabel.textContent = curTheme.name;
-        themeBtn.title = `切换界面主题（当前：${curTheme.name}）`;
+        themeSelect.blur();
+        if (onOldEtfPage && PACK_THEME_PATHS[curTheme.id]) {
+          const q = new URLSearchParams(location.search);
+          q.delete('theme');
+          const qsLeft = q.toString();
+          location.href = PACK_THEME_PATHS[curTheme.id] + (qsLeft ? '?' + qsLeft : '') + location.hash;
+        }
       });
     }
   }

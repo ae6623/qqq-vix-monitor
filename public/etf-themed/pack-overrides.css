@@ -1,0 +1,27 @@
+/* 屏显拉满页面宽度：去掉交付包 1256/1400px 居中限宽（打印样式不受影响） */
+@media screen {
+  /* V1 研究年鉴：左侧栏固定，主内容区与各内栏拉满 */
+  html[data-pack="v1"] .hero-inner,
+  html[data-pack="v1"] .cat-bar-inner,
+  html[data-pack="v1"] .panel-inner { max-width: none; }
+
+  /* V2 精密终端 */
+  html[data-pack="v2"] .desk { max-width: none; }
+
+  /* V3 财富简报 */
+  html[data-pack="v3"] .mh-top,
+  html[data-pack="v3"] .mh-nav-wrap,
+  html[data-pack="v3"] .page { max-width: none; }
+
+  /* V4 TQQQ 十年 */
+  html[data-pack="v4"] .topbar-inner { width: 100%; }
+  html[data-pack="v4"] .wrap { width: calc(100% - 40px); max-width: none; }
+
+  /* V5 赛博 HUD */
+  html[data-pack="v5"] .top-inner,
+  html[data-pack="v5"] .shell { max-width: none; }
+}
+
+@media screen and (max-width: 640px) {
+  html[data-pack="v4"] .wrap { width: calc(100% - 24px); }
+}
