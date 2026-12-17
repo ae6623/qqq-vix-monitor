@@ -1284,6 +1284,7 @@
     renderFlowCompareChart();
     renderTable(data.etfs || []);
     renderSrPanel();
+    if (typeof window.refreshEtfPeers === 'function') window.refreshEtfPeers(false, data);
   }
 
   async function load(force = false) {

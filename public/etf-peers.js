@@ -1,0 +1,248 @@
+// A 股全市场纳指 ETF 对比模块（旧页 /etf 与 V1–V5 主题页共用）。
+// 数据来自 /api/etf 的 nasdaqEtfs（lib/etf-peers.js 采集，随 ETF 快照 15 分钟刷新）。
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  const fmtNum = (v, digits = 2) => (v == null || !Number.isFinite(Number(v))
+    ? '—'
+    : Number(v).toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits }));
+  const fmtPrice = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(3));
+  const fmtPct = (v, digits = 2) => (v == null || !Number.isFinite(Number(v))
+    ? '—'
+    : `${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(digits)}%`);
+  const toneCls = (v) => (v == null || !Number.isFinite(Number(v)) ? 'flat' : Number(v) > 0 ? 'up' : Number(v) < 0 ? 'down' : 'flat');
+  const premCls = (p) => (p == null || !Number.isFinite(Number(p)) ? 'na' : Number(p) >= 10 ? 'danger' : Number(p) >= 3 ? 'warn' : 'ok');
+
+  function fmtBeijing(iso) {
+    if (!iso) return '--';
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return '--';
+    const d = new Date(ms + 8 * 3600 * 1000);
+    return `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)}`;
+  }
+
+  const SORTS = [
+    ['turnoverYi', '成交额'],
+    ['sharesYi', '份额'],
+    ['premiumPct', '溢价'],
+    ['chgPct', '涨跌'],
+  ];
+
+  function ensureRoot() {
+    let root = $('etfPeersModule');
+    if (root) {
+      root.classList.add('etp-module');
+      return root;
+    }
+    root = document.createElement('section');
+    root.id = 'etfPeersModule';
+    root.className = 'etp-module';
+    root.setAttribute('aria-label', 'A股纳指ETF全市场对比');
+    const fc = $('etfForecastModule');
+    if (fc && fc.parentElement) {
+      fc.parentElement.insertBefore(root, fc.nextSibling);
+      return root;
+    }
+    const pack = document.documentElement.dataset.pack;
+    let anchor = null;
+    if (pack === 'v2') anchor = $('watchlistBlock');
+    else if (pack === 'v3') anchor = $('matrix');
+    else if (pack === 'v1' || pack === 'v5') anchor = $('sec-verdict');
+    if (anchor && anchor.parentElement) anchor.parentElement.insertBefore(root, anchor);
+    else {
+      const main = document.querySelector('main');
+      const first = main && main.querySelector('section');
+      if (main && first) main.insertBefore(root, first.nextSibling);
+      else (main || document.body).appendChild(root);
+    }
+    return root;
+  }
+
+  const root = ensureRoot();
+  root.innerHTML = '<div class="etp-loading">正在加载 A 股全市场纳指 ETF 对比数据…</div>';
+
+  let lastData = null;
+  let lastSig = '';
+  let sortKey = 'turnoverYi';
+
+  function sortItems(items) {
+    const key = sortKey;
+    return items.slice().sort((a, b) => {
+      const av = a[key] == null || !Number.isFinite(Number(a[key])) ? -Infinity : Number(a[key]);
+      const bv = b[key] == null || !Number.isFinite(Number(b[key])) ? -Infinity : Number(b[key]);
+      if (bv !== av) return bv - av;
+      const at = a.turnoverYi == null ? -Infinity : a.turnoverYi;
+      const bt = b.turnoverYi == null ? -Infinity : b.turnoverYi;
+      return bt - at;
+    });
+  }
+
+  function render(data) {
+    const peers = data && data.nasdaqEtfs;
+    const rawItems = peers && Array.isArray(peers.items) ? peers.items : [];
+    if (!peers || !rawItems.length) {
+      const msg = peers && peers.error ? `全市场纳指 ETF 数据暂不可用（${peers.error}），请稍后刷新。` : '全市场纳指 ETF 数据暂不可用，请稍后刷新。';
+      root.innerHTML = `<div class="etp-empty">${esc(msg)}</div>`;
+      return;
+    }
+    const items = sortItems(rawItems);
+    const summary = peers.summary || {};
+    const count = summary.count != null ? summary.count : items.length;
+    const coreCount = items.filter((x) => x.core).length;
+    const maxPrem = summary.maxPremium;
+    const quoteTxt = fmtBeijing(peers.quoteAt || peers.updatedAt);
+    const sourceTxt = peers.source === 'tencent'
+      ? '腾讯行情（东财接口异常时兜底）'
+      : peers.source === 'eastmoney' ? '东方财富实时行情' : '行情缓存';
+    const badges = [];
+    if (peers.stale) badges.push('<span class="etp-badge stale">缓存回退 · 上游暂不可用</span>');
+    if (peers.source === 'tencent') badges.push('<span class="etp-badge">腾讯兜底源</span>');
+    badges.push('<span class="etp-badge accent">A 股全市场</span>');
+
+    const summaryHtml = `
+      <div class="etp-summary">
+        <div class="etp-stat">
+          <div class="k">纳入标的</div>
+          <div class="v">${esc(fmtNum(count, 0))} 只</div>
+          <div class="sub">核心跟踪 ${esc(fmtNum(coreCount, 0))} 只 · 覆盖纳指100 / 纳指科技 / 生物科技</div>
+        </div>
+        <div class="etp-stat">
+          <div class="k">合计份额（亿份）</div>
+          <div class="v">${esc(fmtNum(summary.totalSharesYi))}</div>
+          <div class="sub">按行情总份额 / 流通市值反推汇总</div>
+        </div>
+        <div class="etp-stat">
+          <div class="k">合计成交额（亿元）</div>
+          <div class="v">${esc(fmtNum(summary.totalTurnoverYi))}</div>
+          <div class="sub">当日场内成交额合计</div>
+        </div>
+        <div class="etp-stat">
+          <div class="k">平均实时溢价</div>
+          <div class="v ${premCls(summary.avgPremiumPct) === 'na' ? '' : summary.avgPremiumPct > 0 ? 'up' : 'down'}">${esc(fmtPct(summary.avgPremiumPct))}</div>
+          <div class="sub">= 现价 ÷ IOPV − 1（全部标的均值）</div>
+        </div>
+        <div class="etp-stat">
+          <div class="k">最高实时溢价</div>
+          <div class="v danger">${maxPrem ? esc(fmtPct(maxPrem.premiumPct)) : '—'}</div>
+          <div class="sub">${maxPrem ? esc(`${maxPrem.code} ${maxPrem.name}`) : '—'}</div>
+        </div>
+      </div>`;
+
+    const sortHtml = `
+      <div class="etp-toolbar">
+        <div class="etp-sort" role="group" aria-label="对比表排序">
+          <span>排序：</span>
+          ${SORTS.map(([key, label]) => `<button type="button" class="etp-sort-btn${key === sortKey ? ' on' : ''}" data-sort="${key}" aria-pressed="${key === sortKey}">${esc(label)}</button>`).join('')}
+        </div>
+        <span class="etp-scroll-hint">左右滑动查看完整对比 →</span>
+      </div>`;
+
+    const rowsHtml = items.map((it) => {
+      const prem = it.premiumPct;
+      const premTone = premCls(prem);
+      return `
+        <tr data-code="${esc(it.code)}">
+          <td class="etp-td-left">
+            <div class="etp-name-row">
+              <span class="etp-name">${esc(it.name || it.code)}</span>
+              ${it.core ? '<span class="etp-tag core">核心跟踪</span>' : ''}
+            </div>
+            <div class="etp-code-row">
+              <span class="etp-num">${esc(it.code)}</span>
+              <span>${esc(it.market || '')}</span>
+              <span class="etp-tag">${esc(it.benchmark || '纳斯达克100')}</span>
+            </div>
+          </td>
+          <td class="etp-num etp-price">¥${esc(fmtPrice(it.price))}</td>
+          <td class="etp-num"><span class="etp-chg ${toneCls(it.chgPct)}">${esc(fmtPct(it.chgPct))}</span></td>
+          <td class="etp-num">${esc(fmtPrice(it.iopv))}</td>
+          <td><span class="etp-prem ${premTone}">${esc(fmtPct(prem))}</span></td>
+          <td class="etp-num">${esc(fmtNum(it.sharesYi))}</td>
+          <td class="etp-num">${esc(fmtNum(it.volumeWanLots))}</td>
+          <td class="etp-num">${esc(fmtNum(it.turnoverYi))}</td>
+          <td class="etp-num">${it.turnoverRate == null || !Number.isFinite(Number(it.turnoverRate)) ? '—' : esc(`${Number(it.turnoverRate).toFixed(2)}%`)}</td>
+        </tr>`;
+    }).join('');
+
+    root.innerHTML = `
+      <div class="etp-head">
+        <div class="etp-title-wrap">
+          <div class="etp-kicker">A-SHARE NASDAQ ETF PEERS · FULL UNIVERSE</div>
+          <h2 class="etp-title">A 股纳指 ETF 全市场对比</h2>
+          <div class="etp-meta">共 ${esc(fmtNum(count, 0))} 只 · 行情时间 ${esc(quoteTxt)}（北京时间）· 数据源：${esc(sourceTxt)} · 随 /api/etf 每 15 分钟整点对齐刷新</div>
+        </div>
+        <div class="etp-head-badges">${badges.join('')}</div>
+      </div>
+      ${summaryHtml}
+      ${sortHtml}
+      <div class="etp-table-wrap">
+        <table class="etp-table" aria-label="A股全市场纳指ETF对比表">
+          <thead>
+            <tr>
+              <th class="etp-th-left">代码 / 名称</th>
+              <th>最新价</th>
+              <th>涨跌幅</th>
+              <th>IOPV</th>
+              <th>实时溢价</th>
+              <th>份额(亿份)</th>
+              <th>成交量(万手)</th>
+              <th>成交额(亿元)</th>
+              <th>换手率</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      <div class="etp-foot">
+        <span>口径：实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯。</span>
+        <span>代码 513100 / 513300 / 159509 为本站深度跟踪核心标的；其余为全市场同主题 ETF 横向对比，注意 159509（纳指科技）、513290（纳指生物科技）跟踪指数与纳指 100 不同。</span>
+      </div>`;
+  }
+
+  async function refreshEtfPeers(force, dataArg) {
+    try {
+      let data = dataArg && dataArg.nasdaqEtfs ? dataArg : null;
+      if (!data) {
+        const res = await fetch('/api/etf', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        data = await res.json();
+      }
+      const peers = data && data.nasdaqEtfs;
+      if (!peers || !Array.isArray(peers.items)) throw new Error('接口未返回 nasdaqEtfs');
+      const sig = JSON.stringify([
+        peers.updatedAt,
+        peers.quoteAt,
+        peers.stale,
+        peers.source,
+        sortKey,
+        peers.items.map((x) => [x.code, x.price, x.chgPct, x.premiumPct, x.sharesYi, x.volumeWanLots, x.turnoverYi, x.turnoverRate]),
+      ]);
+      if (!force && sig === lastSig) return;
+      lastSig = sig;
+      lastData = data;
+      render(data);
+    } catch (e) {
+      if (!lastData) root.innerHTML = '<div class="etp-empty">全市场纳指 ETF 数据暂不可用，请稍后刷新。</div>';
+    }
+  }
+
+  root.addEventListener('click', (ev) => {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('.etp-sort-btn') : null;
+    if (!btn) return;
+    const next = btn.getAttribute('data-sort');
+    if (!next || next === sortKey) return;
+    sortKey = next;
+    if (lastData) render(lastData);
+  });
+
+  window.refreshEtfPeers = refreshEtfPeers;
+  refreshEtfPeers(true);
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible') refreshEtfPeers(false);
+  }, 60000);
+})();

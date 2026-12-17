@@ -22,6 +22,7 @@
         ['综合判定', '#sec-verdict'],
         ['三标的溢价', '#sec-watchlist'],
         ['今日预判', '#etfForecastModule'],
+        ['全市场对比', '#etfPeersModule'],
         ['5 日杀溢价', '#sec-kill5d'],
         ['公允价值', '#sec-fairvalue'],
         ['历史走势', '#sec-charts'],
@@ -33,6 +34,7 @@
       name: 'V2 精密终端',
       subs: [
         ['今日预判', '#etfForecastModule'],
+        ['全市场对比', '#etfPeersModule'],
         ['行情总览', '#watchlistBlock'],
         ['单标的诊断', '#inspectorSection'],
         ['曲线与回测', '#dockSection'],
@@ -43,6 +45,7 @@
       name: 'V3 私财简报',
       subs: [
         ['今日预判', '#etfForecastModule'],
+        ['全市场对比', '#etfPeersModule'],
         ['晨会结论', '#lead'],
         ['决策矩阵', '#matrix'],
         ['深度拆解', '#deep'],
@@ -56,6 +59,7 @@
       subs: [
         ['现在', '#sec-now'],
         ['今日预判', '#etfForecastModule'],
+        ['全市场对比', '#etfPeersModule'],
         ['杀溢价评估', '#sec-deep'],
         ['历史曲线', '#sec-charts'],
         ['规则与因子', '#sec-rules'],
@@ -67,6 +71,7 @@
       subs: [
         ['策略总览', '#sec-hud'],
         ['今日预判', '#etfForecastModule'],
+        ['全市场对比', '#etfPeersModule'],
         ['综合判定', '#sec-verdict'],
         ['杀溢价', '#sec-kill5d'],
         ['公允价值', '#sec-fairvalue'],
@@ -214,6 +219,9 @@
       }
       if (typeof window.refreshEtfForecast === 'function') {
         await window.refreshEtfForecast(true);
+      }
+      if (typeof window.refreshEtfPeers === 'function') {
+        await window.refreshEtfPeers(true);
       }
     } catch (e) {}
     window.setTimeout(() => {
