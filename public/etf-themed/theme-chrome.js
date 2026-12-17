@@ -5,95 +5,12 @@
 
   if (document.getElementById('tcTopbar')) return;
 
-  const THEME_KEY = '__dashboard_theme';
-  const THEMES = [
-    { id: 'default', name: '默认暗色' },
-    { id: 'editorial', name: 'V1 研究年鉴' },
-    { id: 'terminal', name: 'V2 精密终端' },
-    { id: 'briefing', name: 'V3 私财简报' },
-    { id: 'tqqq', name: 'V4 TQQQ 十年' },
-    { id: 'cyberhud', name: 'V5 赛博 HUD' },
-  ];
-  const PACKS = {
-    v1: {
-      theme: 'editorial',
-      name: 'V1 研究年鉴',
-      subs: [
-        ['综合判定', '#sec-verdict'],
-        ['三标的溢价', '#sec-watchlist'],
-        ['今日预判', '#etfForecastModule'],
-        ['全市场对比', '#etfPeersModule'],
-        ['5 日杀溢价', '#sec-kill5d'],
-        ['公允价值', '#sec-fairvalue'],
-        ['历史走势', '#sec-charts'],
-        ['因子与切换', '#sec-research'],
-      ],
-    },
-    v2: {
-      theme: 'terminal',
-      name: 'V2 精密终端',
-      subs: [
-        ['今日预判', '#etfForecastModule'],
-        ['全市场对比', '#etfPeersModule'],
-        ['行情总览', '#watchlistBlock'],
-        ['单标的诊断', '#inspectorSection'],
-        ['曲线与回测', '#dockSection'],
-      ],
-    },
-    v3: {
-      theme: 'briefing',
-      name: 'V3 私财简报',
-      subs: [
-        ['今日预判', '#etfForecastModule'],
-        ['全市场对比', '#etfPeersModule'],
-        ['晨会结论', '#lead'],
-        ['决策矩阵', '#matrix'],
-        ['深度拆解', '#deep'],
-        ['历史曲线', '#charts'],
-        ['因子附录', '#appendix'],
-      ],
-    },
-    v4: {
-      theme: 'tqqq',
-      name: 'V4 TQQQ 十年',
-      subs: [
-        ['现在', '#sec-now'],
-        ['今日预判', '#etfForecastModule'],
-        ['全市场对比', '#etfPeersModule'],
-        ['杀溢价评估', '#sec-deep'],
-        ['历史曲线', '#sec-charts'],
-        ['规则与因子', '#sec-rules'],
-      ],
-    },
-    v5: {
-      theme: 'cyberhud',
-      name: 'V5 赛博 HUD',
-      subs: [
-        ['策略总览', '#sec-hud'],
-        ['今日预判', '#etfForecastModule'],
-        ['全市场对比', '#etfPeersModule'],
-        ['综合判定', '#sec-verdict'],
-        ['杀溢价', '#sec-kill5d'],
-        ['公允价值', '#sec-fairvalue'],
-        ['历史曲线', '#sec-charts'],
-        ['因子切换', '#sec-research'],
-      ],
-    },
-  };
-  const TABS = [
-    ['/etf', '纳指ETF'],
-    ['/leading', '纳指监控'],
-    ['/institutional', '机构'],
-    ['/', '波动率'],
-    ['/m5', 'M5+ 策略'],
-    ['/liquidity', '全球流动性'],
-    ['/cta', 'CTA 动量'],
-    ['/commodities', '大宗'],
-    ['/fed', '美联储'],
-    ['/buybacks', '美债回购'],
-    ['/lihuo', '九紫离火'],
-  ];
-  const APP_VERSION = 'v1.2.0 · 2026-12-15 · Release 1.2.0（全站 11 模块）';
+  const CFG = window.SITE_CONFIG || {};
+  const THEME_KEY = CFG.THEME_KEY || '__dashboard_theme';
+  const THEMES = CFG.THEMES || [];
+  const PACKS = CFG.PACKS || {};
+  const TABS = (CFG.TABS || []).map((t) => [t.href, t.label]);
+  const APP_VERSION = CFG.APP_VERSION || '';
 
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -157,72 +74,16 @@
   `;
   document.body.insertBefore(header, document.body.firstChild);
 
-  // ===== 全站统一「策略置顶」条（与旧页 nav.js 同口径，五主题都显示） =====
+  // ===== 全站统一「策略置顶」条（共享组件 /pin-banner.js，与旧页同口径） =====
   const pin = document.createElement('section');
   pin.id = 'globalPinBanner';
   pin.className = 'tc-pin';
-  pin.innerHTML = '<span class="tc-pin-tag">策略置顶</span><div class="tc-pin-text">正在同步最新 M5+ 策略共振公式…</div>';
   header.insertAdjacentElement('afterend', pin);
-  const pinText = pin.querySelector('.tc-pin-text');
-  const pinGap = 32;
-  const applyPinMarquee = () => {
-    if (pinText.dataset.pinRaw == null) pinText.dataset.pinRaw = pinText.innerHTML;
-    const raw = pinText.dataset.pinRaw;
-    const box = pinText.clientWidth;
-    if (!box) return;
-    const copy = pinText.querySelector(':scope > .tc-pin-track > .tc-pin-copy');
-    const w = copy ? copy.offsetWidth - pinGap : pinText.scrollWidth;
-    if (w > box + 1 && !copy) {
-      pinText.innerHTML = `<span class="tc-pin-track"><span class="tc-pin-copy">${raw}</span><span class="tc-pin-copy" aria-hidden="true">${raw}</span></span>`;
-      pinText.style.setProperty('--tc-pin-dur', `${Math.max(14, Math.round((w + pinGap) / 45))}s`);
-    } else if (w <= box + 1 && copy) {
-      pinText.innerHTML = raw;
-      pinText.style.removeProperty('--tc-pin-dur');
-    }
-  };
-  const mountPin = (html) => {
-    pinText.dataset.pinRaw = html;
-    pinText.innerHTML = html;
-    pinText.style.removeProperty('--tc-pin-dur');
-    applyPinMarquee();
-  };
-  if (typeof ResizeObserver === 'function') {
-    new ResizeObserver(applyPinMarquee).observe(pinText);
+  if (window.SitePinBanner) {
+    window.SitePinBanner.mount(pin, { variant: 'theme' });
+  } else {
+    pin.innerHTML = '<span class="pin-tag">策略置顶</span><div class="pin-text">策略数据暂不可用</div>';
   }
-  window.addEventListener('resize', applyPinMarquee, { passive: true });
-  const fmtPin = (v) => (v == null || !Number.isFinite(Number(v)) ? '--' : Number(v).toFixed(2));
-  fetch('/api/state')
-    .then((r) => (r.ok ? r.json() : null))
-    .then((s) => {
-      if (!s || !s.signal) { mountPin('策略数据暂不可用'); return; }
-      const sig = s.signal;
-      const tier = (s.tiers && s.tiers[sig.tier]) || { name: sig.tierName || '--', alloc: sig.target || '--' };
-      const m = sig.momentum;
-      const asOfDate = (s.asOf && s.asOf.qqq) || '--';
-      const d1 = m ? `${m.chg1dPct >= 0 ? '+' : ''}${m.chg1dPct.toFixed(2)}%` : '--';
-      const d1Cls = m && m.chg1dPct >= 0 ? 'up' : 'down';
-      const fngTxt = m && m.fngScore != null ? Math.round(m.fngScore) : '--';
-      const vixTxt = m && m.vixRatio3m != null ? m.vixRatio3m.toFixed(3) : '--';
-      const qqq = (s.market && s.market.qqq) || {};
-      const qPri = qqq.adjClose != null && Number.isFinite(Number(qqq.adjClose)) ? Number(qqq.adjClose) : null;
-      const maGapTxt = (v) => {
-        if (qPri == null || v == null || !Number.isFinite(Number(v))) return '--';
-        const diff = Number(v) - qPri;
-        const pct = (diff / qPri) * 100;
-        if (Math.abs(diff) < 0.005) return '持平';
-        if (diff > 0) return `还差 ${diff.toFixed(2)} / +${pct.toFixed(1)}%`;
-        return `高出 ${Math.abs(diff).toFixed(2)} / ${pct.toFixed(1)}%`;
-      };
-      const prefix = `QQQ 现价 <span class="tc-pin-num">${fmtPin(qPri)}</span> · 200日线 <span class="tc-pin-num">${fmtPin(qqq.ma200)}</span>（${maGapTxt(qqq.ma200)}）· 250日线 <span class="tc-pin-num">${fmtPin(qqq.ma250)}</span>（${maGapTxt(qqq.ma250)}）· `;
-      let formulaHtml = '';
-      if (sig.tier === 4 && m) {
-        formulaHtml = `<b>${asOfDate}</b> ${prefix}反弹 <span class="tc-pin-num ${d1Cls}">${d1}</span> + CNN 恐慌 <span class="tc-pin-num">${fngTxt}</span> + VIX 正价差 <span class="tc-pin-num">${vixTxt}</span>，<b>${m.tacticalHits}/3 共振</b> → <span class="tc-pin-tier">档位 4 · ${tier.name}（${tier.alloc}）</span>`;
-      } else {
-        formulaHtml = `<b>${asOfDate}</b> ${prefix}技术灯 <span class="tc-pin-num">${sig.techCount}/2</span> + 宏观灯 <span class="tc-pin-num">${sig.macroCount}/3</span> + QQQ 1日 <span class="tc-pin-num ${d1Cls}">${d1}</span> → <span class="tc-pin-tier">档位 ${sig.tier} · ${tier.name}（${tier.alloc}）</span>`;
-      }
-      mountPin(formulaHtml);
-    })
-    .catch(() => { mountPin('策略数据暂不可用'); });
 
   // ===== 公共页脚 =====
   const footer = document.createElement('footer');

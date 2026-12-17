@@ -449,7 +449,7 @@ html[data-pack="v4"] .tc-subnav a.tc-active {
   font-size: 12px;
   line-height: 1.6;
 }
-.tc-pin-tag {
+.tc-pin .pin-tag {
   flex: none;
   font-size: 11px;
   font-weight: 700;
@@ -461,25 +461,13 @@ html[data-pack="v4"] .tc-subnav a.tc-active {
   padding: 2px 9px;
   white-space: nowrap;
 }
-.tc-pin-text {
+.tc-pin .pin-text {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
 }
-.tc-pin-text > .tc-pin-track {
-  display: inline-flex;
-  white-space: nowrap;
-  animation: tc-pin-marquee var(--tc-pin-dur, 0s) linear infinite;
-  will-change: transform;
-}
-.tc-pin-text:hover > .tc-pin-track { animation-play-state: paused; }
-.tc-pin-text .tc-pin-copy { display: inline-block; padding-right: 32px; }
-@keyframes tc-pin-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
-.tc-pin-num {
+.tc-pin .pin-num {
   display: inline-block;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -488,9 +476,9 @@ html[data-pack="v4"] .tc-subnav a.tc-active {
   background: var(--tc-accent-soft);
   color: var(--tc-text);
 }
-.tc-pin-num.up { color: var(--tc-up); }
-.tc-pin-num.down { color: var(--tc-down); }
-.tc-pin-tier {
+.tc-pin .pin-num.up { color: var(--tc-up); }
+.tc-pin .pin-num.down { color: var(--tc-down); }
+.tc-pin .pin-tier {
   display: inline-block;
   font-weight: 700;
   padding: 1px 8px;

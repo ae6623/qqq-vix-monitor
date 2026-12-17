@@ -1,0 +1,24 @@
+/* 全站「策略置顶」条通用结构样式：由 /pin-banner.js 渲染，旧页与五风格主题页共用。
+ * 各变体的容器/配色样式分别放在 components.css（.global-pin-banner）与 etf-themed/theme-chrome.css（.tc-pin）。 */
+.pin-marquee-host {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.pin-marquee-host > .pin-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: pin-marquee var(--pin-dur, 0s) linear infinite;
+  will-change: transform;
+}
+.pin-marquee-host:hover > .pin-track { animation-play-state: paused; }
+.pin-marquee-host .pin-copy {
+  display: inline-block;
+  padding-right: 32px;
+}
+@keyframes pin-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pin-marquee-host > .pin-track { animation: none; }
+}

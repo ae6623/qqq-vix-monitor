@@ -558,39 +558,11 @@
     }
   }
 
-  // —— 单行置顶条：不换行，内容超出容器时复制一份做无缝横向滚动 ——
-  const PIN_GAP = 32;
-  const PIN_SPEED = 45; // px/s
-
-  function applyPinMarquee(el) {
-    if (el.dataset.pinRaw == null) el.dataset.pinRaw = el.innerHTML;
-    const raw = el.dataset.pinRaw;
-    const box = el.clientWidth;
-    if (!box) return;
-    const copy = el.querySelector(':scope > .pin-track > .pin-copy');
-    const w = copy ? copy.offsetWidth - PIN_GAP : el.scrollWidth;
-    if (w > box + 1 && !copy) {
-      el.innerHTML = `<span class="pin-track"><span class="pin-copy">${raw}</span><span class="pin-copy" aria-hidden="true">${raw}</span></span>`;
-      el.style.setProperty('--pin-dur', `${Math.max(14, Math.round((w + PIN_GAP) / PIN_SPEED))}s`);
-    } else if (w <= box + 1 && copy) {
-      el.innerHTML = raw;
-      el.style.removeProperty('--pin-dur');
-    }
-  }
-
+  // 置顶条跑马灯已抽到 /pin-banner.js（window.SitePinBanner），此处仅保留兼容委托
   function mountPinMarquee(el, html) {
-    if (!el) return;
-    el.classList.add('pin-marquee-host');
-    if (html != null) {
-      el.dataset.pinRaw = html;
-      el.innerHTML = html;
-      el.style.removeProperty('--pin-dur');
+    if (global.SitePinBanner && global.SitePinBanner.mountMarquee) {
+      return global.SitePinBanner.mountMarquee(el, html);
     }
-    if (!el.__pinRO && typeof ResizeObserver === 'function') {
-      el.__pinRO = new ResizeObserver(() => applyPinMarquee(el));
-      el.__pinRO.observe(el);
-    }
-    applyPinMarquee(el);
   }
 
   global.UIKit = {

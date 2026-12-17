@@ -544,26 +544,6 @@
   color: var(--text, #f1f5f9);
 }
 
-/* 置顶条 / 预判条：单行不换行；超宽时由 UIKit.mountPinMarquee 复制内容滚动 */
-.pin-marquee-host {
-  overflow: hidden;
-  white-space: nowrap;
-}
-.pin-marquee-host > .pin-track {
-  display: inline-flex;
-  white-space: nowrap;
-  animation: ui-pin-marquee var(--pin-dur, 0s) linear infinite;
-  will-change: transform;
-}
-.pin-marquee-host:hover > .pin-track { animation-play-state: paused; }
-.pin-marquee-host .pin-copy {
-  display: inline-block;
-  padding-right: 32px;
-}
-@keyframes ui-pin-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
-}
 .global-pin-banner .pin-num {
   display: inline-block;
   font-weight: 700;
