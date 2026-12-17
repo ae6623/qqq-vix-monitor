@@ -35,6 +35,15 @@
 
 改代码前先查对应规范；规范与代码冲突时先改规范（附理由）再改代码。共享组件/配置（`public/site-config.js`、`public/pin-banner.{js,css}`、`nav.js`、`theme-chrome.*`）是单一来源，**禁止复制常量或重复实现**。
 
+### 架构铁律（强制，优先级高于“先跑通”）
+
+1. **能抽组件的一概不允许硬编码**：跨页面、跨主题、跨模块出现的结构 / 样式 / 颜色 / 间距 / 文案 / 渲染逻辑 / 事件交互 / 数据格式，只要可复用或可能被另一处用到，就必须抽成共享组件或配置，放在单一来源文件（`public/site-config.js`、`public/site-*.{js,css}`、`public/nav.js`、`public/etf-themed/theme-chrome.*` 等）并登记到 `openspec/specs/components/spec.md`。
+2. **每一次需求迭代先做组件化判断**：改任何一块代码前，先问“这块是否已有共享组件？是否应该抽出来？是否在重复另一处的实现？”——改配色必须改 token/变量，改文案必须改配置，改交互必须改共享组件；禁止逐页、逐主题、逐模块复制粘贴或打补丁。
+3. **禁止屎上雕花**：不允许在重复实现上继续叠加覆盖规则、`!important` 补丁、页面特判、硬编码覆盖或“只改当前截图那一处”；发现第二份实现，先合并成共享组件再改需求；发现同类问题必须全量收敛到单一来源。
+4. **组件必须灵活**：通过 options / 配置 / CSS 变量 / 语义 token 适配多页面、多主题、多尺寸，不得把某页某主题的常量写死进组件或页面；新增页面/主题应只改配置或变量，不改组件内部逻辑。
+5. **代码要整洁、面向好架构**：不写临时复制品、死代码、散落 magic number / 硬编码颜色文案；抽取后删除旧实现并更新全部引用页面（旧页 11 个 + 主题页 5 个）与规范，不留“两套都对”的过渡态。
+6. **不合格判定**：本次改动如果新增了硬编码常量、重复样式/渲染、单页特判，且没有在 REQ/proposal 写明无法复用的理由，视为不合格，禁止提交。
+
 ---
 
 ## 二、强制开发流程
@@ -195,7 +204,7 @@ fear-greed 的磁盘缓存 at 恒为 0 导致从未命中，本次一并修复�
 - 用户输入插入 HTML 前必须 `esc()` 转义
 - 图表 hover 必须走 `requestAnimationFrame` 合并，`getBoundingClientRect` 要缓存
 - **涨跌配色：涨红 `#f87171`、跌绿 `#34d399`**（A 股习惯，与欧美相反）
-- 公共配置只读 `window.SITE_CONFIG`（`public/site-config.js`）；置顶条只走 `window.SitePinBanner`（`public/pin-banner.js`），禁止在页面里复制 `THEMES/TABS/APP_VERSION` 或置顶条渲染/跑马灯
+- 公共配置只读 `window.SITE_CONFIG`（`public/site-config.js`）；置顶条只走 `window.SitePinBanner`（`public/pin-banner.js`）；顶部/页脚只走共享组件 `site-header.css` / `SiteFooter`（`public/site-footer.{js,css}`），禁止在页面里复制 `THEMES/TABS/APP_VERSION`、置顶条、页脚或顶栏渲染/样式
 - 新增共享脚本/样式必须更新全部旧页（11 个）与主题页（5 个）HTML 引用，加载顺序见 `openspec/specs/components/spec.md`
 - 改公共组件/配置后必须跑全矩阵（`node scripts/verify-ui.js`），不只是看当前页
 
@@ -259,7 +268,7 @@ fear-greed 的磁盘缓存 at 恒为 0 导致从未命中，本次一并修复�
 - [ ] 本地 `node server.js` 起得来，页面无 console error
 - [ ] `node scripts/verify-ui.js` 退出码 0（桌面 1440×900 + 手机 390×844 全部 16 页通过）
 - [ ] 桌面 + 手机视口都看过；改动类型的尺寸/对比度/排序/图表/交互实测数字已写入 REQ
-- [ ] 共享配置/置顶条/跑马灯无重复实现；新规范已沉淀到 `openspec/specs/`
+- [ ] 共享配置/置顶条/跑马灯/顶部/页脚无重复实现，改动中可复用逻辑已抽组件，无新增硬编码或逐页补丁；新规范已沉淀到 `openspec/specs/`
 - [ ] 发布门槛 G1–G8 全部通过（见 `openspec/specs/testing/spec.md`）
 - [ ] 没有引入 npm 依赖 / 构建工具
 - [ ] `.gitignore` 覆盖了新增的运行时产物
@@ -284,6 +293,7 @@ README 与本文件同步维护「更新说明（精简版）」，按日期倒�
 
 | 日期 | 核心迭代变化 |
 |---|---|
+| 2026-12-18 | 抽取全站共享页脚组件 `site-footer.{js,css}`（16 页统一 `footer#tcFooter.site-foot`，旧页/主题页收起两套 `.site-foot/.tc-footer` 样式，版本号文案改为 `Release 1.2.0（不构成任何投资建议，投资要谨慎再谨慎！）`，移动端长版本号自动换行）；修复全站顶部右上角控件：`.top-actions` 统一 flex、刷新按钮/主题选择框同高居中且文字不换行（覆盖 V4 交付包 40×40 内联规则）；修复 V4 及五主题页盘中预测折线图 0% 虚线与最小/最大百分比标签重叠（0% 线距两端至少 86px） |
 | 2026-12-18 | 纳指监控 Mag7 模块点击卡片展开日线折线图（复用 `renderDetailChart`，`maLines` 展示 MA5 / MA20 / MA200，支持 3M/6M/1Y/全部区间与 QQQ 叠加），Mag7 股价按当日涨跌红涨绿跌并为 V1/V3/V4 浅色主题修复卡片文字/图表对比度 |
 | 2026-12-18 | 纳指监控页区块顺序调整：Mag7 科技七巨头趋势站位上移一格、内部广度/跨市场先行与估值压制下移一格，固定 `#leadVerdict → #leadSemi → #leadMag7 → #leadBreadth`，页内 rail 锚点同步 |
 | 2026-12-18 | V1 研究年鉴主题区块上下左右边框统一为灰色：新增单一 token `--v1-border: #8b92a0`（`site-header.css`，16 页共用），`themes.css` V1 区块与五主题页相关 token 全部改为 `var(--v1-border)`，改色只需改一处；保留 `2px/3px` 主线线宽与语义色红/蓝左边框 |

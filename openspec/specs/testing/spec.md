@@ -48,7 +48,7 @@
 - **图表改动**：`viewBox` 宽度等于容器宽度、同页图表高度一致、渲染尺寸与 viewBox 比例误差 ≤2%、有效字号 `computedFontSize × 渲染宽 / viewBox 宽 ≤ 13.5px`（由 `verify-ui.js` 硬断言）、图例/末端标签无重叠、悬停/显隐交互实际点过（自绘 tooltip 可见且含数值）、无数据空刻度已删。图表组件化改动必须额外断言：主题页已加载 `window.SiteChart`（line/bars/funnel/tip）、不再暴露 `window.renderLineChart`、无 `.v5-chart-tip/.v5-bar-slot/.funnel-hit/.funnel-svg` 等旧图表节点、至少渲染一个 `.chart-svg/.sc-bars-svg/.sc-funnel-svg`；共享图表样式只允许来自 `public/site-chart.css` 的 `--chart-*` 变量。
 - **表格/排序改动**：点击表头与快捷按钮双向同步、升/降序切换、缺失值置底、表头 `aria-sort` 正确，排序结果与 API 数据同规则核对。
 - **数据/接口改动**：`curl` 实测 `/api/*` 字段与页面显示一致；上游失败路径确认返回旧数据并标 `stale`，不抛 500；TTL 已登记到 `data-and-cache` 规范。
-- **共享组件改动**（`site-config`/`pin-banner`/`site-header`/壳层）：全矩阵 + 顶部/置顶条文本/样式在旧页与 5 主题页逐一核对；检查无重复 `#globalPinBanner` 或脚本报错；改 `site-header.css`/`nav.js`/`theme-chrome.*` 必须跑顶部同主题 0 diff 比对。
+- **共享组件改动**（`site-config`/`pin-banner`/`site-header`/`site-footer`/壳层）：全矩阵 + 顶部/置顶条/页脚文本/样式在旧页与 5 主题页逐一核对；检查无重复 `#globalPinBanner` 或脚本报错；改 `site-header.css`/`nav.js`/`theme-chrome.*` 必须跑顶部同主题 0 diff 比对；页脚必须唯一（每页仅 1 个 `footer.site-foot#tcFooter`），`#appVer` 与 `SITE_CONFIG.APP_VERSION` 完全一致。
 - **交互改动**：悬停/切换/刷新/展开/滚动在真实浏览器实际触发并验证结果，不只看静态截图。
 
 ## 5. 发布门槛（Release Gate）

@@ -38,10 +38,12 @@
 - 必须同时验收两个视口：桌面 **1440×900**、手机 **390×844**。
 - `document.documentElement.scrollWidth === document.documentElement.clientWidth`（允许 1px 误差），桌面与手机都不能横向溢出。
 - 顶部全站导航（旧页与主题页统一 `.site-header .top-nav`）与窄屏页内锚点（`.tc-subnav`）必须 `flex-wrap: wrap` 换行铺开，不能横向滚动裁掉右侧 Tab。
+- 顶部右上角控件（刷新按钮、主题选择框）：所有 16 页/主题必须同一高度且纵向中心对齐（桌面 34px，V2 32px，手机 32px）；刷新按钮文字必须单行 `white-space:nowrap`、宽度随内容自适应，禁止被交付包内联 `40×40` 规则压成竖排两行。
 - 顶部组件统一（强制）：旧页与五主题页使用同一套 `public/site-header.css` 与 DOM（`header.topbar.site-header` + `div.ticker.site-header`），品牌行（logo + 落雨 · 页面标题 副标题 + 说明）与独立第二行导航；V1–V5 的品牌字号/字重/圆点色/logo 边框阴影/顶栏底色/分隔线/导航带与激活态只由 `site-header.css` 按 `html[data-theme]` 提供，同主题 `/etf?theme=x` 与 `/etf/x` 顶部逐项属性必须 0 diff（V4 为 `#f2da1d` 黄带 + 黑框偏移 logo + 黑底黄字激活）。窄屏顶栏控件必须可压缩（QQQ 标签文案隐藏、liveText 截断、主题选择框限宽），grid 子项用 `minmax(0,1fr)`/`min-width:0`，装饰性绝对定位元素必须被容器裁剪，确保 320px 起无横向溢出。
 - 全站页内导航宽屏（≥1180px）为左侧悬浮竖向纯图标栏 `#pageRail`（宽 56px、38×38 按钮、圆角 20px、blur(18px)，仅悬停 title/aria-label），覆盖五风格主题页与全部 11 个旧页（含 `/etf?theme=default`）；窄屏隐藏侧栏，主题页保留顶部 `.tc-subnav`，旧页显示正文顶部 `.page-rail-mobile` 可换行胶囊锚点。侧栏必须与正文保持 ≥12px 间距且不遮挡内容；**配色必须跟随主题**：默认暗色与 V2/V5 用深色毛玻璃 + 亮图标（默认 `rgba(22,32,36,0.66)` + `#f1f5f9` + 薄荷绿 `#46dba2` 激活，4.89:1 / 7.11:1），V1/V3/V4 浅色主题必须用浅色透明框 + 深色图标 + 对应主题强调色激活（对比度 5.61 / 9.03 / 13.02）；V2/V5 分别用蓝/金主题强调色（5.13 / 8.65）。禁止浅色主题配深色栏，禁止浅色低对比图标。
 - 宽表格在窄屏用容器内横向滚动或列折叠，页面级不得溢出。
 - 图表尺寸：同页同类图表高度一致；SVG `viewBox` 宽度必须等于容器实际可用宽度（按容器 `clientWidth` 重建，容器尺寸变化由 `SiteChart` 的 `ResizeObserver` 自动重建），禁止固定 1400/460 等固定宽度后靠 CSS 拉伸导致宽屏文字与柱体被等比放大。全站折线/柱状/漏斗统一由 `public/site-chart.{js,css}` 的 `SiteChart` 组件渲染，尺寸只读 `site-chart.css` 的全局 `--chart-*`（主折线 `--chart-main-height: 270px`、柱状/漏斗 `--chart-height: 164px`、tick 10px、label 11px、legend 10.5px；主题差异仅在 `html[data-pack="v1".."v5"]` 覆盖颜色变量，包括浅色主题 `--chart-label-color`），新增/调整图表只改变量。ETF 预判历史折线图桌面约 310px / 手机约 230px；全市场走势图桌面 440px / 手机约 330px。
+- 盘中预测折线图标签防重叠：0%（昨收）基准虚线与两端最小/最大百分比标签之间至少保留 86px 横向间距（不足时动态扩展 minP/maxP 域），不得出现标签/虚线重叠。
 - 图表悬停：读数采用 `SiteChart` 统一自绘即时浮层 `.sc-chart-tip` / `.chart-tooltip`（含标题 + 色点/名称/数值行 + 口径说明），鼠标与触摸均可用、贴容器边缘自动翻转；禁止原生 `<title>` 延迟提示；命中区域不得被文字遮挡（`funnel` 文本 `pointer-events: none`）。
 - 主题页移动端（640px 以下）单列纵向，圆环/矩阵等装饰元素不得遮挡卡片。
 
@@ -50,7 +52,7 @@
 - 长文本信息条（顶部行情、策略置顶、预判条）保持**单行不换行**；内容超出容器时才启用双份无缝跑马灯（`pin-marquee-host`/`pin-track`/`pin-copy`，`translateX(-50%)`，hover 暂停，`prefers-reduced-motion` 停动画），并随窗口缩放实时重算。
 - 桌面 1440 下策略置顶条必须完整单行显示、不触发跑马灯（压缩文案/字号，而不是裁掉开头）。窄屏放不下才滚动。
 - 置顶条开头固定包含：`QQQ 现价 / 200日线（距离）/ 250日线（距离）`，再接策略公式。
-- 页脚必须全站统一显示版本号（`APP_VERSION`），版本号单一来源 `public/site-config.js`。
+- 页脚必须由共享组件 `public/site-footer.{js,css}` 统一渲染并全站显示版本号（`APP_VERSION`，单一来源 `public/site-config.js`），禁止各页/各壳层维护第二套页脚样式；≤720px 长版本号胶囊必须自动换行且不产生横向溢出。
 
 ## 6. 文案与标签
 

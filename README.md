@@ -355,6 +355,7 @@ server.js (HTTP, 零框架, CommonJS)
 
 | 日期 | 核心迭代变化 |
 |---|---|
+| 2026-12-18 | 抽取全站共享页脚组件 `site-footer.{js,css}`（16 页统一 `footer#tcFooter.site-foot`，旧页/主题页收起两套 `.site-foot/.tc-footer` 样式，版本号文案改为 `Release 1.2.0（不构成任何投资建议，投资要谨慎再谨慎！）`，移动端长版本号自动换行）；修复全站顶部右上角控件：`.top-actions` 统一 flex、刷新按钮/主题选择框同高居中且文字不换行（覆盖 V4 交付包 40×40 内联规则）；修复 V4 及五主题页盘中预测折线图 0% 虚线与最小/最大百分比标签重叠（0% 线距两端至少 86px） |
 | 2026-12-18 | 纳指监控 Mag7 模块点击卡片展开日线折线图（复用 `renderDetailChart`，`maLines` 展示 MA5 / MA20 / MA200，支持 3M/6M/1Y/全部区间与 QQQ 叠加），Mag7 股价按当日涨跌红涨绿跌并为 V1/V3/V4 浅色主题修复卡片文字/图表对比度 |
 | 2026-12-18 | 纳指监控页区块顺序调整：Mag7 科技七巨头趋势站位上移一格、内部广度/跨市场先行与估值压制下移一格，固定 `#leadVerdict → #leadSemi → #leadMag7 → #leadBreadth`，页内 rail 锚点同步 |
 | 2026-12-18 | V1 研究年鉴主题区块上下左右边框统一为灰色：新增单一 token `--v1-border: #8b92a0`（`site-header.css`，16 页共用），`themes.css` V1 区块与五主题页相关 token 全部改为 `var(--v1-border)`，改色只需改一处；保留 `2px/3px` 主线线宽与语义色红/蓝左边框 |
