@@ -292,3 +292,12 @@
 .lh-has-tip:focus::after {
   opacity: 1;
 }
+.lh-has-tip.lh-tip-left::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.lh-has-tip.lh-tip-right::after {
+  left: 0;
+  transform: none;
+}

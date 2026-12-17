@@ -142,6 +142,9 @@
           pill.setAttribute('data-tip', TERM_TIPS[txt]);
           pill.setAttribute('tabindex', '0');
           pill.classList.add('lh-has-tip');
+          const rect = pill.getBoundingClientRect();
+          if (window.innerWidth - rect.right < 130) pill.classList.add('lh-tip-left');
+          else if (rect.left < 130) pill.classList.add('lh-tip-right');
         }
       });
     }
