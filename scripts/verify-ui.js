@@ -1,0 +1,209 @@
+'use strict';
+
+/**
+ * 全站 UI 发布门槛回归脚本（不进入 package.json 依赖，Playwright 使用本机全局安装）。
+ * 用法：
+ *   node scripts/verify-ui.js
+ *   node scripts/verify-ui.js --base=http://127.0.0.1:8787 --shots=tmp/shots --only=etf
+ * 退出码 0 = 全部断言通过；非 0 = 有失败项（禁止提交/推送）。
+ */
+
+const fs = require('fs');
+const path = require('path');
+const { execSync } = require('child_process');
+
+function loadPlaywright() {
+  const candidates = [];
+  if (process.env.PLAYWRIGHT_PATH) candidates.push(process.env.PLAYWRIGHT_PATH);
+  candidates.push('playwright');
+  try {
+    const globalRoot = execSync('npm root -g', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    candidates.push(path.join(globalRoot, '@playwright/cli/node_modules/playwright'));
+    candidates.push(path.join(globalRoot, 'playwright'));
+  } catch (e) { /* ignore */ }
+  candidates.push('C:/Users/ROG/AppData/Roaming/npm/node_modules/@playwright/cli/node_modules/playwright');
+  for (const c of candidates) {
+    try {
+      const m = require(c);
+      if (m && m.chromium) return m;
+    } catch (e) { /* try next */ }
+  }
+  throw new Error('未找到 Playwright：请全局安装或设置 PLAYWRIGHT_PATH');
+}
+
+const args = process.argv.slice(2);
+const getArg = (name, def) => {
+  const hit = args.find((a) => a.startsWith('--' + name + '='));
+  return hit ? hit.slice(name.length + 3) : def;
+};
+const BASE = getArg('base', 'http://127.0.0.1:8787').replace(/\/+$/, '');
+const ONLY = getArg('only', '');
+const SHOTS = getArg('shots', '');
+
+// 顺序很重要：先访问旧页 /etf?theme=default 把 localStorage 主题置为 default，避免旧 /etf 被重定向到主题页。
+const ROUTES = [
+  ['/etf?theme=default', 'legacy'],
+  ['/leading', 'legacy'],
+  ['/institutional', 'legacy'],
+  ['/', 'legacy'],
+  ['/m5', 'legacy'],
+  ['/liquidity', 'legacy'],
+  ['/cta', 'legacy'],
+  ['/commodities', 'legacy'],
+  ['/fed', 'legacy'],
+  ['/buybacks', 'legacy'],
+  ['/lihuo', 'legacy'],
+  ['/etf/editorial', 'theme'],
+  ['/etf/terminal', 'theme'],
+  ['/etf/briefing', 'theme'],
+  ['/etf/tqqq', 'theme'],
+  ['/etf/cyberhud', 'theme'],
+];
+
+const VIEWPORTS = [
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'mobile', width: 390, height: 844 },
+];
+
+const routes = ROUTES.filter(([r]) => !ONLY || r.includes(ONLY));
+const VERSION_RE = /v\d+\.\d+\.\d+/;
+
+async function verifyOne(browser, route, kind, vp, shotsDir) {
+  const errors = [];
+  const context = await browser.newContext({
+    viewport: { width: vp.width, height: vp.height },
+    deviceScaleFactor: 1,
+    isMobile: vp.name === 'mobile',
+    hasTouch: vp.name === 'mobile',
+  });
+  const page = await context.newPage();
+  page.on('console', (msg) => { if (msg.type() === 'error') errors.push('console: ' + msg.text()); });
+  page.on('pageerror', (err) => errors.push('pageerror: ' + (err && err.message ? err.message : String(err))));
+  page.on('requestfailed', (req) => errors.push('requestfailed: ' + req.url() + ' ' + ((req.failure() && req.failure().errorText) || '')));
+  page.on('response', (res) => { if (res.status() >= 400) errors.push('http ' + res.status() + ': ' + res.url()); });
+
+  const url = BASE + route;
+  let info = null;
+  let loadErr = '';
+  try {
+    await page.goto(url, { waitUntil: 'load', timeout: 45000 });
+    await page.waitForFunction(() => {
+      const pin = document.querySelector('#globalPinBanner');
+      if (!pin) return false;
+      const t = pin.textContent || '';
+      return t.includes('200日线') || t.includes('策略数据暂不可用');
+    }, { timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(600);
+    info = await page.evaluate(({ kind }) => {
+      const de = document.documentElement;
+      const pinAll = document.querySelectorAll('#globalPinBanner');
+      const pin = pinAll[0];
+      const pinStyle = pin ? getComputedStyle(pin) : null;
+      const pinText = pin ? pin.querySelector('.pin-text') : null;
+      const pinTrack = pinText ? pinText.querySelector(':scope > .pin-track') : null;
+      const nav = document.querySelector('.tc-nav') || document.querySelector('.top-nav');
+      const navLinks = nav ? Array.from(nav.querySelectorAll('a')).filter((a) => a.getClientRects().length).length : 0;
+      const footer = document.querySelector('#tcFooter, footer.site-foot, .site-foot');
+      const footerText = footer ? footer.textContent : '';
+      const themeSel = document.querySelector('#tcThemeSelect');
+      const forecast = document.querySelector('#etfForecastModule');
+      const legacyForecast = document.querySelector('.etf-forecast-card');
+      const peers = document.querySelector('#etfPeersModule');
+      const tcTop = document.querySelector('#tcTopbar');
+      const toc = (sel) => (sel ? Math.round(sel.getBoundingClientRect().height || 0) : null);
+      return {
+        scrollWidth: de.scrollWidth,
+        clientWidth: de.clientWidth,
+        pinCount: pinAll.length,
+        pinVisible: !!pin && !!pin.getClientRects().length && pinStyle.display !== 'none' && pinStyle.visibility !== 'hidden',
+        pinText: pin ? (pin.textContent || '').trim().slice(0, 600) : '',
+        pinHasTrack: !!pinTrack,
+        pinTextOverflow: pinText ? pinText.scrollWidth - pinText.clientWidth : null,
+        pinHeight: toc(pin),
+        navLinks,
+        hasFooter: !!footer,
+        footerHasVersion: /v\d+\.\d+\.\d+/.test(footerText),
+        hasThemeSelect: !!themeSel,
+        themeSelectValue: themeSel ? themeSel.value : null,
+        hasForecast: !!forecast && !!forecast.getClientRects().length,
+        hasLegacyForecast: !!legacyForecast && !!legacyForecast.getClientRects().length,
+        hasPeers: !!peers && !!peers.getClientRects().length,
+        hasTcTopbar: !!tcTop,
+        isThemePage: kind === 'theme',
+      };
+    }, { kind });
+  } catch (e) {
+    loadErr = 'load: ' + (e && e.message ? e.message : String(e));
+  }
+
+  if (info && SHOTS) {
+    const file = path.join(SHOTS, `${kind}-${route.replace(/[^a-z0-9]+/gi, '_') || 'root'}-${vp.name}.png`);
+    await page.screenshot({ path: file }).catch(() => {});
+  }
+  await context.close();
+
+  const fails = [];
+  if (loadErr) fails.push(loadErr);
+  if (info) {
+    if (info.scrollWidth > info.clientWidth + 1) fails.push(`横向溢出 ${info.scrollWidth}>${info.clientWidth}`);
+    if (info.pinCount !== 1) fails.push(`#globalPinBanner 数量=${info.pinCount}`);
+    if (!info.pinVisible) fails.push('置顶条不可见');
+    for (const kw of ['策略置顶', 'QQQ 现价', '200日线', '250日线']) {
+      if (!info.pinText.includes(kw)) fails.push(`置顶条缺「${kw}」`);
+    }
+    if (/正在同步|策略数据暂不可用/.test(info.pinText)) fails.push('置顶条停留在占位/不可用');
+    if (info.navLinks < 11) fails.push(`导航 Tab 可见数=${info.navLinks}`);
+    if (!info.hasFooter || !info.footerHasVersion) fails.push('页脚缺统一版本号');
+    if (vp.name === 'desktop') {
+      if (info.pinHasTrack) fails.push('桌面 1440 置顶条触发跑马灯');
+      if (info.pinTextOverflow != null && info.pinTextOverflow > 1) fails.push(`桌面 1440 置顶条被裁切 ${info.pinTextOverflow}px`);
+    }
+    if (kind === 'theme') {
+      if (!info.isThemePage) fails.push('主题页缺 #tcTopbar');
+      if (!info.hasThemeSelect) fails.push('主题页缺主题下拉 #tcThemeSelect');
+      if (!info.hasForecast) fails.push('主题页缺 #etfForecastModule');
+      if (!info.hasPeers) fails.push('主题页缺 #etfPeersModule');
+    } else if (route.startsWith('/etf')) {
+      if (!info.hasLegacyForecast) fails.push('ETF 旧页缺 .etf-forecast-card');
+      if (!info.hasPeers) fails.push('ETF 旧页缺 #etfPeersModule');
+    }
+  }
+  if (errors.length) {
+    const uniq = Array.from(new Set(errors));
+    fails.push(...uniq.slice(0, 6));
+  }
+  return { route, kind, vp: vp.name, info, fails };
+}
+
+(async () => {
+  const { chromium } = loadPlaywright();
+  if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  let total = 0;
+  let failed = 0;
+  const allFails = [];
+  try {
+    for (const vp of VIEWPORTS) {
+      for (const [route, kind] of routes) {
+        const r = await verifyOne(browser, route, kind, vp, SHOTS);
+        total++;
+        const n = r.info ? `nav=${r.info.navLinks} pinH=${r.info.pinHeight} track=${r.info.pinHasTrack} overflow=${r.info.pinTextOverflow}` : '';
+        if (r.fails.length) {
+          failed++;
+          console.log(`FAIL [${vp.name}] ${route}  ${n}`);
+          r.fails.forEach((f) => console.log('   - ' + f));
+          allFails.push({ ...r, vpInfo: n });
+        } else {
+          console.log(`PASS [${vp.name}] ${route}  ${n}`);
+        }
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  console.log(`\nSUMMARY total=${total} failed=${failed}`);
+  if (failed) process.exitCode = 1;
+})().catch((e) => {
+  console.error('verify-ui fatal:', e && e.message ? e.message : e);
+  process.exitCode = 2;
+});

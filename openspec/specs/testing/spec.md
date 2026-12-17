@@ -1,0 +1,66 @@
+# 测试规范与发布门槛（Testing & Release Gate Spec）
+
+> **没有实测输出 = 没有完成。** 任何 commit/push 前必须通过本文件的发布门槛；失败项必须修到通过或明确记录为环境限制并获用户确认。
+
+## 1. 测试环境
+
+- 启动：`node server.js`，端口 `127.0.0.1:8787`（Windows 杀进程用 `taskkill //F //PID <pid>`，先 `netstat -ano | grep 8787`）。
+- 接口冒烟：
+  ```bash
+  curl -s http://127.0.0.1:8787/api/health
+  curl -s http://127.0.0.1:8787/api/cache/stats
+  ```
+- 浏览器：真实 Chrome（Playwright，使用本机已安装的全局 playwright 模块，不加入 `package.json` 依赖），无头模式。
+- 一键回归脚本：`node scripts/verify-ui.js`（可加 `--base=http://127.0.0.1:8787`、`--shots=<dir>`）。脚本自动加载全局 Playwright，检查全部 11 个旧页 + 5 个主题页 × 桌面 1440×900 / 手机 390×844。
+
+## 2. 必测矩阵（强制）
+
+| 范围 | 页面 |
+|---|---|
+| 旧页 11 个 | `/etf?theme=default`、`/leading`、`/institutional`、`/`、`/m5`、`/liquidity`、`/cta`、`/commodities`、`/fed`、`/buybacks`、`/lihuo` |
+| 五风格主题页 5 个 | `/etf/editorial`、`/etf/terminal`、`/etf/briefing`、`/etf/tqqq`、`/etf/cyberhud` |
+| 视口 2 个 | 桌面 `1440×900`、手机 `390×844` |
+
+改动只涉及单页时，该页及其共享组件影响的所有页面必测；改 `site-config.js` / `pin-banner.*` / `nav.js` / `theme-chrome.*` / `ui-kit.js` / `components.css` 时**全矩阵必跑**。
+
+## 3. 每个页面的硬性断言
+
+1. **零错误**：`console.error` = 0、`pageerror` = 0、失败请求（`requestfailed` 或状态 ≥ 400）= 0（本机 `/favicon.ico` 若已被页面 icon 规避则不应出现）。
+2. **无横向溢出**：`document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1`。
+3. **公共壳层完整**：
+   - 全站导航 11 个 Tab 可见、无裁切（`.top-nav a` 或 `.tc-nav a` 数量 ≥ 11）；
+   - 只有一个 `#globalPinBanner`，可见，渲染后文本包含「策略置顶」「QQQ 现价」「200日线」「250日线」，未停留在占位/不可用文案；
+   - 页脚存在且包含统一版本号（`v1.2.0`）。
+4. **主题页/ETF 页额外**：主题页 `#etfForecastModule` 可见、旧页 `.etf-forecast-card` 可见，且都有 `#etfPeersModule`；核心数值（现价/涨跌/溢价/预判）与 `/api/etf` 返回值一致。
+5. **主题切换**：主题页 `#tcThemeSelect` 存在且当前主题选中；切默认暗色回 `/etf?theme=default`，切 V1–V5 进对应 `/etf/<theme>`。
+6. **置顶条适配**：桌面 1440 下 `#globalPinBanner .pin-text` 无 `.pin-track`（不跑马灯、不裁切，`scrollWidth <= clientWidth + 1`），内容完整可读；390 下若溢出则出现 `.pin-track` 且页面无横向滚动。
+7. **无重复壳层**：主题页交付包旧头部/侧栏/底部栏已隐藏；旧页无主题页 `#tcTopbar` 混入。
+
+## 4. 针对性验收（按改动类型必做）
+
+- **布局/样式改动**：截图对比桌面+手机；读取 DOM 实测尺寸/溢出/换行/标签间距，写进 REQ。
+- **视觉/主题改动**：浅色主题（V1/V3/V4）对比度审计，所有关键文字/表头/按钮/置顶条对比度 ≥ 4.5；深色主题（默认/V2/V5）无低对比残留。
+- **图表改动**：`viewBox` 宽度等于容器宽度、同页图表高度一致、图例/末端标签无重叠、悬停/显隐交互实际点过、无数据空刻度已删。
+- **表格/排序改动**：点击表头与快捷按钮双向同步、升/降序切换、缺失值置底、表头 `aria-sort` 正确，排序结果与 API 数据同规则核对。
+- **数据/接口改动**：`curl` 实测 `/api/*` 字段与页面显示一致；上游失败路径确认返回旧数据并标 `stale`，不抛 500；TTL 已登记到 `data-and-cache` 规范。
+- **共享组件改动**（`site-config`/`pin-banner`/壳层）：全矩阵 + 置顶条文本/样式在旧页与 5 主题页逐一核对；检查无重复 `#globalPinBanner` 或脚本报错。
+- **交互改动**：悬停/切换/刷新/展开/滚动在真实浏览器实际触发并验证结果，不只看静态截图。
+
+## 5. 发布门槛（Release Gate）
+
+提交/推送前逐条打勾，**任一不通过 = 禁止 commit/push**：
+
+- [ ] G1 文档：REQ 已完成（含原文诉求、根因、方案、实测验收数字），openspec proposal 已写且状态「已实现」，tasks 全部勾选。
+- [ ] G2 规范：涉及的新约束已沉淀到 `openspec/specs/`；共享组件/配置无重复实现（已 grep 确认）。
+- [ ] G3 接口：`/api/health` 200，改动涉及的接口字段经 `curl` 校验与页面一致。
+- [ ] G4 全矩阵：`node scripts/verify-ui.js` 退出码 0，桌面+手机全部页面 0 console error / 0 pageerror / 0 失败请求 / 无横向溢出 / 壳层与置顶条断言通过。
+- [ ] G5 针对性验收：第 4 节对应项全部实测通过并记录数字/截图结论。
+- [ ] G6 变更卫生：`git status` 无运行时产物/`.db`/临时文件；`git diff` 只含本次改动；一次 commit 只做一件事。
+- [ ] G7 同步：`README.md` 与 `AGENTS.md` 顶部更新说明行已追加本次核心变化；未引入依赖/构建工具。
+- [ ] G8 提交：语义化 commit message；push 到 `main`（不 force）；不跳过 hooks。
+
+## 6. 失败处理
+
+- 验证脚本报错时先定位是页面真实缺陷还是脚本误报，不得直接放宽断言或删除检查。
+- 同一类问题第二次出现：停止增量修补，按 `development/spec.md` 第 5 节做根因复盘与全量同类扫描。
+- 验收输出（通过数量、失败明细、关键实测数字）必须写进 `docs/REQ-*.md`，不能只口头说「通过」。

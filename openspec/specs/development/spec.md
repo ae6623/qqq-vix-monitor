@@ -1,0 +1,54 @@
+# 开发规范（Development Spec）
+
+> 与 `AGENTS.md` 同效力；冲突时以更严格者为准。目标是让改动可追溯、可复现、不反复踩同一类坑。
+
+## 1. 技术底线
+
+- 运行时零第三方依赖：Node.js 22+ 原生 `http` + `node:sqlite`；不使用 ESM（服务端 CommonJS `require`）；不引入 npm 依赖、构建工具（webpack/vite/ts）、前端框架、图表库。
+- 前端原生 HTML/CSS/JS，`'use strict'`，无构建步骤；公共脚本为 IIFE，挂 `window.*`。
+- 运行时产物（`data/*.db`、`data/raw-*.txt`、`data/state-cache.json`）禁止提交；`data/seed/` 只读基线，运行时不得写入。
+- 不删除 `docs/` 历史需求记录。
+
+## 2. 服务端规则
+
+- **所有上游请求必须走缓存层**；请求处理函数禁止直接调用采集函数。
+- 新增数据源必须在 `openspec/specs/data-and-cache/spec.md` 的 TTL 表登记，TTL 与调度周期一致。
+- 上游失败返回旧快照并标 `stale: true`，不抛 500；错误信息短（主机名+错误码），不透传长 URL/HTML。
+- 响应体大对象用 `MemCache.json()` 缓存 `JSON.stringify` 结果。
+- 代理可选默认直连，禁止硬编码开发机代理；新源遇 403/418/429 先查请求头/访问约束，不要先改 TTL。
+- 派生指标在服务端计算，前端禁止重算；接口字段新增保持向后兼容（缺字段页面显示 `--`）。
+
+## 3. 前端规则
+
+- DOM 查询统一 `const $ = (id) => document.getElementById(id)`；用户输入/上游文本插入 HTML 前必须 `esc()`。
+- 外部 JSON 与状态字段做空值/`Number.isFinite` 防护；异步竞态用签名或 in-flight 去重，避免旧响应覆盖新状态。
+- 图表 hover 必须 `requestAnimationFrame` 合并，缓存 `getBoundingClientRect` 并在 resize/重绘失效。
+- 共享组件与配置只用 `public/site-config.js`、`public/pin-banner.{js,css}` 等单一来源，禁止复制；新增公共脚本要更新全部旧页与主题页。
+- 主题页扩展只加独立文件（`theme-chrome`、`etf-forecast`、`etf-peers`）并注入 DOM，不改交付包原有渲染逻辑。
+- 主题/视觉改动必须同时检查默认暗色与浅色主题（V1/V3/V4）以及深色 V2/V5；保留 A 股涨红跌绿语义。
+
+## 4. 文档与流程（顺序不可跳）
+
+1. `git pull --rebase`，确认干净基线。
+2. 写 `docs/REQ-YYYY-MM-DD-<主题>.md`：原文诉求 / 根因（有数据写数据）/ 方案（可复现）/ 验收（实测数字），状态先「进行中」。
+3. 写 `openspec/changes/<change-id>/{proposal.md,tasks.md}`：
+   - proposal 必须写「放弃的方案」与理由、风险、回滚；
+   - tasks 用 `- [ ]`，每完成一项立即 `- [x]`；
+   - 开工前查 `openspec/changes/` 是否有人占用同 id。
+4. 先读 `openspec/specs/` 对应规范（视觉/组件/开发/测试/数据缓存/布局/主题页），**先改规范再改代码**（若引入新约束）。
+5. 实现：先抽/复用组件，再改业务；一次改动只解决一件事，小步提交。
+6. 测试：按 `openspec/specs/testing/spec.md` 跑完整验收矩阵，保存实测输出；未通过不进入下一步。
+7. 收尾：勾选 tasks、proposal 状态改「已实现」、REQ 状态改「已实现」并补验收数据、更新 `openspec/specs/`（长期约束）、更新 `README.md` 与 `AGENTS.md` 顶部 2026-12-17 更新说明行（行首锚定 `| 2026-12-17 |`，不要用会误匹配反引号内 `|` 的正则）。
+8. 语义化 commit（`<type>(<scope>): <中文简述>`，body 说明为什么），一个 commit 只做一件事；完成后直接 `git push`（不 force）。
+
+## 5. 失败即停（防止连续瞎改）
+
+- 同一个现象修了两次仍出现：**停止继续打补丁**，回到根因层（数据/布局/选择器/加载顺序/共享组件）重查，并在 `docs/REQ-*.md` 记下根因与影响范围。
+- 发现是同类问题（如多个主题页/多种图表/多个信息条）时，必须全量扫描同类位置并一次修完，不只修截图那一处。
+- 用户指出「浪费空间 / 被裁切 / 重叠 / 尺寸异常 / 样式错乱」时，先量 DOM 实际尺寸/溢出/对比度，再改；改完必须复测相同指标并给数字。
+- 不把「代码写完」当完成；不把「本地接口返回 200」当页面验收；不猜测浏览器效果。
+- 不确定时先查 specs 与历史 REQ，再提方案；不要静默改变既有约定。
+
+## 6. 常见陷阱
+
+见 `AGENTS.md` 第五节（Windows 杀进程、缓存时间戳、force 预热 429、大对象序列化、`asOf` 类型、WAL checkpoint、gitignore 例外等）；新增踩坑必须追加到该表。
