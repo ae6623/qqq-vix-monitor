@@ -419,6 +419,20 @@
           oosAcc: `实时 ${hist.length} 日序列现场计算`,
           postDrop5d: calc ? calc.postDrop5d : { count: 0, avg5d: "--", downPct: "--", deltaPrem: "--" },
           factors: calc ? calc.factors : []
+        },
+        flowHistory: (live.flow_history || []).map(p => ({
+          d: p.d,
+          sharesYi: p.shares_yi,
+          netSharesYi: p.net_shares_yi,
+          netAmtYi: p.net_amt_yi,
+          anomaly: !!p.anomaly
+        })),
+        flowSummary: {
+          net5dAmtYi: live.net5d_amt_yi,
+          net20dAmtYi: live.net20d_amt_yi,
+          net5dIncomplete: !!live.net5d_incomplete,
+          net20dIncomplete: !!live.net20d_incomplete,
+          latestSharesYi: live.latest_shares_yi
         }
       };
     });
