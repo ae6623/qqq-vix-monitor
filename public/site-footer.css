@@ -1,0 +1,85 @@
+/* 全站统一页脚组件（SiteFooter，唯一实现）：旧页与五风格主题页共用同一套 DOM / 响应式规则。
+ * 版本号文案唯一来源 SITE_CONFIG.APP_VERSION；主题差异只允许用 html[data-pack] / 旧页 data-theme 变量覆盖配色。 */
+.site-foot {
+  width: 100%;
+  max-width: none;
+  margin: 0 auto;
+  padding: 10px 16px 26px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.site-foot-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  max-width: 100%;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.site-foot .ver-pill {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted, #94a3b8);
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 999px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.site-foot-note {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--muted, #94a3b8);
+}
+
+html[data-pack] .site-foot {
+  display: block;
+  padding: 0;
+  background: var(--tc-bg);
+  color: var(--tc-muted);
+  border-top: 1px solid var(--tc-border);
+  font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+
+html[data-pack] .site-foot-inner {
+  padding: 14px 16px 22px;
+}
+
+html[data-pack] .site-foot .ver-pill {
+  color: var(--tc-muted);
+  background: var(--tc-accent-soft);
+  border-color: var(--tc-border);
+}
+
+@media (max-width: 720px) {
+  .site-foot {
+    padding: 8px 12px 22px;
+  }
+  .site-foot .ver-pill {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.45;
+    border-radius: 12px;
+    overflow-wrap: anywhere;
+  }
+  html[data-pack] .site-foot {
+    padding: 0;
+  }
+  html[data-pack] .site-foot-inner {
+    padding: 12px 12px 20px;
+  }
+}
+
+@media print {
+  .site-foot {
+    display: none !important;
+  }
+}

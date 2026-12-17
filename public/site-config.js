@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = 'v1.2.0 · 2026-12-15 · Release 1.2.0（全站 11 模块）';
+  const APP_VERSION = 'v1.2.0 · 2026-12-15 · Release 1.2.0（不构成任何投资建议，投资要谨慎再谨慎！）';
   const THEME_KEY = '__dashboard_theme';
   const DEFAULT_THEME = 'cyberhud';
 

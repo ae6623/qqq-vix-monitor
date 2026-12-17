@@ -12,7 +12,6 @@
   const PACK_THEME_PATHS = CFG.PACK_THEME_PATHS || {};
   const TABS = (CFG.TABS || []).map((t) => [t.href, t.label]);
   const ETF_TAB = (CFG.TABS || []).find((t) => t.href === '/etf') || {};
-  const APP_VERSION = CFG.APP_VERSION || '';
 
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -99,17 +98,12 @@
     pin.innerHTML = '<span class="pin-tag">策略置顶</span><div class="pin-text">策略数据暂不可用</div>';
   }
 
-  // ===== 公共页脚 =====
-  const footer = document.createElement('footer');
-  footer.className = 'tc-footer';
-  footer.id = 'tcFooter';
-  footer.innerHTML = `
-    <div class="tc-foot-inner">
-      <span class="tc-ver">${esc(APP_VERSION)}</span>
-      <span class="tc-foot-note">落雨 · 纳指 ETF 研究看板 · 当前风格：${esc(pack.name)} · 实时数据由本站缓存桥接，仅供研究，不构成投资建议</span>
-    </div>
-  `;
-  document.body.appendChild(footer);
+  // ===== 公共页脚（共享组件 SiteFooter，与旧页同一实现） =====
+  if (window.SiteFooter) {
+    window.SiteFooter.mount({
+      note: `落雨 · 纳指 ETF 研究看板 · 当前风格：${pack.name} · 实时数据由本站缓存桥接，仅供研究，不构成投资建议`,
+    });
+  }
 
   // 顶栏实际高度回写 --tc-h，锚点滚动留出空间（含移动端换行）
   const syncHeaderHeight = () => {

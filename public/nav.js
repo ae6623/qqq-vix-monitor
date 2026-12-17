@@ -10,7 +10,6 @@
  */
 (() => {
   const CFG = window.SITE_CONFIG || {};
-  const APP_VERSION = CFG.APP_VERSION || '';
   const THEMES = CFG.THEMES || [];
   const THEME_KEY = CFG.THEME_KEY || '__dashboard_theme';
   const DEFAULT_THEME = CFG.DEFAULT_THEME || 'cyberhud';
@@ -149,11 +148,8 @@
     window.SitePageRail.mount(railItems, { id: 'pageRail', label: '页面内导航' });
   }
 
-  // 2.2 页面底部统一页脚：部署版本号（所有页面自动显示，禁止各页手写）
-  const siteFoot = document.createElement('footer');
-  siteFoot.className = 'site-foot';
-  siteFoot.innerHTML = `<span class="ver-pill" id="appVer" title="当前部署版本">${APP_VERSION}</span>`;
-  document.body.appendChild(siteFoot);
+  // 2.2 页面底部统一页脚（共享组件 SiteFooter，旧页与主题页同一实现）
+  if (window.SiteFooter) window.SiteFooter.mount();
 
   // 2.5 全站设置面板：按分组块整体保存 + 自动备份 + 重启失败回滚
   (function initConfigPanel() {
