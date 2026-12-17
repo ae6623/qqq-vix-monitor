@@ -31,7 +31,7 @@
    - 全站导航 11 个 Tab 可见、无裁切（`.site-header .top-nav a` 数量 ≥ 11）；
    - 只有一个 `#globalPinBanner`，可见，渲染后文本包含「策略置顶」「QQQ 现价」「200日线」「250日线」，未停留在占位/不可用文案；
    - 页脚存在且包含统一版本号（`v1.2.0`）。
-4. **主题页/ETF 页额外**：主题页 `#etfForecastModule` 可见、旧页 `.etf-forecast-card` 可见，且都有 `#etfPeersModule`；核心数值（现价/涨跌/溢价/预判）与 `/api/etf` 返回值一致；主题页桌面（1440）`#pageRail` 可见、锚点数 ≥3 且 `.tc-subnav` 隐藏，手机（390）`#pageRail` 隐藏且 `.tc-subnav` 可见。
+4. **主题页/ETF 页额外**：主题页 `#etfForecastModule` 可见且位于主内容首位、旧页 `.etf-forecast-card` 可见（两者共用 `SiteForecast` 的 `.sfc-history`/`.sfc-basis`），且都有 `#etfPeersModule`；核心数值（现价/涨跌/溢价/预判）与 `/api/etf` 返回值一致；**预判模块断言**：`.sfc-history` 带 `open` 且可见（9 点前后都必须显示），历史 summary 与 `.sfc-basis` 均含 `YYYY-MM-DD`，预判模块/历史/折线容器 `scrollWidth - clientWidth <= 1`（无横向滚动）；主题页桌面（1440）`#pageRail` 可见、锚点数 ≥3 且 `.tc-subnav` 隐藏，手机（390）`#pageRail` 隐藏且 `.tc-subnav` 可见。
    - **顶部共享组件断言**：旧页与主题页均使用 `header.topbar.site-header` + `div.ticker.site-header`（无 `.tc-topbar/.tc-navrow/.tc-nav`）；`#tcTopbar` 内 `.topbar.site-header` 与 `.ticker.site-header` 为上下两行（`ticker.top >= topbar.bottom`），导航 11 项；同主题 `/etf?theme=x` 与 `/etf/x` 的 topbar/brand/logo/h1/sub/dot/ticker/nav/navA/active 的 y/h/w/font/color/bg/padding/border/shadow 逐项 diff 必须为 0（V4 导航带 `#f2da1d`）；全页 `scrollWidth <= clientWidth + 1` 且 `window.scrollX === 0`。
    - **窄屏溢出回归**：320px 宽度下 11 个旧页与 5 主题页均不得出现 `scrollWidth > clientWidth`（覆盖 5 主题登录态）。
    - **全站页内导航断言**：全部旧页（含 `/etf?theme=default`），桌面（1440）`#pageRail` 可见、left ≥0、可见锚点数 ≥3 且 `.page-rail-mobile` 隐藏；手机（390）`#pageRail` 隐藏、`.page-rail-mobile` 可见且锚点数 ≥3。主题页桌面 rail 必须使用浅色透明框（V1/V3/V4）或深色玻璃（V2/V5）且锚点目标均存在；桌面 rail 可见图标去重数必须等于锚点数（同页图标不得重复），`#` 锚点目标元素必须存在。

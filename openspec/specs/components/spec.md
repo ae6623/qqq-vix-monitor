@@ -13,7 +13,7 @@
 | 旧页公共壳层 | `public/nav.js` + `public/ui-kit.js` + `public/components.css` + `site-header.css` | 旧页 11 个 HTML | `header.topbar.site-header`、`nav.top-nav.ticker-nav`、`#globalPinBanner`、`footer.site-foot`；只负责容器与视觉，不重复置顶条/配置逻辑。 |
 | 主题页公共壳层 | `public/etf-themed/theme-chrome.js` + `theme-chrome.css` + `site-header.css` | 5 个主题 HTML | `#tcTopbar.tc-shell-head` 内渲染与旧页同构的 `header.topbar.site-header` + `div.ticker.site-header`（独立第二行导航 + `#tcTicker`），随后 `nav.tc-subnav` 页内锚点、`section#globalPinBanner.tc-pin`、`footer#tcFooter`；`theme-chrome.js` 设置 `documentElement.dataset.theme = pack.theme` 复用旧页五主题变量；品牌文案读 `SITE_CONFIG.TABS` 的 `/etf` 项；交付包自带旧 header/topbar 用 `.topbar:not(.site-header)` 隐藏。 |
 | 页内导航栏 | `public/page-rail.js` + `public/page-rail.css` | 旧页 11 个（`nav.js` 读 `SITE_CONFIG.RAILS`，含 `/etf?theme=default`）与五风格主题页（`theme-chrome.js` 读 `PACKS[pack].subs`） | `window.SitePageRail.mount(items, opts)`：宽屏（≥1180px）左侧悬浮竖向纯图标栏 `#pageRail`（主题化半透明毛玻璃圆角框 `--rail-bg/--rail-border/--rail-fg/--rail-active-*`，宽 56px、`left: 14px` 垂直居中，38×38 图标按钮，仅 `title`/`aria-label` 提供文字提示，不显示可见标签），点击/滚动高亮；窄屏隐藏侧栏，主题页沿用顶部 `.tc-subnav` 横向换行锚点，旧页由组件生成 `.page-rail-mobile` 文字胶囊条；`html.has-page-rail` 给五主题主容器与旧页 `.wrap` 预留左侧安全区。 |
-| ETF 实时预判 | `public/etf-themed/etf-forecast.js` + `.css` | 旧页与 5 主题页 | 唯一 `#etfForecastModule`；数据 `/api/etf`；矩阵 + 10:00–15:00 历史折线 + 每日复盘。 |
+| ETF 实时预判 | `public/site-forecast.js` + `site-forecast.css` | 旧默认页（`#etfForecastMain`）与 5 主题页（`#etfForecastModule`） | 全站唯一预判实现，暴露 `window.SiteForecast = { render, mountTheme }`；数据 `/api/etf`；三行预判（场景/带日期依据/方向/三只 ETF）+ 10:00–15:00 历史折线（`details.sfc-history[open]` 始终渲染，9 点前服务端回退上一交易日）+ 主题页统一每日复盘；主题差异只走 `--sfc-*` 变量；旧实现 `etf-themed/etf-forecast.*` 已删除。 |
 | ETF 全市场对比 | `public/etf-peers.js` + `.css` | 旧页与 5 主题页 | 唯一 `#etfPeersModule`；数据 `/api/etf.nasdaqEtfs`；走势图 + 汇总 + 可排序对比表；LOF 置灰不进走势图。 |
 | 主题页数据缓存 | `public/etf-pack-cache.js` | 5 主题页 + 旧页预热 | `window.EtfPackCache.fetchApi/peekApi/onApi/warmAll`；sessionStorage 5 分钟、in-flight 去重；强制刷新必须绕过缓存。 |
 | 通用 UI 工具 | `public/ui-kit.js` | 旧页与主题页（可选） | `UIKit.$ / esc / fmtNum / pctStr / toneCls` 等；跑马灯实现已迁到 `SitePinBanner.mountMarquee`，`UIKit.mountPinMarquee` 仅保留兼容委托。 | `renderDetailChart(container, item, opts)` 支持 `opts.maLines = [{key,label,color,strokeColor?,width?,opacity?,tipColor?}]` 自定义均线（图例/路径/tooltip 统一按 `maDefs` 渲染，未传时保持默认 MA20/MA60）；Mag7 展开图使用 `m5/m20/m200` 均线。
@@ -45,6 +45,7 @@
 <link rel="stylesheet" href="/site-footer.css">
 <link rel="stylesheet" href="/pin-banner.css">
 <link rel="stylesheet" href="/page-rail.css">
+<link rel="stylesheet" href="/site-forecast.css">
 ...
 <script src="/etf-pack-cache.js"></script>
 <script src="/site-config.js"></script>
@@ -52,9 +53,11 @@
 <script src="/pin-banner.js"></script>
 <script src="/page-rail.js"></script>
 <script src="/etf-themed/theme-chrome.js"></script>
-<script src="/etf-themed/etf-forecast.js"></script>
+<script src="/site-forecast.js"></script>
 <script src="/etf-peers.js"></script>
 ```
+
+旧页 `public/etf.html` 额外在 `etf.css` 后加载 `/site-forecast.css`，在 `/etf.js` 前加载 `/site-forecast.js`。
 
 - `site-header.css` 与 `site-footer.css` 全部 16 页必载：旧页放在 `themes.css` 之后，主题页放在 `theme-chrome.css` 之后，保证五主题样式最后生效；`site-footer.js` 必须在 `site-config.js` 之后、`nav.js` / `theme-chrome.js` 之前加载；
 - `site-config.js` 必须先于 `nav.js` / `theme-chrome.js` 加载；`pin-banner.js` / `page-rail.js` 必须先于 `nav.js` / `theme-chrome.js` 执行；旧页 `page-rail.css` 在 `pin-banner.css` 之后加载，主题页在 `theme-chrome.css` 之后加载以覆盖主容器左侧安全区。
@@ -92,6 +95,14 @@
 - 全站 `/etf` Tab 的 href 必须随当前主题映射：`nav.js` 与 `theme-chrome.js` 统一用 `PACK_THEME_PATHS[curTheme.id]`（默认回 `/etf`），切换主题时同步更新已渲染导航链接。
 - 导航/锚点必须可换行（`flex-wrap: wrap`），不得裁切；禁止任何 `scrollIntoView`/横向滚动遮罩把导航裁掉或带动整页滚动。
 - 主题页顶部与旧页同构：直接复用 `site-header.css` 的 `header.topbar.site-header` 与 `div.ticker.site-header`（品牌行 + 独立第二行导航），不再使用 `.tc-navrow`；V1–V5 背景/分隔线/导航带/激活态与旧页完全一致。
+
+### 预判组件 `SiteForecast`
+- 唯一实现：`public/site-forecast.js` + `public/site-forecast.css`；旧页 `etf.js` 调 `SiteForecast.render($('etfForecastMain'), { forecast, etfs })`，主题页 `data-pack` 存在时自动 `mountTheme()` 在 `main` 首位插入 `<section id="etfForecastModule" class="sfc-module sfc-root">`；两者共用 `.sfc-` DOM 与样式，禁止恢复 `efc-` 或页面自写预判渲染/历史图表。
+- 结构沿用旧默认页：预判行 = 场景 / 带日期依据（`.sfc-basis`）/ 方向档位 / 三只 ETF 数值；桌面 6 列，`≤880px` 隐藏表头降为两行分组列表（`.sfc-val[data-fund]::before` 显示基金简称）；不设 `min-width`、不使用 `overflow-x:auto`，任何视口无横向滚动条。
+- 历史区 `.sfc-history` 始终输出 `<details open>`，有数据时手写 SVG 折线（预测实线 + 最后一段虚线收盘 + 菱形收盘点 + 误差正橙负蓝，x 轴两行日期 + 时点/收盘，tooltip/图例/圆点 title 含完整日期），无数据时显示空态提示不隐藏；`viewBox` 宽度随容器 `clientWidth` 重建（`W=Math.max(280, round(containerW-28))`，紧凑态 `<560` 高 236、桌面高 320）。
+- 配色只通过 `.sfc-root` 的 `--sfc-*` token 按旧页 `html[data-theme]` 与主题页 `html[data-pack="v1".."v5"]` 覆盖（V1 中性边框引用 `var(--v1-border, #8b92a0)`）；JS 不写死主题色。
+- 60s 可见轮询 + `window.refreshEtfForecast(force)`；数据签名跳过无变化重绘；输出经 `esc()` 转义。
+- 回归守门见 `scripts/verify-ui.js`：`.sfc-history[open]` 可见、summary 与 `.sfc-basis` 含 `YYYY-MM-DD`、预判模块/历史/图表无横向溢出、主题页 `#etfForecastModule` 位于主内容首位。
 
 ### 页脚 `SiteFooter`
 - 唯一实现：`public/site-footer.js` + `public/site-footer.css`，全部 16 页加载；旧页由 `nav.js` 与主题页由 `theme-chrome.js` 统一调用 `window.SiteFooter.mount()`；DOM 统一为 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer`，禁止添加 `.site-foot-note` 或其它页脚文案。

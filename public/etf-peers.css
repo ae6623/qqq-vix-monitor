@@ -49,7 +49,7 @@
   box-sizing: border-box;
 }
 
-/* ===== 五风格主题配色（与 etf-forecast.css 同源） ===== */
+/* ===== 五风格主题配色（与 site-forecast.css 同源） ===== */
 html[data-pack="v1"] .etp-module {
   margin: 20px 28px 0;
   --etp-bg: #ffffff;

@@ -50,7 +50,7 @@
 | 纳指ETF 全市场周期基准与走势序列 | 周期基准按自然周/月/年边界失效（最长 7 天）；走势序列 12 小时 | kv(`etf-nasdaq-period-v1`) | 腾讯日 K `web.ifzq.gtimg.cn/appstock/app/newfqkline/get`（320 条 qfqday，与核心 ETF 共用 `lib/tencent-kline.js` 串行队列 300ms 间隔）；按北京时间 `periodKey = 本周一|本月1日|本年1月1日` 缓存各标的周/月/年基准收盘 `{d,c}`，同周期复用、跨边界全量刷新；同时留存近 60 个交易日 `{d,c,chg,wk,mo,ytd,vol,amt,tr,sh}`（收盘价/日内涨幅/周内涨幅/月内涨幅/今年涨幅/成交量万手/成交额亿元/换手率%/份额估算亿份，`histAt` 12 小时刷新，旧格式缺 `d[]` 或缺 `chg`/`vol` 自动补拉）；单只拉取失败不写缓存下次重试，无基准写 `{week:null,...}`；周期/历史失败只记 `periodError` 不标 `stale` |
 | ETF 每日收盘快照 | 随 ETF 快照（15:00 后写入） | kv(`etf-daily-snapshots-v1`) | 按交易日 key 累积 `closeIopvPremHist`（真实 IOPV 溢价三只收盘值），已存在不覆盖，保留 365 天；仅上线后累积，不回填/不补造历史 IOPV |
 | ETF 预判时段快照 | 随 ETF 快照 | kv(`etf-forecast-snapshots-v1`) | 按 `tradeDate + slot`（`night`/`pre`/`open`/`mid`/`pm`/`late`/`close`）留痕，已存在不覆盖，保留 90 天；**仅作复盘证据，不覆盖页面旧预判展示** |
-| ETF 实时预判小时历史 | 随 ETF 快照 | kv(`etf-live-hourly-v1`) | 按 `tradeDate + 北京小时`（`09`–`15`）保存实时预判历史与最新小时快照；09–14 点每小时首次采集冻结，15 点保存收盘前最后一条 `phase !== 'post'` 的实时预判（`finalPreClose: true`）；兼容 `etf-forecast-snapshots-v1` 按实际采集北京小时补全 09–14 缺失小时（`source: 'legacy-slot'`），不推算不补造，保留 90 天；接口输出 `forecast.liveHistory = { tradeDate, hours, items }` |
+| ETF 实时预判小时历史 | 随 ETF 快照 | kv(`etf-live-hourly-v1`) | 按 `tradeDate + 北京小时`（`10`–`15`，`LIVE_HOURLY_HOURS` 不含 `09`）保存实时预判历史与最新小时快照；10–14 点每小时首次采集冻结，15 点保存收盘前最后一条 `phase !== 'post'` 的实时预判（`finalPreClose: true`）；兼容 `etf-forecast-snapshots-v1` 按实际采集北京小时补全 10–14 缺失小时（`source: 'legacy-slot'`），不推算不补造，保留 90 天；接口输出 `forecast.liveHistory = { tradeDate, hours, items, isPreviousDay, fallback }`，当日无任何小时数据时回退最近有数据交易日（`tradeDate` 为回退日，`isPreviousDay/fallback = true`） |
 | 九紫离火快照 | 30 分钟 | kv(`lihuo`) + 内存 | Node 原生 `Intl` 农历 + 干支/建除十二神/水命五行生克择日 + Yahoo `NVDA`/`SOXX`/`ICLN`/`XLU`/`META`/`BTC-USD`/`QQQ` 1 年日线；离火强弱总指数、六大支柱打分、水火既济卦象与未来 5 日择日服务端派生；启动同步 SQLite 预热，每 30 分钟刷新 |
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
@@ -124,7 +124,7 @@
 - 收盘后区间收敛为实际收盘涨跌，direction 标「场内已收盘 · 以实盘为准」；盘前/非交易日退回纯期货增量逻辑，不得把上一交易日 `chgPct` 当实时。
 - 期货源缺失时不得输出「+0.00% 较隔夜预期」，basis 必须标注「NQ=F 数据暂缺」，预判仍由场内实价驱动。
 - **旧开盘/收盘/实时预判算法与展示保持原样（强制）**：不得因数据质量降级暂停、冻结或用快照覆盖 `forecast.items`/`forecast.live`；东财 IOPV 缺失时旧预判有效溢价沿用 `navPremiumPct`（`premiumPct ?? navPremiumPct`），保持数值不变。新口径预判只能作为旧预判下方新增模块独立实现。
-- **实时预判小时历史**：`forecast.liveHistory` 固定输出 `hours=['09'..'15']` 与已采集 `items`（缺失小时不补造、不填 0）；每项含 `hour/label/capturedAt/phase/phaseLabel/direction/spotAvgChgPct/nqChgPct/nqDeltaPct/items[{code,shortName,liveLowPct,liveHighPct,adjLivePct,etfChgPct,anchor,deltaVsClose}]`，15 点项带 `finalPreClose: true` 且只取非 `post` 预判，禁止把实际收盘当预判；历史区不改写 `forecast.live` 与旧预判展示。
+- **实时预判小时历史**：`forecast.liveHistory` 固定输出 `hours=['10'..'15']` 与已采集 `items`（缺失小时不补造、不填 0）；每项含 `hour/label/capturedAt/phase/phaseLabel/direction/spotAvgChgPct/nqChgPct/nqDeltaPct/items[{code,shortName,liveLowPct,liveHighPct,adjLivePct,etfChgPct,anchor,deltaVsClose}]`，15 点项带 `finalPreClose: true` 且只取非 `post` 预判，禁止把实际收盘当预判；**回退规则**：当日（北京日期）在 `10`–`15` 无任何已采集小时时，回退到最近一个存在小时数据的交易日（`d < bjtDate`），输出 `tradeDate` = 回退日、`isPreviousDay: true`、`fallback: true`（无任何历史时保持当日、`items: []`，`isPreviousDay/fallback: false`）；历史区不改写 `forecast.live` 与旧预判展示。
 
 ### ETF 溢价口径与数据可信度（强制）
 
@@ -201,7 +201,7 @@
 - **API 实时接口**：`/api/etf` 等数据 API 保持 `Cache-Control: no-store`，不得由浏览器 HTTP 缓存。
 - **服务端预热**：启动时在 `warmupEtf()` 后主动调用 `getPackFeedsJson()` 预热三个 public JSON，日志输出 `[cache] 主题页 feeds 预热=...`；上游刷新后 feeds 指纹变化自动失效。
 - **前端会话缓存 `public/etf-pack-cache.js`（`window.EtfPackCache`）**：用 `sessionStorage` 缓存 `__etf_pack_feeds_v1`（`{etf, vol, m5}` 原文）与 `__etf_api_v1`（`/api/etf` 响应），TTL 5 分钟（不做 localStorage 永久缓存）；`fetchFeeds`/`fetchApi` 带 in-flight 去重与 `?token=` 鉴权头；缓存读取失败静默降级回源。
-- **预取与 hydrate**：旧页/首页由 `nav.js` 在 `load` 后空闲（`requestIdleCallback`/`setTimeout`）动态加载 `etf-pack-cache.js` 并 `warmAll()` 预取写入 sessionStorage；主题页 5 个 HTML 显式引入脚本，`live-adapter.js` 首屏同步 hydrate feeds、缓存有效时首次 `loadLiveEtfData('live')` 跳过网络，`etf-forecast.js`/`etf-peers.js`/`theme-chrome.js` ticker 共用 `fetchApi`；用户主动刷新（`force`/刷新按钮）必须回源并写回缓存。
+- **预取与 hydrate**：旧页/首页由 `nav.js` 在 `load` 后空闲（`requestIdleCallback`/`setTimeout`）动态加载 `etf-pack-cache.js` 并 `warmAll()` 预取写入 sessionStorage；主题页 5 个 HTML 显式引入脚本，`live-adapter.js` 首屏同步 hydrate feeds、缓存有效时首次 `loadLiveEtfData('live')` 跳过网络，`site-forecast.js`/`etf-peers.js`/`theme-chrome.js` ticker 共用 `fetchApi`；用户主动刷新（`force`/刷新按钮）必须回源并写回缓存。
 
 ## 缓存规则
 

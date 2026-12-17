@@ -353,7 +353,7 @@ html[data-pack="v5"] .shell {
   padding-top: 16px !important;
 }
 
-/* 交付包自带的不完整预判区（由 etf-forecast.js 的统一实时预判模块替代） */
+/* 交付包自带的不完整预判区（由 site-forecast.js 的统一实时预判模块替代） */
 html[data-pack="v1"] #sec-forecast,
 html[data-pack="v5"] #sec-forecast {
   display: none !important;
@@ -379,4 +379,10 @@ html[data-pack="v5"] #sec-forecast {
   html[data-pack] {
     --tc-h: 0px;
   }
+}
+
+/* V1 移动端：隐藏交付包冗长 hero 文案，首屏直接是预判模块（场景/依据/方向/三只 ETF 区间 + 历史） */
+@media (max-width: 720px) {
+  html[data-pack="v1"] .hero { display: none !important; }
+  html[data-pack="v1"] .cat-bar { margin-top: 0 !important; }
 }

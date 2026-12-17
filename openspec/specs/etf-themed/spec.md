@@ -13,7 +13,7 @@
 | `/etf/tqqq` | `public/etf-themed/v4-tqqq.html` | V4 TQQQ 十年 |
 | `/etf/cyberhud` | `public/etf-themed/v5-cyberhud.html` | V5 赛博视觉 |
 
-- 5 个主题页的脚本/样式一律走 `/etf-themed/*` 绝对路径；共享脚本（`live-adapter.js` / `charts.js` / `common-modules.js` / `bundled-live-data.js` / `data.js`）尽量保持交付包原样；本站扩展一律以独立文件 `theme-chrome.{css,js}`、`etf-forecast.{css,js}`、`etf-peers.{css,js}` 注入，不改交付包原有渲染逻辑。
+- 5 个主题页的脚本/样式一律走 `/etf-themed/*` 绝对路径；共享脚本（`live-adapter.js` / `charts.js` / `common-modules.js` / `bundled-live-data.js` / `data.js`）尽量保持交付包原样；本站扩展一律以独立文件 `theme-chrome.{css,js}`、共享预判组件 `site-forecast.{css,js}`（`/site-forecast.css`、`/site-forecast.js`）、`etf-peers.{css,js}` 注入，不改交付包原有渲染逻辑。
 - 宽度拉满规则集中在 `public/etf-themed/pack-overrides.css`，只写在 `@media screen` 内，打印样式保持交付包原限宽。
 - 每个主题页必须带 `<link rel="icon" href="/logo.png" />`，避免 `/favicon.ico` 404 控制台报错。
 
@@ -49,25 +49,25 @@
 - 交付包自带重复头部/侧栏/底栏/浮条（`.style-dock`、`.site-footer`、V1 `.sidebar/.cat-bar`、V2 `.topbar/.tape`、V3 `.masthead`、V4 `.topbar/.bottom-nav`、V5 `.top-sticky`）统一在 `theme-chrome.css` 隐藏，其 DOM 保留给交付包脚本引用；配色通过 `html[data-pack="v1".."v5"]` 的 `--tc-*` 变量随主题变化。
 - 顶栏为 sticky，`ResizeObserver` 回写 `--tc-h` 并设置 `scroll-padding-top`，锚点跳转不能被顶栏遮挡。
 - 公共刷新按钮先触发交付包原刷新逻辑（隐藏按钮），再依次调用 `window.refreshEtfForecast(true)` 与 `window.refreshEtfPeers(true, EtfPackCache.peekApi())`。
-- 主题页前端缓存（强制）：5 个主题 HTML 必须在 `/etf-themed/data.js` 前引入 `/etf-pack-cache.js`（`window.EtfPackCache`，sessionStorage TTL 5 分钟缓存 feeds 与 `/api/etf`，in-flight 去重）；`live-adapter.js` 启动同步 hydrate feeds 首屏，缓存有效时首次 `loadLiveEtfData('live')` 跳过网络，回源成功写缓存；`etf-forecast.js`/`etf-peers.js` 初始化非强制并共享缓存，同一 `/api/etf` 不重复下载；`theme-chrome.js` ticker 复用同一缓存；刷新按钮/force 必须回源。旧页/首页由 `nav.js` load 后空闲预取 `warmAll()`。
+- 主题页前端缓存（强制）：5 个主题 HTML 必须在 `/etf-themed/data.js` 前引入 `/etf-pack-cache.js`（`window.EtfPackCache`，sessionStorage TTL 5 分钟缓存 feeds 与 `/api/etf`，in-flight 去重）；`live-adapter.js` 启动同步 hydrate feeds 首屏，缓存有效时首次 `loadLiveEtfData('live')` 跳过网络，回源成功写缓存；`site-forecast.js`/`etf-peers.js` 初始化非强制并共享缓存，同一 `/api/etf` 不重复下载；`theme-chrome.js` ticker 复用同一缓存；刷新按钮/force 必须回源。旧页/首页由 `nav.js` load 后空闲预取 `warmAll()`。
 - 性能验收：首页转入主题页时 `/api/etf` 与 `/data/public_*` 请求数 0（走缓存 hydrate）；`#tcRefreshBtn` 后重新请求 `public_*.json` 与 `/api/etf`。
 
-## 实时预判模块（`etf-forecast.css` / `etf-forecast.js`）
+## 实时预判模块（共享组件 `site-forecast.css` / `site-forecast.js`）
 
-- 所有 5 个主题页必须渲染 `#etfForecastModule`（独立 `efc-` 前缀样式，按 `data-pack` 套用五风格配色），数据来自 `/api/etf` 的 `forecast` / `review` / `etfs`；交付包原有不完整预判区（V1/V5 `#sec-forecast`）隐藏。
-- 内容必须包含三块：
-  1. 今日预判矩阵（`.efc-table`）：开盘预判 / 收盘预判 / 实时预判三行 × 三只 ETF，区间与依据同 `/api/etf`；
-  2. 10:00→15:00 实时预判历史折线图（09:00 无盘中数据已剔除，服务端 `LIVE_HOURLY_HOURS` 与前端均不含 `09`）（`.efc-chart-svg`，`details.efc-history` 默认展开）：三只 ETF 各色实线预测价、最后一段虚线实际收盘价（菱形 `.efc-chart-close-dot` + 标签）、缺失小时不补点、误差正橙负蓝、悬停 rAF 合并十字线与 `.efc-tip`；SVG 的 `viewBox` 宽度必须等于容器实际可用宽度（不得设 1400 等上限），桌面高度固定约 310px、手机约 230px，严禁宽屏下高度被等比放大（旧页 `etf.js` 同口径）；
-  3. 每日复盘条（`.efc-review` + `.efc-chip` / `.efc-chip-live`）。
-- 60s 轮询 + 页面可见时才请求；`refreshEtfForecast(force)` 按数据签名跳过无变化重绘；新增渲染值一律 `esc()` 转义。
-- 悬停/触摸交互必须自包含（缓存 `getBoundingClientRect`、`requestAnimationFrame` 合并、resize 更新缓存），不依赖交付包脚本。
-- 折线图标签（强制）：点位标签与收盘标签在价格后紧跟全角括号涨跌百分比 `<tspan class="efc-chart-pct up|down|flat">（±x.xx%）</tspan>`（收盘标签后仍带 ETF 简称）；涨跌沿用 A 股习惯涨红跌绿（`--efc-up/--efc-down`）；SVG `<text>` 显式声明 sans 字体栈（Inter/PingFang SC/Microsoft YaHei/sans-serif），右侧留白 `mR` 需容纳加长标签且收盘标签间距 ≥ 12 防重叠。旧页 `etf.js`/`etf.css` 同口径（类前缀 `etf-chart-*`，默认暗色涨跌 `#f87171/#34d399`）。
+- 旧默认页 `/etf?theme=default` 与 5 个主题页共用唯一实现 `public/site-forecast.{js,css}`（禁止恢复 `etf-themed/etf-forecast.{js,css}` 或 `efc-` 前缀第二套实现）：旧页渲染进 `#etfForecastMain.sfc-root`（保留 `#etfReviewBox`/`#etfFcGrid`），主题页自动在 `main` 首位插入 `section#etfForecastModule.sfc-module.sfc-root`（位于主内容首个模块位），数据来自 `/api/etf` 的 `forecast` / `review` / `etfs`；交付包原有不完整预判区（V1/V5 `#sec-forecast`）隐藏。
+- 结构沿用旧默认页并精简字段：三行预判（场景 `.sfc-scene` / 带日期依据 `.sfc-basis` / 方向档位 `.sfc-dir` / 三只 ETF 数值 `.sfc-val`），桌面 6 列、`≤880px` 隐藏表头降为两行分组列表（`data-fund` 显示基金简称）；不设 `min-width`、不使用 `overflow-x:auto`，任何视口都不出现横向滚动条。
+- 实时预判历史（`.sfc-history`）必须**始终**输出原生 `<details open>`：有数据时展示手写 SVG 折线图，无数据时保留折叠区并显示空态提示（「暂无历史记录，开盘后 10:00 起自动记录。」）；自动刷新重绘不隐藏。
+- 历史折线图口径（自包含 SVG，不依赖交付包脚本）：10:00→15:00（服务端 `LIVE_HOURLY_HOURS` 与前端均不含 `09`，有收盘数据时追加「收盘」槽），三只 ETF 各色实线预测价 + 最后一段虚线实际收盘价（菱形收盘点 + 标签），缺失小时不补点；误差正橙负蓝（`--sfc-err-up/--sfc-err-down`），线色区分 ETF、涨跌数值红涨绿跌。x 轴刻度两行：上行日期 `MM-DD`、下行 `HH:00` 或 `收盘`；图例 `<em>`、圆点/收盘点 `<title>` 均含完整日期（如 `2026-12-17 收盘 国泰纳指 实际收盘 2.108 +1.20%`）。SVG `viewBox` 宽度跟随容器实际宽度（`W=Math.max(280, round(containerW-28))`，不得设 1400 等上限），桌面高约 320px、手机（容器 <560）约 236px，严禁宽屏下高度被等比放大；悬停/触摸自包含（缓存 `getBoundingClientRect`、`requestAnimationFrame` 合并、`.sfc-tip`）。
+- 日期标注（强制）：预判依据行 `.sfc-basis` 含 `YYYY-MM-DD`（`2026-12-18 预判 · 隔夜参考 2026-12-17 QQQ ...` / `2026-12-18 实时 · ...`）；历史 summary 显示历史日期，回退上一交易日时追加「（上一交易日）」并标注 `已记录 n/6`。
+- 9 点前 / 当日无盘中小时时：服务端 `forecast.liveHistory` 回退到最近有数据的交易日并输出 `isPreviousDay/fallback`；前端历史仍展示该交易日完整数据，价格锚点从 `etfs[].hist` 对应当日及前一行计算，不误用当日实时收盘。
+- 主题差异只走 `.sfc-root` 的 `--sfc-*` token（旧页 `html[data-theme]` 浅色覆盖、主题页 `html[data-pack="v1".."v5"]` 容器/边框/背景覆盖；V1 边框 `var(--v1-border,#8b92a0)`），JS 不写死主题色。60s 可见轮询 + `window.refreshEtfForecast(force)` 按数据签名跳过无变化重绘；新增渲染值一律 `esc()` 转义。
+- V1 移动端（`≤720px`）：`theme-chrome.css` 隐藏交付包 `.hero` 并收紧 `.cat-bar` 顶部间距，首屏直接呈现统一预判模块（场景/依据/方向/三只 ETF + 历史折线）。
 
 ## 主题视觉约束（V1/V3/V4）
 
 - V1 `v1-editorial.html`：`.hero` 必须透明背景（不得用深色渐变大块），文字用页面深色变量；`.hero-pill` 用浅色表面 `var(--bg-section)` + `var(--border)`，`.hp-val` 涨跌/警告用深色可读值（涨 `#cf1322`、跌 `#147a50`、警告 `#8a5300`）。
 - V1 桌面端首屏利用率（≥961px）：`.hero` 拉满宽度时 `.hero-inner` 必须用两列 grid（左 kicker/标题/副标题，右 `.hero-badges` 两列铺满、奇数末项跨两列、垂直居中），避免右侧约 700px 空白；上下 padding 约 20/18px；≤960px 退回单列堆叠。
-- V3 `v3-briefing.html`：`--font-serif` 必须指向清晰 sans 栈（`Microsoft YaHei`/`PingFang SC` 优先，不得用 Songti/Noto Serif/Georgia 衬线），body 不得 `-webkit-font-smoothing: antialiased`；`etf-forecast.css` V3 `.efc-title` 同步 sans。
+- V3 `v3-briefing.html`：`--font-serif` 必须指向清晰 sans 栈（`Microsoft YaHei`/`PingFang SC` 优先，不得用 Songti/Noto Serif/Georgia 衬线），body 不得 `-webkit-font-smoothing: antialiased`；`site-forecast.css` V3 预判模块文字同步 sans。
 - V4 `v4-tqqq.html`：`.execution-strip` 与 `.broker-panel` 用浅色半透明表面 `rgba(17,21,16,0.05)` + `var(--line)` 边框，文字/涨跌色用 `var(--ink)/var(--muted)/var(--red)/var(--green)`，禁止大面积纯黑硬编码块与深色主题浅字色（含 JS 内联 `style` 颜色）。
 - 浅色三主题（editorial/briefing/tqqq）：`.error-banner/.err-banner/#etfQualityBanner` 警告横幅在 `themes.css` 浅色段统一深琥珀色（实测对比度 ≥ 4.5，`!important` 压过样式层）；`etf.html` 的 `#etfQualityBanner` 不得带内联黄色。
 
@@ -99,7 +99,7 @@
 ## V5 漏斗 / 每日复盘 / 图表（theme-ux-round2）
 
 - V5 Zone 2 必须使用动态 `#funnelBox`（手写 SVG 四层漏斗 + `#funnelTop/#funnelBot`），展示当前选中标的实时溢价与 1 年分位、5 日杀溢价概率/样本、2.5pp 压力位/收敛目标、扣费切换净优势；`renderAll` 与 `selectEtf` 必须联动刷新，禁止恢复静态装饰文案。
-- 每日复盘唯一数据源为 `/api/etf.review`：5 个主题页公共 `etf-forecast.js` 渲染 KPI + 三标的卡片；`etf-forecast.js` 拉取后必须写 `window.__etfApiData` 并派发 `etf-api-data` 事件；V5 `#nodeReview`（及隐藏区 `#fcReviewBox/#reviewTbody`）监听事件显示 `cnDate`、开盘/实时方向/区间命中与 MAE；V1–V4 交付包旧「昨日复盘 (12-16)」Tab 与 `#forecastReviewWrap` 由 `theme-chrome.js` 隐藏。
+- 每日复盘唯一数据源为 `/api/etf.review`：5 个主题页公共 `site-forecast.js` 渲染 KPI + 三标的卡片（旧默认页由 `etf.js` 渲染 `#etfReviewBox`）；`site-forecast.js` 拉取后必须写 `window.__etfApiData` 并派发 `etf-api-data` 事件；V5 `#nodeReview`（及隐藏区 `#fcReviewBox/#reviewTbody`）监听事件显示 `cnDate`、开盘/实时方向/区间命中与 MAE；V1–V4 交付包旧「昨日复盘 (12-16)」Tab 与 `#forecastReviewWrap` 由 `theme-chrome.js` 隐藏。
 - 研究/回测/对比图表一律手写 SVG 分组柱状图 + 原生 `<title>`：旧页条件统计每维度 1/5/20 日 Δ 中位、回测方向/区间命中率与 MAE、杀溢价信号后 5 日均价/下跌占比、替代 ETF 溢价/成交额；V5 `renderFactors()` 因子表上方同口径柱状图；`common-modules.js renderRollingStatsHtml()` 增加急降后 5 日均涨/下跌占比柱状图。缺失值不补 0，保留原有表格、ID 与文案。
 - 资金流：腾讯日 K 统一走 `newfqkline/get`，`lib/tencent-kline.js` 解析第 8/9 列换手率与成交额并派生 `sharesYi/amtYi`；`lib/etf-pack-feed.js` 只读导出 `flow_history`，`live-adapter.js` 映射 `flowHistory/flowSummary`；旧页 `activeSrCode` 默认 `513100` 使资金流柱状图首屏可见；V5 flow 页签用真实 `netAmtYi` 多线折线图，空数据才显示空态；不得用示例数据填充。
 - V5 星轨矩阵（`#constellation`）：桌面/平板保持 `1fr 144px 1fr` 三列与卡片内联 `grid-column/grid-row` 定位；`@media (max-width:640px)` 必须用 `!important` 重置 `.constellation > .node-card` 与 `.hub-core` 为 `grid-column:1; grid-row:auto`（内联样式优先级高于类选择器，不加 `!important` 会产生隐式第 3 列并让圆环叠住 01 卡），圆环 `order:-1` 置顶缩至约 124px，卡片 `min-width:0` 单列满宽，圆环与卡片零重叠、页面无横向溢出。

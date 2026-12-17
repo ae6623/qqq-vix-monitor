@@ -108,6 +108,13 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const themeSel = document.querySelector('#tcThemeSelect');
       const forecast = document.querySelector('#etfForecastModule');
       const legacyForecast = document.querySelector('.etf-forecast-card');
+      const sfcHost = legacyForecast || forecast;
+      const sfcHist = sfcHost ? sfcHost.querySelector('.sfc-history') : null;
+      const sfcSummary = sfcHist ? sfcHist.querySelector('.sfc-hist-summary') : null;
+      const sfcBasis = sfcHost ? sfcHost.querySelector('.sfc-basis') : null;
+      const sfcChart = sfcHost ? sfcHost.querySelector('.sfc-chart') : null;
+      const sfcOverflow = [sfcHost, sfcHist, sfcChart].filter(Boolean).reduce((mx, el) => Math.max(mx, el.scrollWidth - el.clientWidth), 0);
+      const sfcFirst = !!(forecast && forecast.parentElement && forecast.parentElement.firstElementChild === forecast);
       const peers = document.querySelector('#etfPeersModule');
       const tcTop = document.querySelector('#tcTopbar');
       const rail = document.querySelector('#pageRail');
@@ -158,6 +165,11 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         themeSelectValue: themeSel ? themeSel.value : null,
         hasForecast: !!forecast && !!forecast.getClientRects().length,
         hasLegacyForecast: !!legacyForecast && !!legacyForecast.getClientRects().length,
+        sfcHistOpen: !!sfcHist && sfcHist.hasAttribute('open') && vis(sfcHist),
+        sfcHistText: sfcSummary ? (sfcSummary.textContent || '').trim() : '',
+        sfcBasisText: sfcBasis ? (sfcBasis.textContent || '').trim() : '',
+        sfcOverflow,
+        sfcFirst,
         hasPeers: !!peers && !!peers.getClientRects().length,
         hasTcTopbar: !!tcTop,
         railVisible: vis(rail),
@@ -201,6 +213,12 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (info.pinTextOverflow != null && info.pinTextOverflow > 1) fails.push(`桌面 1440 置顶条被裁切 ${info.pinTextOverflow}px`);
     }
     if (info.chartIssues && info.chartIssues.length) fails.push(...info.chartIssues);
+    if (route.startsWith('/etf')) {
+      if (!info.sfcHistOpen) fails.push('实时预判历史未展开/不可见（9点前后都必须显示）');
+      if (info.sfcHistOpen && !/\d{4}-\d{2}-\d{2}/.test(info.sfcHistText)) fails.push('实时预判历史缺日期');
+      if (!/\d{4}-\d{2}-\d{2}/.test(info.sfcBasisText)) fails.push('预判行缺日期');
+      if (info.sfcOverflow > 1) fails.push(`预判模块横向溢出 ${info.sfcOverflow}px`);
+    }
     if (kind === 'theme') {
       if (!info.chartCompReady) fails.push('主题页未加载 SiteChart 共享图表组件');
       if (info.legacyChartFn) fails.push('主题页仍暴露旧 renderLineChart');
@@ -211,6 +229,7 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (!info.isThemePage) fails.push('主题页缺 #tcTopbar');
       if (!info.hasThemeSelect) fails.push('主题页缺主题下拉 #tcThemeSelect');
       if (!info.hasForecast) fails.push('主题页缺 #etfForecastModule');
+      if (!info.sfcFirst) fails.push('主题页预判模块未排在首个模块位');
       if (!info.hasPeers) fails.push('主题页缺 #etfPeersModule');
       if (vp.name === 'desktop') {
         if (!info.railVisible) fails.push('桌面主题页缺左侧页内导航 #pageRail');

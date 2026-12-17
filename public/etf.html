@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/vol.css">
 <link rel="stylesheet" href="/liquidity.css">
 <link rel="stylesheet" href="/etf.css">
+<link rel="stylesheet" href="/site-forecast.css">
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 
 <link rel="stylesheet" href="/themes.css">
@@ -38,13 +39,8 @@
 
   <!-- 0. 预判与每日复盘（页面最上方首屏可见：预判表格 → 每日复盘 → 分标的区间预判） -->
   <section id="etfForecastModule" class="card liq-card etf-forecast-card">
-    <div class="etf-sub-block etf-sub-strip">
-      <div class="etf-pin-strip" id="etfFcStrip">
-        <span class="pin-tag">开盘 &amp; 收盘预判</span>
-        <div class="pin-text">正在计算隔夜 QQQ 传导预判…</div>
-      </div>
-      <details class="etf-live-history" id="etfLiveHistory" hidden open></details>
-      <div class="etf-fc-meta" id="etfFcMeta">加载中…</div>
+    <div class="etf-sub-block etf-sub-strip sfc-root" id="etfForecastMain">
+      <div class="sfc-loading">正在加载实时预判…</div>
     </div>
 
     <div class="etf-sub-block etf-sub-review" id="etfReviewBox"></div>
@@ -258,6 +254,7 @@
 <script src="/pin-banner.js"></script>
 <script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
+<script src="/site-forecast.js"></script>
 <script src="/etf.js"></script>
 <script src="/etf-peers.js"></script>
 </body>
