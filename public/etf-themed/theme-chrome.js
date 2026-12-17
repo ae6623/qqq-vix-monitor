@@ -210,15 +210,15 @@
         const diff = Number(v) - qPri;
         const pct = (diff / qPri) * 100;
         if (Math.abs(diff) < 0.005) return '持平';
-        if (diff > 0) return `还差 ${diff.toFixed(2)} 点（+${pct.toFixed(1)}%）`;
-        return `高出 ${Math.abs(diff).toFixed(2)} 点（${pct.toFixed(1)}%）`;
+        if (diff > 0) return `还差 ${diff.toFixed(2)} / +${pct.toFixed(1)}%`;
+        return `高出 ${Math.abs(diff).toFixed(2)} / ${pct.toFixed(1)}%`;
       };
-      const prefix = `QQQ 现价 <span class="tc-pin-num">${fmtPin(qPri)}</span> · 200日线 <span class="tc-pin-num">${fmtPin(qqq.ma200)}</span>（${maGapTxt(qqq.ma200)}） · 250日线 <span class="tc-pin-num">${fmtPin(qqq.ma250)}</span>（${maGapTxt(qqq.ma250)}） · `;
+      const prefix = `QQQ 现价 <span class="tc-pin-num">${fmtPin(qPri)}</span> · 200日线 <span class="tc-pin-num">${fmtPin(qqq.ma200)}</span>（${maGapTxt(qqq.ma200)}）· 250日线 <span class="tc-pin-num">${fmtPin(qqq.ma250)}</span>（${maGapTxt(qqq.ma250)}）· `;
       let formulaHtml = '';
       if (sig.tier === 4 && m) {
-        formulaHtml = `<b>${asOfDate}</b> ${prefix}QQQ 反弹 <span class="tc-pin-num ${d1Cls}">${d1}</span> + CNN 极度恐慌 <span class="tc-pin-num">${fngTxt}</span> + VIX 期限正价差 <span class="tc-pin-num">${vixTxt}</span>，<b>${m.tacticalHits} 项共振</b>（<span class="tc-pin-num">${m.tacticalHits}/3</span>）→ 输出 <span class="tc-pin-tier">档位 4 · ${tier.name}（${tier.alloc}）</span>`;
+        formulaHtml = `<b>${asOfDate}</b> ${prefix}反弹 <span class="tc-pin-num ${d1Cls}">${d1}</span> + CNN 恐慌 <span class="tc-pin-num">${fngTxt}</span> + VIX 正价差 <span class="tc-pin-num">${vixTxt}</span>，<b>${m.tacticalHits}/3 共振</b> → <span class="tc-pin-tier">档位 4 · ${tier.name}（${tier.alloc}）</span>`;
       } else {
-        formulaHtml = `<b>${asOfDate}</b> ${prefix}技术灯 <span class="tc-pin-num">${sig.techCount}/2</span> + 宏观灯 <span class="tc-pin-num">${sig.macroCount}/3</span> + QQQ 1日 <span class="tc-pin-num ${d1Cls}">${d1}</span> → 输出 <span class="tc-pin-tier">档位 ${sig.tier} · ${tier.name}（${tier.alloc}）</span>`;
+        formulaHtml = `<b>${asOfDate}</b> ${prefix}技术灯 <span class="tc-pin-num">${sig.techCount}/2</span> + 宏观灯 <span class="tc-pin-num">${sig.macroCount}/3</span> + QQQ 1日 <span class="tc-pin-num ${d1Cls}">${d1}</span> → <span class="tc-pin-tier">档位 ${sig.tier} · ${tier.name}（${tier.alloc}）</span>`;
       }
       mountPin(formulaHtml);
     })

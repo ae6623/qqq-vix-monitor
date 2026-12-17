@@ -25,7 +25,7 @@
 ## 全站策略置顶条（强制）
 
 - 旧页由 `public/nav.js` 注入 `section#globalPinBanner`，五主题页由 `theme-chrome.js` 注入同 id 的 `.tc-pin`；文案开头固定显示 `QQQ 现价`、`200日线`、`250日线` 数值及现价距离均线还差/高出多少点与百分比（`均线 - 现价`，正数「还差 X 点（+Y%）」，负数「高出 X 点（-Y%）」，均线缺失显示 `--`）。
-- 置顶条超宽必须单行且由 `pin-track/pin-copy` 双份无缝跑马灯滚动（hover 暂停），不得折行或裁切信息；数据来自 `/api/state`（`market.qqq.adjClose/ma200/ma250`），不得在请求里直连上游。
+- 置顶条文案须压缩到桌面 1440 常规宽度可完整单行显示（不触发自动滚动遮住开头 QQQ 现价）；主题页 `.tc-pin` 拉满宽度不设 1384 上限。真放不下（手机等窄屏）时才启用 `pin-track/pin-copy` 双份无缝跑马灯（hover 暂停），不得折行或裁切；数据来自 `/api/state`（`market.qqq.adjClose/ma200/ma250`），不得在请求里直连上游。
 
 ## 主题切换（强制）
 

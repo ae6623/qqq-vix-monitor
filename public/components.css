@@ -539,7 +539,7 @@
 .global-pin-banner .pin-text {
   flex: 1 1 0;
   min-width: 0;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.65;
   color: var(--text, #f1f5f9);
 }
@@ -568,7 +568,7 @@
   display: inline-block;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  padding: 1px 6px;
+  padding: 1px 4px;
   border-radius: 5px;
   margin: 0 2px;
   background: rgba(148, 163, 184, 0.14);
