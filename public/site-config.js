@@ -193,8 +193,8 @@
     '/leading': [
       ['综合预判', '#leadVerdict', 'check'],
       ['半导体先锋', '#leadSemi', 'chip'],
-      ['广度先行', '#leadBreadth', 'bars'],
       ['Mag7 站位', '#leadMag7', 'star'],
+      ['广度先行', '#leadBreadth', 'bars'],
     ],
     '/institutional': [
       ['综合判定', '#instVerdict', 'check'],
