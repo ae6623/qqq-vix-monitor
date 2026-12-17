@@ -386,48 +386,85 @@
   function buildReviewHtml(rv) {
     if (!rv || !Array.isArray(rv.items) || !rv.items.length) return '';
     const allDir = rv.totalCount > 0 && rv.hitCount === rv.totalCount;
-    const badgeCls = allDir ? 'ok' : 'warn';
     const rtSum = rv.realtime || {};
-    const rangeTxtR = rv.rangeTotalCount > 0 ? ` · 盘前区间 ${rv.rangeHitCount}/${rv.rangeTotalCount}` : '';
-    const rtBadgeTxt = rtSum.available ? ` · 实时预判 ${rtSum.dirHitCount}/${rtSum.dirTotalCount}` : '';
-    const badgeTxt = `${allDir ? '✅ ' : ''}开盘预判 ${rv.hitCount}/${rv.totalCount}${rangeTxtR}${rtBadgeTxt}${rv.avgAbsErr != null ? ` · 开盘MAE ${rv.avgAbsErr.toFixed(2)}pp` : ''}`;
-    const rowsHtml = rv.items.map((x) => {
-      const hitIcon = x.hit === true ? '<span class="efc-rv-ok">方向✅</span>' : x.hit === false ? '<span class="efc-rv-miss">方向❌</span>' : '方向—';
-      const rangeIcon = x.rangeHit === true ? '<span class="efc-rv-ok">区间✅</span>' : x.rangeHit === false ? '<span class="efc-rv-miss">区间❌</span>' : '<span title="无盘前冻结快照">区间—</span>';
-      const errTxt = x.openAbsErr != null ? ` · 开盘误差 ${x.openAbsErr.toFixed(2)}pp` : '';
-      const rate = x.tot5 > 0 ? `${x.win5}/${x.tot5}` : '--';
-      const premTxt = x.openPremPct != null && x.closePremPct != null
-        ? ` ｜ 溢价 ${x.openPremPct.toFixed(1)}%→${x.closePremPct.toFixed(1)}% (<em class="${toneCls(x.premIntradayChg)}">${esc(fmtS(x.premIntradayChg))}</em>)`
-        : '';
-      const closePriceTxt = x.actualClosePrice != null ? ` (¥${Number(x.actualClosePrice).toFixed(3)})` : '';
-      const headChip = `<span class="efc-chip"><b>${esc(x.shortName || '')}</b> 预判${esc(x.predDir || '--')}${x.predSource === 'legacy_rule' ? '（旧规则）' : ''} → 实盘开 <em class="${toneCls(x.actualOpenPct)}">${esc(fmtS(x.actualOpenPct))}</em> / 收 <em class="${toneCls(x.actualClosePct)}">${esc(fmtS(x.actualClosePct))}</em>${esc(closePriceTxt)}${premTxt} · ${hitIcon} ${rangeIcon}${esc(errTxt)}（近5日方向 ${esc(rate)}）</span>`;
-      const rt = x.realtime;
-      let liveChip;
-      if (rt) {
-        let t = '';
-        if (rt.capturedAt) {
-          const dt = new Date(rt.capturedAt);
-          if (!Number.isNaN(dt.getTime())) {
-            t = dt.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai' });
-          }
-        }
-        const loHi = rt.predLowPct === rt.predHighPct ? fmtS(rt.predLowPct) : `${fmtS(rt.predLowPct)}~${fmtS(rt.predHighPct)}`;
-        const dirIcon = rt.dirHit === true ? '<span class="efc-rv-ok">收盘方向✅</span>' : rt.dirHit === false ? '<span class="efc-rv-miss">收盘方向❌</span>' : '收盘方向—';
-        const rngIcon = rt.rangeHit === true ? '<span class="efc-rv-ok">区间✅</span>' : rt.rangeHit === false ? '<span class="efc-rv-miss">区间❌</span>' : '区间—';
-        liveChip = `<span class="efc-chip efc-chip-live"><b>${esc(x.shortName || '')}</b> <span class="efc-live-tag">实时预判</span>${t ? `（${esc(t)} 快照）` : ''} ${esc(loHi)} → 实收 <em class="${toneCls(x.actualClosePct)}">${esc(fmtS(x.actualClosePct))}</em>${esc(closePriceTxt)} · ${dirIcon} ${rngIcon}${rt.absErr != null ? ` · 误差 ${rt.absErr.toFixed(2)}pp` : ''}</span>`;
-      } else {
-        liveChip = `<span class="efc-chip efc-chip-live"><b>${esc(x.shortName || '')}</b> <span class="efc-live-tag">实时预判</span> 盘中快照未捕获 → 实收 <em class="${toneCls(x.actualClosePct)}">${esc(fmtS(x.actualClosePct))}</em>${esc(closePriceTxt)}</span>`;
+    const rtOk = rtSum.available && rtSum.dirTotalCount > 0 && rtSum.dirHitCount === rtSum.dirTotalCount;
+    const stateTag = (text, ok) => `<span class="efc-rv-state ${ok === true ? 'ok' : ok === false ? 'miss' : 'na'}">${esc(text)}</span>`;
+    const fmtTime = (at) => {
+      if (!at) return '';
+      const dt = new Date(at);
+      if (Number.isNaN(dt.getTime())) return '';
+      return dt.toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Shanghai' });
+    };
+    const kpis = [];
+    kpis.push(`<span class="efc-rv-kpi"><i>开盘预判</i><b class="${allDir ? 'ok' : 'warn'}">${rv.hitCount}/${rv.totalCount}</b></span>`);
+    if (rv.rangeTotalCount > 0) {
+      kpis.push(`<span class="efc-rv-kpi"><i>盘前区间</i><b>${rv.rangeHitCount}/${rv.rangeTotalCount}</b></span>`);
+    }
+    if (rv.avgAbsErr != null) {
+      kpis.push(`<span class="efc-rv-kpi"><i>开盘 MAE</i><b>${rv.avgAbsErr.toFixed(2)}pp</b></span>`);
+    }
+    if (rtSum.available) {
+      kpis.push(`<span class="efc-rv-kpi"><i>实时方向</i><b class="${rtOk ? 'ok' : 'warn'}">${rtSum.dirHitCount}/${rtSum.dirTotalCount}</b></span>`);
+      if (rtSum.rangeTotalCount > 0) {
+        kpis.push(`<span class="efc-rv-kpi"><i>实时区间</i><b class="${rtSum.rangeHitCount === rtSum.rangeTotalCount ? 'ok' : 'warn'}">${rtSum.rangeHitCount}/${rtSum.rangeTotalCount}</b></span>`);
       }
-      return headChip + liveChip;
+      if (rtSum.avgAbsErr != null) {
+        kpis.push(`<span class="efc-rv-kpi"><i>实时 MAE</i><b>${rtSum.avgAbsErr.toFixed(2)}pp</b></span>`);
+      }
+    }
+    const cards = rv.items.map((x) => {
+      const rt = x.realtime || null;
+      const t = rt ? fmtTime(rt.capturedAt) : '';
+      const closePriceTxt = x.actualClosePrice != null ? `¥${Number(x.actualClosePrice).toFixed(3)}` : '';
+      const openPriceTxt = x.actualOpenPrice != null ? `¥${Number(x.actualOpenPrice).toFixed(3)}` : '';
+      const rate = x.tot5 > 0 ? `${x.win5}/${x.tot5}` : '--';
+      const hitTxt = x.hit === true ? '开盘命中' : x.hit === false ? '开盘偏离' : '开盘—';
+      let liveHtml;
+      if (rt) {
+        const loHi = rt.predLowPct === rt.predHighPct ? fmtS(rt.predLowPct) : `${fmtS(rt.predLowPct)}~${fmtS(rt.predHighPct)}`;
+        liveHtml = `<div class="efc-rv-live">
+          <span class="efc-live-tag">实时预判</span>
+          ${t ? `<span class="efc-rv-time">${esc(t)} 快照</span>` : ''}
+          <span>区间 <b>${esc(loHi)}</b></span>
+          ${stateTag(`方向${rt.dirHit === true ? '命中' : rt.dirHit === false ? '偏离' : '—'}`, rt.dirHit)}
+          ${stateTag(`区间${rt.rangeHit === true ? '命中' : rt.rangeHit === false ? '偏离' : '—'}`, rt.rangeHit)}
+          ${rt.absErr != null ? `<span class="efc-rv-err">误差 <b>${rt.absErr.toFixed(2)}pp</b></span>` : ''}
+        </div>`;
+      } else {
+        liveHtml = `<div class="efc-rv-live"><span class="efc-live-tag">实时预判</span><span class="efc-rv-miss">盘中快照未捕获</span></div>`;
+      }
+      const extra = [];
+      if (x.openAbsErr != null) extra.push(`开盘误差 ${x.openAbsErr.toFixed(2)}pp`);
+      if (x.predLowPct != null && x.predHighPct != null) extra.push(`盘前区间 ${fmtS(x.predLowPct)}~${fmtS(x.predHighPct)}`);
+      if (x.openPremPct != null && x.closePremPct != null) {
+        extra.push(`溢价 ${x.openPremPct.toFixed(1)}%→${x.closePremPct.toFixed(1)}%（${fmtS(x.premIntradayChg)}）`);
+      }
+      return `<div class="efc-rv-card">
+        <div class="efc-rv-card-head">
+          <span class="efc-rv-name"><b>${esc(x.shortName || x.code || '')}</b><em>${esc(x.code || '')}</em></span>
+          ${stateTag(hitTxt, x.hit)}
+        </div>
+        <div class="efc-rv-metrics">
+          <div class="efc-rv-m"><span>预判方向</span><b>${esc(x.predDir || '--')}${x.predSource === 'legacy_rule' ? '<small>旧规则</small>' : ''}</b></div>
+          <div class="efc-rv-m"><span>实盘开盘</span><b class="${toneCls(x.actualOpenPct)}">${esc(fmtS(x.actualOpenPct))}</b>${openPriceTxt ? `<small>${esc(openPriceTxt)}</small>` : ''}</div>
+          <div class="efc-rv-m"><span>实际收盘</span><b class="${toneCls(x.actualClosePct)}">${esc(fmtS(x.actualClosePct))}</b>${closePriceTxt ? `<small>${esc(closePriceTxt)}</small>` : ''}</div>
+          <div class="efc-rv-m"><span>近5日方向</span><b>${esc(rate)}</b></div>
+        </div>
+        ${liveHtml}
+        ${extra.length ? `<div class="efc-rv-extra">${esc(extra.join(' · '))}</div>` : ''}
+      </div>`;
     }).join('');
     return `
       <div class="efc-review">
         <div class="efc-rv-head">
-          <span class="efc-tag live">每日复盘</span>
-          <span class="efc-rv-desc">校验 <b>${esc(rv.cnDate || '--')}</b> 已收盘 A 股实盘（依据前晚 ${esc(rv.usDate || '--')} QQQ ${esc(fmtS(rv.usChgPct))}；实时预判取收盘前最后盘中快照 vs 实收）</span>
-          <span class="efc-rv-badge ${badgeCls}">${esc(badgeTxt)}</span>
+          <div class="efc-rv-title">
+            <span class="efc-tag live">每日复盘</span>
+            <b class="efc-rv-date">${esc(rv.cnDate || '--')}</b>
+            <span class="efc-rv-desc">依据前晚 ${esc(rv.usDate || '--')} QQQ <em class="${toneCls(rv.usChgPct)}">${esc(fmtS(rv.usChgPct))}</em> · 实时预判取收盘前最后盘中快照 vs 实收</span>
+          </div>
+          <div class="efc-rv-kpis">${kpis.join('')}</div>
         </div>
-        <div class="efc-rv-list">${rowsHtml}</div>
+        <div class="efc-rv-grid">${cards}</div>
       </div>`;
   }
 
@@ -475,6 +512,8 @@
 
   function render(data, widthOverride) {
     lastData = data;
+    window.__etfApiData = data;
+    try { window.dispatchEvent(new CustomEvent('etf-api-data', { detail: data })); } catch (e) {}
     const fc = data && data.forecast;
     const rv = data && data.review;
     const etfs = Array.isArray(data && data.etfs) ? data.etfs : [];
