@@ -511,10 +511,14 @@
 .etf-chart-grid { stroke: rgba(148, 163, 184, 0.16); stroke-width: 1; }
 .etf-chart-vgrid { stroke: rgba(148, 163, 184, 0.09); stroke-width: 1; }
 .etf-chart-zero { stroke: rgba(148, 163, 184, 0.42); stroke-width: 1; stroke-dasharray: 3 3; }
+.etf-hist-chart-svg text {
+  font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+}
 .etf-chart-ytick,
 .etf-chart-xtick {
   fill: var(--muted-2);
-  font-size: 9.5px;
+  font-size: 10px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .etf-chart-dot { cursor: default; }
@@ -522,15 +526,20 @@
 .etf-chart-close-dot { cursor: default; }
 .etf-chart-pt-label,
 .etf-chart-close-label {
-  font-size: 8.5px;
-  font-weight: 600;
+  font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
   paint-order: stroke;
-  stroke: #0b1220;
-  stroke-width: 2.5px;
+  stroke: var(--etf-label-stroke, #0b1220);
+  stroke-width: 2.6px;
   stroke-linejoin: round;
 }
+.etf-chart-pct { font-weight: 700; }
+.etf-chart-pct.up { fill: var(--etf-pct-up, #f87171); }
+.etf-chart-pct.down { fill: var(--etf-pct-down, #34d399); }
+.etf-chart-pct.flat { fill: var(--muted-2); }
 .etf-chart-xtick-close { fill: #cbd5e1; font-weight: 700; }
 .etf-chart-guide { stroke: #94a3b8; stroke-width: 1; pointer-events: none; }
 .etf-hist-chart-box .chart-tip { min-width: 170px; padding: 6px 9px; font-size: 10.5px; }

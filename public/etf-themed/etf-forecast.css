@@ -65,7 +65,7 @@ html[data-pack="v1"] .efc-module {
   --efc-radius: 6px;
   --efc-up: #cf1322;
   --efc-up-bg: rgba(207, 19, 34, 0.09);
-  --efc-down: #188a5b;
+  --efc-down: #147a50;
   --efc-down-bg: rgba(24, 138, 91, 0.1);
   --efc-warn: #a15c07;
   --efc-warn-bg: rgba(212, 136, 6, 0.11);
@@ -228,8 +228,8 @@ html[data-pack="v5"] .efc-module {
 }
 
 html[data-pack="v3"] .efc-title {
-  font-family: Georgia, "Songti SC", "Noto Serif SC", serif;
-  letter-spacing: 0.01em;
+  font-family: "Inter", -apple-system, "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+  letter-spacing: 0;
 }
 
 .efc-meta {
@@ -636,10 +636,15 @@ html[data-pack="v3"] .efc-title {
   stroke-dasharray: 3 3;
 }
 
+.efc-chart-svg text {
+  font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+}
+
 .efc-chart-ytick,
 .efc-chart-xtick {
   fill: var(--efc-tick);
-  font-size: 9.5px;
+  font-size: 10px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -662,15 +667,21 @@ html[data-pack="v3"] .efc-title {
 
 .efc-chart-pt-label,
 .efc-chart-close-label {
-  font-size: 8.5px;
-  font-weight: 600;
+  font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
   paint-order: stroke;
   stroke: var(--efc-label-stroke);
-  stroke-width: 2.5px;
+  stroke-width: 2.6px;
   stroke-linejoin: round;
 }
+
+.efc-chart-pct { font-weight: 700; }
+.efc-chart-pct.up { fill: var(--efc-up); }
+.efc-chart-pct.down { fill: var(--efc-down); }
+.efc-chart-pct.flat { fill: var(--efc-muted); }
 
 .efc-chart-guide {
   stroke: var(--efc-tick);

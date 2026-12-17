@@ -46,7 +46,7 @@
     const compact = W < 520;
     const H = compact ? 220 : 310;
     const mL = 46;
-    const mR = compact ? 14 : 104;
+    const mR = compact ? 16 : 148;
     const mT = 16;
     const mB = 30;
     const plotW = W - mL - mR;
@@ -66,6 +66,11 @@
       return r3(base * (1 + pct / 100));
     };
     const fmtPx = (v) => (v == null || !Number.isFinite(v) ? '' : `${fmtPrice(v)} `);
+    const pctLabel = (v) => {
+      const num = Number(v);
+      const txt = Number.isFinite(num) ? `${num >= 0 ? '+' : ''}${num.toFixed(2)}%` : '—';
+      return `<tspan class="etf-chart-pct ${toneCls(v) || 'flat'}">（${esc(txt)}）</tspan>`;
+    };
     const hasClose = order.some((it) => closeOf(it.code) != null);
     const slots = hasClose ? ascHours.concat(['收盘']) : ascHours;
     const xOfIdx = (idx) => (slots.length === 1 ? mL + plotW / 2 : mL + (plotW * idx) / (slots.length - 1));
@@ -120,7 +125,7 @@
       const cx = xOfIdx(slots.length - 1);
       for (const g of group) {
         let ly = g.y + 3.4;
-        if (ly - lastY < 11) ly = lastY + 11;
+        if (ly - lastY < 12) ly = lastY + 12;
         closeLabelY.set(g.s.it.code, { x: cx + 9, y: ly });
         lastY = ly;
       }
@@ -135,7 +140,7 @@
         : '';
       const labelPos = closeLabelY.get(s.it.code);
       const label = !compact && labelPos && s.closePrice != null
-        ? `<text class="etf-chart-close-label" x="${labelPos.x.toFixed(1)}" y="${labelPos.y.toFixed(1)}" text-anchor="start" fill="${s.color}">${esc(`${fmtPrice(s.closePrice)} ${s.it.shortName}`)}</text>`
+        ? `<text class="etf-chart-close-label" x="${labelPos.x.toFixed(1)}" y="${labelPos.y.toFixed(1)}" text-anchor="start" fill="${s.color}">${esc(fmtPrice(s.closePrice))}${pctLabel(s.close)} ${esc(s.it.shortName)}</text>`
         : '';
       const marker = `<path class="etf-chart-close-dot" d="M ${cx.toFixed(1)} ${(y - 4.6).toFixed(1)} L ${(cx + 4.6).toFixed(1)} ${y.toFixed(1)} L ${cx.toFixed(1)} ${(y + 4.6).toFixed(1)} L ${(cx - 4.6).toFixed(1)} ${y.toFixed(1)} Z" fill="${s.color}" stroke="#0b1220" stroke-width="1.3"><title>${esc(`${s.it.shortName} 实际收盘 ${fmtPx(s.closePrice)}${fmtS(s.close)}`)}</title></path>`;
       return `<g class="etf-chart-close-series" data-code="${esc(s.it.code)}">${line}${marker}${label}</g>`;
@@ -177,7 +182,7 @@
         const atEdge = p.hh === firstHour;
         const lx = atEdge ? p.x + 3 : p.x;
         const anchor = atEdge ? 'start' : 'middle';
-        return `<text class="etf-chart-pt-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" fill="${s.color}">${esc(fmtPrice(p.price))}</text>`;
+        return `<text class="etf-chart-pt-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" fill="${s.color}">${esc(fmtPrice(p.price))}${pctLabel(p.mid)}</text>`;
       }).join('');
       return `<g class="etf-chart-series" data-code="${esc(s.it.code)}">${line}${dots}${labels}</g>`;
     }).join('');
@@ -203,7 +208,7 @@
       + `<span><i class="solid"></i>实线 = 预测价</span>`
       + `<span><i class="dash"></i>虚线 = 最后一段（最新预测 → 实际收盘价）</span>`
       + '<span>误差 <b style="color:#fbbf24">+ 橙</b> / <b style="color:#60a5fa">− 蓝</b></span>'
-      + '<span>线色区分 ETF · 涨跌数值红涨绿跌 · 悬停查看预测 / 收盘 / 误差</span></div>';
+      + '<span>线色区分 ETF · 价格旁括号为涨跌幅（红涨绿跌） · 悬停查看预测 / 收盘 / 误差</span></div>';
     const note = hasClose
       ? '实线/圆点 = 每小时实时预判中枢（预测价）；最后一小段虚线与菱形 = 当日实际收盘价（从最新预测点连到收盘）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；涨跌数值红涨绿跌，误差 = 收盘 − 预测（价差与 pp，正值橙 / 负值蓝）；横轴按 09:00 → 15:00 正序，缺失小时不补点。'
       : '实线/圆点 = 实时预判中枢（预测价）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；横轴按 09:00 → 15:00 正序，缺失小时不补点，折线仅连接已采集时点。';
@@ -1295,6 +1300,9 @@
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (data.error) throw new Error(data.error);
+      if (!force && window.EtfPackCache && typeof window.EtfPackCache.setApi === 'function') {
+        try { window.EtfPackCache.setApi(data); } catch (e) {}
+      }
       renderAll(data);
       return data;
     } catch (e) {
