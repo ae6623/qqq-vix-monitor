@@ -49,11 +49,19 @@
 
   const CORE_COLORS = { '513100': '#ef4444', '513300': '#8b5cf6', '159509': '#f59e0b' };
   const PALETTE = ['#3b82f6', '#10b981', '#ec4899', '#06b6d4', '#84cc16', '#f97316', '#6366f1', '#14b8a6', '#a855f7', '#0ea5e9', '#64748b', '#d946ef', '#22c55e', '#e11d48'];
+  // 与对比表数值表头一一对应；noHist 表示行情接口无历史序列，仅实时快照
   const METRICS = [
-    { key: 'ret', label: '累计涨幅', unit: '%' },
-    { key: 'amt', label: '成交额', unit: '亿元' },
-    { key: 'tr', label: '换手率', unit: '%' },
-    { key: 'sh', label: '份额(估)', unit: '亿份' },
+    { key: 'price', label: '最新价', unit: '元', histKey: 'c', kind: 'price' },
+    { key: 'chgPct', label: '日内涨幅', unit: '%', histKey: 'chg', kind: 'pctSigned' },
+    { key: 'chg1wPct', label: '周内涨幅', unit: '%', histKey: 'wk', kind: 'pctSigned' },
+    { key: 'chg1mPct', label: '月内涨幅', unit: '%', histKey: 'mo', kind: 'pctSigned' },
+    { key: 'chgYtdPct', label: '今年涨幅', unit: '%', histKey: 'ytd', kind: 'pctSigned' },
+    { key: 'iopv', label: 'IOPV', unit: '元', noHist: true, kind: 'price' },
+    { key: 'premiumPct', label: '实时溢价', unit: '%', noHist: true, kind: 'pctSigned' },
+    { key: 'sharesYi', label: '份额(亿份)', unit: '亿份', histKey: 'sh', kind: 'num' },
+    { key: 'volumeWanLots', label: '成交量(万手)', unit: '万手', histKey: 'vol', kind: 'num' },
+    { key: 'turnoverYi', label: '成交额(亿元)', unit: '亿元', histKey: 'amt', kind: 'num' },
+    { key: 'turnoverRate', label: '换手率', unit: '%', histKey: 'tr', kind: 'pct' },
   ];
 
   function ensureRoot() {
@@ -93,7 +101,7 @@
   let lastSig = '';
   let sortKey = 'turnoverYi';
   let sortDir = 'desc';
-  let chartMetric = 'ret';
+  let chartMetric = 'price';
   const chartHidden = new Set();
   let chartGeom = null;
   let hoverRaf = 0;
@@ -147,31 +155,33 @@
     return map;
   }
 
-  function metricValues(series, key) {
-    if (!series) return null;
-    if (key === 'ret') {
-      const closes = series.c || [];
-      let base = null;
-      for (const v of closes) {
-        if (v != null && Number.isFinite(v) && v > 0) { base = v; break; }
-      }
-      if (base == null) return null;
-      return closes.map((v) => (v == null || !Number.isFinite(v) || v <= 0 ? null : (v / base - 1) * 100));
+  function metricVals(series, metric) {
+    if (!series || !metric.histKey) return null;
+    const vals = series[metric.histKey];
+    return Array.isArray(vals) ? vals : null;
+  }
+
+  function latestVal(vals) {
+    if (!Array.isArray(vals)) return null;
+    for (let i = vals.length - 1; i >= 0; i--) {
+      const v = vals[i];
+      if (v != null && Number.isFinite(v)) return v;
     }
-    return series[key] || null;
+    return null;
   }
 
-  function metricFmt(v, key) {
+  function metricFmt(v, metric) {
     if (v == null || !Number.isFinite(v)) return '—';
-    if (key === 'ret') return `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
-    if (key === 'tr') return `${v.toFixed(2)}%`;
-    return v.toFixed(2);
+    if (metric.kind === 'price') return Number(v).toFixed(3);
+    if (metric.kind === 'pctSigned') return `${v >= 0 ? '+' : ''}${Number(v).toFixed(2)}%`;
+    if (metric.kind === 'pct') return `${Number(v).toFixed(2)}%`;
+    return Number(v).toFixed(2);
   }
 
-  function metricAxis(v, key) {
-    if (key === 'ret' || key === 'tr') return `${v.toFixed(1)}%`;
-    if (key === 'sh') return v >= 100 ? v.toFixed(0) : v.toFixed(1);
-    return v.toFixed(v >= 10 ? 1 : 2);
+  function metricAxis(v, metric) {
+    if (metric.kind === 'price') return v.toFixed(2);
+    if (metric.kind === 'pctSigned' || metric.kind === 'pct') return `${v.toFixed(1)}%`;
+    return v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
   }
 
   function hideHover() {
@@ -181,6 +191,13 @@
     if (guide) guide.setAttribute('visibility', 'hidden');
     if (dots) dots.innerHTML = '';
     if (tip) tip.hidden = true;
+  }
+
+  function chartChip(code, name, core, color, valTxt, clickable, hidden, metricLabel) {
+    const title = esc([code, name, metricLabel, valTxt].filter(Boolean).join(' '));
+    const inner = `<span class="etp-chart-dot" style="background:${color}"></span><span class="etp-chart-code">${esc(code)}</span>${core ? '<span class="etp-chart-core">核心</span>' : ''}<span class="etp-chart-val">${esc(valTxt)}</span>`;
+    if (!clickable) return `<span class="etp-chart-chip static" title="${title}">${inner}</span>`;
+    return `<button type="button" class="etp-chart-chip${hidden ? ' off' : ''}" data-code="${esc(code)}" aria-pressed="${!hidden}" title="${title}">${inner}</button>`;
   }
 
   function paintChart() {
@@ -194,6 +211,21 @@
     const hist = peers && peers.hist;
     const metric = METRICS.find((m) => m.key === chartMetric) || METRICS[0];
     const items = peers && Array.isArray(peers.items) ? peers.items : [];
+    const codes = items.map((it) => it.code);
+    const colorOf = buildColorMap(codes);
+    const metaOf = new Map(items.map((it) => [it.code, it]));
+
+    if (metric.noHist) {
+      const rows = items
+        .filter((it) => isNum(it[metric.key]))
+        .map((it) => ({ it, v: Number(it[metric.key]) }))
+        .sort((a, b) => b.v - a.v || a.it.code.localeCompare(b.it.code));
+      box.innerHTML = `<div class="etp-chart-empty">${esc(metric.label)} 为实时快照指标（行情接口不提供历史序列），不绘制伪历史曲线；下方表格为各标的实时值，以下图例按最新值降序排列。</div>`;
+      legend.innerHTML = rows.map(({ it, v }) => chartChip(it.code, it.name || '', !!it.core, colorOf[it.code] || '#94a3b8', metricFmt(v, metric), false, false, metric.label)).join('');
+      if (sub) sub.textContent = `${metric.label} · 实时快照（无历史序列）· 图例按最新值降序，完整数据见下方表格`;
+      return;
+    }
+
     if (!hist || !Array.isArray(hist.dates) || hist.dates.length < 2 || !hist.byCode) {
       box.innerHTML = '<div class="etp-chart-empty">近 60 个交易日历史 K 线暂不可用，稍后随快照自动刷新</div>';
       legend.innerHTML = '';
@@ -201,14 +233,29 @@
       return;
     }
     const dates = hist.dates;
-    const codes = items.map((it) => it.code).filter((c) => hist.byCode[c]);
-    const colorOf = buildColorMap(codes);
-    const visible = codes.filter((c) => !chartHidden.has(c));
+    const histCodes = codes.filter((c) => hist.byCode[c]);
+    const valMap = new Map();
+    const latestMap = new Map();
+    for (const code of histCodes) {
+      const vals = metricVals(hist.byCode[code], metric);
+      valMap.set(code, vals);
+      latestMap.set(code, latestVal(vals));
+    }
+    const legendOrder = histCodes.slice().sort((a, b) => {
+      const av = latestMap.get(a);
+      const bv = latestMap.get(b);
+      if (av == null && bv == null) return a.localeCompare(b);
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (bv !== av) return bv - av;
+      return a.localeCompare(b);
+    });
+    const visible = histCodes.filter((c) => !chartHidden.has(c));
     const series = new Map();
     let min = Infinity;
     let max = -Infinity;
     for (const code of visible) {
-      const vals = metricValues(hist.byCode[code], metric.key);
+      const vals = valMap.get(code);
       if (!vals) continue;
       series.set(code, vals);
       for (const v of vals) {
@@ -223,15 +270,19 @@
       const width = Math.max(280, Math.round(box.clientWidth || 960));
       const compact = width < 560;
       const height = compact ? 236 : 300;
-      const pad = { l: compact ? 38 : 48, r: 12, t: 12, b: 22 };
+      const pad = { l: compact ? 40 : 50, r: 12, t: 12, b: 22 };
       const plotW = width - pad.l - pad.r;
       const plotH = height - pad.t - pad.b;
-      if (min === max) { min -= 1; max += 1; }
+      if (min === max) {
+        const delta = min !== 0 ? Math.abs(min) * 0.02 : 1;
+        min -= delta;
+        max += delta;
+      }
       const span = max - min;
       min -= span * 0.08;
       max += span * 0.08;
-      // 成交额/换手率/份额不可能为负，留白后回夹到 0
-      if (metric.key !== 'ret' && min < 0 && min > -span) min = 0;
+      // 价格/份额/成交量/成交额/换手率不可能为负，留白后回夹到 0
+      if (metric.kind !== 'pctSigned' && min < 0 && min > -span) min = 0;
       const n = dates.length;
       const x = (i) => pad.l + (n <= 1 ? 0 : (i / (n - 1)) * plotW);
       const y = (v) => pad.t + (1 - (v - min) / (max - min)) * plotH;
@@ -241,7 +292,7 @@
         const v = min + ((max - min) * g) / 4;
         const gy = y(v);
         parts.push(`<line class="etp-grid-line" x1="${pad.l}" y1="${gy.toFixed(1)}" x2="${(width - pad.r).toFixed(1)}" y2="${gy.toFixed(1)}"/>`);
-        parts.push(`<text class="etp-axis-label" x="${pad.l - 6}" y="${(gy + 3.5).toFixed(1)}" text-anchor="end">${esc(metricAxis(v, metric.key))}</text>`);
+        parts.push(`<text class="etp-axis-label" x="${pad.l - 6}" y="${(gy + 3.5).toFixed(1)}" text-anchor="end">${esc(metricAxis(v, metric))}</text>`);
       }
       if (min < 0 && max > 0) {
         const zy = y(0);
@@ -282,13 +333,12 @@
         box.addEventListener('pointerleave', hideHover);
       }
     }
-    legend.innerHTML = codes.map((code) => {
-      const it = items.find((x) => x.code === code) || {};
-      const hidden = chartHidden.has(code);
-      const color = colorOf[code] || '#94a3b8';
-      return `<button type="button" class="etp-chart-chip${hidden ? ' off' : ''}" data-code="${esc(code)}" aria-pressed="${!hidden}" title="${esc(`${code} ${it.name || ''}`)}"><span class="etp-chart-dot" style="background:${color}"></span>${esc(code)}${it.core ? '<span class="etp-chart-core">核心</span>' : ''}</button>`;
+    legend.innerHTML = legendOrder.map((code) => {
+      const it = metaOf.get(code) || {};
+      const v = latestMap.get(code);
+      return chartChip(code, it.name || '', !!it.core, colorOf[code] || '#94a3b8', metricFmt(v, metric), true, chartHidden.has(code), metric.label);
     }).join('');
-    if (sub) sub.textContent = `${metric.label} · ${String(dates[0])} → ${String(dates[dates.length - 1])} · 悬停读数，点击图例显隐`;
+    if (sub) sub.textContent = `${metric.label} · ${String(dates[0])} → ${String(dates[dates.length - 1])} · 图例显示最新值并按降序排列，点击显隐 · 悬停图表读数`;
   }
 
   function onChartMove(ev) {
@@ -334,8 +384,8 @@
     dots.innerHTML = dotParts.join('');
     rows.sort((a, b) => b.v - a.v);
     tip.innerHTML = `<div class="etp-chart-tip-date">${esc(String(g.dates[idx]))}<span>${esc(g.metric.label)}</span></div>`
-      + rows.map(({ code, v }) => `<div class="etp-chart-tip-row"><span class="etp-chart-dot" style="background:${g.colorOf[code] || '#94a3b8'}"></span><span class="etp-chart-tip-code">${esc(code)}</span><span class="etp-chart-tip-val">${esc(metricFmt(v, g.metric.key))}</span></div>`).join('')
-      + `<div class="etp-chart-tip-unit">单位：${esc(g.metric.unit)}${g.metric.key === 'ret' ? '（区间首日收盘为基准）' : ''}</div>`;
+      + rows.map(({ code, v }) => `<div class="etp-chart-tip-row"><span class="etp-chart-dot" style="background:${g.colorOf[code] || '#94a3b8'}"></span><span class="etp-chart-tip-code">${esc(code)}</span><span class="etp-chart-tip-val">${esc(metricFmt(v, g.metric))}</span></div>`).join('')
+      + `<div class="etp-chart-tip-unit">单位：${esc(g.metric.unit)}</div>`;
     tip.hidden = false;
     const localX = ev.clientX - g.bodyRect.left;
     const localY = ev.clientY - g.bodyRect.top;
@@ -388,7 +438,7 @@
         <div class="etp-stat">
           <div class="k">纳入标的</div>
           <div class="v">${esc(fmtNum(count, 0))} 只</div>
-          <div class="sub">核心跟踪 ${esc(fmtNum(coreCount, 0))} 只 · 覆盖纳指100 / 纳指科技 / 生物科技</div>
+          <div class="sub">核心跟踪 ${esc(fmtNum(coreCount, 0))} 只 · 覆盖纳指100 / 纳指科技</div>
         </div>
         <div class="etp-stat">
           <div class="k">合计份额（亿份）</div>
@@ -499,8 +549,8 @@
       </div>
       <div class="etp-foot">
         <span>口径：日内涨幅 = 现价相对上一交易日收盘；周内涨幅 = 现价相对上周最后一个交易日收盘；月内涨幅 = 现价相对上月最后一个交易日收盘；今年涨幅 = 现价相对上年最后一个交易日收盘（自然周期，基准缺失显示 —，悬停单元格可看基准日）；实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯；点击表头或顶部快捷按钮可切换升/降序，缺失值始终置底。</span>
-        <span>走势图取近 60 个交易日腾讯日 K：累计涨幅以区间首日收盘为基准；份额(估) = 成交量 ÷ 换手率；实时溢价无历史 IOPV 序列，仅见表格；点击图例可显隐标的，悬停图表读取逐日数值。</span>
-        <span>代码 513100 / 513300 / 159509 为本站深度跟踪核心标的；其余为全市场同主题 ETF 横向对比，注意 159509（纳指科技）、513290（纳指生物科技）跟踪指数与纳指 100 不同。</span>
+        <span>走势图取近 60 个交易日腾讯日 K：可切换指标与对比表表头一一对应（最新价、日内/周内/月内/今年涨幅、份额、成交量、成交额、换手率），涨跌口径按自然周期基准日收盘计算；IOPV / 实时溢价仅提供实时快照，图区给出按最新值降序的图例；图例直接显示当前指标最新值并按降序排列，点击可显隐标的，悬停图表读取逐日数值。</span>
+        <span>代码 513100 / 513300 / 159509 为本站深度跟踪核心标的；其余为全市场纳指 ETF 横向对比，注意 159509（纳指科技）跟踪指数与纳指 100 不同；跟踪指数不可比的纳指生物科技 ETF 已从对比池剔除。</span>
       </div>`;
     paintChart();
   }
@@ -538,6 +588,7 @@
   root.addEventListener('click', (ev) => {
     const chip = ev.target && ev.target.closest ? ev.target.closest('.etp-chart-chip') : null;
     if (chip) {
+      if (chip.classList.contains('static')) return;
       const code = chip.getAttribute('data-code');
       if (!code) return;
       if (chartHidden.has(code)) chartHidden.delete(code);

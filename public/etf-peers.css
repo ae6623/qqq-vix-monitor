@@ -597,6 +597,24 @@ html[data-pack="v3"] .etp-title {
   filter: grayscale(1);
 }
 
+.etp-chart-chip.static {
+  cursor: default;
+}
+
+.etp-chart-chip.static:hover {
+  border-color: var(--etp-border-soft);
+}
+
+.etp-chart-code {
+  font-variant-numeric: tabular-nums;
+}
+
+.etp-chart-val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--etp-text);
+}
+
 .etp-chart-dot {
   width: 8px;
   height: 8px;
@@ -890,12 +908,15 @@ html[data-pack="v3"] .etp-title {
   }
   .etp-chart-tabs {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .etp-chart-tab {
     text-align: center;
     padding: 5px 4px;
     font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .etp-chart-chip {
     font-size: 10px;
