@@ -45,6 +45,8 @@
 | 机构监控快照 | 30 分钟 | kv(`institutional`) + 内存 | CFTC 官方年度 ZIP（`cftc.gov/files/dea/history/fut_fin_txt_<year>.zip`，取当年+去年，`209742`/`13874A`/`043602`/`1170E1` 近 55 周资管/对冲基金持仓；Socrata 仅兜底，1 小时内存缓存）+ Yahoo 风格因子（`XLK`/`XLU`/`SPLV`/`SPHB`/`MTUM`/`QUAL`/`RSP`/`HYG`/`IEF`/`AIQ`/`SPY`/`QQQ`）+ 15 源 RSS/Atom 聚合 36 条金融/AI 动态（金融 18 + AI 18，译文持久上限 800）；每条正文优先并发抓取原文页面（上限 2800 英文字符，JSON-LD `articleBody` / `<article>`/`<main>` 段落抽取并过滤样板，并发 6、单请求 9s，失败/付费墙/超时回退 RSS 摘要）；`news-zh` 记录 `enLen`，英文正文变长时只重译正文，失败保留旧中文并标 `contentStale` 由 `healUntranslated` 每请求最多补 3 条；快照 `newsVersion=2` 旧版缓存自动重采；`/api/institutional` 响应缓存指纹含 `newsVersion` 与中文正文总长度；启动 10s 预热，服务端每 30 分钟 force 刷新 |
 | 美债回购快照 | 30 分钟 | kv(`buybacks`) + 内存 | 美国财政部 Fiscal Data Buybacks API（近 2 年全量 Results 记录，与 tftc.io/treasury-buybacks 同源）+ FRED `DGS10`/`DGS30` + Yahoo `QQQ`；四维长端托底判定、累计买回曲线、期限桶分布与近期 30 次明细服务端派生；基差套利卡使用 `lib/cftc.js` 的 CFTC 10Y（`043602`）`lfNet/lfPct1y`、全部流动性分组的 MOVE（缺失回退 CNBC 报价）、`sofr_iorb`（缺失回退 FRED `SOFR`/`IORB`），并输出 `basisTrade.conclusion`（利多 QQQ / 利空 QQQ / 观察）；启动 11s 预热，服务端每 30 分钟 force 刷新 |
 | 纳指ETF快照 | 15 分钟 | kv(`etf`) + 内存 | 东方财富国内直连实时行情+IOPV（`513100`/`513300`/`159509`）、日K线与成交量、天天基金 F10 官方净值与申赎状态（分页 `pageSize=20×6`）+ Yahoo `QQQ`；实时溢价率（仅真实东财 IOPV）、历史溢价曲线（官方净值事后口径）、00:00/09:00 隔夜 QQQ 传导预判与四维判定服务端派生；启动同步 SQLite 预热；服务端按 15 分钟自然刻度整点对齐 force 刷新（每小时 `:00/:15/:30/:45`，与北京时间整点对齐）：09:00 更新开盘/收盘/实时预判，随后每 15 分钟更新实时预判及全量快照；随快照附带 USD/CNY（Yahoo→FRED `DEXCHUS`）与基准指数日线（Yahoo→东财→新浪）用于 `analytics`；QQQ 日线额外回退本地 SQLite `daily_closes`，输出 `analytics` 与 `research` |
+| 纳指ETF 全市场名单 | 12 小时 | kv(`etf-nasdaq-universe-v1`) | 东财搜索建议（`searchapi.eastmoney.com`，关键词「纳指」「纳斯达克」，过滤 `Classify=Fund`、`JYS=9|10`、名称含 ETF 且含纳指/纳斯达克）动态发现 A 股全部场内纳指/纳斯达克 ETF；失败回退上次名单或内置 14 只种子（`SEED_ITEMS`），不伪造名单 |
+| 纳指ETF 全市场行情 | 随 ETF 快照（15 分钟） | kv(`etf`) 快照 `nasdaqEtfs` + 内存 | 主源东财 `push2.eastmoney.com/api/qt/ulist.np/get` 一次拉全市场（f2/f3/f5/f6/f8/f21/f441/f402/f124），失败回退腾讯 `qt.gtimg.cn`（字段 3/32/6/37|57/38/72/77/78/30，名称取名单缓存避免 GBK 乱码）；随 `lib/etf.js collect()` 并行采集、15 分钟整点对齐刷新；双源失败沿用上次并标 `stale:true`，首次失败返回空列表+错误标记，不抛 500；仅并入快照，不参与 3 只核心标的预判 |
 | ETF 每日收盘快照 | 随 ETF 快照（15:00 后写入） | kv(`etf-daily-snapshots-v1`) | 按交易日 key 累积 `closeIopvPremHist`（真实 IOPV 溢价三只收盘值），已存在不覆盖，保留 365 天；仅上线后累积，不回填/不补造历史 IOPV |
 | ETF 预判时段快照 | 随 ETF 快照 | kv(`etf-forecast-snapshots-v1`) | 按 `tradeDate + slot`（`night`/`pre`/`open`/`mid`/`pm`/`late`/`close`）留痕，已存在不覆盖，保留 90 天；**仅作复盘证据，不覆盖页面旧预判展示** |
 | ETF 实时预判小时历史 | 随 ETF 快照 | kv(`etf-live-hourly-v1`) | 按 `tradeDate + 北京小时`（`09`–`15`）保存实时预判历史与最新小时快照；09–14 点每小时首次采集冻结，15 点保存收盘前最后一条 `phase !== 'post'` 的实时预判（`finalPreClose: true`）；兼容 `etf-forecast-snapshots-v1` 按实际采集北京小时补全 09–14 缺失小时（`source: 'legacy-slot'`），不推算不补造，保留 90 天；接口输出 `forecast.liveHistory = { tradeDate, hours, items }` |
@@ -165,6 +167,15 @@
 - **概率模型门槛**：逻辑回归标签为「未来 5 日溢价收缩 ≥2pp」；仅纳入覆盖率 ≥80% 的因子（至少 2 个：溢价率、非开放申购、5 日动量、成交额放大、前晚 QQQ、汇率之一）；滚动样本外（最少 60 条训练、≥20 条样本外）；仅当样本外准确率 > 多数类基线 + 5pp 时才输出 `available:true` 与 `probabilityPct`，否则必须 `available:false` 并给出 `reason/样本数/样本外准确率/基线`，页面禁止显示概率数字。
 - **滚动回测**：读取 `etf-forecast-snapshots-v1`，排除当日 15:00 前的未收盘日期；开盘预判对比实际开盘（基线为隔夜 QQQ 映射误差/方向），实时预判取收盘前最后盘中快照（`late` 优先且 `live.phase!=='post'`）对比实际收盘（基线为收盘预判误差）；输出方向命中率、区间覆盖率、MAE、基线 MAE 与改善；快照样本 <20 个交易日时 `sufficient=false` 且页面标注「样本不足，仅供参考」。杀溢价信号（单日溢价降 ≥2pp、溢价 ≥30% 后 5 日价格均值/下跌占比/Δ溢价均值）基于官方净值事后溢价与历史收盘价，同样受样本不足提示约束。
 - **替代 ETF 对比与切换成本**：对比三只 ETF 的基准、溢价（无 IOPV 时用净值溢价并标注）、成交额、换手率、申赎状态、费率；费率无官方结构化源时 `feePct:null` 且 `feeNote='费率未获取（无官方结构化源）'`，禁止填 0。切换成本只对同基准对（513100↔513300）估算：假设双边佣金 0.04% + 双边滑点 0.06% = 0.10%，输出溢价差、假设成本、扣成本理论优势、盈亏平衡溢价差，并注明非交易建议；159509 基准不同，只输出 `crossBenchmark` 警示，不做切换估算。
+
+### ETF 全市场对比口径（`nasdaqEtfs`，强制）
+
+- 采集独立在 `lib/etf-peers.js`，仅在 `lib/etf.js collect()` 内调用并挂到 `/api/etf` 快照 `nasdaqEtfs`，请求处理函数只读缓存；不得改动 3 只核心标的（`513100`/`513300`/`159509`）既有预判/判定/杀溢价/研究口径。
+- 字段口径：实时溢价 `premiumPct = (price / iopv − 1) × 100`（IOPV 缺失回退东财 `−f402` / 腾讯 `77`）；份额 `sharesYi = 总份额 ÷ 1e8`（东财 `f21 ÷ f2`，腾讯 `72`）；成交量输出 `volumeLots`（手）与 `volumeWanLots = volumeLots ÷ 1e4`；成交额 `turnoverYi = 成交额(元) ÷ 1e8`（腾讯万元 ÷ 1e4）；`turnoverRate` 换手率；跟踪口径按名称归类 `纳斯达克100` / `纳指科技市值加权` / `纳斯达克生物科技`，不得把不同指数标的当作同质对比。
+- 上游失败错误信息必须短（如 `东财:push2.eastmoney.com curl 56`）；东财失败但腾讯成功时 `source='tencent'`、`stale=false`，不写入顶层 `errors`；双源都失败才进顶层 `errors` 并沿用旧快照 `stale:true`。
+- 页面共用 `public/etf-peers.css/.js`（`etp-` 前缀隔离），旧页 `/etf` 与 5 个主题页均显示同一对比模块：汇总 5 卡（纳入只数/合计份额/合计成交额/平均溢价/最高溢价标的）+ 14 只对比表（代码/名称/最新价/涨跌幅/IOPV/实时溢价/份额/成交量/成交额/换手率）+ 排序（成交额/份额/溢价/涨跌）+ 口径脚注；涨跌沿用 A 股习惯涨红跌绿。
+- 主题配色按 `html[data-pack="v1".."v5"]` 与旧页 `html[data-theme]` 变量适配，浅色/深色主题下文字与溢价徽标对比度均须 ≥ 4.5（脚本实测）；窄屏只允许表格容器内部横向滚动，页面 `documentElement.scrollWidth === clientWidth`。
+- 公共刷新（旧页刷新按钮、主题页 `#tcRefreshBtn`）与 60s 可见轮询均复用 `/api/etf`；前端按数据签名跳过无变化重绘。
 
 ## 配置管理（强制）
 

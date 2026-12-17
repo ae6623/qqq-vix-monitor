@@ -13,7 +13,7 @@
 | `/etf/tqqq` | `public/etf-themed/v4-tqqq.html` | V4 TQQQ 十年 |
 | `/etf/cyberhud` | `public/etf-themed/v5-cyberhud.html` | V5 赛博视觉 |
 
-- 5 个主题页的脚本/样式一律走 `/etf-themed/*` 绝对路径；共享脚本（`live-adapter.js` / `charts.js` / `common-modules.js` / `bundled-live-data.js` / `data.js`）尽量保持交付包原样；本站扩展一律以独立文件 `theme-chrome.{css,js}`、`etf-forecast.{css,js}` 注入，不改交付包原有渲染逻辑。
+- 5 个主题页的脚本/样式一律走 `/etf-themed/*` 绝对路径；共享脚本（`live-adapter.js` / `charts.js` / `common-modules.js` / `bundled-live-data.js` / `data.js`）尽量保持交付包原样；本站扩展一律以独立文件 `theme-chrome.{css,js}`、`etf-forecast.{css,js}`、`etf-peers.{css,js}` 注入，不改交付包原有渲染逻辑。
 - 宽度拉满规则集中在 `public/etf-themed/pack-overrides.css`，只写在 `@media screen` 内，打印样式保持交付包原限宽。
 - 每个主题页必须带 `<link rel="icon" href="/logo.png" />`，避免 `/favicon.ico` 404 控制台报错。
 
@@ -45,7 +45,7 @@
 - 主题切换统一入口：右上角 `#tcThemeSelect`。选中 V1–V5 写 `localStorage['__dashboard_theme']` 并跳 `/etf/<theme>`，选「默认暗色」跳 `/etf?theme=default`；保留当前 URL 的 `token`。
 - 交付包自带重复头部/侧栏/底栏/浮条（`.style-dock`、`.site-footer`、V1 `.sidebar/.cat-bar`、V2 `.topbar/.tape`、V3 `.masthead`、V4 `.topbar/.bottom-nav`、V5 `.top-sticky`）统一在 `theme-chrome.css` 隐藏，其 DOM 保留给交付包脚本引用；配色通过 `html[data-pack="v1".."v5"]` 的 `--tc-*` 变量随主题变化。
 - 顶栏为 sticky，`ResizeObserver` 回写 `--tc-h` 并设置 `scroll-padding-top`，锚点跳转不能被顶栏遮挡。
-- 公共刷新按钮先触发交付包原刷新逻辑（隐藏按钮），再调用 `window.refreshEtfForecast(true)`。
+- 公共刷新按钮先触发交付包原刷新逻辑（隐藏按钮），再依次调用 `window.refreshEtfForecast(true)` 与 `window.refreshEtfPeers(true)`。
 
 ## 实时预判模块（`etf-forecast.css` / `etf-forecast.js`）
 
@@ -56,6 +56,13 @@
   3. 每日复盘条（`.efc-review` + `.efc-chip` / `.efc-chip-live`）。
 - 60s 轮询 + 页面可见时才请求；`refreshEtfForecast(force)` 按数据签名跳过无变化重绘；新增渲染值一律 `esc()` 转义。
 - 悬停/触摸交互必须自包含（缓存 `getBoundingClientRect`、`requestAnimationFrame` 合并、resize 更新缓存），不依赖交付包脚本。
+
+## 全市场对比模块（`etf-peers.css` / `etf-peers.js`）
+
+- 旧页 `/etf` 与 5 个主题页都必须引入 `/etf-peers.css` 与 `/etf-peers.js`，并渲染唯一 `#etfPeersModule`（类名 `etp-` 隔离，不改交付包 DOM）；旧页在预判卡下方显式放置节点，主题页由脚本自动插到 `#etfForecastModule` 之后。
+- 数据只读 `/api/etf` 的 `nasdaqEtfs`（不得前端直连东财/腾讯）；展示 5 个汇总卡 + 全部标的对比表（代码/名称/市场/跟踪指数标签、最新价、涨跌幅、IOPV、实时溢价、份额、成交量、成交额、换手率），支持按成交额（默认）/份额/溢价/涨跌排序，60s 可见轮询，暴露 `window.refreshEtfPeers(force, data)`；旧页 `renderAll` 复用同一份 `/api/etf` 响应。
+- 主题配色按 `html[data-pack="v1".."v5"] .etp-module` 五套变量（V1/V3/V4 浅色、V2/V5 深色，V5 用更亮涨跌/溢价色）；溢价徽标与文字对比度须 ≥ 4.5；表格仅容器内横向滚动，桌面 1440×900 / 手机 390×844 页面无横向溢出。
+- `theme-chrome.js` 的 5 套 `PACKS[].subs` 必须包含 `['全市场对比', '#etfPeersModule']`，公共刷新联动 `refreshEtfPeers(true)`。
 
 ## 链接与浅色主题约束
 
@@ -75,5 +82,6 @@
 - 5 个主题页 × 桌面 1440×900 + 手机 390×844：console error 0、失败请求 0、`documentElement.scrollWidth === clientWidth`。
 - 5 个主题页均显示公共顶栏（11 Tab + 右上角主题下拉 + 刷新）与公共页脚，无交付包重复头部/浮条残留。
 - 页面展示的核心数值（现价、涨跌幅、实时溢价、官方溢价、VIX、QQQ、M5 档位）与 `/api/etf` / `state-cache.json` 一致；预判矩阵/折线图/复盘条与 `/api/etf` 一致，5 主题悬停 tooltip 均可用。
+- 旧页 + 5 主题页均显示全市场对比模块 14 只标的、5 张汇总卡与排序交互，数值与 `/api/etf.nasdaqEtfs` 逐项一致；公共刷新与旧页刷新后数据保留，浅色/深色主题对比度审计 ≥ 4.5。
 - 主题页内站内链接与模块下拉链接 0 个 404；`/etf?theme=editorial` → `/etf/editorial`、`/etf?theme=default` 回旧页；主题页点任意全站 Tab 后主题在旧页继续生效，旧页右上角切主题再进入 ETF 自动打开对应风格页。
 - 浅色三主题下不存在「浅底浅字 / 深底深字」残留：对比度审计脚本输出 0 个真实低对比元素。
