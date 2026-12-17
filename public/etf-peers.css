@@ -27,6 +27,9 @@
   --etp-row-hover: rgba(148, 163, 184, 0.07);
   --etp-core: #38bdf8;
   --etp-core-bg: rgba(56, 189, 248, 0.13);
+  --etp-core-row-bg: rgba(56, 189, 248, 0.10);
+  --etp-core-row-hover: rgba(56, 189, 248, 0.17);
+  --etp-core-row-edge: #38bdf8;
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
@@ -73,6 +76,9 @@ html[data-pack="v1"] .etp-module {
   --etp-row-hover: #f7f8fb;
   --etp-core: #1d5fa8;
   --etp-core-bg: rgba(29, 95, 168, 0.1);
+  --etp-core-row-bg: rgba(71, 88, 224, 0.07);
+  --etp-core-row-hover: rgba(71, 88, 224, 0.13);
+  --etp-core-row-edge: #1d5fa8;
 }
 
 html[data-pack="v2"] .etp-module {
@@ -87,6 +93,9 @@ html[data-pack="v2"] .etp-module {
   --etp-radius: 6px;
   --etp-core: #60a5fa;
   --etp-core-bg: rgba(96, 165, 250, 0.14);
+  --etp-core-row-bg: rgba(96, 165, 250, 0.12);
+  --etp-core-row-hover: rgba(96, 165, 250, 0.19);
+  --etp-core-row-edge: #60a5fa;
 }
 
 html[data-pack="v3"] .etp-module {
@@ -115,6 +124,9 @@ html[data-pack="v3"] .etp-module {
   --etp-row-hover: #fbf9f4;
   --etp-core: #23468c;
   --etp-core-bg: rgba(35, 70, 140, 0.09);
+  --etp-core-row-bg: rgba(35, 70, 140, 0.07);
+  --etp-core-row-hover: rgba(35, 70, 140, 0.12);
+  --etp-core-row-edge: #23468c;
 }
 
 html[data-pack="v4"] .etp-module {
@@ -143,6 +155,9 @@ html[data-pack="v4"] .etp-module {
   --etp-row-hover: #f7faf5;
   --etp-core: #111510;
   --etp-core-bg: #f2da1d;
+  --etp-core-row-bg: rgba(242, 218, 29, 0.28);
+  --etp-core-row-hover: rgba(242, 218, 29, 0.42);
+  --etp-core-row-edge: #111510;
 }
 
 html[data-pack="v5"] .etp-module {
@@ -158,6 +173,9 @@ html[data-pack="v5"] .etp-module {
   --etp-shadow: 0 0 30px -16px rgba(245, 158, 11, 0.35);
   --etp-core: #f59e0b;
   --etp-core-bg: rgba(245, 158, 11, 0.14);
+  --etp-core-row-bg: rgba(245, 158, 11, 0.10);
+  --etp-core-row-hover: rgba(245, 158, 11, 0.18);
+  --etp-core-row-edge: #f59e0b;
   --etp-up: #fca5a5;
   --etp-up-bg: rgba(248, 113, 113, 0.16);
   --etp-down: #6ee7b7;
@@ -196,6 +214,9 @@ html[data-theme="editorial"] .etp-module {
   --etp-row-hover: #f7f8fb;
   --etp-core: #1d5fa8;
   --etp-core-bg: rgba(29, 95, 168, 0.1);
+  --etp-core-row-bg: rgba(71, 88, 224, 0.07);
+  --etp-core-row-hover: rgba(71, 88, 224, 0.13);
+  --etp-core-row-edge: #1d5fa8;
 }
 
 html[data-theme="briefing"] .etp-module {
@@ -224,6 +245,9 @@ html[data-theme="briefing"] .etp-module {
   --etp-row-hover: #fbf9f4;
   --etp-core: #23468c;
   --etp-core-bg: rgba(35, 70, 140, 0.09);
+  --etp-core-row-bg: rgba(35, 70, 140, 0.07);
+  --etp-core-row-hover: rgba(35, 70, 140, 0.12);
+  --etp-core-row-edge: #23468c;
 }
 
 html[data-theme="tqqq"] .etp-module {
@@ -252,6 +276,9 @@ html[data-theme="tqqq"] .etp-module {
   --etp-row-hover: #f7faf5;
   --etp-core: #111510;
   --etp-core-bg: #f2da1d;
+  --etp-core-row-bg: rgba(242, 218, 29, 0.28);
+  --etp-core-row-hover: rgba(242, 218, 29, 0.42);
+  --etp-core-row-edge: #111510;
 }
 
 /* ===== 结构 ===== */
@@ -494,10 +521,11 @@ html[data-pack="v3"] .etp-title {
 
 .etp-line.core {
   stroke-width: 3;
+  stroke-dasharray: 7 4;
 }
 
 .etp-line.minor {
-  stroke-dasharray: 5 4;
+  stroke-dasharray: none;
 }
 
 .etp-chart-svg.has-focus .etp-line {
@@ -634,6 +662,16 @@ html[data-pack="v3"] .etp-title {
 
 .etp-chart-chip.static {
   cursor: default;
+}
+
+.etp-chart-chip.core {
+  background: var(--etp-core-row-bg);
+  border-color: var(--etp-core-row-edge);
+}
+
+.etp-chart-chip.core:hover,
+.etp-chart-chip.core:focus-visible {
+  background: var(--etp-core-row-hover);
 }
 
 .etp-chart-chip.static:hover {
@@ -872,6 +910,24 @@ html[data-pack="v3"] .etp-title {
   background: transparent;
   border: 1px dashed var(--etp-border-soft);
   opacity: 0.9;
+}
+
+.etp-table tbody tr.etp-row-core td {
+  background: var(--etp-core-row-bg);
+}
+
+.etp-table tbody tr.etp-row-core:hover td {
+  background: var(--etp-core-row-hover);
+}
+
+.etp-table tbody tr.etp-row-core td:first-child {
+  box-shadow: inset 3px 0 0 var(--etp-core-row-edge);
+}
+
+.etp-row-core .etp-name,
+.etp-row-core .etp-price {
+  color: var(--etp-text);
+  font-weight: 800;
 }
 
 .etp-table tbody tr.etp-row-lof td {
