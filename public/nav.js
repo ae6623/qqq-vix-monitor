@@ -11,6 +11,30 @@
 (() => {
   const APP_VERSION = 'v1.2.0 · 2026-12-15 · Release 1.2.0（全站 11 模块）';
 
+  // 0. 全站主题切换（纯展示层：只改 html[data-theme] 与 localStorage，不触碰业务逻辑）
+  const THEMES = [
+    { id: 'default', name: '默认暗色' },
+    { id: 'editorial', name: 'V1 研究年鉴' },
+    { id: 'terminal', name: 'V2 精密终端' },
+    { id: 'briefing', name: 'V3 私人财富简报' },
+    { id: 'tqqq', name: 'V4 TQQQ 十年' },
+    { id: 'cyberhud', name: 'V5 赛博 HUD' },
+  ];
+  const THEME_KEY = '__dashboard_theme';
+  const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
+  const applyTheme = (id) => {
+    const t = themeById(id);
+    if (t.id === 'default') document.documentElement.removeAttribute('data-theme');
+    else document.documentElement.dataset.theme = t.id;
+    return t;
+  };
+  let curTheme = THEMES[0];
+  try {
+    const qTheme = new URLSearchParams(location.search).get('theme');
+    const saved = qTheme || localStorage.getItem(THEME_KEY);
+    curTheme = applyTheme(saved || 'default');
+  } catch { curTheme = applyTheme('default'); }
+
   const TABS = [
     {
       href: '/etf', label: '纳指ETF', aliases: ['/etf.html'],
@@ -138,8 +162,23 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           刷新
         </button>
+        <button class="refresh-btn theme-btn" id="themeBtn" type="button" title="切换界面主题（当前：${curTheme.name}）" aria-label="切换主题">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 4.5 4.5 0 0 1 0-9 4.5 4.5 0 0 0 0-9Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.5" cy="10" r="1.1" fill="currentColor"/><circle cx="11" cy="6.5" r="1.1" fill="currentColor"/><circle cx="15" cy="8" r="1.1" fill="currentColor"/></svg>
+          <span class="theme-btn-label" id="themeBtnLabel">${curTheme.name}</span>
+        </button>
       </div>
     `;
+    const themeBtn = header.querySelector('#themeBtn');
+    const themeLabel = header.querySelector('#themeBtnLabel');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', () => {
+        const idx = THEMES.findIndex((t) => t.id === curTheme.id);
+        curTheme = applyTheme(THEMES[(idx + 1) % THEMES.length].id);
+        try { localStorage.setItem(THEME_KEY, curTheme.id); } catch { /* ignore */ }
+        if (themeLabel) themeLabel.textContent = curTheme.name;
+        themeBtn.title = `切换界面主题（当前：${curTheme.name}）`;
+      });
+    }
   }
 
   // 2. 页面底部统一页脚：部署版本号（所有页面自动显示，禁止各页手写）

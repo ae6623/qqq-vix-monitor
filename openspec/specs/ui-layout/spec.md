@@ -21,6 +21,17 @@
 - `public/nav.js` 加载后自动将 `.top-nav a.active` 居中滚动进可视区，并动态维护 `.can-scroll-left` / `.can-scroll-right` 左右渐隐遮罩提示。
 - 全站四维判定卡、分类标签、可滑动历史 K 线图与多序列归一化对比图统一由 `public/components.css` 与 `public/ui-kit.js`（`window.UIKit`）提供，新增页面禁止再复制粘贴判定卡 CSS 或手写无滑动交互的静态 SVG 图。
 
+## 主题切换（强制）
+
+全站 11 页右上角（`.top-actions` 末尾）提供主题切换按钮 `#themeBtn`，由 `public/nav.js` 统一注入，按 `默认暗色 → V1 研究年鉴 → V2 精密终端 → V3 私人财富简报 → V4 TQQQ 十年 → V5 赛博 HUD` 循环切换。
+
+- **纯展示层**：主题样式只放在 `public/themes.css`（各页 `<head>` 仅一行 `<link rel="stylesheet" href="/themes.css">`），只重定义站点 CSS 变量与公共表面色；禁止改页面 DOM 结构、业务脚本、接口、路由与计算口径。
+- **默认不改老页面**：`default` 不输出任何覆盖规则（`html` 无 `data-theme` 属性），老页面默认外观保持不变。
+- **持久化**：切换结果写入 `localStorage['__dashboard_theme']`，页面加载时读取并写入 `html[data-theme]`；支持 `?theme=<id>` 直选（优先级高于 localStorage）。
+- **语义色不随主题变**：涨红 `#f87171` / 跌绿 `#34d399`、误差正橙 `#fbbf24` / 负蓝 `#60a5fa` 保持全站统一。
+- **按钮响应式**：复用 `.refresh-btn` 样式；≤720px 隐藏主题名文案仅保留图标，桌面与手机均不得产生横向溢出。
+- **验收**：11 页两视口切换各主题后 `body` 计算背景/文字色与对应 token 一致，刷新后保持，console 零 error。
+
 ## 页脚（强制）
 
 十页共用同一条底部页脚，由 `public/nav.js` 统一注入 `<footer class="site-foot">`，内容为部署版本号胶囊 `#appVer`（`APP_VERSION` = 版本 · 时间 · 基线 commit）。新增页面**不需要也不允许**手写版本号或重复页脚；顶栏不再展示版本号（小屏曾直接隐藏，无法用于部署核对）。版本号变更只改 `public/nav.js` 一处。
