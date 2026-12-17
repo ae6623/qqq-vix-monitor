@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/components.css">
 <link rel="stylesheet" href="/pin-banner.css">
+<link rel="stylesheet" href="/page-rail.css">
 <link rel="stylesheet" href="/vol.css">
 <link rel="stylesheet" href="/liquidity.css">
 <link rel="stylesheet" href="/etf.css">
@@ -34,7 +35,7 @@
   <div class="err-banner" id="errBanner" hidden></div>
 
   <!-- 0. 预判与每日复盘（页面最上方首屏可见：预判表格 → 每日复盘 → 分标的区间预判） -->
-  <section class="card liq-card etf-forecast-card">
+  <section id="etfForecastModule" class="card liq-card etf-forecast-card">
     <div class="etf-sub-block etf-sub-strip">
       <div class="etf-pin-strip" id="etfFcStrip">
         <span class="pin-tag">开盘 &amp; 收盘预判</span>
@@ -56,7 +57,7 @@
   <section class="etp-module etf-peers-card" id="etfPeersModule" aria-label="A股纳指ETF全市场对比"></section>
 
   <!-- 1. 四维综合判定 -->
-  <section class="card liq-card ui-verdict-card">
+  <section id="etfVerdictCard" class="card liq-card ui-verdict-card">
     <div class="ui-verdict-head">
       <div>
         <div class="eyebrow">QDII NASDAQ ETF VERDICT · 溢价 / 申赎 / 拥挤度 / QQQ偏离</div>
@@ -133,7 +134,7 @@
   </section>
 
   <!-- 3. 三只 ETF vs QQQ 归一化累计涨跌对比图 -->
-  <section class="card liq-card">
+  <section id="etfCompareSection" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">RELATIVE PERFORMANCE · ETF VS QQQ</div>
@@ -252,6 +253,7 @@
 <script src="/ui-kit.js"></script>
 <script src="/site-config.js"></script>
 <script src="/pin-banner.js"></script>
+<script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
 <script src="/etf.js"></script>
 <script src="/etf-peers.js"></script>

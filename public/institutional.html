@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/components.css">
 <link rel="stylesheet" href="/pin-banner.css">
+<link rel="stylesheet" href="/page-rail.css">
 <link rel="stylesheet" href="/vol.css">
 <link rel="stylesheet" href="/liquidity.css">
 <link rel="stylesheet" href="/institutional.css">
@@ -52,7 +53,7 @@
 
 <main class="wrap liq-wrap inst-wrap">
   <!-- 1. 顶部四维机构态度判定 -->
-  <section class="card liq-card ui-verdict-card">
+  <section id="instVerdict" class="card liq-card ui-verdict-card">
     <div class="ui-verdict-head">
       <div>
         <div class="eyebrow">INSTITUTIONAL POSITIONING VERDICT · CFTC 真实持仓 + Smart Money 风格</div>
@@ -70,7 +71,7 @@
   </section>
 
   <!-- 2. CFTC 官方周度 TFF 机构真实持仓 -->
-  <section class="card liq-card">
+  <section id="instCftc" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">CFTC TRADERS IN FINANCIAL FUTURES · 周度官方期货持仓报告</div>
@@ -92,7 +93,7 @@
   </section>
 
   <!-- 3. 机构风格与 Smart Money 因子表 -->
-  <section class="card liq-card">
+  <section id="instStyle" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">SMART MONEY FACTORS · 进攻/防御 · 动量 · 质量 · AI 主题</div>
@@ -113,7 +114,7 @@
   </section>
 
   <!-- 4. 36 条最新金融与 AI 动态 -->
-  <section class="card liq-card">
+  <section id="instNews" class="card liq-card">
     <div class="card-head inst-news-head">
       <div>
         <div class="eyebrow">LIVE FINANCE &amp; AI BRIEFING · 多源聚合 36 条</div>
@@ -159,6 +160,7 @@
 <script src="/ui-kit.js"></script>
 <script src="/site-config.js"></script>
 <script src="/pin-banner.js"></script>
+<script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
 <script src="/institutional.js"></script>
 </body>

@@ -110,6 +110,14 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const legacyForecast = document.querySelector('.etf-forecast-card');
       const peers = document.querySelector('#etfPeersModule');
       const tcTop = document.querySelector('#tcTopbar');
+      const rail = document.querySelector('#pageRail');
+      const subnav = document.querySelector('#tcTopbar .tc-subnav');
+      const mobileRail = document.querySelector('.page-rail-mobile');
+      const vis = (sel) => !!sel && !!sel.getClientRects().length && getComputedStyle(sel).display !== 'none' && getComputedStyle(sel).visibility !== 'hidden';
+      const railRect = rail ? rail.getBoundingClientRect() : null;
+      const railBg = rail ? getComputedStyle(rail).backgroundColor : null;
+      const railLinks = rail ? Array.from(rail.querySelectorAll('a')).filter((a) => a.getClientRects().length).length : 0;
+      const mobileRailLinks = mobileRail ? Array.from(mobileRail.querySelectorAll('a')).filter((a) => a.getClientRects().length).length : 0;
       const toc = (sel) => (sel ? Math.round(sel.getBoundingClientRect().height || 0) : null);
       return {
         scrollWidth: de.scrollWidth,
@@ -129,6 +137,14 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         hasLegacyForecast: !!legacyForecast && !!legacyForecast.getClientRects().length,
         hasPeers: !!peers && !!peers.getClientRects().length,
         hasTcTopbar: !!tcTop,
+        railVisible: vis(rail),
+        railLeft: railRect ? Math.round(railRect.left) : null,
+        railWidth: railRect ? Math.round(railRect.width) : null,
+        railBg,
+        railLinks,
+        mobileRailVisible: vis(mobileRail),
+        mobileRailLinks,
+        subnavVisible: vis(subnav),
         isThemePage: kind === 'theme',
       };
     }, { kind });
@@ -163,9 +179,44 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (!info.hasThemeSelect) fails.push('主题页缺主题下拉 #tcThemeSelect');
       if (!info.hasForecast) fails.push('主题页缺 #etfForecastModule');
       if (!info.hasPeers) fails.push('主题页缺 #etfPeersModule');
+      if (vp.name === 'desktop') {
+        if (!info.railVisible) fails.push('桌面主题页缺左侧页内导航 #pageRail');
+        if (info.subnavVisible) fails.push('桌面主题页顶部 .tc-subnav 未隐藏');
+        if (info.railLeft == null || info.railLeft < 0) fails.push('桌面页内导航左侧位置异常');
+        if (info.railLinks < 3) fails.push('桌面主题页页内导航锚点不足 ' + info.railLinks);
+        const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(info.railBg || '');
+        const lightPack = /\/etf\/(editorial|briefing|tqqq)/.test(route);
+        if (!m) fails.push('桌面主题页 rail 无背景色');
+        else if (lightPack && !(+m[1] >= 240 && +m[2] >= 240 && +m[3] >= 240)) fails.push('浅色主题页 rail 应为浅色透明框: ' + info.railBg);
+        else if (!lightPack && !(+m[1] <= 45 && +m[2] <= 45 && +m[3] <= 45)) fails.push('深色主题页 rail 应为深色玻璃: ' + info.railBg);
+      } else {
+        if (info.railVisible) fails.push('手机主题页不应显示左侧 #pageRail');
+        if (!info.subnavVisible) fails.push('手机主题页缺顶部 .tc-subnav');
+      }
     } else if (route.startsWith('/etf')) {
       if (!info.hasLegacyForecast) fails.push('ETF 旧页缺 .etf-forecast-card');
       if (!info.hasPeers) fails.push('ETF 旧页缺 #etfPeersModule');
+      if (vp.name === 'desktop') {
+        if (!info.railVisible) fails.push('桌面旧页缺左侧页内导航 #pageRail');
+        if (info.railLeft == null || info.railLeft < 0) fails.push('桌面旧页页内导航左侧位置异常');
+        if (info.railLinks < 3) fails.push('桌面旧页页内导航锚点不足 ' + info.railLinks);
+        if (info.mobileRailVisible) fails.push('桌面旧页不应显示顶部 .page-rail-mobile');
+      } else {
+        if (info.railVisible) fails.push('手机旧页不应显示左侧 #pageRail');
+        if (!info.mobileRailVisible) fails.push('手机旧页缺顶部 .page-rail-mobile');
+        if (info.mobileRailLinks < 3) fails.push('手机旧页锚点不足 ' + info.mobileRailLinks);
+      }
+    } else {
+      if (vp.name === 'desktop') {
+        if (!info.railVisible) fails.push('桌面旧页缺左侧页内导航 #pageRail');
+        if (info.railLeft == null || info.railLeft < 0) fails.push('桌面旧页页内导航左侧位置异常');
+        if (info.railLinks < 3) fails.push('桌面旧页页内导航锚点不足 ' + info.railLinks);
+        if (info.mobileRailVisible) fails.push('桌面旧页不应显示顶部 .page-rail-mobile');
+      } else {
+        if (info.railVisible) fails.push('手机旧页不应显示左侧 #pageRail');
+        if (!info.mobileRailVisible) fails.push('手机旧页缺顶部 .page-rail-mobile');
+        if (info.mobileRailLinks < 3) fails.push('手机旧页锚点不足 ' + info.mobileRailLinks);
+      }
     }
   }
   if (errors.length) {
@@ -187,7 +238,7 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       for (const [route, kind] of routes) {
         const r = await verifyOne(browser, route, kind, vp, SHOTS);
         total++;
-        const n = r.info ? `nav=${r.info.navLinks} pinH=${r.info.pinHeight} track=${r.info.pinHasTrack} overflow=${r.info.pinTextOverflow}` : '';
+        const n = r.info ? `nav=${r.info.navLinks} pinH=${r.info.pinHeight} track=${r.info.pinHasTrack} overflow=${r.info.pinTextOverflow} rail=${r.info.railVisible}/${r.info.railLinks} railW=${r.info.railWidth} mrail=${r.info.mobileRailVisible}/${r.info.mobileRailLinks} subnav=${r.info.subnavVisible}` : '';
         if (r.fails.length) {
           failed++;
           console.log(`FAIL [${vp.name}] ${route}  ${n}`);

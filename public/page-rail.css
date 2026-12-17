@@ -1,0 +1,224 @@
+/* 页内锚点导航共享组件：
+ * - 宽屏（>=1180px）：左侧悬浮玻璃图标栏（仅图标，文字在 title/aria-label）；
+ * - 窄屏（<1180px）：隐藏图标栏，主题页沿用顶部 .tc-subnav，旧页由 JS 生成正文顶部 .page-rail-mobile（可换行）。
+ * 配色跟随主题：默认暗色 / V2 / V5 使用深色毛玻璃 + 亮图标，V1 / V3 / V4 浅色主题使用浅色半透明框 + 深色图标，
+ * 并分别匹配各主题强调色；主容器左侧安全区由本组件统一预留。 */
+
+:root {
+  --page-rail-w: 56px;
+  --page-rail-gap: 12px;
+  --rail-bg: rgba(22, 32, 36, 0.66);
+  --rail-fg: #f1f5f9;
+  --rail-border: rgba(255, 255, 255, 0.18);
+  --rail-shadow: 0 12px 30px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --rail-hover-bg: rgba(255, 255, 255, 0.14);
+  --rail-hover-fg: #ffffff;
+  --rail-active-bg: #46dba2;
+  --rail-active-fg: #0b3b2c;
+  --rail-active-shadow: 0 4px 14px -4px rgba(70, 219, 162, 0.55);
+  --rail-focus: #46dba2;
+}
+
+/* V1 研究年鉴：白底 + 靛蓝强调 */
+html[data-pack="v1"],
+html[data-theme="editorial"] {
+  --rail-bg: rgba(255, 255, 255, 0.78);
+  --rail-fg: #1a1a1a;
+  --rail-border: rgba(26, 26, 26, 0.14);
+  --rail-shadow: 0 10px 26px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --rail-hover-bg: rgba(71, 88, 224, 0.1);
+  --rail-hover-fg: #111111;
+  --rail-active-bg: #4758e0;
+  --rail-active-fg: #ffffff;
+  --rail-active-shadow: 0 4px 14px -4px rgba(71, 88, 224, 0.5);
+  --rail-focus: #4758e0;
+}
+
+/* V2 精密终端：哑光黑 + 蓝强调 */
+html[data-pack="v2"],
+html[data-theme="terminal"] {
+  --rail-bg: rgba(17, 19, 24, 0.78);
+  --rail-fg: #e8edf7;
+  --rail-border: rgba(255, 255, 255, 0.12);
+  --rail-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --rail-hover-bg: rgba(255, 255, 255, 0.08);
+  --rail-hover-fg: #ffffff;
+  --rail-active-bg: #3b82f6;
+  --rail-active-fg: #06121f;
+  --rail-active-shadow: 0 4px 14px -4px rgba(59, 130, 246, 0.55);
+  --rail-focus: #3b82f6;
+}
+
+/* V3 私人财富简报：暖纸底 + 藏蓝强调 */
+html[data-pack="v3"],
+html[data-theme="briefing"] {
+  --rail-bg: rgba(255, 253, 248, 0.8);
+  --rail-fg: #14213d;
+  --rail-border: rgba(20, 33, 61, 0.15);
+  --rail-shadow: 0 10px 26px rgba(20, 33, 61, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --rail-hover-bg: rgba(35, 70, 140, 0.1);
+  --rail-hover-fg: #0d1830;
+  --rail-active-bg: #23468c;
+  --rail-active-fg: #ffffff;
+  --rail-active-shadow: 0 4px 14px -4px rgba(35, 70, 140, 0.5);
+  --rail-focus: #23468c;
+}
+
+/* V4 TQQQ 十年：浅底 + 黑框 + 酸黄强调 */
+html[data-pack="v4"],
+html[data-theme="tqqq"] {
+  --rail-bg: rgba(255, 255, 255, 0.78);
+  --rail-fg: #111510;
+  --rail-border: rgba(17, 21, 16, 0.4);
+  --rail-shadow: 0 3px 0 #111510, 0 10px 24px rgba(17, 21, 16, 0.12);
+  --rail-hover-bg: rgba(242, 218, 29, 0.35);
+  --rail-hover-fg: #111510;
+  --rail-active-bg: #111510;
+  --rail-active-fg: #f2da1d;
+  --rail-active-shadow: none;
+  --rail-focus: #111510;
+}
+
+/* V5 赛博 HUD：深空 + 金边强调 */
+html[data-pack="v5"],
+html[data-theme="cyberhud"] {
+  --rail-bg: rgba(8, 13, 23, 0.78);
+  --rail-fg: #eef3fc;
+  --rail-border: rgba(245, 158, 11, 0.28);
+  --rail-shadow: 0 12px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --rail-hover-bg: rgba(245, 158, 11, 0.14);
+  --rail-hover-fg: #ffffff;
+  --rail-active-bg: #f59e0b;
+  --rail-active-fg: #1a1200;
+  --rail-active-shadow: 0 4px 14px -4px rgba(245, 158, 11, 0.55);
+  --rail-focus: #f59e0b;
+}
+
+.page-rail {
+  display: none;
+}
+.page-rail-mobile {
+  display: none;
+}
+
+@media (min-width: 1180px) {
+  html.has-page-rail .tc-subnav {
+    display: none !important;
+  }
+
+  html.has-page-rail .page-rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    position: fixed;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--page-rail-w);
+    max-height: calc(100vh - 140px);
+    padding: 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    box-sizing: border-box;
+    z-index: 900;
+    background: var(--rail-bg);
+    color: var(--rail-fg);
+    border: 1px solid var(--rail-border);
+    border-radius: 20px;
+    box-shadow: var(--rail-shadow);
+    font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    backdrop-filter: blur(18px) saturate(1.15);
+  }
+  html.has-page-rail .page-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  html.has-page-rail .page-rail a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border-radius: 11px;
+    text-decoration: none;
+    color: var(--rail-fg);
+    box-sizing: border-box;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  html.has-page-rail .page-rail a svg {
+    flex: none;
+    display: block;
+  }
+  html.has-page-rail .page-rail a:hover {
+    color: var(--rail-hover-fg);
+    background: var(--rail-hover-bg);
+  }
+  html.has-page-rail .page-rail a.is-active {
+    color: var(--rail-active-fg);
+    background: var(--rail-active-bg);
+    box-shadow: var(--rail-active-shadow);
+  }
+  html.has-page-rail .page-rail a.is-active:hover {
+    color: var(--rail-active-fg);
+    background: var(--rail-active-bg);
+  }
+  html.has-page-rail .page-rail a:focus-visible {
+    outline: 2px solid var(--rail-focus);
+    outline-offset: 2px;
+  }
+
+  /* 五套主题页主容器统一预留左侧安全区，避免侧栏压住正文 */
+  html.has-page-rail[data-pack="v1"] .main-wrap,
+  html.has-page-rail[data-pack="v2"] .desk,
+  html.has-page-rail[data-pack="v3"] .page,
+  html.has-page-rail[data-pack="v4"] .wrap,
+  html.has-page-rail[data-pack="v5"] .shell {
+    padding-left: calc(var(--page-rail-w) + 26px) !important;
+  }
+  /* 旧页主容器（main.wrap，max-width 1440 居中）预留同样的左侧安全区 */
+  html.has-page-rail:not([data-pack]) .wrap {
+    padding-left: calc(var(--page-rail-w) + 26px);
+  }
+}
+
+@media (max-width: 1179px) {
+  .page-rail-mobile {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 0;
+  }
+  .page-rail-mobile a {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong, rgba(148, 163, 184, 0.28));
+    color: var(--muted, #8a99b5);
+    font-size: 11.5px;
+    line-height: 1.3;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .page-rail-mobile a:hover {
+    color: var(--text, #e8eefc);
+  }
+  .page-rail-mobile a.is-active {
+    color: var(--text, #e8eefc);
+    border-color: var(--sky, #38bdf8);
+    font-weight: 700;
+  }
+}
+
+@media print {
+  .page-rail,
+  .page-rail-mobile {
+    display: none !important;
+  }
+}

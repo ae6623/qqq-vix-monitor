@@ -6,10 +6,11 @@
 
 | 组件 | 文件 | 作用域 | 关键契约 |
 |---|---|---|---|
-| 全站配置 | `public/site-config.js` | 全部页面 | `window.SITE_CONFIG`：`APP_VERSION`、`THEME_KEY`、`DEFAULT_THEME`、`THEMES`、`PACK_THEME_PATHS`、`TABS`、`PACKS`。版本号/Tab/主题只改这里。 |
+| 全站配置 | `public/site-config.js` | 全部页面 | `window.SITE_CONFIG`：`APP_VERSION`、`THEME_KEY`、`DEFAULT_THEME`、`THEMES`、`PACK_THEME_PATHS`、`TABS`、`PACKS`、`RAILS`（旧页页内锚点，键为 Tab href）。版本号/Tab/主题/页内锚点配置只改这里。 |
 | 策略置顶条 | `public/pin-banner.js` + `public/pin-banner.css` | 旧页（`nav.js`）与五风格主题页（`theme-chrome.js`） | `window.SitePinBanner.mount(el, { variant: 'legacy'\|'theme' })`；内部 DOM `.pin-tag` + `.pin-text`（含 `.pin-num`、`.pin-tier`）；数据固定 `/api/state`；跑马灯类 `.pin-marquee-host`/`.pin-track`/`.pin-copy`。 |
 | 旧页公共壳层 | `public/nav.js` + `public/ui-kit.js` + `public/components.css` | 旧页 11 个 HTML | `header.topbar`、`nav.top-nav.ticker-nav`、`#globalPinBanner`、`footer.site-foot`；只负责容器与视觉，不重复置顶条/配置逻辑。 |
-| 主题页公共壳层 | `public/etf-themed/theme-chrome.js` + `theme-chrome.css` | 5 个主题 HTML | `header#tcTopbar`（三行：导航 / 页面标题+ticker / 页内锚点）、`section#globalPinBanner.tc-pin`、`footer#tcFooter`；主题由 `html[data-pack]` 驱动。 |
+| 主题页公共壳层 | `public/etf-themed/theme-chrome.js` + `theme-chrome.css` | 5 个主题 HTML | `header#tcTopbar`（导航 / 页面标题+ticker；窄屏含页内锚点行）、`section#globalPinBanner.tc-pin`、`footer#tcFooter`；主题由 `html[data-pack]` 驱动。 |
+| 页内导航栏 | `public/page-rail.js` + `public/page-rail.css` | 旧页 11 个（`nav.js` 读 `SITE_CONFIG.RAILS`，含 `/etf?theme=default`）与五风格主题页（`theme-chrome.js` 读 `PACKS[pack].subs`） | `window.SitePageRail.mount(items, opts)`：宽屏（≥1180px）左侧悬浮竖向纯图标栏 `#pageRail`（主题化半透明毛玻璃圆角框 `--rail-bg/--rail-border/--rail-fg/--rail-active-*`，宽 56px、`left: 14px` 垂直居中，38×38 图标按钮，仅 `title`/`aria-label` 提供文字提示，不显示可见标签），点击/滚动高亮；窄屏隐藏侧栏，主题页沿用顶部 `.tc-subnav` 横向换行锚点，旧页由组件生成 `.page-rail-mobile` 文字胶囊条；`html.has-page-rail` 给五主题主容器与旧页 `.wrap` 预留左侧安全区。 |
 | ETF 实时预判 | `public/etf-themed/etf-forecast.js` + `.css` | 旧页与 5 主题页 | 唯一 `#etfForecastModule`；数据 `/api/etf`；矩阵 + 10:00–15:00 历史折线 + 每日复盘。 |
 | ETF 全市场对比 | `public/etf-peers.js` + `.css` | 旧页与 5 主题页 | 唯一 `#etfPeersModule`；数据 `/api/etf.nasdaqEtfs`；走势图 + 汇总 + 可排序对比表；LOF 置灰不进走势图。 |
 | 主题页数据缓存 | `public/etf-pack-cache.js` | 5 主题页 + 旧页预热 | `window.EtfPackCache.fetchApi/peekApi/onApi/warmAll`；sessionStorage 5 分钟、in-flight 去重；强制刷新必须绕过缓存。 |
@@ -21,10 +22,12 @@
 ```html
 <link rel="stylesheet" href="/components.css">
 <link rel="stylesheet" href="/pin-banner.css">
+<link rel="stylesheet" href="/page-rail.css">
 <link rel="stylesheet" href="/themes.css">
 ...
 <script src="/ui-kit.js"></script>
 <script src="/site-config.js"></script>
+<script src="/page-rail.js"></script>
 <script src="/pin-banner.js"></script>
 <script src="/nav.js"></script>
 ```
@@ -34,16 +37,18 @@
 <link rel="stylesheet" href="/etf-themed/pack-overrides.css">
 <link rel="stylesheet" href="/etf-themed/theme-chrome.css">
 <link rel="stylesheet" href="/pin-banner.css">
+<link rel="stylesheet" href="/page-rail.css">
 ...
 <script src="/etf-pack-cache.js"></script>
 <script src="/site-config.js"></script>
 <script src="/pin-banner.js"></script>
+<script src="/page-rail.js"></script>
 <script src="/etf-themed/theme-chrome.js"></script>
 <script src="/etf-themed/etf-forecast.js"></script>
 <script src="/etf-peers.js"></script>
 ```
 
-- `site-config.js` 必须先于 `nav.js` / `theme-chrome.js` 加载；`pin-banner.js` 必须先于二者执行。
+- `site-config.js` 必须先于 `nav.js` / `theme-chrome.js` 加载；`pin-banner.js` / `page-rail.js` 必须先于 `nav.js` / `theme-chrome.js` 执行；旧页 `page-rail.css` 在 `pin-banner.css` 之后加载，主题页在 `theme-chrome.css` 之后加载以覆盖主容器左侧安全区。
 - 新增公共脚本/样式必须同步更新全部相关 HTML（11 旧页 + 5 主题页），不得只改单页。
 
 ## 3. 组件行为约定
@@ -54,6 +59,15 @@
 - 容器由壳层创建：旧页 `section#globalPinBanner.card.global-pin-banner`（插在 `.ticker` 之后），主题页 `section#globalPinBanner.tc-pin`（插在 `#tcTopbar` 之后）。全站只能有一个 `#globalPinBanner`。
 - 文案必须包含 `QQQ 现价 / 200日线（还差/高出 X / ±Y%） / 250日线（…）`；`/api/state.market.qqq` 缺字段显示 `--`。
 - 视觉样式（容器/配色）分别在 `components.css` 与 `theme-chrome.css`；结构/跑马灯只在 `pin-banner.css`。
+
+### 页内导航 `SitePageRail`
+- `mount(items, opts)` 接收 `[label, href]` 列表，生成 `nav#pageRail.page-rail`；仅渲染图标（label 用于图标映射与 `title`/`aria-label`，不渲染可见文字），图标按标签关键词统一映射，禁止各页面自写图标/锚点渲染。
+- 全站单一配置源：旧页锚点登记在 `SITE_CONFIG.RAILS[tabHref]`（键覆盖 `/etf`、`/`、`/m5`、`/leading`、`/institutional`、`/liquidity`、`/cta`、`/commodities`、`/fed`、`/buybacks`、`/lihuo`），由 `nav.js` 统一挂载，页面不得自行判断/收集锚点；每个 `href` 必须指向页面内现有区块的稳定 id；主题页锚点来自 `PACKS[pack].subs`。`/etf` 旧页（默认主题）与 `/etf/<theme>` 都必须有页内导航。
+- 断点 `1180px`：`>=1180px` 显示左侧悬浮栏并隐藏顶部 `.tc-subnav`；`<1180px` 隐藏侧栏，主题页保留顶部 `.tc-subnav` 换行锚点，旧页由组件在 `main.wrap` 顶部生成 `nav.page-rail-mobile` 文字胶囊条（`flex-wrap: wrap`），避免手机窄屏挤压正文。
+- 激活态：点击立即高亮 rail 与移动锚点对应项（旧页 `.is-active`，主题 `.tc-active`）；滚动用 `requestAnimationFrame` 节流按区块位置高亮，触底高亮最后一项。
+- 视觉（强制）：宽屏栏宽 56px、`left: 14px`、`padding: 8px`、`gap: 6px`、圆角 20px、按钮 38×38、圆角 11px；`backdrop-filter: blur(18px) saturate(1.15)`。
+- 主题化配色（强制，禁止全站写死单一深色栏）：通过 `--rail-bg/--rail-fg/--rail-border/--rail-shadow/--rail-hover-*/--rail-active-*/--rail-focus` 变量按 `html[data-pack="v1".."v5"]` 与旧页 `html[data-theme="editorial|terminal|briefing|tqqq|cyberhud"]` 覆盖；默认暗色与 V2/V5 用深色毛玻璃 + 亮图标（默认 `rgba(22,32,36,0.66)` + `#f1f5f9` + `#46dba2` 激活，4.89:1 / 7.11:1），V1/V3/V4 浅色主题必须用浅色透明框 + 深色图标并匹配各自强调色（V1 `rgba(255,255,255,0.78)` + `#4758e0` 激活 5.61:1；V3 `rgba(255,253,248,0.8)` + `#23468c` 激活 9.03:1；V4 黑框硬阴影 + `#111510/#f2da1d` 激活 13.02:1）；V2 激活 `#3b82f6/#06121f` 5.13:1，V5 金色 `#f59e0b/#1a1200` 8.65:1。所有常驻图标与激活态对比度必须 ≥ 4.5，禁止再出现浅色低对比图标或浅色页配深色栏。
+- 主容器避让集中在 `page-rail.css`：`html.has-page-rail[data-pack="v1".."v5"]` 对应主容器与 `html.has-page-rail:not([data-pack]) .wrap` 统一 `padding-left: calc(var(--page-rail-w) + 26px)`；旧页 `.wrap` 只改 `padding-left`，不改顶栏/置顶条/页脚全宽，不得在各页面内联复制。
 
 ### 顶部导航 / 主题切换
 - 全站 11 个 Tab 由 `SITE_CONFIG.TABS` 提供，顺序固定：纳指ETF / 纳指监控 / 机构 / 波动率 / M5+ 策略 / 全球流动性 / CTA 动量 / 大宗 / 美联储 / 美债回购 / 九紫离火。新 Tab 只加在配置里。

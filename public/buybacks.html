@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/components.css">
 <link rel="stylesheet" href="/pin-banner.css">
+<link rel="stylesheet" href="/page-rail.css">
 <link rel="stylesheet" href="/vol.css">
 <link rel="stylesheet" href="/liquidity.css">
 <link rel="stylesheet" href="/buybacks.css">
@@ -54,7 +55,7 @@
   <div class="err-banner" id="errBanner" hidden></div>
 
   <!-- 0. 专业分析师视角：美债回购与 QQQ 传导逻辑 -->
-  <section class="card liq-card bb-brief-card">
+  <section id="bbBrief" class="card liq-card bb-brief-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">MACRO TRANSMISSION · ANALYST BRIEFING</div>
@@ -78,7 +79,7 @@
   </section>
 
   <!-- 1. 四维综合判定 -->
-  <section class="card liq-card ui-verdict-card">
+  <section id="bbVerdict" class="card liq-card ui-verdict-card">
     <div class="ui-verdict-head">
       <div>
         <div class="eyebrow">TREASURY BUYBACKS · LONG-END LIQUIDITY VERDICT</div>
@@ -116,7 +117,7 @@
   </section>
 
   <!-- 2. 核心 KPI + 累计买回 vs QQQ 交互曲线 -->
-  <section class="card liq-card">
+  <section id="bbCum" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">CUMULATIVE TREASURY BUYBACKS · VS QQQ</div>
@@ -156,7 +157,7 @@
   </section>
 
   <!-- 3. 期限桶分布表 -->
-  <section class="card liq-card">
+  <section id="bbBuckets" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">MATURITY BUCKETS · DURATION BREAKDOWN</div>
@@ -184,7 +185,7 @@
   </section>
 
   <!-- 4. 近期买回操作明细 -->
-  <section class="card liq-card">
+  <section id="bbRecent" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">RECENT OPERATIONS · LATEST 30 RESULTS</div>
@@ -225,6 +226,7 @@
 <script src="/ui-kit.js"></script>
 <script src="/site-config.js"></script>
 <script src="/pin-banner.js"></script>
+<script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
 <script src="/buybacks.js"></script>
 </body>

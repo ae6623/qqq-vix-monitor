@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/components.css">
 <link rel="stylesheet" href="/pin-banner.css">
+<link rel="stylesheet" href="/page-rail.css">
 <link rel="stylesheet" href="/vol.css">
 <link rel="stylesheet" href="/liquidity.css">
 <link rel="stylesheet" href="/commodities.css">
@@ -51,7 +52,7 @@
 </div>
 
 <main class="wrap liq-wrap comm-wrap">
-  <section class="card liq-card comm-verdict-card">
+  <section id="commVerdict" class="card liq-card comm-verdict-card">
     <div class="comm-verdict-head">
       <div>
         <div class="eyebrow">CROSS-ASSET COMMODITY VERDICT · 通胀 / 避险 / 景气四维锚</div>
@@ -65,7 +66,7 @@
     <div class="comm-verdict-summary" id="commVerdictSummary">加载中…</div>
   </section>
 
-  <section class="card liq-card comm-overlay-card">
+  <section id="commOverlay" class="card liq-card comm-overlay-card">
     <div class="card-head comm-overlay-head">
       <div>
         <div class="eyebrow">NORMALIZED OVERLAY · 区间首日归一化累计涨跌（%）</div>
@@ -84,7 +85,7 @@
     </div>
   </section>
 
-  <section class="card liq-card">
+  <section id="commSpread" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">MACRO RATIOS &amp; SPREADS · 2年分位 &amp; Z-Score</div>
@@ -145,6 +146,7 @@
 <script src="/ui-kit.js"></script>
 <script src="/site-config.js"></script>
 <script src="/pin-banner.js"></script>
+<script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
 <script src="/commodities.js"></script>
 </body>

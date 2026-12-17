@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/components.css">
 <link rel="stylesheet" href="/pin-banner.css">
+<link rel="stylesheet" href="/page-rail.css">
 <link rel="stylesheet" href="/vol.css">
 <link rel="stylesheet" href="/liquidity.css">
 <link rel="stylesheet" href="/lihuo.css">
@@ -33,7 +34,7 @@
   <div class="err-banner" id="errBanner" hidden></div>
 
   <!-- 0. 置顶：九紫离火 × 五行（水木金火土）强弱趋势图 -->
-  <section class="card liq-card lh-wuxing-card">
+  <section id="lhWuxing" class="card liq-card lh-wuxing-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">WUXING STRENGTH TREND · 九紫离火对水木金火土强弱趋势</div>
@@ -56,7 +57,7 @@
   </section>
 
   <!-- 1. 水命专属 · 九紫离火四维综合判定 -->
-  <section class="card liq-card ui-verdict-card lh-verdict-card">
+  <section id="lhVerdict" class="card liq-card ui-verdict-card lh-verdict-card">
     <div class="ui-verdict-head">
       <div>
         <div class="eyebrow">JIUZI LIHUO · 水命（坎水 ☵）× 离火运（离卦 ☲）四维断卦</div>
@@ -74,7 +75,7 @@
   </section>
 
   <!-- 2. 今日阴历 · 干支 · 黄道吉日与水命择时 -->
-  <section class="card liq-card lh-almanac-card">
+  <section id="lhAlmanac" class="card liq-card lh-almanac-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">CHINESE ALMANAC &amp; TIMING · 阴历干支 / 黄道吉日 / 水命择时</div>
@@ -89,7 +90,7 @@
   </section>
 
   <!-- 3. 九紫离火六大支柱强弱卡片（点击展开 K 线 + QQQ 叠加） -->
-  <section class="card liq-card">
+  <section id="lhMonitor" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">SIX PILLARS OF LIHUO · 离火六大核心资产强弱（点击卡片展开 K 线）</div>
@@ -121,7 +122,7 @@
   </section>
 
   <!-- 4. 离火六大支柱归一化强弱对比图 -->
-  <section class="card liq-card">
+  <section id="lhCompare" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">RELATIVE STRENGTH · 离火支柱归一化累计涨跌对比</div>
@@ -146,6 +147,7 @@
 <script src="/ui-kit.js"></script>
 <script src="/site-config.js"></script>
 <script src="/pin-banner.js"></script>
+<script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
 <script src="/lihuo.js"></script>
 </body>

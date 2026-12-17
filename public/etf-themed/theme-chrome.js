@@ -74,6 +74,11 @@
   `;
   document.body.insertBefore(header, document.body.firstChild);
 
+  // ===== 页内锚点导航（共享组件：宽屏左侧悬浮栏，窄屏沿用顶部横向锚点） =====
+  if (window.SitePageRail && pack && Array.isArray(pack.subs)) {
+    window.SitePageRail.mount(pack.subs, { id: 'pageRail', label: '页面内导航' });
+  }
+
   // ===== 全站统一「策略置顶」条（共享组件 /pin-banner.js，与旧页同口径） =====
   const pin = document.createElement('section');
   pin.id = 'globalPinBanner';
@@ -116,16 +121,6 @@
       try { localStorage.setItem(THEME_KEY, val); } catch (e) {}
       if (val === 'default') location.href = withToken('/etf?theme=default');
       else location.href = withToken('/etf/' + val);
-    });
-  }
-
-  // ===== 页内锚点导航高亮 =====
-  const subnav = header.querySelector('.tc-subnav');
-  if (subnav) {
-    subnav.addEventListener('click', (ev) => {
-      const a = ev.target && ev.target.closest ? ev.target.closest('a') : null;
-      if (!a) return;
-      subnav.querySelectorAll('a').forEach((x) => x.classList.toggle('tc-active', x === a));
     });
   }
 

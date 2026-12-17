@@ -31,7 +31,8 @@
    - 全站导航 11 个 Tab 可见、无裁切（`.top-nav a` 或 `.tc-nav a` 数量 ≥ 11）；
    - 只有一个 `#globalPinBanner`，可见，渲染后文本包含「策略置顶」「QQQ 现价」「200日线」「250日线」，未停留在占位/不可用文案；
    - 页脚存在且包含统一版本号（`v1.2.0`）。
-4. **主题页/ETF 页额外**：主题页 `#etfForecastModule` 可见、旧页 `.etf-forecast-card` 可见，且都有 `#etfPeersModule`；核心数值（现价/涨跌/溢价/预判）与 `/api/etf` 返回值一致。
+4. **主题页/ETF 页额外**：主题页 `#etfForecastModule` 可见、旧页 `.etf-forecast-card` 可见，且都有 `#etfPeersModule`；核心数值（现价/涨跌/溢价/预判）与 `/api/etf` 返回值一致；主题页桌面（1440）`#pageRail` 可见、锚点数 ≥3 且 `.tc-subnav` 隐藏，手机（390）`#pageRail` 隐藏且 `.tc-subnav` 可见。
+   - **全站页内导航断言**：全部旧页（含 `/etf?theme=default`），桌面（1440）`#pageRail` 可见、left ≥0、可见锚点数 ≥3 且 `.page-rail-mobile` 隐藏；手机（390）`#pageRail` 隐藏、`.page-rail-mobile` 可见且锚点数 ≥3。主题页桌面 rail 必须使用浅色透明框（V1/V3/V4）或深色玻璃（V2/V5）且锚点目标均存在。
 5. **主题切换**：主题页 `#tcThemeSelect` 存在且当前主题选中；切默认暗色回 `/etf?theme=default`，切 V1–V5 进对应 `/etf/<theme>`。
 6. **置顶条适配**：桌面 1440 下 `#globalPinBanner .pin-text` 无 `.pin-track`（不跑马灯、不裁切，`scrollWidth <= clientWidth + 1`），内容完整可读；390 下若溢出则出现 `.pin-track` 且页面无横向滚动。
 7. **无重复壳层**：主题页交付包旧头部/侧栏/底部栏已隐藏；旧页无主题页 `#tcTopbar` 混入。

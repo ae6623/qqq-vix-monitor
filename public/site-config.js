@@ -160,6 +160,90 @@
     },
   };
 
+  // 旧页（非五风格主题页）的页内锚点：键与 TABS.href 对应，由 nav.js 交给共享 PageRail 组件挂载。
+  const RAILS = {
+    '/etf': [
+      ['今日预判', '#etfForecastModule'],
+      ['全市场对比', '#etfPeersModule'],
+      ['综合判定', '#etfVerdictCard'],
+      ['杀溢价评估', '#etfKillCard'],
+      ['公允价值', '#etfAnalyticsCard'],
+      ['研究回测', '#etfResearchCard'],
+      ['核心标的', '#etfCardsGrid'],
+      ['历史曲线', '#etfCompareSection'],
+    ],
+    '/': [
+      ['风险状态', '#volVerdictCard'],
+      ['情绪指数', '#fngHero'],
+      ['叠加走势', '#volOverlay'],
+      ['期限结构', '#volTerm'],
+      ['日内走势', '#volIntraday'],
+      ['触发告警', '#volAlerts'],
+      ['告警规则', '#volRules'],
+    ],
+    '/m5': [
+      ['市场脉搏', '#pulse'],
+      ['当前策略', '#m5Hero'],
+      ['触发与安全池', '#m5Levels'],
+      ['价格与波动', '#m5Charts'],
+      ['宏观变化', '#m5Macro'],
+      ['回补路径', '#m5Paths'],
+      ['仓位映射', '#m5Tiers'],
+    ],
+    '/leading': [
+      ['综合预判', '#leadVerdict'],
+      ['半导体先锋', '#leadSemi'],
+      ['广度先行', '#leadBreadth'],
+      ['Mag7 站位', '#leadMag7'],
+    ],
+    '/institutional': [
+      ['综合判定', '#instVerdict'],
+      ['CFTC 持仓', '#instCftc'],
+      ['风格因子', '#instStyle'],
+      ['机构新闻', '#instNews'],
+    ],
+    '/liquidity': [
+      ['放水收水', '#liqLens'],
+      ['美元流动性', '#liqGlobal'],
+      ['收益率曲线', '#liqCurve'],
+      ['信贷周期', '#liqCredit'],
+      ['日元套利', '#liqJpy'],
+      ['跨境流动性', '#liqCross'],
+      ['财政期限', '#liqFiscal'],
+    ],
+    '/cta': [
+      ['趋势判断', '#ctaVerdict'],
+      ['跨资产温度', '#ctaRegime'],
+      ['品种信号', '#ctaSignals'],
+    ],
+    '/commodities': [
+      ['宏观定价', '#commVerdict'],
+      ['走势对比', '#commOverlay'],
+      ['价差裂解', '#commSpread'],
+      ['品种监控', '#commTable'],
+    ],
+    '/fed': [
+      ['路径预判', '#fedVerdict'],
+      ['降息定价', '#fedPricing'],
+      ['双重使命', '#fedMission'],
+    ],
+    '/buybacks': [
+      ['传导逻辑', '#bbBrief'],
+      ['综合判定', '#bbVerdict'],
+      ['基差套利', '#bbBasisSection'],
+      ['累计买回', '#bbCum'],
+      ['期限桶', '#bbBuckets'],
+      ['操作明细', '#bbRecent'],
+    ],
+    '/lihuo': [
+      ['五行强弱', '#lhWuxing'],
+      ['今日判定', '#lhVerdict'],
+      ['黄历吉时', '#lhAlmanac'],
+      ['离火监控', '#lhMonitor'],
+      ['强弱对比', '#lhCompare'],
+    ],
+  };
+
   window.SITE_CONFIG = {
     APP_VERSION,
     THEME_KEY,
@@ -168,5 +252,6 @@
     PACK_THEME_PATHS,
     TABS,
     PACKS,
+    RAILS,
   };
 })();

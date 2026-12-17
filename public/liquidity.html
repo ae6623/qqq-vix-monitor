@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/components.css">
 <link rel="stylesheet" href="/pin-banner.css">
+<link rel="stylesheet" href="/page-rail.css">
 <link rel="stylesheet" href="/vol.css">
 <link rel="stylesheet" href="/liquidity.css">
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
@@ -50,7 +51,7 @@
 </div>
 
 <main class="wrap liq-wrap">
-  <section class="card liq-card lens-card">
+  <section id="liqLens" class="card liq-card lens-card">
     <div class="card-head lens-head">
       <div>
         <div class="eyebrow">FED LIQUIDITY VERDICT · 数量 → 驱动 → 价格 → 传导</div>
@@ -64,7 +65,7 @@
     <div class="lens-note" id="lensNote"></div>
   </section>
 
-  <section class="card liq-card">
+  <section id="liqGlobal" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">GLOBAL USD LIQUIDITY · 资产负债表与回购</div>
@@ -95,7 +96,7 @@
     </div>
   </section>
 
-  <section class="card liq-card">
+  <section id="liqCurve" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">US TREASURY YIELD CURVE · 名义 / 实际 / 通胀</div>
@@ -125,7 +126,7 @@
     </div>
   </section>
 
-  <section class="card liq-card">
+  <section id="liqCredit" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">CREDIT CYCLE · 信用利差与利率波动率</div>
@@ -155,7 +156,7 @@
     </div>
   </section>
 
-  <section class="card liq-card">
+  <section id="liqJpy" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">USD/JPY CARRY TRADE · 美日利差 / 汇率 / 拆仓信号</div>
@@ -175,7 +176,7 @@
     <div class="liq-split">美日 2Y / 10Y 利差 = 美国国债收益率（FRED DGS2 / DGS10）− 日本国债收益率（日本财务省日频 CSV，同日配对）×100；USD/JPY 取 Yahoo JPY=X 日线收盘。信号：2Y 利差周变 ≤ −10bp 且 USD/JPY 周跌 ≥ 1% 判「警惕拆仓」；利差与汇率周变均 ≥ 0 判「顺风套息」；其余「中性震荡」。仅作方向提示，不构成交易建议。</div>
   </section>
 
-  <section class="card liq-card">
+  <section id="liqCross" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">CROSS-BORDER USD LIQUIDITY · 欧美短端 / 离岸溢价</div>
@@ -194,7 +195,7 @@
     </div>
   </section>
 
-  <section class="card liq-card">
+  <section id="liqFiscal" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">FISCAL MATURITY MANAGEMENT · Buyback 与 10Y 拍卖</div>
@@ -247,6 +248,7 @@
 <script src="/ui-kit.js"></script>
 <script src="/site-config.js"></script>
 <script src="/pin-banner.js"></script>
+<script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
 <script src="/liquidity.js"></script>
 </body>

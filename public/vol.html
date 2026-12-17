@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/components.css">
 <link rel="stylesheet" href="/pin-banner.css">
+<link rel="stylesheet" href="/page-rail.css">
 <link rel="stylesheet" href="/vol.css">
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 
@@ -85,7 +86,7 @@
     </div>
   </section>
 
-  <section class="card chart-card overlay-card">
+  <section id="volOverlay" class="card chart-card overlay-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">VIX × QQQ · 双轴</div>
@@ -110,7 +111,7 @@
     <div class="sk-card"></div>
   </section>
 
-  <section class="vol-grid">
+  <section id="volTerm" class="vol-grid">
     <div class="card chart-card">
       <div class="card-head">
         <div>
@@ -142,7 +143,7 @@
     </div>
   </section>
 
-  <section class="vol-grid">
+  <section id="volIntraday" class="vol-grid">
     <div class="card chart-card">
       <div class="card-head">
         <div>
@@ -166,7 +167,7 @@
     </div>
   </section>
 
-  <section class="card alerts-card">
+  <section id="volAlerts" class="card alerts-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">告警 · ALERTS</div>
@@ -178,7 +179,7 @@
     <div class="alert-history" id="alertHistory"></div>
   </section>
 
-  <section class="card rules-card">
+  <section id="volRules" class="card rules-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">触发规则 · RULES</div>
@@ -217,6 +218,7 @@
 <script src="/ui-kit.js"></script>
 <script src="/site-config.js"></script>
 <script src="/pin-banner.js"></script>
+<script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
 <script src="/vol.js"></script>
 </body>

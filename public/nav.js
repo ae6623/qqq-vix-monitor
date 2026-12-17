@@ -124,7 +124,14 @@
     }
   }
 
-  // 2. 页面底部统一页脚：部署版本号（所有页面自动显示，禁止各页手写）
+  // 2. 页内锚点导航（共享组件：宽屏左侧悬浮图标栏，窄屏顶部横向锚点）
+  const RAILS = CFG.RAILS || {};
+  const railItems = RAILS[curTab.href] || [];
+  if (railItems.length && window.SitePageRail) {
+    window.SitePageRail.mount(railItems, { id: 'pageRail', label: '页面内导航' });
+  }
+
+  // 2.2 页面底部统一页脚：部署版本号（所有页面自动显示，禁止各页手写）
   const siteFoot = document.createElement('footer');
   siteFoot.className = 'site-foot';
   siteFoot.innerHTML = `<span class="ver-pill" id="appVer" title="当前部署版本">${APP_VERSION}</span>`;

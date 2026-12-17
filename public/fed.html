@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/components.css">
 <link rel="stylesheet" href="/pin-banner.css">
+<link rel="stylesheet" href="/page-rail.css">
 <link rel="stylesheet" href="/vol.css">
 <link rel="stylesheet" href="/liquidity.css">
 <link rel="stylesheet" href="/fed.css">
@@ -52,7 +53,7 @@
 
 <main class="wrap liq-wrap fed-wrap">
   <!-- 1. 顶部政策路径判定 -->
-  <section class="card liq-card fed-verdict-card">
+  <section id="fedVerdict" class="card liq-card fed-verdict-card">
     <div class="fed-verdict-head">
       <div>
         <div class="eyebrow">FED RATE PATH VERDICT · 期货定价 / 通胀 / 就业四维判定</div>
@@ -67,7 +68,7 @@
   </section>
 
   <!-- 2. 降息/加息定价核心仪表盘 + 短端政策预期曲线 -->
-  <section class="card liq-card">
+  <section id="fedPricing" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">RATE CUT / HIKE PRICING · ZQ=F 期货 &amp; 短端美债曲线</div>
@@ -102,7 +103,7 @@
   </section>
 
   <!-- 3. 双重使命与政策预期监控表 -->
-  <section class="card liq-card">
+  <section id="fedMission" class="card liq-card">
     <div class="card-head">
       <div>
         <div class="eyebrow">DUAL MANDATE · 通胀预期 / 核心 PCE / 就业降温</div>
@@ -151,6 +152,7 @@
 <script src="/ui-kit.js"></script>
 <script src="/site-config.js"></script>
 <script src="/pin-banner.js"></script>
+<script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
 <script src="/fed.js"></script>
 </body>
