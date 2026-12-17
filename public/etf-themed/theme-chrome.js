@@ -130,7 +130,6 @@
       <a class="tc-brand" href="${withToken('/')}" title="落雨看板首页">
         <img src="/logo.png" alt="落雨" width="24" height="24">
         <span>落雨</span>
-        <em class="tc-brand-em">纳指 ETF · ${esc(pack.name)}</em>
       </a>
       <nav class="tc-nav" aria-label="全站导航">
         ${TABS.map(([href, label]) => {
@@ -147,6 +146,10 @@
           </select>
         </label>
       </div>
+    </div>
+    <div class="tc-pagebar">
+      <div class="tc-page-title">纳指 ETF <span>· ${esc(pack.name)}</span></div>
+      <div class="tc-ticker" id="tcTicker" aria-label="纳指ETF实时行情"><span class="tc-ticker-sk">行情加载中…</span></div>
     </div>
     <nav class="tc-subnav" aria-label="页面内导航">
       ${pack.subs.map(([label, href], i) => `<a href="${href}"${i === 0 ? ' class="tc-active"' : ''}>${esc(label)}</a>`).join('')}
@@ -198,6 +201,58 @@
     });
   }
 
+  // ===== 右上角实时行情轮播（与默认主题同口径） =====
+  const tickerEl = header.querySelector('#tcTicker');
+  const tkFmtP = (v) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(3));
+  const tkPct = (v, d) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(d == null ? 2 : d)}%`);
+  const tkTone = (v) => (v == null || !Number.isFinite(Number(v)) ? '' : Number(v) > 0 ? 'up' : Number(v) < 0 ? 'down' : 'flat');
+  const tkPremTxt = (e) => {
+    if (e.premiumPct != null) return `溢价 ${tkPct(e.premiumPct)}`;
+    if (e.navPremiumPct != null) return `净值溢价 ${tkPct(e.navPremiumPct)}（IOPV 缺失）`;
+    return '溢价 —';
+  };
+  const renderTicker = (data) => {
+    if (!tickerEl) return;
+    const etfs = data && Array.isArray(data.etfs) ? data.etfs : [];
+    const live = data && data.forecast && data.forecast.live;
+    const parts = [];
+    if (live && live.nqPrice != null) {
+      parts.push(`<span><b>纳指期货</b> $${Number(live.nqPrice).toLocaleString('en-US')} <em class="${tkTone(live.nqChgPct)}">${esc(tkPct(live.nqChgPct))}</em></span>`);
+    }
+    for (const e of etfs) {
+      parts.push(`<span><b>${esc(e.shortName || e.name || e.code)}</b> ${esc(tkFmtP(e.price))} <em class="${tkTone(e.chgPct)}">${esc(tkPct(e.chgPct))}</em> · ${esc(tkPremTxt(e))}</span>`);
+    }
+    if (!parts.length) {
+      tickerEl.innerHTML = '<span class="tc-ticker-sk">行情暂不可用</span>';
+      return;
+    }
+    const html = parts.join('');
+    tickerEl.innerHTML = `<div class="tc-ticker-track"><div class="tc-ticker-group">${html}</div><div class="tc-ticker-group" aria-hidden="true">${html}</div></div>`;
+  };
+  const loadTicker = async (force) => {
+    const cache = window.EtfPackCache;
+    try {
+      const data = cache && typeof cache.fetchApi === 'function'
+        ? await cache.fetchApi({ force: !!force })
+        : await fetch('/api/etf', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+      renderTicker(data);
+      return data;
+    } catch (e) {
+      if (tickerEl && !tickerEl.querySelector('.tc-ticker-track')) {
+        tickerEl.innerHTML = '<span class="tc-ticker-sk">行情暂不可用</span>';
+      }
+      return null;
+    }
+  };
+  window.tcRefreshTicker = loadTicker;
+  if (window.EtfPackCache && typeof window.EtfPackCache.onApi === 'function') {
+    window.EtfPackCache.onApi(renderTicker);
+  }
+  loadTicker(false);
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible') loadTicker(false);
+  }, 60000);
+
   // ===== 公共刷新：驱动交付包刷新 + 实时预判模块刷新 =====
   const refreshBtn = header.querySelector('#tcRefreshBtn');
   let refreshing = false;
@@ -221,8 +276,12 @@
         await window.refreshEtfForecast(true);
       }
       if (typeof window.refreshEtfPeers === 'function') {
-        await window.refreshEtfPeers(true);
+        const shared = window.EtfPackCache && typeof window.EtfPackCache.peekApi === 'function'
+          ? window.EtfPackCache.peekApi()
+          : null;
+        await window.refreshEtfPeers(true, shared);
       }
+      await loadTicker(false);
     } catch (e) {}
     window.setTimeout(() => {
       refreshing = false;
