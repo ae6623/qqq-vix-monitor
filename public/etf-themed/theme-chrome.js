@@ -10,6 +10,7 @@
   const THEMES = CFG.THEMES || [];
   const PACKS = CFG.PACKS || {};
   const TABS = (CFG.TABS || []).map((t) => [t.href, t.label]);
+  const ETF_TAB = (CFG.TABS || []).find((t) => t.href === '/etf') || {};
   const APP_VERSION = CFG.APP_VERSION || '';
 
   const esc = (s) => String(s == null ? '' : s)
@@ -45,15 +46,12 @@
   header.innerHTML = `
     <div class="tc-inner">
       <a class="tc-brand" href="${withToken('/')}" title="落雨看板首页">
-        <img src="/logo.png" alt="落雨" width="24" height="24">
-        <span>落雨</span>
+        <img src="/logo.png" alt="落雨" width="46" height="46">
+        <span class="tc-brand-text">
+          <span class="tc-brand-title"><span class="tc-brand-site">落雨</span><span class="tc-brand-dot"></span>${esc(ETF_TAB.title || '纳指 ETF')} <span class="tc-brand-em">${esc(ETF_TAB.titleSub || '')}</span></span>
+          <span class="tc-brand-sub">${esc(ETF_TAB.sub || '')}</span>
+        </span>
       </a>
-      <nav class="tc-nav" aria-label="全站导航">
-        ${TABS.map(([href, label]) => {
-          const active = href === '/etf' ? ' tc-active' : '';
-          return `<a class="${active.trim()}" href="${withToken(href)}"${href === '/etf' ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
-        }).join('')}
-      </nav>
       <div class="tc-actions">
         <button type="button" class="tc-btn" id="tcRefreshBtn" title="刷新当前主题页实时数据">刷新</button>
         <label class="tc-theme-wrap" title="切换全站主题风格">
@@ -63,6 +61,14 @@
           </select>
         </label>
       </div>
+    </div>
+    <div class="tc-navrow">
+      <nav class="tc-nav" aria-label="全站导航">
+        ${TABS.map(([href, label]) => {
+          const active = href === '/etf' ? ' tc-active' : '';
+          return `<a class="${active.trim()}" href="${withToken(href)}"${href === '/etf' ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
+        }).join('')}
+      </nav>
     </div>
     <div class="tc-pagebar">
       <div class="tc-page-title">纳指 ETF</div>

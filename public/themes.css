@@ -10,6 +10,8 @@
 .theme-select-wrap {
   display: inline-flex;
   align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
   gap: 5px;
   padding: 0 4px 0 9px;
   height: 34px;
@@ -36,6 +38,7 @@
   font-size: 12.5px;
   font-weight: 650;
   cursor: pointer;
+  min-width: 0;
   max-width: 150px;
   text-overflow: ellipsis;
 }
@@ -679,6 +682,8 @@ html[data-theme="tqqq"] .card {
   box-shadow: 6px 6px 0 #111510 !important;
   overflow: visible;
 }
+html[data-theme="tqqq"] .verdict { overflow: hidden; }
+html[data-theme="tqqq"] .card.fng-hero { overflow: hidden; }
 html[data-theme="tqqq"] .card-head {
   background: #fbfcf9;
   border-bottom: 2px solid #111510 !important;

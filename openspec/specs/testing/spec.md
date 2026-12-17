@@ -32,6 +32,8 @@
    - 只有一个 `#globalPinBanner`，可见，渲染后文本包含「策略置顶」「QQQ 现价」「200日线」「250日线」，未停留在占位/不可用文案；
    - 页脚存在且包含统一版本号（`v1.2.0`）。
 4. **主题页/ETF 页额外**：主题页 `#etfForecastModule` 可见、旧页 `.etf-forecast-card` 可见，且都有 `#etfPeersModule`；核心数值（现价/涨跌/溢价/预判）与 `/api/etf` 返回值一致；主题页桌面（1440）`#pageRail` 可见、锚点数 ≥3 且 `.tc-subnav` 隐藏，手机（390）`#pageRail` 隐藏且 `.tc-subnav` 可见。
+   - **主题页顶部结构断言**：`#tcTopbar .tc-inner` 内不得包含 `.tc-nav`；`.tc-navrow .tc-nav` 位于品牌行下方（桌面 `nav.top > inner.bottom`），品牌行含 `.tc-brand-title` 与 `.tc-brand-sub`，五主题背景/激活态与旧页对应主题一致（V4 `.tc-navrow` 背景 `#f2da1d`）；全页 `scrollWidth <= clientWidth + 1` 且 `window.scrollX === 0`。
+   - **窄屏溢出回归**：320px 宽度下 11 个旧页与 5 主题页均不得出现 `scrollWidth > clientWidth`（覆盖 5 主题登录态）。
    - **全站页内导航断言**：全部旧页（含 `/etf?theme=default`），桌面（1440）`#pageRail` 可见、left ≥0、可见锚点数 ≥3 且 `.page-rail-mobile` 隐藏；手机（390）`#pageRail` 隐藏、`.page-rail-mobile` 可见且锚点数 ≥3。主题页桌面 rail 必须使用浅色透明框（V1/V3/V4）或深色玻璃（V2/V5）且锚点目标均存在；桌面 rail 可见图标去重数必须等于锚点数（同页图标不得重复），`#` 锚点目标元素必须存在。
 5. **主题切换**：主题页 `#tcThemeSelect` 存在且当前主题选中；切默认暗色回 `/etf?theme=default`，切 V1–V5 进对应 `/etf/<theme>`。
 6. **置顶条适配**：桌面 1440 下 `#globalPinBanner .pin-text` 无 `.pin-track`（不跑马灯、不裁切，`scrollWidth <= clientWidth + 1`），内容完整可读；390 下若溢出则出现 `.pin-track` 且页面无横向滚动。

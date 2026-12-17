@@ -54,8 +54,8 @@
   background: radial-gradient(circle, rgba(239, 68, 68, 0.12), transparent 65%);
   pointer-events: none;
 }
-.fng-left { position: relative; }
-.fng-gauge-wrap { position: relative; width: 320px; height: 190px; margin-top: 4px; }
+.fng-left { position: relative; min-width: 0; }
+.fng-gauge-wrap { position: relative; width: 100%; max-width: 320px; height: 190px; margin-top: 4px; }
 #fngGauge { width: 100%; height: 100%; overflow: visible; }
 .fng-center {
   position: absolute;
@@ -201,7 +201,7 @@
   .fng-hero { grid-template-columns: 310px 1fr; }
 }
 @media (max-width: 980px) {
-  .vol-grid, .fng-hero { grid-template-columns: 1fr; }
+  .vol-grid, .fng-hero { grid-template-columns: minmax(0, 1fr); }
   .rules { grid-template-columns: repeat(2, 1fr); }
   .fng-gauge-wrap { margin: 0 auto; }
   .fng-left { text-align: center; }

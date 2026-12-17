@@ -9,7 +9,7 @@
 | 全站配置 | `public/site-config.js` | 全部页面 | `window.SITE_CONFIG`：`APP_VERSION`、`THEME_KEY`、`DEFAULT_THEME`、`THEMES`、`PACK_THEME_PATHS`、`TABS`、`PACKS`、`RAILS`（旧页页内锚点，键为 Tab href）。版本号/Tab/主题/页内锚点配置只改这里。 |
 | 策略置顶条 | `public/pin-banner.js` + `public/pin-banner.css` | 旧页（`nav.js`）与五风格主题页（`theme-chrome.js`） | `window.SitePinBanner.mount(el, { variant: 'legacy'\|'theme' })`；内部 DOM `.pin-tag` + `.pin-text`（含 `.pin-num`、`.pin-tier`）；数据固定 `/api/state`；跑马灯类 `.pin-marquee-host`/`.pin-track`/`.pin-copy`。 |
 | 旧页公共壳层 | `public/nav.js` + `public/ui-kit.js` + `public/components.css` | 旧页 11 个 HTML | `header.topbar`、`nav.top-nav.ticker-nav`、`#globalPinBanner`、`footer.site-foot`；只负责容器与视觉，不重复置顶条/配置逻辑。 |
-| 主题页公共壳层 | `public/etf-themed/theme-chrome.js` + `theme-chrome.css` | 5 个主题 HTML | `header#tcTopbar`（导航 / 页面标题+ticker；窄屏含页内锚点行）、`section#globalPinBanner.tc-pin`、`footer#tcFooter`；主题由 `html[data-pack]` 驱动。 |
+| 主题页公共壳层 | `public/etf-themed/theme-chrome.js` + `theme-chrome.css` | 5 个主题 HTML | `header#tcTopbar`（第一行 `.tc-inner` 品牌 logo/标题/副标题 + 刷新/主题选择；第二行独立全宽 `.tc-navrow` 承载 11 Tab 导航；随后 `.tc-pagebar` 标题+ticker、`.tc-subnav` 页内锚点）、`section#globalPinBanner.tc-pin`、`footer#tcFooter`；品牌文案读 `SITE_CONFIG.TABS` 的 `/etf` 项；五主题顶部品牌/导航样式按 `html[data-pack]` 对齐旧页 `themes.css`，主题由 `html[data-pack]` 驱动。 |
 | 页内导航栏 | `public/page-rail.js` + `public/page-rail.css` | 旧页 11 个（`nav.js` 读 `SITE_CONFIG.RAILS`，含 `/etf?theme=default`）与五风格主题页（`theme-chrome.js` 读 `PACKS[pack].subs`） | `window.SitePageRail.mount(items, opts)`：宽屏（≥1180px）左侧悬浮竖向纯图标栏 `#pageRail`（主题化半透明毛玻璃圆角框 `--rail-bg/--rail-border/--rail-fg/--rail-active-*`，宽 56px、`left: 14px` 垂直居中，38×38 图标按钮，仅 `title`/`aria-label` 提供文字提示，不显示可见标签），点击/滚动高亮；窄屏隐藏侧栏，主题页沿用顶部 `.tc-subnav` 横向换行锚点，旧页由组件生成 `.page-rail-mobile` 文字胶囊条；`html.has-page-rail` 给五主题主容器与旧页 `.wrap` 预留左侧安全区。 |
 | ETF 实时预判 | `public/etf-themed/etf-forecast.js` + `.css` | 旧页与 5 主题页 | 唯一 `#etfForecastModule`；数据 `/api/etf`；矩阵 + 10:00–15:00 历史折线 + 每日复盘。 |
 | ETF 全市场对比 | `public/etf-peers.js` + `.css` | 旧页与 5 主题页 | 唯一 `#etfPeersModule`；数据 `/api/etf.nasdaqEtfs`；走势图 + 汇总 + 可排序对比表；LOF 置灰不进走势图。 |
@@ -72,7 +72,8 @@
 ### 顶部导航 / 主题切换
 - 全站 11 个 Tab 由 `SITE_CONFIG.TABS` 提供，顺序固定：纳指ETF / 纳指监控 / 机构 / 波动率 / M5+ 策略 / 全球流动性 / CTA 动量 / 大宗 / 美联储 / 美债回购 / 九紫离火。新 Tab 只加在配置里。
 - 主题切换 6 项：默认暗色 + V1–V5；写 `localStorage['__dashboard_theme']`；旧页 `/etf` 选中主题时自动跳对应 `/etf/<theme>`；`?theme=` 直选优先。
-- 导航/锚点必须可换行（`flex-wrap: wrap`），不得裁切。
+- 导航/锚点必须可换行（`flex-wrap: wrap`），不得裁切；禁止任何 `scrollIntoView`/横向滚动遮罩把导航裁掉或带动整页滚动。
+- 主题页顶部与旧页同构：品牌行（46px 主题化 logo + 落雨 · 页面标题 副标题 + 说明行）与导航行分离，导航在 `.tc-navrow` 独立第二行，V1–V5 背景/分隔线/导航带/激活态与旧页一致。
 
 ### 页脚
 - 全站版本号统一 `SITE_CONFIG.APP_VERSION`，旧页 `.site-foot` / 主题页 `#tcFooter` 都从配置渲染。

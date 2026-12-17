@@ -355,7 +355,7 @@
   }
 }
 
-/* -------- 4. 移动端顶部 7-Tab 导航独立整行 + 渐隐滚动提示 -------- */
+/* -------- 4. 移动端顶部 11-Tab 导航整行换行（禁止横向滚动/裁切） -------- */
 .ticker-nav {
   flex: 0 1 auto;
   max-width: 100%;
@@ -384,19 +384,6 @@
   .ticker-nav a {
     padding: 6px 10px;
     font-size: 12px;
-  }
-  /* 左右可滚动渐隐遮罩提示（由 nav.js 动态控制） */
-  .ticker-nav.can-scroll-right {
-    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
-    mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
-  }
-  .ticker-nav.can-scroll-left {
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 12%, #000 100%);
-    mask-image: linear-gradient(to right, transparent 0%, #000 12%, #000 100%);
-  }
-  .ticker-nav.can-scroll-left.can-scroll-right {
-    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
-    mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
   }
   .ticker .vol-ticker,
   .ticker .ticker-items {

@@ -35,6 +35,7 @@
 - 必须同时验收两个视口：桌面 **1440×900**、手机 **390×844**。
 - `document.documentElement.scrollWidth === document.documentElement.clientWidth`（允许 1px 误差），桌面与手机都不能横向溢出。
 - 顶部全站导航（旧页 `.top-nav`、主题页 `.tc-nav`）与窄屏页内锚点（`.tc-subnav`）必须 `flex-wrap: wrap` 换行铺开，不能横向滚动裁掉右侧 Tab。
+- 主题页顶部与旧页同构：品牌行独立（logo + 标题 + 副标题 + 说明），导航独立第二行 `.tc-navrow`；V1–V5 的品牌字号/字重/圆点色/logo 边框阴影/顶栏底色/分隔线/导航带与激活态必须与旧页对应主题一致（V4 为 `#f2da1d` 黄带 + 黑框偏移 logo + 黑底黄字激活）。窄屏顶栏控件必须可压缩（QQQ 标签文案隐藏、liveText 截断、主题选择框限宽），grid 子项用 `minmax(0,1fr)`/`min-width:0`，装饰性绝对定位元素必须被容器裁剪，确保 320px 起无横向溢出。
 - 全站页内导航宽屏（≥1180px）为左侧悬浮竖向纯图标栏 `#pageRail`（宽 56px、38×38 按钮、圆角 20px、blur(18px)，仅悬停 title/aria-label），覆盖五风格主题页与全部 11 个旧页（含 `/etf?theme=default`）；窄屏隐藏侧栏，主题页保留顶部 `.tc-subnav`，旧页显示正文顶部 `.page-rail-mobile` 可换行胶囊锚点。侧栏必须与正文保持 ≥12px 间距且不遮挡内容；**配色必须跟随主题**：默认暗色与 V2/V5 用深色毛玻璃 + 亮图标（默认 `rgba(22,32,36,0.66)` + `#f1f5f9` + 薄荷绿 `#46dba2` 激活，4.89:1 / 7.11:1），V1/V3/V4 浅色主题必须用浅色透明框 + 深色图标 + 对应主题强调色激活（对比度 5.61 / 9.03 / 13.02）；V2/V5 分别用蓝/金主题强调色（5.13 / 8.65）。禁止浅色主题配深色栏，禁止浅色低对比图标。
 - 宽表格在窄屏用容器内横向滚动或列折叠，页面级不得溢出。
 - 图表尺寸：同页同类图表高度一致；SVG `viewBox` 宽度必须等于容器实际可用宽度（按容器 `clientWidth` 重建，容器尺寸变化由 `SiteChart` 的 `ResizeObserver` 自动重建），禁止固定 1400/460 等固定宽度后靠 CSS 拉伸导致宽屏文字与柱体被等比放大。全站折线/柱状/漏斗统一由 `public/site-chart.{js,css}` 的 `SiteChart` 组件渲染，尺寸只读 `site-chart.css` 的全局 `--chart-*`（主折线 `--chart-main-height: 270px`、柱状/漏斗 `--chart-height: 164px`、tick 10px、label 11px、legend 10.5px；主题差异仅在 `html[data-pack="v1".."v5"]` 覆盖颜色变量，包括浅色主题 `--chart-label-color`），新增/调整图表只改变量。ETF 预判历史折线图桌面约 310px / 手机约 230px；全市场走势图桌面 440px / 手机约 330px。

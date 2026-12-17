@@ -6,7 +6,7 @@
  *   1. 统一渲染 <header class="topbar">（品牌、标题/副标题、状态灯、更新时间、可选 QQQ 叠加开关、刷新按钮）
  *   2. 统一渲染 <nav class="top-nav ticker-nav"> 并保留右侧页面指标插槽（各页面 JS 自行注入）
  *   3. 统一渲染页面底部 <footer class="site-foot">（部署版本号），所有页面自动显示
- *   4. 内置 ?sharecode= 持久化 + 点击兜底 + 移动端激活 Tab 自动居中滚动
+ *   4. 内置 ?sharecode= 持久化 + 点击兜底（导航不滚动页面：始终由 flex-wrap 换行完整展示）
  */
 (() => {
   const CFG = window.SITE_CONFIG || {};
@@ -767,34 +767,6 @@
       a.setAttribute('href', url.pathname + url.search);
     }
   }, true);
-
-  const syncFade = () => {
-    const maxScroll = nav.scrollWidth - nav.clientWidth;
-    if (maxScroll <= 2) {
-      nav.classList.remove('can-scroll-left', 'can-scroll-right');
-      return;
-    }
-    nav.classList.toggle('can-scroll-left', nav.scrollLeft > 4);
-    nav.classList.toggle('can-scroll-right', nav.scrollLeft < maxScroll - 4);
-  };
-
-  const active = nav.querySelector('a.active');
-  if (active) {
-    requestAnimationFrame(() => {
-      try {
-        active.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
-      } catch {
-        const targetLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
-        nav.scrollLeft = Math.max(0, targetLeft);
-      }
-      syncFade();
-    });
-  } else {
-    syncFade();
-  }
-
-  nav.addEventListener('scroll', syncFade, { passive: true });
-  window.addEventListener('resize', syncFade, { passive: true });
 
   // 4. 全站统一置顶策略消息组件（共享组件 /pin-banner.js，单一来源）
   if (ticker && !document.getElementById('globalPinBanner') && window.SitePinBanner) {

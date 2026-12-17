@@ -118,42 +118,92 @@ html[data-pack] body {
 .tc-inner {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 6px 12px;
-  padding: 4px 16px;
+  padding: 12px 16px 10px;
   min-height: 46px;
   width: 100%;
   max-width: 100%;
   min-width: 0;
 }
 
+/* 导航独立成第二行（与旧页 .topbar 品牌行 + .ticker 导航行结构一致） */
+.tc-navrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 16px 6px;
+  width: 100%;
+  min-width: 0;
+}
+
 .tc-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  flex: none;
+  gap: 12px;
+  flex: 0 1 auto;
+  min-width: 0;
   text-decoration: none;
   color: var(--tc-text);
-  font-weight: 800;
-  font-size: 14px;
-  white-space: nowrap;
 }
 
 .tc-brand img {
-  width: 24px;
-  height: 24px;
-  border-radius: 5px;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
   object-fit: cover;
   flex: none;
+  box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.35);
+}
+
+.tc-brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tc-brand-title {
+  display: block;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tc-brand-site { font-weight: 700; }
+
+.tc-brand-dot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--tc-accent);
+  vertical-align: 0.22em;
+  margin: 0 6px;
 }
 
 .tc-brand-em {
   font-style: normal;
   font-weight: 500;
-  font-size: 11px;
+  font-size: inherit;
   color: var(--tc-muted);
-  padding-left: 8px;
-  border-left: 1px solid var(--tc-border);
-  margin-left: 2px;
+}
+
+.tc-brand-sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--tc-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tc-nav {
@@ -161,7 +211,9 @@ html[data-pack] body {
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 1px;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+  width: fit-content;
+  max-width: 100%;
   min-width: 0;
   overflow: visible;
 }
@@ -193,16 +245,100 @@ html[data-pack] body {
   font-weight: 700;
 }
 
+/* 五风格导航条容器/激活态与旧页 themes.css .top-nav 统一（同一主题同一套视觉语言） */
+html[data-pack="v1"] .tc-nav { gap: 2px; }
+html[data-pack="v1"] .tc-nav a {
+  color: #555963;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 650;
+}
+html[data-pack="v1"] .tc-nav a.tc-active {
+  color: #4758e0;
+  background: transparent;
+  border-bottom-color: #4758e0;
+  font-weight: 700;
+}
+html[data-pack="v1"] .tc-nav a:hover { color: #1a1a1a; background: transparent; }
+html[data-pack="v1"] .tc-nav a.tc-active:hover { color: #4758e0; }
+
+html[data-pack="v2"] .tc-nav { gap: 2px; }
+html[data-pack="v2"] .tc-nav a {
+  color: #a5adbd;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 9px;
+}
+html[data-pack="v2"] .tc-nav a.tc-active {
+  color: #f3f5f8;
+  background: #171a21;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14);
+  font-weight: 700;
+}
+html[data-pack="v2"] .tc-nav a:hover { color: #f3f5f8; background: #171a21; }
+html[data-pack="v2"] .tc-nav a.tc-active:hover { color: #f3f5f8; }
+
+html[data-pack="v3"] .tc-nav { gap: 18px; }
+html[data-pack="v3"] .tc-nav a {
+  color: #475467;
+  border-radius: 0;
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+}
+html[data-pack="v3"] .tc-nav a.tc-active {
+  color: #14213d;
+  background: transparent;
+  border-bottom-color: #14213d;
+  font-weight: 700;
+}
+html[data-pack="v3"] .tc-nav a:hover { color: #14213d; background: transparent; }
+html[data-pack="v3"] .tc-nav a.tc-active:hover { color: #14213d; }
+
+html[data-pack="v4"] .tc-nav {
+  gap: 2px;
+  background: #fff;
+  border: 1.5px solid #111510;
+  border-radius: 6px;
+  padding: 2px;
+  box-shadow: 2px 2px 0 #111510;
+}
 html[data-pack="v4"] .tc-nav a {
+  color: #2e352e;
+  font-weight: 700;
+  border-radius: 4px;
   border: 1.5px solid transparent;
   padding: 4px 8px;
 }
-
 html[data-pack="v4"] .tc-nav a.tc-active {
-  color: #111510;
+  background: #111510;
+  color: #f2da1d;
   border-color: #111510;
-  box-shadow: 1.5px 1.5px 0 #111510;
+  box-shadow: none;
+  font-weight: 900;
 }
+html[data-pack="v4"] .tc-nav a:hover { color: #111510; background: transparent; }
+html[data-pack="v4"] .tc-nav a.tc-active:hover { color: #f2da1d; background: #111510; }
+
+html[data-pack="v5"] .tc-nav {
+  gap: 4px;
+  padding: 4px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 10px;
+}
+html[data-pack="v5"] .tc-nav a { color: #94a3b8; }
+html[data-pack="v5"] .tc-nav a.tc-active {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.42);
+}
+html[data-pack="v5"] .tc-nav a:hover { color: #eef3fc; }
+html[data-pack="v5"] .tc-nav a.tc-active:hover { color: #fbbf24; }
 
 .tc-actions {
   display: flex;
@@ -588,17 +724,99 @@ html[data-pack="v5"] #sec-forecast {
   display: none !important;
 }
 
+
+/* ===== 顶部品牌行/导航行：与旧页 5 套主题的 .topbar / .brand / .top-nav / .ticker 完全对齐 ===== */
+html[data-pack="v1"] .tc-topbar { background: #fff; border-bottom: 1px solid #e8e8e8; }
+html[data-pack="v1"] .tc-inner { padding: 16px 16px 12px; }
+html[data-pack="v1"] .tc-brand { gap: 14px; }
+html[data-pack="v1"] .tc-brand img { width: 46px; height: 46px; border-radius: 3px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+html[data-pack="v1"] .tc-brand-title { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+html[data-pack="v1"] .tc-brand-site { color: #1a1a1a; font-weight: 700; }
+html[data-pack="v1"] .tc-brand-dot { background: #cf1322; }
+html[data-pack="v1"] .tc-brand-em { color: #555963; font-weight: 500; }
+html[data-pack="v1"] .tc-brand-sub { color: #6b7280; }
+html[data-pack="v1"] .tc-navrow { padding: 0 16px 6px; background: #fff; }
+
+html[data-pack="v2"] .tc-topbar { background: rgba(11, 12, 15, 0.92); border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+html[data-pack="v2"] .tc-inner { padding: 12px 16px 10px; }
+html[data-pack="v2"] .tc-brand { gap: 12px; }
+html[data-pack="v2"] .tc-brand img { width: 30px; height: 30px; border-radius: 6px; box-shadow: none; border: 1px solid rgba(255, 255, 255, 0.12); background: #171a21; padding: 2px; }
+html[data-pack="v2"] .tc-brand-title { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+html[data-pack="v2"] .tc-brand-site { color: #f3f5f8; }
+html[data-pack="v2"] .tc-brand-dot { background: #f5b942; }
+html[data-pack="v2"] .tc-brand-em { color: #8b93a1; }
+html[data-pack="v2"] .tc-brand-sub { color: #717a8c; font-size: 11px; }
+html[data-pack="v2"] .tc-navrow { padding: 0 16px 4px; background: #0e1014; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+
+html[data-pack="v3"] .tc-topbar { background: #f5f2eb; border-bottom: 2px solid #14213d; }
+html[data-pack="v3"] .tc-inner { padding: 16px 16px 12px; }
+html[data-pack="v3"] .tc-brand { gap: 14px; }
+html[data-pack="v3"] .tc-brand img { width: 46px; height: 46px; border-radius: 2px; box-shadow: none; border: 1px solid #c9c1b2; }
+html[data-pack="v3"] .tc-brand-title { font-size: 23px; font-weight: 700; letter-spacing: 0.01em; color: #14213d; }
+html[data-pack="v3"] .tc-brand-site { color: #14213d; font-weight: 800; }
+html[data-pack="v3"] .tc-brand-dot { background: #b83b28; }
+html[data-pack="v3"] .tc-brand-em { color: #475467; font-weight: 500; }
+html[data-pack="v3"] .tc-brand-sub { color: #6c7789; font-style: italic; }
+html[data-pack="v3"] .tc-navrow { padding: 0 16px 5px; background: #faf8f4; }
+
+html[data-pack="v4"] .tc-topbar { background: #f2f4ee; border-bottom: 2px solid #111510; }
+html[data-pack="v4"] .tc-inner { padding: 12px 16px 10px; }
+html[data-pack="v4"] .tc-brand { gap: 14px; }
+html[data-pack="v4"] .tc-brand img { width: 46px; height: 46px; border-radius: 6px; border: 2px solid #111510; box-shadow: 3px 3px 0 #111510; background: #111510; }
+html[data-pack="v4"] .tc-brand-title { font-size: 20px; font-weight: 900; letter-spacing: -0.02em; }
+html[data-pack="v4"] .tc-brand-site { color: #111510; }
+html[data-pack="v4"] .tc-brand-dot { background: #b4232b; }
+html[data-pack="v4"] .tc-brand-em { color: #2e352e; font-weight: 700; }
+html[data-pack="v4"] .tc-brand-sub { color: #687168; font-weight: 600; }
+html[data-pack="v4"] .tc-navrow { padding: 5px 16px; background: #f2da1d; border-bottom: 2px solid #111510; }
+
+html[data-pack="v5"] .tc-topbar { background: rgba(8, 13, 23, 0.9); border-bottom: 1px solid rgba(148, 163, 184, 0.16); }
+html[data-pack="v5"] .tc-inner { padding: 10px 16px 9px; }
+html[data-pack="v5"] .tc-brand { gap: 12px; }
+html[data-pack="v5"] .tc-brand img { width: 30px; height: 30px; border-radius: 7px; box-shadow: 0 0 18px rgba(245, 158, 11, 0.38); background: #0b1323; padding: 2px; }
+html[data-pack="v5"] .tc-brand-title { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+html[data-pack="v5"] .tc-brand-site { color: #fbbf24; font-weight: 700; }
+html[data-pack="v5"] .tc-brand-dot { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; }
+html[data-pack="v5"] .tc-brand-em { color: #94a3b8; }
+html[data-pack="v5"] .tc-brand-sub { color: #94a3b8; font-size: 11.5px; }
+html[data-pack="v5"] .tc-navrow { padding: 4px 16px; background: #0e1014; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+
 @media (max-width: 900px) {
-  .tc-brand-em {
+  .tc-brand-sub {
     display: none;
   }
-  .tc-inner {
-    padding: 0 10px;
+  html[data-pack] .tc-inner {
+    padding: 8px 10px 6px;
     gap: 8px;
   }
-  .tc-nav a {
-    padding: 5px 7px;
+  html[data-pack] .tc-navrow {
+    padding: 0 10px 4px;
+  }
+  html[data-pack="v4"] .tc-navrow {
+    padding: 4px 10px;
+  }
+  html[data-pack] .tc-brand img {
+    width: 38px;
+    height: 38px;
+  }
+  html[data-pack="v2"] .tc-brand img,
+  html[data-pack="v5"] .tc-brand img {
+    width: 30px;
+    height: 30px;
+  }
+  .tc-brand img {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+  }
+  .tc-brand-title {
+    font-size: 16px;
+  }
+  .tc-brand-em {
     font-size: 12px;
+  }
+  .tc-navrow {
+    padding: 0 10px 4px;
   }
 }
 
@@ -608,19 +826,20 @@ html[data-pack="v5"] #sec-forecast {
     padding: 6px 10px 4px;
     gap: 6px 8px;
   }
+  .tc-navrow {
+    padding: 0 10px 4px;
+  }
   .tc-brand {
-    order: 1;
-    font-size: 13px;
+    gap: 8px;
+  }
+  .tc-brand-title {
+    font-size: 14px;
+  }
+  .tc-brand-em {
+    font-size: 11px;
   }
   .tc-actions {
-    order: 2;
     margin-left: auto;
-  }
-  .tc-nav {
-    order: 3;
-    flex: 0 0 100%;
-    width: 100%;
-    padding-bottom: 2px;
   }
   .tc-btn {
     height: 28px;
