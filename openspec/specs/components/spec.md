@@ -61,10 +61,10 @@
 - 视觉样式（容器/配色）分别在 `components.css` 与 `theme-chrome.css`；结构/跑马灯只在 `pin-banner.css`。
 
 ### 页内导航 `SitePageRail`
-- `mount(items, opts)` 接收 `[label, href]` 列表，生成 `nav#pageRail.page-rail`；仅渲染图标（label 用于图标映射与 `title`/`aria-label`，不渲染可见文字），图标按标签关键词统一映射，禁止各页面自写图标/锚点渲染。
+- `mount(items, opts)` 接收 `[label, href, iconKey]` 列表，生成 `nav#pageRail.page-rail`；仅渲染图标（label 用于 `title`/`aria-label`，不渲染可见文字），图标按显式 `iconKey` 从 `page-rail.js` 内置 `ICONS` 表取（37 个具名图标，禁止关键词正则推断），同一页面 rail 图标必须互不重复，禁止各页面自写图标/锚点渲染。
 - 全站单一配置源：旧页锚点登记在 `SITE_CONFIG.RAILS[tabHref]`（键覆盖 `/etf`、`/`、`/m5`、`/leading`、`/institutional`、`/liquidity`、`/cta`、`/commodities`、`/fed`、`/buybacks`、`/lihuo`），由 `nav.js` 统一挂载，页面不得自行判断/收集锚点；每个 `href` 必须指向页面内现有区块的稳定 id；主题页锚点来自 `PACKS[pack].subs`。`/etf` 旧页（默认主题）与 `/etf/<theme>` 都必须有页内导航。
 - 断点 `1180px`：`>=1180px` 显示左侧悬浮栏并隐藏顶部 `.tc-subnav`；`<1180px` 隐藏侧栏，主题页保留顶部 `.tc-subnav` 换行锚点，旧页由组件在 `main.wrap` 顶部生成 `nav.page-rail-mobile` 文字胶囊条（`flex-wrap: wrap`），避免手机窄屏挤压正文。
-- 激活态：点击立即高亮 rail 与移动锚点对应项（旧页 `.is-active`，主题 `.tc-active`）；滚动用 `requestAnimationFrame` 节流按区块位置高亮，触底高亮最后一项。
+- 激活态：点击立即高亮 rail 与移动锚点对应项（旧页 `.is-active`，主题 `.tc-active`）；滚动用 `requestAnimationFrame` 节流，**每次实时 `getElementById` 解析目标**（`#etfForecastModule`/`#etfPeersModule` 等模块在挂载后异步插入，禁止缓存节点），在 `top <= headerH + 120` 的目标中取 `top` 最大者高亮，触底高亮最后一项。`site-config.js` 中 `RAILS` 与 `PACKS[*].subs` 每项必须带显式第三项 `iconKey`，同页唯一。
 - 视觉（强制）：宽屏栏宽 56px、`left: 14px`、`padding: 8px`、`gap: 6px`、圆角 20px、按钮 38×38、圆角 11px；`backdrop-filter: blur(18px) saturate(1.15)`。
 - 主题化配色（强制，禁止全站写死单一深色栏）：通过 `--rail-bg/--rail-fg/--rail-border/--rail-shadow/--rail-hover-*/--rail-active-*/--rail-focus` 变量按 `html[data-pack="v1".."v5"]` 与旧页 `html[data-theme="editorial|terminal|briefing|tqqq|cyberhud"]` 覆盖；默认暗色与 V2/V5 用深色毛玻璃 + 亮图标（默认 `rgba(22,32,36,0.66)` + `#f1f5f9` + `#46dba2` 激活，4.89:1 / 7.11:1），V1/V3/V4 浅色主题必须用浅色透明框 + 深色图标并匹配各自强调色（V1 `rgba(255,255,255,0.78)` + `#4758e0` 激活 5.61:1；V3 `rgba(255,253,248,0.8)` + `#23468c` 激活 9.03:1；V4 黑框硬阴影 + `#111510/#f2da1d` 激活 13.02:1）；V2 激活 `#3b82f6/#06121f` 5.13:1，V5 金色 `#f59e0b/#1a1200` 8.65:1。所有常驻图标与激活态对比度必须 ≥ 4.5，禁止再出现浅色低对比图标或浅色页配深色栏。
 - 主容器避让集中在 `page-rail.css`：`html.has-page-rail[data-pack="v1".."v5"]` 对应主容器与 `html.has-page-rail:not([data-pack]) .wrap` 统一 `padding-left: calc(var(--page-rail-w) + 26px)`；旧页 `.wrap` 只改 `padding-left`，不改顶栏/置顶条/页脚全宽，不得在各页面内联复制。
@@ -78,7 +78,8 @@
 - 全站版本号统一 `SITE_CONFIG.APP_VERSION`，旧页 `.site-foot` / 主题页 `#tcFooter` 都从配置渲染。
 
 ### 图表
-- 手写 SVG，零图表库；`viewBox` 宽度跟随容器实际宽度；悬停 `requestAnimationFrame` 合并、缓存 `getBoundingClientRect`；折线末端/图例统一 `名称 (代码) 数值`。
+- 手写 SVG，零图表库；`viewBox` 宽度跟随容器实际宽度（按实际 `clientWidth` 重建，禁止固定宽度后靠 `width:100%;height:auto` 拉伸）；悬停 `requestAnimationFrame` 合并、缓存 `getBoundingClientRect`；折线末端/图例统一 `名称 (代码) 数值`。
+- V5 主题页图表尺寸由 `:root` CSS 变量 `--chart-*`（高度、tick/label/legend 字号、四边 margin、主折线高度、tooltip 字号）作为主题级单一来源，因子图/漏斗图/折线图统一读取 `CHART_CFG`；悬停读数用自绘即时 `.v5-chart-tip`（`bindChartTip`，鼠标与触摸），禁止原生 `<title>`，命中层 `.v5-bar-slot` / `.funnel-hit` 必须位于文本上层或文本 `pointer-events: none`。
 - 涨跌标签/数值颜色按视觉规范；误差/警告用主题化语义色。
 
 ### 表格

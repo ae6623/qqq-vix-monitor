@@ -117,7 +117,26 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const railRect = rail ? rail.getBoundingClientRect() : null;
       const railBg = rail ? getComputedStyle(rail).backgroundColor : null;
       const railLinks = rail ? Array.from(rail.querySelectorAll('a')).filter((a) => a.getClientRects().length).length : 0;
+      const railIcons = rail ? Array.from(rail.querySelectorAll('a svg')).filter((s) => s.getClientRects().length) : [];
+      const railIconUnique = new Set(railIcons.map((s) => s.innerHTML)).size;
+      const railMissingTargets = rail ? Array.from(rail.querySelectorAll('a')).map((a) => a.getAttribute('href') || '').filter((h) => h.startsWith('#') && !document.getElementById(h.slice(1))) : [];
       const mobileRailLinks = mobileRail ? Array.from(mobileRail.querySelectorAll('a')).filter((a) => a.getClientRects().length).length : 0;
+      const chartIssues = [];
+      document.querySelectorAll('svg.chart-svg, .v5-factor-chart svg, .funnel-svg').forEach((svg) => {
+        const r = svg.getBoundingClientRect();
+        const vb = (svg.getAttribute('viewBox') || '').trim().split(/\s+/).map(Number);
+        if (!(r.width > 0 && r.height > 0 && vb.length === 4 && vb[2] > 0 && vb[3] > 0)) return;
+        const ratioX = r.width / vb[2];
+        const strict = svg.matches('.chart-svg, .v5-factor-chart svg');
+        if (strict && (Math.abs(ratioX - 1) > 0.02 || Math.abs(r.height / vb[3] - 1) > 0.02)) {
+          chartIssues.push(`${svg.getAttribute('class') || 'svg'} viewBox 缩放 ${ratioX.toFixed(2)}x`);
+        }
+        const t = svg.querySelector('text');
+        if (t) {
+          const fs = parseFloat(getComputedStyle(t).fontSize || '0');
+          if (fs * ratioX > 13.5) chartIssues.push(`${svg.getAttribute('class') || 'svg'} 字号放大至 ${(fs * ratioX).toFixed(1)}px`);
+        }
+      });
       const toc = (sel) => (sel ? Math.round(sel.getBoundingClientRect().height || 0) : null);
       return {
         scrollWidth: de.scrollWidth,
@@ -142,6 +161,9 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         railWidth: railRect ? Math.round(railRect.width) : null,
         railBg,
         railLinks,
+        railIconUnique,
+        railMissingTargets,
+        chartIssues,
         mobileRailVisible: vis(mobileRail),
         mobileRailLinks,
         subnavVisible: vis(subnav),
@@ -174,6 +196,7 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (info.pinHasTrack) fails.push('桌面 1440 置顶条触发跑马灯');
       if (info.pinTextOverflow != null && info.pinTextOverflow > 1) fails.push(`桌面 1440 置顶条被裁切 ${info.pinTextOverflow}px`);
     }
+    if (info.chartIssues && info.chartIssues.length) fails.push(...info.chartIssues);
     if (kind === 'theme') {
       if (!info.isThemePage) fails.push('主题页缺 #tcTopbar');
       if (!info.hasThemeSelect) fails.push('主题页缺主题下拉 #tcThemeSelect');
@@ -184,6 +207,8 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         if (info.subnavVisible) fails.push('桌面主题页顶部 .tc-subnav 未隐藏');
         if (info.railLeft == null || info.railLeft < 0) fails.push('桌面页内导航左侧位置异常');
         if (info.railLinks < 3) fails.push('桌面主题页页内导航锚点不足 ' + info.railLinks);
+        if (info.railIconUnique !== info.railLinks) fails.push(`桌面主题页页内导航图标重复 ${info.railIconUnique}/${info.railLinks}`);
+        if (info.railMissingTargets.length) fails.push('桌面主题页页内导航目标缺失: ' + info.railMissingTargets.join(','));
         const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(info.railBg || '');
         const lightPack = /\/etf\/(editorial|briefing|tqqq)/.test(route);
         if (!m) fails.push('桌面主题页 rail 无背景色');
@@ -200,6 +225,8 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         if (!info.railVisible) fails.push('桌面旧页缺左侧页内导航 #pageRail');
         if (info.railLeft == null || info.railLeft < 0) fails.push('桌面旧页页内导航左侧位置异常');
         if (info.railLinks < 3) fails.push('桌面旧页页内导航锚点不足 ' + info.railLinks);
+        if (info.railIconUnique !== info.railLinks) fails.push(`桌面旧页页内导航图标重复 ${info.railIconUnique}/${info.railLinks}`);
+        if (info.railMissingTargets.length) fails.push('桌面旧页页内导航目标缺失: ' + info.railMissingTargets.join(','));
         if (info.mobileRailVisible) fails.push('桌面旧页不应显示顶部 .page-rail-mobile');
       } else {
         if (info.railVisible) fails.push('手机旧页不应显示左侧 #pageRail');
@@ -211,6 +238,8 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         if (!info.railVisible) fails.push('桌面旧页缺左侧页内导航 #pageRail');
         if (info.railLeft == null || info.railLeft < 0) fails.push('桌面旧页页内导航左侧位置异常');
         if (info.railLinks < 3) fails.push('桌面旧页页内导航锚点不足 ' + info.railLinks);
+        if (info.railIconUnique !== info.railLinks) fails.push(`桌面旧页页内导航图标重复 ${info.railIconUnique}/${info.railLinks}`);
+        if (info.railMissingTargets.length) fails.push('桌面旧页页内导航目标缺失: ' + info.railMissingTargets.join(','));
         if (info.mobileRailVisible) fails.push('桌面旧页不应显示顶部 .page-rail-mobile');
       } else {
         if (info.railVisible) fails.push('手机旧页不应显示左侧 #pageRail');

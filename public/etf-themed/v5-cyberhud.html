@@ -28,6 +28,17 @@
     --down-soft: rgba(34, 197, 94, 0.14);
     --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
     --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    /* 主题内共享图表尺寸配置：V5 所有内联 SVG 图表统一读取，禁止各图表单独写死字号/高度 */
+    --chart-height: 164px;
+    --chart-tick-font: 10px;
+    --chart-label-font: 11px;
+    --chart-legend-font: 10.5px;
+    --chart-ml: 40px;
+    --chart-mr: 10px;
+    --chart-mt: 14px;
+    --chart-mb: 26px;
+    --chart-main-height: 282px;
+    --chart-tooltip-font: 12px;
   }
   body.us-colors {
     --up: #22c55e;
@@ -240,13 +251,26 @@
   /* Live data funnel */
   .funnel-box { width: 100%; max-width: 300px; margin: 8px 0; }
   .funnel-svg { display: block; width: 100%; height: auto; }
+  .funnel-svg text { pointer-events: none; }
   .funnel-note { font-size: 10.5px; color: var(--muted); text-align: center; margin-top: 4px; line-height: 1.5; }
-  .v5-factor-chart { padding: 8px 10px 4px; border-bottom: 1px solid var(--border); }
-  .v5-factor-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 10.5px; color: var(--muted); margin-bottom: 2px; }
+  .v5-factor-chart { padding: 10px 12px 6px; border-bottom: 1px solid var(--border); }
+  .v5-factor-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: var(--chart-legend-font); color: var(--muted); margin-bottom: 2px; }
   .v5-factor-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
   .v5-factor-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
   .v5-factor-legend em { font-style: normal; color: var(--dim); margin-left: auto; }
-  .v5-factor-chart svg { display: block; width: 100%; height: auto; }
+  .v5-factor-svg { width: 100%; }
+  .v5-factor-svg svg { display: block; width: 100%; height: auto; }
+  .v5-chart-tip {
+    position: absolute; display: none; pointer-events: none; z-index: 30;
+    padding: 7px 9px; border-radius: 6px; font-size: var(--chart-tooltip-font); line-height: 1.5;
+    background: #0f172a; border: 1px solid rgba(245, 158, 11, 0.5); color: #f8fafc;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); white-space: nowrap;
+  }
+  .v5-chart-tip .t-title { font-weight: 600; margin-bottom: 3px; opacity: 0.9; }
+  .v5-chart-tip .t-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .v5-chart-tip .t-row span { display: inline-flex; align-items: center; gap: 5px; }
+  .v5-chart-tip i { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
+  .v5-chart-tip .t-note { max-width: 240px; white-space: normal; opacity: 0.78; }
 
   .regime-pill {
     padding: 5px 14px; border-radius: 999px;
@@ -909,6 +933,66 @@
       const visibleSeries = { "513100": true, "513300": true, "159509": true };
       let apiData = window.__etfApiData || null;
 
+      // 主题内共享图表尺寸：统一从 :root 的 --chart-* 变量读取，所有内联 SVG 图表共用
+      const CHART_CFG = (() => {
+        const cs = getComputedStyle(document.documentElement);
+        const px = (name, fallback) => {
+          const v = parseFloat(cs.getPropertyValue(name));
+          return Number.isFinite(v) ? v : fallback;
+        };
+        return {
+          height: px('--chart-height', 164),
+          tickFont: px('--chart-tick-font', 10),
+          labelFont: px('--chart-label-font', 11),
+          legendFont: px('--chart-legend-font', 10.5),
+          ml: px('--chart-ml', 40),
+          mr: px('--chart-mr', 10),
+          mt: px('--chart-mt', 14),
+          mb: px('--chart-mb', 26),
+          mainHeight: px('--chart-main-height', 282),
+        };
+      })();
+
+      // 统一悬浮数值提示：替代原生 <title>（延迟高、无样式），鼠标/触屏移动即时更新
+      function bindChartTip(container, selector, htmlOf) {
+        if (!container) return;
+        container.style.position = "relative";
+        let tip = container.querySelector(":scope > .v5-chart-tip");
+        if (!tip) {
+          tip = document.createElement("div");
+          tip.className = "v5-chart-tip";
+          container.appendChild(tip);
+        }
+        const place = (clientX, clientY, html) => {
+          tip.innerHTML = html;
+          tip.style.display = "block";
+          const cr = container.getBoundingClientRect();
+          const tw = tip.offsetWidth || 160;
+          const th = tip.offsetHeight || 60;
+          let left = clientX - cr.left + 12;
+          if (left + tw > cr.width - 4) left = Math.max(4, clientX - cr.left - tw - 12);
+          let top = clientY - cr.top - th - 10;
+          if (top < 4) top = clientY - cr.top + 14;
+          tip.style.left = left + "px";
+          tip.style.top = top + "px";
+        };
+        container.querySelectorAll(selector).forEach((el) => {
+          const show = (ev) => {
+            const html = htmlOf(el);
+            if (!html) return;
+            place(ev.clientX, ev.clientY, html);
+          };
+          el.addEventListener("mousemove", show);
+          el.addEventListener("mouseenter", show);
+          el.addEventListener("touchstart", (ev) => {
+            if (!ev.touches || !ev.touches[0]) return;
+            const html = htmlOf(el);
+            if (html) place(ev.touches[0].clientX, ev.touches[0].clientY, html);
+          }, { passive: true });
+          el.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+        });
+      }
+
       function esc(v) {
         return String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
       }
@@ -961,16 +1045,19 @@
             </linearGradient>
           </defs>
           <line x1="130" y1="44" x2="130" y2="138" stroke="url(#funnelFlow)" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.6"/>
-          ${layers.map(l => `<g><title>${esc(l.tip)}</title>
-            <polygon points="${l.pts}" fill="${l.fill}" stroke="${l.stroke}" stroke-opacity="0.7" stroke-width="1.1"/>
-          </g>`).join("")}
+          ${layers.map((l, li) => `<polygon class="funnel-hit" data-li="${li}" points="${l.pts}" fill="${l.fill}" stroke="${l.stroke}" stroke-opacity="0.7" stroke-width="1.1" style="cursor:pointer"/>`).join("")}
           ${layers.map((l, i) => {
             const y = [21, 65, 109, 153][i];
-            return `<text x="130" y="${y}" text-anchor="middle" fill="#e2e8f0" font-size="9.5" font-weight="600">${esc(l.label)}</text>
-              <text x="130" y="${y + 14}" text-anchor="middle" fill="${l.vColor}" font-size="11.5" font-weight="800">${esc(l.val)}</text>`;
+            return `<text x="130" y="${y}" text-anchor="middle" fill="#e2e8f0" font-size="${CHART_CFG.tickFont}" font-weight="600">${esc(l.label)}</text>
+              <text x="130" y="${y + 14}" text-anchor="middle" fill="${l.vColor}" font-size="${CHART_CFG.labelFont}" font-weight="800">${esc(l.val)}</text>`;
           }).join("")}
         </svg>`;
         box.innerHTML = svg + `<div class="funnel-note">${esc(e.code)} ${esc(e.shortName)} · ${esc(e.subStatus || '')} · 实时口径 ${D.isLive ? 'IOPV' : '快照'}</div>`;
+        bindChartTip(box, ".funnel-hit", (el) => {
+          const l = layers[Number(el.dataset.li)];
+          if (!l) return "";
+          return `<div class="t-title">${esc(l.label)}</div><div>${esc(l.val)}</div><div class="t-note">${esc(l.tip)}</div>`;
+        });
       }
 
       function renderLiveReview(rv) {
@@ -1414,7 +1501,7 @@
           const slice = { dates: commonDates.map(d => d.slice(5)), fullDates: commonDates, series: maps };
           window.renderLineChart(box, {
             dates: slice.dates, fullDates: slice.fullDates, seriesList: list,
-            showPlus: true, zeroLine: true, height: 282, ySuffix: " 亿", theme: hudTheme
+            showPlus: true, zeroLine: true, height: CHART_CFG.mainHeight, ySuffix: " 亿", theme: hudTheme
           });
           return;
         }
@@ -1447,7 +1534,7 @@
           };
         });
 
-        window.renderLineChart(box, { dates: slice.dates, fullDates: slice.fullDates, seriesList: list, showPlus: true, zeroLine: !isPrem, height: 282, theme: hudTheme });
+        window.renderLineChart(box, { dates: slice.dates, fullDates: slice.fullDates, seriesList: list, showPlus: true, zeroLine: !isPrem, height: CHART_CFG.mainHeight, theme: hudTheme });
       }
 
       function parseFactorNum(v) {
@@ -1460,7 +1547,13 @@
         return m2 ? parseFloat(m2[0]) : null;
       }
 
-      function buildFactorChart(f) {
+      const FACTOR_SERIES = [
+        { name: '次日Δ', color: '#22d3ee' },
+        { name: '3日Δ', color: '#a78bfa' },
+        { name: '5日Δ', color: '#f59e0b' },
+      ];
+
+      function buildFactorChart(f, W) {
         const groups = (f.rows || []).map(r => ({
           label: String(r[0] || ''),
           vals: [parseFactorNum(r[2]), parseFactorNum(r[3]), parseFactorNum(r[4])],
@@ -1468,12 +1561,8 @@
         const all = [];
         groups.forEach(g => g.vals.forEach(v => { if (v != null && Number.isFinite(v)) all.push(v); }));
         if (!groups.length || !all.length) return '';
-        const series = [
-          { name: '次日Δ', color: '#22d3ee' },
-          { name: '3日Δ', color: '#a78bfa' },
-          { name: '5日Δ', color: '#f59e0b' },
-        ];
-        const W = 460, H = 146, mL = 36, mR = 8, mT = 14, mB = 30;
+        const series = FACTOR_SERIES;
+        const H = CHART_CFG.height, mL = CHART_CFG.ml, mR = CHART_CFG.mr, mT = CHART_CFG.mt, mB = CHART_CFG.mb;
         const pw = W - mL - mR, ph = H - mT - mB;
         let lo = Math.min(0, ...all), hi = Math.max(0, ...all);
         if (hi === lo) hi = lo + 1;
@@ -1481,32 +1570,71 @@
         const yOf = (v) => mT + ph * (1 - (v - lo) / (hi - lo));
         const zy = yOf(0);
         const slotW = pw / groups.length;
-        const barW = Math.max(3, Math.min(14, (Math.min(slotW * 0.74, series.length * 22)) / series.length - 2));
-        const groupBarW = barW * series.length + 2 * (series.length - 1);
+        const barW = Math.max(4, Math.min(18, (Math.min(slotW * 0.74, series.length * 24)) / series.length - 3));
+        const groupBarW = barW * series.length + 3 * (series.length - 1);
         let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(f.name)} 条件统计柱状图">`;
         [lo, 0, hi].forEach((tv) => {
           const y = yOf(tv).toFixed(1);
           svg += `<line x1="${mL}" x2="${W - mR}" y1="${y}" y2="${y}" stroke="rgba(148,163,184,0.16)" stroke-dasharray="${tv === 0 ? '' : '3 3'}"/>`;
-          svg += `<text x="${mL - 5}" y="${Number(y) + 3}" text-anchor="end" fill="#94a3b8" font-size="9" font-family="ui-monospace,monospace">${tv.toFixed(1)}</text>`;
+          svg += `<text x="${mL - 6}" y="${Number(y) + 3}" text-anchor="end" fill="#94a3b8" font-size="${CHART_CFG.tickFont}" font-family="ui-monospace,monospace">${tv.toFixed(1)}</text>`;
         });
+        const labelFont = slotW < 100 ? Math.min(CHART_CFG.labelFont, CHART_CFG.tickFont) : CHART_CFG.labelFont;
+        const textW = (s) => Array.from(s).reduce((w, ch) => {
+          if (/[\u4e00-\u9fff]/.test(ch)) return w + labelFont;
+          if (ch === ' ') return w + labelFont * 0.3;
+          if (/[·.%]/.test(ch)) return w + labelFont * 0.42;
+          return w + labelFont * 0.58;
+        }, 0);
         groups.forEach((g, gi) => {
           const gx = mL + slotW * gi + (slotW - groupBarW) / 2;
           g.vals.forEach((v, si) => {
             if (v == null || !Number.isFinite(v)) return;
             const ser = series[si];
-            const x = gx + si * (barW + 2);
+            const x = gx + si * (barW + 3);
             const y = v >= 0 ? yOf(v) : zy;
             const h = Math.max(1.5, Math.abs(yOf(v) - zy));
-            svg += `<g><title>${esc(`${f.name} · ${g.label} · ${ser.name}: ${v >= 0 ? '+' : ''}${v.toFixed(2)}pp`)}</title>`
-              + `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${ser.color}" fill-opacity="0.86"/></g>`;
+            svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${ser.color}" fill-opacity="0.86"/>`;
           });
           const lx = mL + slotW * (gi + 0.5);
-          const lbl = g.label.length > 8 ? g.label.slice(0, 7) + '…' : g.label;
-          svg += `<text x="${lx.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#cbd5e1" font-size="9.5">${esc(lbl)}</text>`;
+          let lbl = g.label;
+          if (textW(lbl) > slotW - 2) {
+            const chars = Array.from(lbl);
+            while (chars.length > 2 && textW(chars.join('') + '…') > slotW - 2) chars.pop();
+            lbl = chars.join('') + '…';
+          }
+          svg += `<text x="${lx.toFixed(1)}" y="${H - 9}" text-anchor="middle" fill="#cbd5e1" font-size="${labelFont}">${esc(lbl)}</text>`;
+        });
+        // 透明热区覆盖整列：悬停显示该分桶三周期数值（自定义即时 tooltip）
+        groups.forEach((g, gi) => {
+          svg += `<rect class="v5-bar-slot" data-gi="${gi}" x="${(mL + slotW * gi).toFixed(1)}" y="${mT}" width="${slotW.toFixed(1)}" height="${ph}" fill="transparent" style="cursor:pointer"/>`;
         });
         svg += '</svg>';
-        const legend = series.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join('');
-        return `<div class="v5-factor-chart"><div class="v5-factor-legend">${legend}<em>未来 Δ 溢价中位（pp）</em></div>${svg}</div>`;
+        return svg;
+      }
+
+      const factorLegendHtml = () => FACTOR_SERIES.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join('') + '<em>未来 Δ 溢价中位（pp）</em>';
+
+      function paintFactorCharts() {
+        const host = document.getElementById("factorGrid");
+        if (!host || !D || !D.etfs) return;
+        const e = D.etfs.find(x => x.code === code) || D.etfs[0];
+        if (!e || !e.research || !Array.isArray(e.research.factors)) return;
+        host.querySelectorAll(".f-box").forEach((box, i) => {
+          const f = e.research.factors[i];
+          const svgHost = box.querySelector(".v5-factor-svg");
+          if (!f || !svgHost) return;
+          const w = Math.max(240, Math.round(svgHost.clientWidth || 460));
+          if (svgHost.dataset.w === String(w) && svgHost.dataset.code === code) return;
+          svgHost.dataset.w = String(w);
+          svgHost.dataset.code = code;
+          svgHost.innerHTML = buildFactorChart(f, w);
+          bindChartTip(svgHost, ".v5-bar-slot", (el) => {
+            const r = (f.rows || [])[Number(el.dataset.gi)];
+            if (!r) return "";
+            return `<div class="t-title">${esc(f.name)} · ${esc(r[0])} · 样本 ${esc(r[1])}</div>`
+              + FACTOR_SERIES.map((s, si) => `<div class="t-row"><span><i style="background:${s.color}"></i>${s.name}</span><strong>${esc(r[2 + si] == null ? '—' : r[2 + si])}</strong></div>`).join("");
+          });
+        });
       }
 
       function renderFactors() {
@@ -1516,7 +1644,10 @@
         document.getElementById("factorGrid").innerHTML = e.research.factors.map(f => `
           <div class="f-box">
             <h4>${e.code} · ${f.name}</h4>
-            ${buildFactorChart(f)}
+            <div class="v5-factor-chart">
+              <div class="v5-factor-legend">${factorLegendHtml()}</div>
+              <div class="v5-factor-svg"></div>
+            </div>
             <table class="tnum">
               <thead><tr><th>分桶</th><th>样本</th><th>次日Δ</th><th>3日Δ</th><th>5日Δ</th></tr></thead>
               <tbody>
@@ -1525,6 +1656,7 @@
             </table>
           </div>
         `).join("");
+        paintFactorCharts();
       }
 
       function updateFee(val) {
@@ -1664,7 +1796,15 @@
         toast(res.ok ? `已拉取实时数据（${res.updatedAt}）` : `实时接口不可达，保持快照`);
       };
 
-      window.addEventListener("resize", () => renderCharts());
+      let factorResizeRaf = 0;
+      window.addEventListener("resize", () => {
+        renderCharts();
+        if (factorResizeRaf) return;
+        factorResizeRaf = requestAnimationFrame(() => {
+          factorResizeRaf = 0;
+          paintFactorCharts();
+        });
+      });
       window.addEventListener("etf-api-data", (ev) => {
         const data = ev && ev.detail;
         if (!data) return;
