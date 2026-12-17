@@ -47,6 +47,15 @@
     { key: 'turnoverRate', label: '换手率', def: 'desc' },
   ];
 
+  const CORE_COLORS = { '513100': '#ef4444', '513300': '#8b5cf6', '159509': '#f59e0b' };
+  const PALETTE = ['#3b82f6', '#10b981', '#ec4899', '#06b6d4', '#84cc16', '#f97316', '#6366f1', '#14b8a6', '#a855f7', '#0ea5e9', '#64748b', '#d946ef', '#22c55e', '#e11d48'];
+  const METRICS = [
+    { key: 'ret', label: '累计涨幅', unit: '%' },
+    { key: 'amt', label: '成交额', unit: '亿元' },
+    { key: 'tr', label: '换手率', unit: '%' },
+    { key: 'sh', label: '份额(估)', unit: '亿份' },
+  ];
+
   function ensureRoot() {
     let root = $('etfPeersModule');
     if (root) {
@@ -84,6 +93,11 @@
   let lastSig = '';
   let sortKey = 'turnoverYi';
   let sortDir = 'desc';
+  let chartMetric = 'ret';
+  const chartHidden = new Set();
+  let chartGeom = null;
+  let hoverRaf = 0;
+  let hoverEvt = null;
 
   const isNum = (v) => v != null && Number.isFinite(Number(v));
 
@@ -121,6 +135,231 @@
     return `<span class="etp-sort-ind on" aria-hidden="true">${sortDir === 'asc' ? '▲' : '▼'}</span>`;
   };
   const ariaSort = (key) => (sortKey === key ? (sortDir === 'asc' ? 'ascending' : 'descending') : 'none');
+
+  function buildColorMap(codes) {
+    const map = {};
+    let k = 0;
+    for (const code of codes.slice().sort()) {
+      if (CORE_COLORS[code]) { map[code] = CORE_COLORS[code]; continue; }
+      map[code] = PALETTE[k % PALETTE.length];
+      k++;
+    }
+    return map;
+  }
+
+  function metricValues(series, key) {
+    if (!series) return null;
+    if (key === 'ret') {
+      const closes = series.c || [];
+      let base = null;
+      for (const v of closes) {
+        if (v != null && Number.isFinite(v) && v > 0) { base = v; break; }
+      }
+      if (base == null) return null;
+      return closes.map((v) => (v == null || !Number.isFinite(v) || v <= 0 ? null : (v / base - 1) * 100));
+    }
+    return series[key] || null;
+  }
+
+  function metricFmt(v, key) {
+    if (v == null || !Number.isFinite(v)) return '—';
+    if (key === 'ret') return `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`;
+    if (key === 'tr') return `${v.toFixed(2)}%`;
+    return v.toFixed(2);
+  }
+
+  function metricAxis(v, key) {
+    if (key === 'ret' || key === 'tr') return `${v.toFixed(1)}%`;
+    if (key === 'sh') return v >= 100 ? v.toFixed(0) : v.toFixed(1);
+    return v.toFixed(v >= 10 ? 1 : 2);
+  }
+
+  function hideHover() {
+    const guide = $('etpHoverGuide');
+    const dots = $('etpHoverDots');
+    const tip = $('etpChartTip');
+    if (guide) guide.setAttribute('visibility', 'hidden');
+    if (dots) dots.innerHTML = '';
+    if (tip) tip.hidden = true;
+  }
+
+  function paintChart() {
+    const box = $('etpChartSvgBox');
+    const legend = $('etpChartLegend');
+    const sub = $('etpChartSub');
+    chartGeom = null;
+    hideHover();
+    if (!box || !legend) return;
+    const peers = lastData && lastData.nasdaqEtfs;
+    const hist = peers && peers.hist;
+    const metric = METRICS.find((m) => m.key === chartMetric) || METRICS[0];
+    const items = peers && Array.isArray(peers.items) ? peers.items : [];
+    if (!hist || !Array.isArray(hist.dates) || hist.dates.length < 2 || !hist.byCode) {
+      box.innerHTML = '<div class="etp-chart-empty">近 60 个交易日历史 K 线暂不可用，稍后随快照自动刷新</div>';
+      legend.innerHTML = '';
+      if (sub) sub.textContent = '';
+      return;
+    }
+    const dates = hist.dates;
+    const codes = items.map((it) => it.code).filter((c) => hist.byCode[c]);
+    const colorOf = buildColorMap(codes);
+    const visible = codes.filter((c) => !chartHidden.has(c));
+    const series = new Map();
+    let min = Infinity;
+    let max = -Infinity;
+    for (const code of visible) {
+      const vals = metricValues(hist.byCode[code], metric.key);
+      if (!vals) continue;
+      series.set(code, vals);
+      for (const v of vals) {
+        if (v == null || !Number.isFinite(v)) continue;
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    }
+    if (!series.size || !Number.isFinite(min) || !Number.isFinite(max)) {
+      box.innerHTML = '<div class="etp-chart-empty">当前指标暂无可用数据，可切换其他指标或稍后刷新</div>';
+    } else {
+      const width = Math.max(280, Math.round(box.clientWidth || 960));
+      const compact = width < 560;
+      const height = compact ? 236 : 300;
+      const pad = { l: compact ? 38 : 48, r: 12, t: 12, b: 22 };
+      const plotW = width - pad.l - pad.r;
+      const plotH = height - pad.t - pad.b;
+      if (min === max) { min -= 1; max += 1; }
+      const span = max - min;
+      min -= span * 0.08;
+      max += span * 0.08;
+      // 成交额/换手率/份额不可能为负，留白后回夹到 0
+      if (metric.key !== 'ret' && min < 0 && min > -span) min = 0;
+      const n = dates.length;
+      const x = (i) => pad.l + (n <= 1 ? 0 : (i / (n - 1)) * plotW);
+      const y = (v) => pad.t + (1 - (v - min) / (max - min)) * plotH;
+      const parts = [];
+      parts.push(`<svg class="etp-chart-svg" viewBox="0 0 ${width} ${height}" width="100%" height="${height}" role="img" aria-label="${esc(`近 60 个交易日${metric.label}对比`)}">`);
+      for (let g = 0; g <= 4; g++) {
+        const v = min + ((max - min) * g) / 4;
+        const gy = y(v);
+        parts.push(`<line class="etp-grid-line" x1="${pad.l}" y1="${gy.toFixed(1)}" x2="${(width - pad.r).toFixed(1)}" y2="${gy.toFixed(1)}"/>`);
+        parts.push(`<text class="etp-axis-label" x="${pad.l - 6}" y="${(gy + 3.5).toFixed(1)}" text-anchor="end">${esc(metricAxis(v, metric.key))}</text>`);
+      }
+      if (min < 0 && max > 0) {
+        const zy = y(0);
+        parts.push(`<line class="etp-zero-line" x1="${pad.l}" y1="${zy.toFixed(1)}" x2="${(width - pad.r).toFixed(1)}" y2="${zy.toFixed(1)}"/>`);
+      }
+      const xTicks = Math.min(compact ? 4 : 6, n);
+      for (let k = 0; k < xTicks; k++) {
+        const i = Math.round((k / Math.max(1, xTicks - 1)) * (n - 1));
+        const anchor = k === 0 ? 'start' : k === xTicks - 1 ? 'end' : 'middle';
+        const tx = k === 0 ? pad.l : k === xTicks - 1 ? width - pad.r : x(i);
+        parts.push(`<text class="etp-axis-label" x="${tx.toFixed(1)}" y="${height - 6}" text-anchor="${anchor}">${esc(String(dates[i]).slice(5))}</text>`);
+      }
+      for (const [code, vals] of series) {
+        const segs = [];
+        let cur = [];
+        for (let i = 0; i < vals.length; i++) {
+          const v = vals[i];
+          if (v == null || !Number.isFinite(v)) {
+            if (cur.length > 1) segs.push(cur);
+            cur = [];
+            continue;
+          }
+          cur.push(`${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+        }
+        if (cur.length > 1) segs.push(cur);
+        if (!segs.length) continue;
+        const d = segs.map((pts) => `M${pts.join('L')}`).join('');
+        parts.push(`<path class="etp-line" data-code="${esc(code)}" d="${d}" fill="none" stroke="${colorOf[code] || '#94a3b8'}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><title>${esc(code)} ${esc(metric.label)}</title></path>`);
+      }
+      parts.push(`<line class="etp-hover-guide" id="etpHoverGuide" x1="0" y1="${pad.t}" x2="0" y2="${(pad.t + plotH).toFixed(1)}" visibility="hidden"/>`);
+      parts.push('<g id="etpHoverDots"></g>');
+      parts.push('</svg>');
+      box.innerHTML = parts.join('');
+      chartGeom = { pad, width, height, plotW, plotH, n, dates, series, colorOf, metric, min, max, rect: null, bodyRect: null, svg: box.querySelector('svg') };
+      if (!box.dataset.hoverBound) {
+        box.dataset.hoverBound = '1';
+        box.addEventListener('pointermove', onChartMove);
+        box.addEventListener('pointerleave', hideHover);
+      }
+    }
+    legend.innerHTML = codes.map((code) => {
+      const it = items.find((x) => x.code === code) || {};
+      const hidden = chartHidden.has(code);
+      const color = colorOf[code] || '#94a3b8';
+      return `<button type="button" class="etp-chart-chip${hidden ? ' off' : ''}" data-code="${esc(code)}" aria-pressed="${!hidden}" title="${esc(`${code} ${it.name || ''}`)}"><span class="etp-chart-dot" style="background:${color}"></span>${esc(code)}${it.core ? '<span class="etp-chart-core">核心</span>' : ''}</button>`;
+    }).join('');
+    if (sub) sub.textContent = `${metric.label} · ${String(dates[0])} → ${String(dates[dates.length - 1])} · 悬停读数，点击图例显隐`;
+  }
+
+  function onChartMove(ev) {
+    if (!chartGeom) return;
+    hoverEvt = ev;
+    if (!hoverRaf) {
+      hoverRaf = requestAnimationFrame(() => {
+        hoverRaf = 0;
+        paintHover(hoverEvt);
+      });
+    }
+  }
+
+  function paintHover(ev) {
+    const g = chartGeom;
+    if (!g || !g.svg) return;
+    if (!g.rect) g.rect = g.svg.getBoundingClientRect();
+    if (!g.bodyRect) {
+      const body = $('etpChartBody');
+      if (!body) return;
+      g.bodyRect = body.getBoundingClientRect();
+    }
+    if (g.rect.width <= 0) return;
+    const px = (ev.clientX - g.rect.left) * (g.width / g.rect.width);
+    const idx = Math.max(0, Math.min(g.n - 1, Math.round(((px - g.pad.l) / g.plotW) * (g.n - 1))));
+    const guide = $('etpHoverGuide');
+    const dots = $('etpHoverDots');
+    const tip = $('etpChartTip');
+    if (!guide || !dots || !tip) return;
+    const gx = g.pad.l + (g.n <= 1 ? 0 : (idx / (g.n - 1)) * g.plotW);
+    guide.setAttribute('x1', gx.toFixed(1));
+    guide.setAttribute('x2', gx.toFixed(1));
+    guide.setAttribute('visibility', 'visible');
+    const rows = [];
+    const dotParts = [];
+    for (const [code, vals] of g.series) {
+      const v = vals[idx];
+      if (v == null || !Number.isFinite(v)) continue;
+      const gy = g.pad.t + (1 - (v - g.min) / (g.max - g.min)) * g.plotH;
+      dotParts.push(`<circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="2.6" fill="${g.colorOf[code] || '#94a3b8'}"/>`);
+      rows.push({ code, v });
+    }
+    dots.innerHTML = dotParts.join('');
+    rows.sort((a, b) => b.v - a.v);
+    tip.innerHTML = `<div class="etp-chart-tip-date">${esc(String(g.dates[idx]))}<span>${esc(g.metric.label)}</span></div>`
+      + rows.map(({ code, v }) => `<div class="etp-chart-tip-row"><span class="etp-chart-dot" style="background:${g.colorOf[code] || '#94a3b8'}"></span><span class="etp-chart-tip-code">${esc(code)}</span><span class="etp-chart-tip-val">${esc(metricFmt(v, g.metric.key))}</span></div>`).join('')
+      + `<div class="etp-chart-tip-unit">单位：${esc(g.metric.unit)}${g.metric.key === 'ret' ? '（区间首日收盘为基准）' : ''}</div>`;
+    tip.hidden = false;
+    const localX = ev.clientX - g.bodyRect.left;
+    const localY = ev.clientY - g.bodyRect.top;
+    const tw = tip.offsetWidth;
+    const th = tip.offsetHeight;
+    let left = localX + 14;
+    if (left + tw > g.bodyRect.width - 4) left = localX - tw - 14;
+    left = Math.max(4, left);
+    let top = localY - th / 2;
+    top = Math.max(4, Math.min(top, g.bodyRect.height - th - 4));
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+  }
+
+  function setChartFocus(code) {
+    const box = $('etpChartSvgBox');
+    const svg = box && box.querySelector('svg');
+    if (!svg) return;
+    svg.classList.toggle('has-focus', !!code);
+    svg.querySelectorAll('path.etp-line').forEach((p) => {
+      p.classList.toggle('focus', p.getAttribute('data-code') === code);
+    });
+  }
+
 
   function render(data) {
     const peers = data && data.nasdaqEtfs;
@@ -218,6 +457,24 @@
         </tr>`;
     }).join('');
 
+    const chartHtml = `
+      <div class="etp-chart-card" id="etpChartCard">
+        <div class="etp-chart-head">
+          <div class="etp-chart-title">
+            <span class="etp-chart-name">近 60 个交易日走势对比</span>
+            <span class="etp-chart-sub" id="etpChartSub"></span>
+          </div>
+          <div class="etp-chart-tabs" role="tablist" aria-label="切换对比指标">
+            ${METRICS.map((m) => `<button type="button" role="tab" class="etp-chart-tab${chartMetric === m.key ? ' on' : ''}" data-metric="${m.key}" aria-selected="${chartMetric === m.key}">${esc(m.label)}</button>`).join('')}
+          </div>
+        </div>
+        <div class="etp-chart-body" id="etpChartBody">
+          <div class="etp-chart-svg-box" id="etpChartSvgBox"></div>
+          <div class="etp-chart-tip" id="etpChartTip" hidden></div>
+        </div>
+        <div class="etp-chart-legend" id="etpChartLegend"></div>
+      </div>`;
+
     root.innerHTML = `
       <div class="etp-head">
         <div class="etp-title-wrap">
@@ -227,6 +484,7 @@
         </div>
         <div class="etp-head-badges">${badges.join('')}</div>
       </div>
+      ${chartHtml}
       ${summaryHtml}
       ${sortHtml}
       <div class="etp-table-wrap">
@@ -241,8 +499,10 @@
       </div>
       <div class="etp-foot">
         <span>口径：日内涨幅 = 现价相对上一交易日收盘；周内涨幅 = 现价相对上周最后一个交易日收盘；月内涨幅 = 现价相对上月最后一个交易日收盘；今年涨幅 = 现价相对上年最后一个交易日收盘（自然周期，基准缺失显示 —，悬停单元格可看基准日）；实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯；点击表头或顶部快捷按钮可切换升/降序，缺失值始终置底。</span>
+        <span>走势图取近 60 个交易日腾讯日 K：累计涨幅以区间首日收盘为基准；份额(估) = 成交量 ÷ 换手率；实时溢价无历史 IOPV 序列，仅见表格；点击图例可显隐标的，悬停图表读取逐日数值。</span>
         <span>代码 513100 / 513300 / 159509 为本站深度跟踪核心标的；其余为全市场同主题 ETF 横向对比，注意 159509（纳指科技）、513290（纳指生物科技）跟踪指数与纳指 100 不同。</span>
       </div>`;
+    paintChart();
   }
 
   async function refreshEtfPeers(force, dataArg) {
@@ -264,6 +524,7 @@
         sortKey,
         sortDir,
         peers.items.map((x) => [x.code, x.price, x.chgPct, x.chg1wPct, x.chg1mPct, x.chgYtdPct, x.periodBase && [x.periodBase.week, x.periodBase.month, x.periodBase.year], x.premiumPct, x.sharesYi, x.volumeWanLots, x.turnoverYi, x.turnoverRate]),
+        peers.hist && Array.isArray(peers.hist.dates) ? [peers.hist.days, peers.hist.dates[0], peers.hist.dates[peers.hist.dates.length - 1]] : null,
       ]);
       if (!force && sig === lastSig) return;
       lastSig = sig;
@@ -275,6 +536,28 @@
   }
 
   root.addEventListener('click', (ev) => {
+    const chip = ev.target && ev.target.closest ? ev.target.closest('.etp-chart-chip') : null;
+    if (chip) {
+      const code = chip.getAttribute('data-code');
+      if (!code) return;
+      if (chartHidden.has(code)) chartHidden.delete(code);
+      else chartHidden.add(code);
+      paintChart();
+      return;
+    }
+    const tab = ev.target && ev.target.closest ? ev.target.closest('.etp-chart-tab') : null;
+    if (tab) {
+      const key = tab.getAttribute('data-metric');
+      if (!key || key === chartMetric) return;
+      chartMetric = key;
+      root.querySelectorAll('.etp-chart-tab').forEach((b) => {
+        const on = b.getAttribute('data-metric') === key;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', String(on));
+      });
+      paintChart();
+      return;
+    }
     const btn = ev.target && ev.target.closest ? ev.target.closest('[data-sort]') : null;
     if (!btn || !root.contains(btn)) return;
     const next = btn.getAttribute('data-sort');
@@ -287,6 +570,33 @@
       sortDir = col.def || 'desc';
     }
     if (lastData) render(lastData);
+  });
+
+  root.addEventListener('mouseover', (ev) => {
+    const chip = ev.target && ev.target.closest ? ev.target.closest('.etp-chart-chip') : null;
+    if (chip) setChartFocus(chip.getAttribute('data-code'));
+  });
+
+  root.addEventListener('mouseout', (ev) => {
+    const chip = ev.target && ev.target.closest ? ev.target.closest('.etp-chart-chip') : null;
+    if (!chip) return;
+    const to = ev.relatedTarget && ev.relatedTarget.closest ? ev.relatedTarget.closest('.etp-chart-chip') : null;
+    if (to && to !== chip) return;
+    setChartFocus(null);
+  });
+
+  window.addEventListener('scroll', () => {
+    if (!chartGeom) return;
+    chartGeom.rect = null;
+    chartGeom.bodyRect = null;
+  }, { passive: true, capture: true });
+
+  let chartResizeTimer = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(chartResizeTimer);
+    chartResizeTimer = setTimeout(() => {
+      if ($('etpChartCard')) paintChart();
+    }, 160);
   });
 
   window.refreshEtfPeers = refreshEtfPeers;

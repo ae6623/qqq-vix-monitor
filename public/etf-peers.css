@@ -372,6 +372,246 @@ html[data-pack="v3"] .etp-title {
   text-overflow: ellipsis;
 }
 
+/* ===== 顶部走势图 ===== */
+.etp-chart-card {
+  margin: 0 0 12px;
+  padding: 12px 13px 10px;
+  border: 1px solid var(--etp-border-soft);
+  border-radius: calc(var(--etp-radius) - 2px);
+  background: var(--etp-bg-2);
+  min-width: 0;
+}
+
+.etp-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+
+.etp-chart-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.etp-chart-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--etp-text);
+}
+
+.etp-chart-sub {
+  font-size: 10.5px;
+  color: var(--etp-muted);
+}
+
+.etp-chart-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.etp-chart-tab {
+  appearance: none;
+  border: 1px solid var(--etp-border);
+  background: transparent;
+  color: var(--etp-muted);
+  font-family: inherit;
+  font-size: 11.5px;
+  line-height: 1.2;
+  padding: 4px 9px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.etp-chart-tab:hover {
+  color: var(--etp-text);
+  border-color: var(--etp-accent);
+}
+
+.etp-chart-tab:focus-visible {
+  outline: 2px solid var(--etp-accent);
+  outline-offset: 2px;
+}
+
+.etp-chart-tab.on {
+  color: var(--etp-accent);
+  background: var(--etp-accent-bg);
+  border-color: var(--etp-accent);
+  font-weight: 700;
+}
+
+.etp-chart-body {
+  position: relative;
+  min-width: 0;
+}
+
+.etp-chart-svg-box {
+  width: 100%;
+  min-height: 236px;
+}
+
+.etp-chart-svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.etp-chart-empty {
+  padding: 30px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--etp-muted);
+}
+
+.etp-grid-line {
+  stroke: var(--etp-border-soft);
+  stroke-width: 1;
+}
+
+.etp-zero-line {
+  stroke: var(--etp-muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  opacity: 0.55;
+}
+
+.etp-axis-label {
+  fill: var(--etp-muted);
+  font-size: 9.5px;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.etp-line {
+  transition: opacity 0.15s ease, stroke-width 0.15s ease;
+}
+
+.etp-chart-svg.has-focus .etp-line {
+  opacity: 0.12;
+}
+
+.etp-chart-svg.has-focus .etp-line.focus {
+  opacity: 1;
+  stroke-width: 2.8;
+}
+
+.etp-hover-guide {
+  stroke: var(--etp-muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.7;
+}
+
+.etp-chart-tip {
+  position: absolute;
+  z-index: 5;
+  min-width: 128px;
+  max-width: 210px;
+  padding: 6px 9px;
+  border: 1px solid var(--etp-border);
+  border-radius: 6px;
+  background: var(--etp-bg);
+  color: var(--etp-text);
+  font-size: 10.5px;
+  line-height: 1.32;
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.etp-chart-tip-date {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-weight: 800;
+}
+
+.etp-chart-tip-date span {
+  font-weight: 600;
+  color: var(--etp-muted);
+}
+
+.etp-chart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.etp-chart-tip-code {
+  flex: 1;
+  color: var(--etp-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.etp-chart-tip-val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.etp-chart-tip-unit {
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--etp-muted);
+}
+
+.etp-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 5px;
+  margin-top: 8px;
+}
+
+.etp-chart-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--etp-border-soft);
+  background: transparent;
+  color: var(--etp-text);
+  font-family: inherit;
+  font-size: 10.5px;
+  line-height: 1.2;
+  padding: 3px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.etp-chart-chip:hover,
+.etp-chart-chip:focus-visible {
+  border-color: var(--etp-accent);
+}
+
+.etp-chart-chip.off {
+  opacity: 0.38;
+}
+
+.etp-chart-chip.off .etp-chart-dot {
+  filter: grayscale(1);
+}
+
+.etp-chart-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.etp-chart-core {
+  font-size: 9px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--etp-core-bg);
+  color: var(--etp-core);
+}
+
 .etp-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -640,6 +880,26 @@ html[data-pack="v3"] .etp-title {
   }
   .etp-title {
     font-size: 16px;
+  }
+  .etp-chart-card {
+    padding: 10px 9px 8px;
+  }
+  .etp-chart-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .etp-chart-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .etp-chart-tab {
+    text-align: center;
+    padding: 5px 4px;
+    font-size: 11px;
+  }
+  .etp-chart-chip {
+    font-size: 10px;
+    padding: 3px 6px;
   }
   .etp-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
