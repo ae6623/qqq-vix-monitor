@@ -545,6 +545,12 @@
 .global-pin-banner .pin-num.warn   { color: #f5b942; background: rgba(245, 185, 66, 0.15); }
 .global-pin-banner .pin-num.sky    { color: #38bdf8; background: rgba(56, 189, 248, 0.15); }
 .global-pin-banner .pin-num.accent { color: #c4b5fd; background: rgba(167, 139, 250, 0.2); }
+.global-pin-banner .pin-pct {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.global-pin-banner .pin-pct.pos { color: var(--emerald, #34d399); }
+.global-pin-banner .pin-pct.neg { color: var(--rose, #f87171); }
 .global-pin-banner .pin-tier {
   display: inline-block;
   font-weight: 700;

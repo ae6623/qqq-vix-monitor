@@ -9,6 +9,7 @@
   const THEME_KEY = CFG.THEME_KEY || '__dashboard_theme';
   const THEMES = CFG.THEMES || [];
   const PACKS = CFG.PACKS || {};
+  const PACK_THEME_PATHS = CFG.PACK_THEME_PATHS || {};
   const TABS = (CFG.TABS || []).map((t) => [t.href, t.label]);
   const ETF_TAB = (CFG.TABS || []).find((t) => t.href === '/etf') || {};
   const APP_VERSION = CFG.APP_VERSION || '';
@@ -27,6 +28,7 @@
   })();
   const pack = PACKS[packKey];
   if (!document.documentElement.dataset.pack) document.documentElement.dataset.pack = packKey;
+  document.documentElement.dataset.theme = pack.theme;
 
   try { localStorage.setItem(THEME_KEY, pack.theme); } catch (e) {}
 
@@ -39,39 +41,40 @@
     return base + (base.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token) + (hash ? '#' + hash : '');
   };
 
-  // ===== 顶部公共栏 =====
-  const header = document.createElement('header');
-  header.className = 'tc-topbar';
+  // ===== 顶部公共栏：复用旧页 SiteHeader 组件（同 DOM / 同 site-header.css） =====
+  const header = document.createElement('div');
+  header.className = 'tc-shell-head';
   header.id = 'tcTopbar';
   header.innerHTML = `
-    <div class="tc-inner">
-      <a class="tc-brand" href="${withToken('/')}" title="落雨看板首页">
-        <img src="/logo.png" alt="落雨" width="46" height="46">
-        <span class="tc-brand-text">
-          <span class="tc-brand-title"><span class="tc-brand-site">落雨</span><span class="tc-brand-dot"></span>${esc(ETF_TAB.title || '纳指 ETF')} <span class="tc-brand-em">${esc(ETF_TAB.titleSub || '')}</span></span>
-          <span class="tc-brand-sub">${esc(ETF_TAB.sub || '')}</span>
-        </span>
-      </a>
-      <div class="tc-actions">
-        <button type="button" class="tc-btn" id="tcRefreshBtn" title="刷新当前主题页实时数据">刷新</button>
-        <label class="tc-theme-wrap" title="切换全站主题风格">
-          <span>主题</span>
-          <select class="tc-theme-select" id="tcThemeSelect" aria-label="切换全站主题风格">
+    <header class="topbar site-header">
+      <div class="brand">
+        <img class="brand-mark brand-logo" src="/logo.png" alt="落雨" width="46" height="46">
+        <div>
+          <h1><span class="brand-site">落雨</span><span class="brand-dot"></span>${esc(ETF_TAB.title || '纳指 ETF')} <span>${esc(ETF_TAB.titleSub || '')}</span></h1>
+          <p class="brand-sub">${esc(ETF_TAB.sub || '')}</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="refresh-btn" id="tcRefreshBtn" type="button" title="刷新当前主题页实时数据">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          刷新
+        </button>
+        <label class="theme-select-wrap" title="切换全站主题风格">
+          <span class="theme-select-label" aria-hidden="true">主题</span>
+          <select class="theme-select" id="tcThemeSelect" aria-label="切换全站主题风格">
             ${THEMES.map((t) => `<option value="${t.id}"${t.id === pack.theme ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}
           </select>
         </label>
       </div>
-    </div>
-    <div class="tc-navrow">
-      <nav class="tc-nav" aria-label="全站导航">
+    </header>
+    <div class="ticker site-header">
+      <nav class="top-nav ticker-nav" aria-label="全站导航">
         ${TABS.map(([href, label]) => {
-          const active = href === '/etf' ? ' tc-active' : '';
-          return `<a class="${active.trim()}" href="${withToken(href)}"${href === '/etf' ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
+          const active = href === '/etf' ? ' class="active"' : '';
+          const target = href === '/etf' ? (PACK_THEME_PATHS[pack.theme] || href) : href;
+          return `<a${active} href="${withToken(target)}"${href === '/etf' ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
         }).join('')}
       </nav>
-    </div>
-    <div class="tc-pagebar">
-      <div class="tc-page-title">纳指 ETF</div>
       <div class="tc-ticker" id="tcTicker" aria-label="纳指ETF实时行情"><span class="tc-ticker-sk">行情加载中…</span></div>
     </div>
     <nav class="tc-subnav" aria-label="页面内导航">

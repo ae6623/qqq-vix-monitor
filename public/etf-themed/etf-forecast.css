@@ -57,8 +57,8 @@ html[data-pack="v1"] .efc-module {
   margin: 20px 28px 0;
   --efc-bg: #ffffff;
   --efc-bg-2: #fafafa;
-  --efc-border: #e8e8e8;
-  --efc-border-soft: #f0f0f0;
+  --efc-border: #8b92a0;
+  --efc-border-soft: #c2c7d0;
   --efc-text: #1a1a1a;
   --efc-muted: #555963;
   --efc-accent: #4758e0;
@@ -84,7 +84,7 @@ html[data-pack="v1"] .efc-module {
   --efc-err-down: #1d4ed8;
   --efc-tip-bg: #ffffff;
   --efc-tip-text: #1a1a1a;
-  --efc-tip-border: #d4d7de;
+  --efc-tip-border: #4b5563;
 }
 
 html[data-pack="v3"] .efc-module {

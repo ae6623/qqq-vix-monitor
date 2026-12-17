@@ -14,8 +14,10 @@
     const diff = Number(v) - qPri;
     const pct = (diff / qPri) * 100;
     if (Math.abs(diff) < 0.005) return '持平';
-    if (diff > 0) return `还差 ${diff.toFixed(2)} / +${pct.toFixed(1)}%`;
-    return `高出 ${Math.abs(diff).toFixed(2)} / ${pct.toFixed(1)}%`;
+    const pctTxt = `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%`;
+    const pctHtml = `<span class="pin-pct ${pct >= 0 ? 'pos' : 'neg'}">${pctTxt}</span>`;
+    if (diff > 0) return `还差 ${diff.toFixed(2)} / ${pctHtml}`;
+    return `高出 ${Math.abs(diff).toFixed(2)} / ${pctHtml}`;
   }
 
   function renderFormula(s, variant) {

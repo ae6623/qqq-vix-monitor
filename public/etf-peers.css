@@ -54,8 +54,8 @@ html[data-pack="v1"] .etp-module {
   margin: 20px 28px 0;
   --etp-bg: #ffffff;
   --etp-bg-2: #fafafa;
-  --etp-border: #e8e8e8;
-  --etp-border-soft: #f0f0f0;
+  --etp-border: #8b92a0;
+  --etp-border-soft: #c2c7d0;
   --etp-text: #1a1a1a;
   --etp-muted: #555963;
   --etp-accent: #4758e0;
@@ -192,8 +192,8 @@ html[data-pack="v5"] .etp-module {
 html[data-theme="editorial"] .etp-module {
   --etp-bg: #ffffff;
   --etp-bg-2: #fafafa;
-  --etp-border: #e8e8e8;
-  --etp-border-soft: #f0f0f0;
+  --etp-border: #8b92a0;
+  --etp-border-soft: #c2c7d0;
   --etp-text: #1a1a1a;
   --etp-muted: #555963;
   --etp-accent: #4758e0;

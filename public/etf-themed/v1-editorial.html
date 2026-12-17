@@ -14,8 +14,8 @@
     --text: #1a1a1a;
     --text-secondary: #555963;
     --gray: #6b7280;
-    --border: #e8e8e8;
-    --border-strong: #d4d7de;
+    --border: #8b92a0;
+    --border-strong: #4b5563;
     --accent: #4758e0;
     --accent-light: rgba(71, 88, 224, 0.08);
     --up: #cf1322;        /* 中国市场红涨/高危 */
@@ -837,6 +837,7 @@
 </style>
   <link rel="stylesheet" href="/etf-themed/pack-overrides.css">
   <link rel="stylesheet" href="/etf-themed/theme-chrome.css">
+<link rel="stylesheet" href="/site-header.css">
   <link rel="stylesheet" href="/pin-banner.css">
   <link rel="stylesheet" href="/page-rail.css">
   <link rel="stylesheet" href="/site-chart.css">
@@ -1059,10 +1060,10 @@
             <p class="panel-desc">未来 5 个交易日任一天同口径动态溢价回落 ≥2.0pp 的历史频率与档位分布（顶部或下方随时切换标的）。</p>
           </div>
           <div class="btn-group etf-local-switch">
-            <button class="active" data-code="513100">513100</button>
+            <button data-code="513100">513100</button>
             <button data-code="513300">513300</button>
             <button data-code="159509">159509</button>
-            <button data-code="ALL" id="v1KillAllBtn">三只并排</button>
+            <button class="active" data-code="ALL" id="v1KillAllBtn">三只并排</button>
           </div>
         </div>
 
@@ -1208,7 +1209,7 @@
     (function () {
       let D = window.ETF_DATA;
       let selectedCode = "513100";
-      let killAllMode = false;
+      let killAllMode = true;
       let activeChart = "premium";
       let activeRange = "6M";
       let showQqq = true;
@@ -1313,7 +1314,7 @@
         updateV1Fee();
 
         document.getElementById("v1IntradayBox").innerHTML = window.renderIntradayForecastSvg({ dark: false });
-        document.getElementById("v1RollingStats").innerHTML = window.renderRollingStatsHtml({ border: "#e8e8e8", muted: "#555963", up: "#cf1322", down: "#389e0d" });
+        document.getElementById("v1RollingStats").innerHTML = window.renderRollingStatsHtml({ border: "#8b92a0", muted: "#555963", up: "#cf1322", down: "#389e0d" });
 
         document.getElementById("glossaryBody").innerHTML = `
           <p style="margin:0 0 10px;"><strong>数据覆盖与评估（${D.rollingEval.sampleNote}）：</strong>${D.rollingEval.liveDirection} · ${D.rollingEval.liveCoverage} · ${D.rollingEval.liveMae}。</p>

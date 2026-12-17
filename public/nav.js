@@ -25,9 +25,15 @@
   let curTheme = THEMES[0];
   let qTheme = '';
   try {
-    qTheme = new URLSearchParams(location.search).get('theme') || '';
+    const sp = new URLSearchParams(location.search);
+    qTheme = sp.get('theme') || '';
     const saved = qTheme || localStorage.getItem(THEME_KEY);
-    if (qTheme) localStorage.setItem(THEME_KEY, qTheme);
+    if (qTheme) {
+      localStorage.setItem(THEME_KEY, qTheme);
+      sp.delete('theme');
+      const rest = sp.toString();
+      try { history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash); } catch { /* ignore */ }
+    }
     curTheme = applyTheme(saved || DEFAULT_THEME);
   } catch { curTheme = applyTheme(DEFAULT_THEME); }
   const normPathForTheme = (p) => String(p || '/').replace(/\/+$/, '') || '/';
@@ -74,6 +80,7 @@
   // 1. 统一渲染顶部 <header class="topbar">
   const header = document.querySelector('header.topbar');
   if (header) {
+    header.classList.add('site-header');
     const qqqBtn = curTab.hasQqq
       ? `<button class="qqq-toggle" id="qqqToggle" type="button" aria-pressed="true" title="在展开图中叠加 QQQ 累计涨跌（右轴）">
           <span class="qqq-toggle-track"><span class="qqq-toggle-knob"></span></span>
@@ -114,10 +121,21 @@
         curTheme = applyTheme(themeSelect.value);
         try { localStorage.setItem(THEME_KEY, curTheme.id); } catch { /* ignore */ }
         themeSelect.blur();
+        const q = new URLSearchParams(location.search);
+        q.delete('theme');
+        const qsLeft = q.toString();
+        try { history.replaceState(null, '', location.pathname + (qsLeft ? '?' + qsLeft : '') + location.hash); } catch { /* ignore */ }
+        const nextEtf = curTheme.id !== 'default' && PACK_THEME_PATHS[curTheme.id] ? PACK_THEME_PATHS[curTheme.id] : '/etf';
+        const navEl = document.querySelector('.top-nav.ticker-nav') || document.querySelector('.top-nav');
+        if (navEl) {
+          navEl.querySelectorAll('a[href]').forEach((a) => {
+            const path = (a.getAttribute('href') || '').split('?')[0].split('#')[0];
+            if (path === '/etf' || Object.values(PACK_THEME_PATHS).includes(path)) {
+              a.setAttribute('href', nextEtf + (qsLeft ? '?' + qsLeft : ''));
+            }
+          });
+        }
         if (onOldEtfPage && PACK_THEME_PATHS[curTheme.id]) {
-          const q = new URLSearchParams(location.search);
-          q.delete('theme');
-          const qsLeft = q.toString();
           location.href = PACK_THEME_PATHS[curTheme.id] + (qsLeft ? '?' + qsLeft : '') + location.hash;
         }
       });
@@ -723,11 +741,14 @@
 
   // 3. 统一渲染 <nav class="top-nav ticker-nav">，并确保右侧页面指标插槽存在
   const ticker = document.querySelector('.ticker');
+  if (ticker) ticker.classList.add('site-header');
   const nav = document.querySelector('.top-nav.ticker-nav') || document.querySelector('.top-nav');
   if (!nav) return;
 
+  const etfTabBase = curTheme.id !== 'default' && PACK_THEME_PATHS[curTheme.id] ? PACK_THEME_PATHS[curTheme.id] : '/etf';
   nav.innerHTML = TABS.map((tab) => {
-    const href = tab.href + (qs || '');
+    const base = tab.href === '/etf' ? etfTabBase : tab.href;
+    const href = base + (qs || '');
     const cls = tab === curTab ? ' class="active"' : '';
     return `<a href="${href}"${cls}>${tab.label}</a>`;
   }).join('');
