@@ -69,3 +69,5 @@
 - 验证脚本报错时先定位是页面真实缺陷还是脚本误报，不得直接放宽断言或删除检查。
 - 同一类问题第二次出现：停止增量修补，按 `development/spec.md` 第 5 节做根因复盘与全量同类扫描。
 - 验收输出（通过数量、失败明细、关键实测数字）必须写进 `docs/REQ-*.md`，不能只口头说「通过」。
+
+- 纳指监控 Mag7 点击展开：Playwright 点击 `.mag7-card` 断言 `#mag7Detail` 含 `liq-chart`、图例含 MA5/MA20/MA200、切换/收起正常、桌面与手机无横向溢出、console error 0；V1/V3/V4 浅色主题 `mag7-sym` 与 `mag7-price.up/down` 对比度可读。

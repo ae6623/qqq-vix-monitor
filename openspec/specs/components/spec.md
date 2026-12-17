@@ -15,7 +15,7 @@
 | ETF 实时预判 | `public/etf-themed/etf-forecast.js` + `.css` | 旧页与 5 主题页 | 唯一 `#etfForecastModule`；数据 `/api/etf`；矩阵 + 10:00–15:00 历史折线 + 每日复盘。 |
 | ETF 全市场对比 | `public/etf-peers.js` + `.css` | 旧页与 5 主题页 | 唯一 `#etfPeersModule`；数据 `/api/etf.nasdaqEtfs`；走势图 + 汇总 + 可排序对比表；LOF 置灰不进走势图。 |
 | 主题页数据缓存 | `public/etf-pack-cache.js` | 5 主题页 + 旧页预热 | `window.EtfPackCache.fetchApi/peekApi/onApi/warmAll`；sessionStorage 5 分钟、in-flight 去重；强制刷新必须绕过缓存。 |
-| 通用 UI 工具 | `public/ui-kit.js` | 旧页与主题页（可选） | `UIKit.$ / esc / fmtNum / pctStr / toneCls` 等；跑马灯实现已迁到 `SitePinBanner.mountMarquee`，`UIKit.mountPinMarquee` 仅保留兼容委托。 |
+| 通用 UI 工具 | `public/ui-kit.js` | 旧页与主题页（可选） | `UIKit.$ / esc / fmtNum / pctStr / toneCls` 等；跑马灯实现已迁到 `SitePinBanner.mountMarquee`，`UIKit.mountPinMarquee` 仅保留兼容委托。 | `renderDetailChart(container, item, opts)` 支持 `opts.maLines = [{key,label,color,strokeColor?,width?,opacity?,tipColor?}]` 自定义均线（图例/路径/tooltip 统一按 `maDefs` 渲染，未传时保持默认 MA20/MA60）；Mag7 展开图使用 `m5/m20/m200` 均线。
 
 ## 2. 加载顺序（强制）
 

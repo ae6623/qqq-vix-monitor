@@ -63,6 +63,7 @@
 - 区块顺序固定：QQQ 趋势预判（`#leadVerdict`）→ 半导体先锋（`#leadSemi`）→ 科技七巨头 Mag7 趋势站位（`#leadMag7`）→ 内部广度、跨市场先行与估值压制（`#leadBreadth`）；`SITE_CONFIG.RAILS['/leading']` 与页面锚点顺序保持一致。
 - 半导体先锋模块固定 6 张指标卡：SOXX / SOXL / SMH / MU（美光）/ NVDA（英伟达）/ QQQ；含「成分股联动」区展示 MU、NVDA 与 SOXX/SOXL 的 60 日同日收益相关系数、5 日/20 日相对 SOXX 超额及联动等级；归一化对比折线图须同时包含 MU 与 NVDA。
 - 科技七巨头（Mag7）趋势站位固定 8 只：原 7 只 + MU（美光），页面标题/口径标注「含美光 MU（8 只）」；站上 MA20/MA60 的计数分母与预判阈值按列表实际长度动态计算（不得写死 7），chip 计数分母与列表长度一致。
+- Mag7 卡片必须可点击/键盘（Enter/Space）展开日线图：`#mag7Detail` 复用共享 `renderDetailChart`，图表含 MA5 / MA20 / MA200 三条均线（`maLines` 传 `m5/m20/m200`，数据由后端 `hist` 下发）；支持 3M/6M/1Y/全部区间、QQQ 叠加与再次点击收起；股价字号按当日涨跌红涨绿跌，V1/V3/V4 浅色主题卡片文字与详情图必须可读（正文/涨跌用主题 token）。
 - 数据采集与派生口径见 `data-and-cache/spec.md` 的 QQQ 先行快照。
 
 ## 站点品牌标识

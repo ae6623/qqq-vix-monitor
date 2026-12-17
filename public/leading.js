@@ -6,6 +6,8 @@ let snapshot = null;
 let selectedKey = null;
 let semiRangeMonths = 6;
 let detailRangeMonths = 12;
+let selectedMagKey = null;
+let mag7RangeMonths = 12;
 let overlayQQQ = true;
 try { overlayQQQ = localStorage.getItem('leadingOverlayQQQ') !== '0'; } catch { /* 隐私模式默认开 */ }
 
@@ -129,18 +131,61 @@ function renderMag7(s) {
     chip.textContent = `Mag7+MU · 站上 MA20：${a20}/${list.length} · 站上 MA60：${a60}/${list.length}`;
   }
   if (!grid) return;
+  const sel = list.some((m) => m.key === selectedMagKey) ? selectedMagKey : null;
+  selectedMagKey = sel;
   grid.innerHTML = list.map((m) => {
     const tCls = m.trendScore >= 2 ? 'up' : m.trendScore <= -2 ? 'down' : 'flat';
-    return `<div class="mag7-card ${tCls}">
+    const on = m.key === selectedMagKey;
+    return `<div class="mag7-card ${tCls}${on ? ' selected' : ''}" data-key="${m.key}" role="button" tabindex="0" aria-expanded="${on}" title="点击查看 ${m.key} 日线图与 MA5 / MA20 / MA200">
       <div class="mag7-top">
         <span class="mag7-sym">${m.key}</span>
         <span class="lead-verdict-pill ${tCls}">${m.bias}</span>
       </div>
       <div class="mag7-name">${m.label}</div>
-      <div class="mag7-price">$${fmtNum(m.close, 2)} <span class="${toneCls(m.chg5dPct)}">5日 ${pctStr(m.chg5dPct, 2)}</span></div>
+      <div class="mag7-price ${toneCls(m.chg1dPct)}">$${fmtNum(m.close, 2)} <span class="${toneCls(m.chg5dPct)}">5日 ${pctStr(m.chg5dPct, 2)}</span></div>
       <div class="mag7-sub">20日 <b class="${toneCls(m.chg20dPct)}">${pctStr(m.chg20dPct, 2)}</b> · 距MA20 <b class="${toneCls(m.distMa20Pct)}">${pctStr(m.distMa20Pct, 2)}</b></div>
     </div>`;
   }).join('');
+}
+
+const MAG7_MA_LINES = [
+  { key: 'm5', label: 'MA5', color: '#f5b942', tipColor: '#f5b942' },
+  { key: 'm20', label: 'MA20', color: '#a78bfa', tipColor: '#a78bfa' },
+  { key: 'm200', label: 'MA200', color: '#64748b', width: 1.5, opacity: 0.95, tipColor: '#94a3b8' },
+];
+
+function insertMag7Detail() {
+  const box = $('mag7Detail');
+  if (!box) return;
+  const item = selectedMagKey && snapshot ? (snapshot.mag7 || []).find((m) => m.key === selectedMagKey) : null;
+  if (!item) {
+    selectedMagKey = null;
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  const ranges = [[3, '3M'], [6, '6M'], [12, '1Y'], [0, '全部']]
+    .map(([r, label]) => `<button type="button" data-mr="${r}" class="${mag7RangeMonths === r ? 'on' : ''}">${label}</button>`).join('');
+  box.hidden = false;
+  box.innerHTML = `<div class="liq-detail">
+    <div class="liq-detail-head">
+      <div>
+        <div class="liq-detail-title">${item.label} · 日线趋势（MA5 / MA20 / MA200）</div>
+        <div class="liq-detail-sub">收盘价与 5 / 10 / 200 日均线 · ${item.note || 'Mag7'}</div>
+      </div>
+      <div class="liq-range" id="mag7Range">${ranges}</div>
+    </div>
+    <div class="ui-detail-chart-host"></div>
+  </div>`;
+  const host = box.querySelector('.ui-detail-chart-host');
+  renderDetailChart(host, item, {
+    rangeMonths: mag7RangeMonths,
+    overlayQQQ,
+    qqq: snapshot.qqq,
+    digits: 2,
+    unit: '',
+    maLines: MAG7_MA_LINES,
+  });
 }
 
 function insertDetail() {
@@ -197,7 +242,9 @@ function render(s) {
   renderMag7(s);
   renderTicker(s);
   if (selectedKey && !(s.indicators || []).some((x) => x.key === selectedKey)) selectedKey = null;
+  if (selectedMagKey && !(s.mag7 || []).some((m) => m.key === selectedMagKey)) selectedMagKey = null;
   insertDetail();
+  insertMag7Detail();
 
   const stale = s.stale;
   $('livePill').classList.toggle('stale', !!stale);
@@ -235,6 +282,23 @@ document.addEventListener('click', (e) => {
     insertDetail();
     return;
   }
+  const mrb = e.target.closest('#mag7Range button[data-mr]');
+  if (mrb) {
+    mag7RangeMonths = Number(mrb.dataset.mr);
+    insertMag7Detail();
+    return;
+  }
+  const magCard = e.target.closest('.mag7-card[data-key]');
+  if (magCard) {
+    selectedMagKey = selectedMagKey === magCard.dataset.key ? null : magCard.dataset.key;
+    document.querySelectorAll('.mag7-card[data-key]').forEach((c) => {
+      const on = c.dataset.key === selectedMagKey;
+      c.classList.toggle('selected', on);
+      c.setAttribute('aria-expanded', on ? 'true' : 'false');
+    });
+    insertMag7Detail();
+    return;
+  }
   const tr = e.target.closest('tr.liq-row');
   if (tr) {
     selectedKey = selectedKey === tr.dataset.key ? null : tr.dataset.key;
@@ -258,6 +322,15 @@ qqqToggleEl?.addEventListener('click', () => {
   try { localStorage.setItem('leadingOverlayQQQ', overlayQQQ ? '1' : '0'); } catch { /* 忽略 */ }
   syncQqqToggle();
   insertDetail();
+  insertMag7Detail();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest && e.target.closest('.mag7-card[data-key]');
+  if (!card) return;
+  e.preventDefault();
+  card.click();
 });
 
 load(false);

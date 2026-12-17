@@ -659,3 +659,49 @@ html[data-theme="tqqq"] .global-pin-banner .pin-num.warn { color: #8a4f00 !impor
   --etf-pct-down: #147a50;
   --etf-label-stroke: #ffffff;
 }html[data-theme="editorial"] .etf-hist-chart { --etf-pct-up: #cf1322; }html[data-theme="briefing"] .etf-hist-chart { --etf-pct-up: #b83b28; }html[data-theme="tqqq"] .etf-hist-chart { --etf-pct-up: #c2333e; }
+
+
+/* ===== 浅色主题：纳指监控 Mag7 卡片与详情折线图可读性 ===== */
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .mag7-card {
+  background: var(--bg-2) !important;
+  border-color: var(--line) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.mag7-card:hover, .mag7-card.selected) {
+  background: rgba(56, 189, 248, 0.1) !important;
+  border-color: var(--sky) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .mag7-sym {
+  color: var(--text) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .mag7-price.up { color: var(--rose) !important; }
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .mag7-price.down { color: var(--emerald) !important; }
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.mag7-name, .mag7-sub, .mag7-inc) {
+  color: var(--muted) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .mag7-detail {
+  background: var(--bg-2) !important;
+  border-color: var(--line) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.mag7-detail .liq-detail-title, .mag7-detail .liq-chart-last) {
+  color: var(--text) !important;
+  fill: var(--text) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.mag7-detail .liq-detail-sub, .mag7-detail .liq-chart-legend) {
+  color: var(--muted-2) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.mag7-detail .liq-chart-ytick, .mag7-detail .liq-chart-xtick) {
+  fill: var(--muted-2) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) :is(.mag7-detail .liq-chart-grid) {
+  stroke: rgba(26, 26, 26, 0.12) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .mag7-detail .liq-range button {
+  background: var(--bg-2) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--muted) !important;
+}
+:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .mag7-detail .liq-range button.on {
+  background: var(--sky) !important;
+  border-color: var(--sky) !important;
+  color: #fff !important;
+}

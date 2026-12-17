@@ -264,6 +264,7 @@
       digits = 2,
       unit = '',
       showMa120 = false,
+      maLines = null,
       showDailyChg = false,
       width = null,
       height = 220,
@@ -305,7 +306,19 @@
     const hasQ = !!(qIn && qIn.length >= 2);
     const R = hasQ ? 58 : 18;
 
-    const maKeys = showMa120 ? ['v', 'm20', 'm60', 'm120'] : ['v', 'm20', 'm60'];
+    const maDefs = Array.isArray(maLines) && maLines.length
+      ? maLines.map((d) => ({ width: 1.2, opacity: 0.85, tipColor: d.color, ...d }))
+      : (showMa120
+        ? [
+            { key: 'm20', label: 'MA20', color: '#f5b942', strokeColor: '#f5b942' },
+            { key: 'm60', label: 'MA60', color: '#a78bfa', strokeColor: '#a78bfa' },
+            { key: 'm120', label: 'MA120', color: '#64748b', width: 1.1, opacity: 0.8, tipColor: '#94a3b8' },
+          ]
+        : [
+            { key: 'm20', label: 'MA20', color: '#f5b942', strokeColor: '#f5b942' },
+            { key: 'm60', label: 'MA60', color: '#a78bfa', strokeColor: '#a78bfa' },
+          ]);
+    const maKeys = ['v', ...maDefs.map((d) => d.key)];
     const vals = [];
     for (const p of pts) for (const k of maKeys) if (Number.isFinite(p[k])) vals.push(p[k]);
     let min = Math.min(...vals), max = Math.max(...vals);
@@ -347,9 +360,7 @@
     stage.innerHTML = `<div class="liq-chart-box">
       <div class="liq-chart-legend">
         <span><i></i>${esc(item.label || item.name)}</span>
-        <span><i style="background:#f5b942"></i>MA20</span>
-        <span><i style="background:#a78bfa"></i>MA60</span>
-        ${showMa120 ? '<span><i style="background:#64748b"></i>MA120</span>' : ''}
+        ${maDefs.map((d) => `<span><i style="background:${d.color}"></i>${esc(d.label)}</span>`).join('')}
         ${hasQ ? '<span><i class="cum"></i>QQQ 累计涨跌（右轴）</span>' : ''}
       </div>
       <svg class="liq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(item.label || item.name)} 历史曲线">
@@ -359,9 +370,7 @@
             <text x="${L - 8}" y="${Number(y) + 3.5}" text-anchor="end" class="liq-chart-ytick">${fmtNum(v, digits)}</text>`;
         }).join('')}
         ${qLine ? `<path d="${qLine}" class="liq-chart-qqq-cum"/>` : ''}
-        ${showMa120 ? `<path d="${lineOf('m120')}" fill="none" stroke="#64748b" stroke-width="1.1" opacity="0.8"/>` : ''}
-        <path d="${lineOf('m60')}" fill="none" stroke="#a78bfa" stroke-width="1.2" opacity="0.85"/>
-        <path d="${lineOf('m20')}" fill="none" stroke="#f5b942" stroke-width="1.2" opacity="0.85"/>
+        ${maDefs.slice().reverse().map((d) => `<path d="${lineOf(d.key)}" fill="none" stroke="${d.strokeColor || d.color}" stroke-width="${d.width}" opacity="${d.opacity}"/>`).join('')}
         <path d="${lineOf('v')}" class="liq-chart-line"/>
         <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${pts[0].d.slice(0, 7)}</text>
         <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${pts[pts.length - 1].d.slice(0, 7)}</text>
@@ -375,9 +384,7 @@
     const box = stage.querySelector('.liq-chart-box');
     const xs = pts.map((p) => X(Date.parse(p.d + 'T00:00:00Z')));
     const qMap = qp ? new Map(qp.map((p) => [p.d, p])) : null;
-    const maList = showMa120
-      ? [['m20', 'MA20', '#f5b942'], ['m60', 'MA60', '#a78bfa'], ['m120', 'MA120', '#94a3b8']]
-      : [['m20', 'MA20', '#f5b942'], ['m60', 'MA60', '#a78bfa']];
+    const maList = maDefs.map((d) => [d.key, d.label, d.tipColor || d.color]);
 
     bindCrosshair(box, {
       W,

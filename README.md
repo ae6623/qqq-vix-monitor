@@ -355,6 +355,7 @@ server.js (HTTP, 零框架, CommonJS)
 
 | 日期 | 核心迭代变化 |
 |---|---|
+| 2026-12-18 | 纳指监控 Mag7 模块点击卡片展开日线折线图（复用 `renderDetailChart`，`maLines` 展示 MA5 / MA20 / MA200，支持 3M/6M/1Y/全部区间与 QQQ 叠加），Mag7 股价按当日涨跌红涨绿跌并为 V1/V3/V4 浅色主题修复卡片文字/图表对比度 |
 | 2026-12-18 | 纳指监控页区块顺序调整：Mag7 科技七巨头趋势站位上移一格、内部广度/跨市场先行与估值压制下移一格，固定 `#leadVerdict → #leadSemi → #leadMag7 → #leadBreadth`，页内 rail 锚点同步 |
 | 2026-12-18 | V1 研究年鉴主题区块上下左右边框统一为灰色：新增单一 token `--v1-border: #8b92a0`（`site-header.css`，16 页共用），`themes.css` V1 区块与五主题页相关 token 全部改为 `var(--v1-border)`，改色只需改一处；保留 `2px/3px` 主线线宽与语义色红/蓝左边框 |
 | 2026-12-18 | 顶部抽取共享组件 `public/site-header.css`（全部 16 页加载），旧页与五主题页统一渲染 `header.topbar.site-header` + `div.ticker.site-header` 同构 DOM，主题页设置 `data-theme` 复用旧页五主题 token，五主题 `/etf?theme=x` vs `/etf/x` 顶部 11 项属性 0 diff；修复切主题后点纳指 ETF Tab 跳回默认主题（`?theme=` 解析后清除 + `/etf` 链接按当前主题映射 `PACK_THEME_PATHS`）；M5+ `.hero/.grid-2/.charts-grid` 改 `repeat(2,minmax(0,1fr))` 等宽；V1 研究年鉴卡片改 2px 黑上下边 + `#8b92a0` 灰框并加深内部结构/主题页/预判/对比 token；主题页策略置顶条补齐 `--tc-pin-*` 配色与浅色主题可读覆盖，200/250 日线百分比输出 `.pin-pct.pos|neg` 绿涨红跌，10 页合成背景对比度全部 ≥ 4.5；V1 5 日杀溢价评估默认三只并排（`killAllMode=true`，可切单只）；`verify-ui.js` 32/32 通过 |
