@@ -97,6 +97,7 @@
 - 每日复盘唯一数据源为 `/api/etf.review`：5 个主题页公共 `etf-forecast.js` 渲染 KPI + 三标的卡片；`etf-forecast.js` 拉取后必须写 `window.__etfApiData` 并派发 `etf-api-data` 事件；V5 `#nodeReview`（及隐藏区 `#fcReviewBox/#reviewTbody`）监听事件显示 `cnDate`、开盘/实时方向/区间命中与 MAE；V1–V4 交付包旧「昨日复盘 (12-16)」Tab 与 `#forecastReviewWrap` 由 `theme-chrome.js` 隐藏。
 - 研究/回测/对比图表一律手写 SVG 分组柱状图 + 原生 `<title>`：旧页条件统计每维度 1/5/20 日 Δ 中位、回测方向/区间命中率与 MAE、杀溢价信号后 5 日均价/下跌占比、替代 ETF 溢价/成交额；V5 `renderFactors()` 因子表上方同口径柱状图；`common-modules.js renderRollingStatsHtml()` 增加急降后 5 日均涨/下跌占比柱状图。缺失值不补 0，保留原有表格、ID 与文案。
 - 资金流：腾讯日 K 统一走 `newfqkline/get`，`lib/tencent-kline.js` 解析第 8/9 列换手率与成交额并派生 `sharesYi/amtYi`；`lib/etf-pack-feed.js` 只读导出 `flow_history`，`live-adapter.js` 映射 `flowHistory/flowSummary`；旧页 `activeSrCode` 默认 `513100` 使资金流柱状图首屏可见；V5 flow 页签用真实 `netAmtYi` 多线折线图，空数据才显示空态；不得用示例数据填充。
+- V5 星轨矩阵（`#constellation`）：桌面/平板保持 `1fr 144px 1fr` 三列与卡片内联 `grid-column/grid-row` 定位；`@media (max-width:640px)` 必须用 `!important` 重置 `.constellation > .node-card` 与 `.hub-core` 为 `grid-column:1; grid-row:auto`（内联样式优先级高于类选择器，不加 `!important` 会产生隐式第 3 列并让圆环叠住 01 卡），圆环 `order:-1` 置顶缩至约 124px，卡片 `min-width:0` 单列满宽，圆环与卡片零重叠、页面无横向溢出。
 - 布局：`public/styles.css` `.charts-grid` 桌面必须为等宽两列（`repeat(2, minmax(0, 1fr))`），移动端单列。
 
 ## 验收要点
