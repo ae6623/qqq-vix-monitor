@@ -839,6 +839,7 @@
   <link rel="stylesheet" href="/etf-themed/theme-chrome.css">
   <link rel="stylesheet" href="/pin-banner.css">
   <link rel="stylesheet" href="/page-rail.css">
+  <link rel="stylesheet" href="/site-chart.css">
   <link rel="stylesheet" href="/etf-themed/etf-forecast.css">
   <link rel="stylesheet" href="/etf-peers.css">
 </head>
@@ -1200,7 +1201,7 @@
   <script src="/etf-themed/data.js"></script>
   <script src="/etf-themed/bundled-live-data.js"></script>
   <script src="/etf-themed/live-adapter.js"></script>
-  <script src="/etf-themed/charts.js"></script>
+  <script src="/site-chart.js"></script>
   <script src="/etf-themed/common-modules.js"></script>
   <script src="/etf-themed/theme-sync.js"></script>
   <script>
@@ -1441,10 +1442,6 @@
       function renderActiveChart() {
         const box = document.getElementById("mainChartBox");
         const legend = document.getElementById("chartLegend");
-        const lightTheme = {
-          grid: "#f0f0f0", axis: "#6b7280", tooltipBg: "#1a1a1a",
-          tooltipBorder: "rgba(255,255,255,0.14)", tooltipText: "#ffffff", crosshair: "#9ca3af"
-        };
 
         if (activeChart === "flow") {
           legend.innerHTML = `<span class="c-muted">场内净申购 / 净赎回估算（亿元）</span>`;
@@ -1467,7 +1464,7 @@
         if (document.getElementById("toggleQqqBtn")) {
           document.getElementById("toggleQqqBtn").onclick = () => { showQqq = !showQqq; renderActiveChart(); };
         }
-        window.renderLineChart(box, { dates: slice.dates, fullDates: slice.fullDates, seriesList: list, showPlus: true, zeroLine: activeChart === "return", height: 270, theme: lightTheme });
+        window.SiteChart.line(box, { dates: slice.dates, fullDates: slice.fullDates, seriesList: list, showPlus: true, zeroLine: activeChart === "return" });
       }
 
       function updateV1Fee() {

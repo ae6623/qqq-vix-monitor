@@ -79,7 +79,11 @@
 
 ### 图表
 - 手写 SVG，零图表库；`viewBox` 宽度跟随容器实际宽度（按实际 `clientWidth` 重建，禁止固定宽度后靠 `width:100%;height:auto` 拉伸）；悬停 `requestAnimationFrame` 合并、缓存 `getBoundingClientRect`；折线末端/图例统一 `名称 (代码) 数值`。
-- V5 主题页图表尺寸由 `:root` CSS 变量 `--chart-*`（高度、tick/label/legend 字号、四边 margin、主折线高度、tooltip 字号）作为主题级单一来源，因子图/漏斗图/折线图统一读取 `CHART_CFG`；悬停读数用自绘即时 `.v5-chart-tip`（`bindChartTip`，鼠标与触摸），禁止原生 `<title>`，命中层 `.v5-bar-slot` / `.funnel-hit` 必须位于文本上层或文本 `pointer-events: none`。
+- **共享图表组件 `SiteChart`（唯一实现，禁止页面内联图表代码）**：`public/site-chart.js` + `public/site-chart.css`，暴露 `window.SiteChart = { config, theme, tip, line, bars, funnel }`。
+  - 尺寸/配色配置唯一来源是 `site-chart.css` 的全局 `:root --chart-*`（`--chart-main-height: 270px`、`--chart-height: 164px`、`--chart-tick-font: 10px`、`--chart-axis-font: 11px`、`--chart-label-font: 11px`、`--chart-label-color`、`--chart-legend-font: 10.5px`、`--chart-ml/mr/mt/mb`、`--chart-tooltip-font: 12px`、网格/坐标轴/浮层/十字线颜色）；主题差异只允许通过 `html[data-pack="v1".."v5"]` 覆盖颜色变量，页面禁止再传 `height`/`theme` 或写 `CHART_CFG`。
+  - `line(container, opts)`：多序列折线，`.chart-svg` 按容器实际 `clientWidth` 重建 viewBox（1:1），统一高度与 `.chart-tooltip` 十字线；`bars(container, opts)`：分组柱状图 `.sc-bars-svg`，窄槽按宽度估算截断标签，透明命中层 `.sc-bar-slot`；`funnel(container, opts)`：`.sc-funnel-svg` + `.sc-funnel-hit`，文本 `pointer-events: none`；`tip(container, selector, htmlOf)`：统一即时 `.sc-chart-tip`（鼠标/触摸/贴边翻转，支持 `.t-title/.t-row/.t-note`）。
+  - 组件内置 `ResizeObserver` 自动重建（`autoRelayout`）：容器宽度变化 >1px 时按真实宽度重新渲染，禁止页面自行写 setTimeout re-render。
+  - 五风格主题页 HTML 必须加载 `/site-chart.css` 与 `/site-chart.js` 并调用 `SiteChart.*`；`public/etf-themed/charts.js` 已删除，不得恢复或复制折线引擎；`verify-ui.js` 断言主题页存在 `window.SiteChart`、无 `window.renderLineChart`、无旧图表节点。
 - 涨跌标签/数值颜色按视觉规范；误差/警告用主题化语义色。
 
 ### 表格

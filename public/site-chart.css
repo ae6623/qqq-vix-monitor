@@ -1,0 +1,118 @@
+/* 全站图表组件样式：尺寸变量、主题化配色、tooltip、柱状/漏斗公共壳层 */
+:root {
+  --chart-main-height: 270px;
+  --chart-height: 164px;
+  --chart-tick-font: 10px;
+  --chart-axis-font: 11px;
+  --chart-label-font: 11px;
+  --chart-label-color: #cbd5e1;
+  --chart-legend-font: 10.5px;
+  --chart-ml: 40px;
+  --chart-mr: 10px;
+  --chart-mt: 14px;
+  --chart-mb: 26px;
+  --chart-tooltip-font: 12px;
+  --chart-grid: rgba(148, 163, 184, 0.14);
+  --chart-axis: #64748b;
+  --chart-tooltip-bg: #111827;
+  --chart-tooltip-border: rgba(148, 163, 184, 0.25);
+  --chart-tooltip-text: #f8fafc;
+  --chart-crosshair: rgba(148, 163, 184, 0.35);
+}
+
+html[data-pack="v1"] {
+  --chart-label-color: #374151;
+  --chart-grid: #f0f0f0;
+  --chart-axis: #6b7280;
+  --chart-tooltip-bg: #1a1a1a;
+  --chart-tooltip-border: rgba(255, 255, 255, 0.14);
+  --chart-tooltip-text: #ffffff;
+  --chart-crosshair: #9ca3af;
+}
+
+html[data-pack="v2"] {
+  --chart-grid: rgba(255, 255, 255, 0.06);
+  --chart-axis: #717a8c;
+  --chart-tooltip-bg: #171a21;
+  --chart-tooltip-border: rgba(255, 255, 255, 0.16);
+  --chart-tooltip-text: #f3f5f8;
+  --chart-crosshair: rgba(255, 255, 255, 0.28);
+}
+
+html[data-pack="v3"] {
+  --chart-label-color: #334155;
+  --chart-grid: #ece7dc;
+  --chart-axis: #6c7789;
+  --chart-tooltip-bg: #14213d;
+  --chart-tooltip-border: rgba(255, 255, 255, 0.16);
+  --chart-tooltip-text: #ffffff;
+  --chart-crosshair: #a69e8e;
+}
+
+html[data-pack="v4"] {
+  --chart-label-color: #3f4a3f;
+  --chart-grid: #e3e8df;
+  --chart-axis: #687168;
+  --chart-tooltip-bg: #111510;
+  --chart-tooltip-border: #394138;
+  --chart-tooltip-text: #f5f7f1;
+  --chart-crosshair: #111510;
+}
+
+html[data-pack="v5"] {
+  --chart-grid: rgba(148, 163, 184, 0.12);
+  --chart-axis: #94a3b8;
+  --chart-tooltip-bg: #0f172a;
+  --chart-tooltip-border: rgba(245, 158, 11, 0.5);
+  --chart-tooltip-text: #f8fafc;
+  --chart-crosshair: #22d3ee;
+}
+
+.chart-tooltip {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  z-index: 20;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: var(--chart-tooltip-font);
+  line-height: 1.5;
+  background: var(--chart-tooltip-bg);
+  border: 1px solid var(--chart-tooltip-border);
+  color: var(--chart-tooltip-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  min-width: 142px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-chart-tip {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  z-index: 30;
+  padding: 7px 9px;
+  border-radius: 6px;
+  font-size: var(--chart-tooltip-font);
+  line-height: 1.5;
+  background: var(--chart-tooltip-bg);
+  border: 1px solid var(--chart-tooltip-border);
+  color: var(--chart-tooltip-text);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+}
+.sc-chart-tip .t-title { font-weight: 600; margin-bottom: 3px; opacity: 0.9; }
+.sc-chart-tip .t-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sc-chart-tip .t-row span { display: inline-flex; align-items: center; gap: 5px; }
+.sc-chart-tip i { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
+.sc-chart-tip .t-note { max-width: 240px; white-space: normal; opacity: 0.78; }
+
+.sc-bars-svg { display: block; width: 100%; height: auto; }
+.sc-funnel-svg { display: block; width: 100%; height: auto; }
+.sc-funnel-svg text { pointer-events: none; }
+.sc-funnel-note {
+  font-size: 10.5px;
+  color: var(--muted, #94a3b8);
+  text-align: center;
+  margin-top: 4px;
+  line-height: 1.5;
+}

@@ -437,6 +437,7 @@
   <link rel="stylesheet" href="/etf-themed/theme-chrome.css">
   <link rel="stylesheet" href="/pin-banner.css">
   <link rel="stylesheet" href="/page-rail.css">
+  <link rel="stylesheet" href="/site-chart.css">
   <link rel="stylesheet" href="/etf-themed/etf-forecast.css">
   <link rel="stylesheet" href="/etf-peers.css">
 </head>
@@ -573,7 +574,7 @@
   <script src="/etf-themed/data.js"></script>
   <script src="/etf-themed/bundled-live-data.js"></script>
   <script src="/etf-themed/live-adapter.js"></script>
-  <script src="/etf-themed/charts.js"></script>
+  <script src="/site-chart.js"></script>
   <script src="/etf-themed/common-modules.js"></script>
   <script src="/etf-themed/theme-sync.js"></script>
   <script>
@@ -763,11 +764,6 @@
         const rangeSeg = document.getElementById("rangeSeg");
         rangeSeg.style.display = pane.startsWith("chart-") && pane !== "chart-flow" ? "inline-flex" : "none";
 
-        const darkTheme = {
-          grid: "rgba(255,255,255,0.06)", axis: "#717a8c", tooltipBg: "#171a21",
-          tooltipBorder: "rgba(255,255,255,0.16)", tooltipText: "#f3f5f8", crosshair: "rgba(255,255,255,0.28)"
-        };
-
         if (pane === "chart-prem" || pane === "chart-ret") {
           const isPrem = pane === "chart-prem";
           const slice = window.getChartSlice(isPrem ? "premium" : "return", range);
@@ -786,7 +782,7 @@
             </div>
             <div id="termChart"></div>
           `;
-          window.renderLineChart(document.getElementById("termChart"), { dates: slice.dates, fullDates: slice.fullDates, seriesList: list, showPlus: true, zeroLine: !isPrem, height: 264, theme: darkTheme });
+          window.SiteChart.line(document.getElementById("termChart"), { dates: slice.dates, fullDates: slice.fullDates, seriesList: list, showPlus: true, zeroLine: !isPrem });
         } else if (pane === "chart-flow") {
           body.innerHTML = `<div class="chart-empty"><strong>暂无足够历史申赎资金流数据</strong><span>当前标的申赎受限且交易所 PCF 净申赎明细未公开，已收敛为空状态。</span></div>`;
         } else if (pane === "factors") {

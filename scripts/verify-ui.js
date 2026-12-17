@@ -122,12 +122,12 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const railMissingTargets = rail ? Array.from(rail.querySelectorAll('a')).map((a) => a.getAttribute('href') || '').filter((h) => h.startsWith('#') && !document.getElementById(h.slice(1))) : [];
       const mobileRailLinks = mobileRail ? Array.from(mobileRail.querySelectorAll('a')).filter((a) => a.getClientRects().length).length : 0;
       const chartIssues = [];
-      document.querySelectorAll('svg.chart-svg, .v5-factor-chart svg, .funnel-svg').forEach((svg) => {
+      document.querySelectorAll('svg.chart-svg, .sc-bars-svg, .sc-funnel-svg').forEach((svg) => {
         const r = svg.getBoundingClientRect();
         const vb = (svg.getAttribute('viewBox') || '').trim().split(/\s+/).map(Number);
         if (!(r.width > 0 && r.height > 0 && vb.length === 4 && vb[2] > 0 && vb[3] > 0)) return;
         const ratioX = r.width / vb[2];
-        const strict = svg.matches('.chart-svg, .v5-factor-chart svg');
+        const strict = svg.matches('.chart-svg, .sc-bars-svg');
         if (strict && (Math.abs(ratioX - 1) > 0.02 || Math.abs(r.height / vb[3] - 1) > 0.02)) {
           chartIssues.push(`${svg.getAttribute('class') || 'svg'} viewBox 缩放 ${ratioX.toFixed(2)}x`);
         }
@@ -141,6 +141,10 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       return {
         scrollWidth: de.scrollWidth,
         clientWidth: de.clientWidth,
+        chartCompReady: !!(window.SiteChart && typeof window.SiteChart.line === 'function' && typeof window.SiteChart.bars === 'function' && typeof window.SiteChart.funnel === 'function' && typeof window.SiteChart.tip === 'function'),
+        legacyChartFn: typeof window.renderLineChart === 'function',
+        legacyChartNodes: document.querySelectorAll('.v5-chart-tip, .v5-bar-slot, .funnel-hit, .funnel-svg').length,
+        siteChartCount: document.querySelectorAll('svg.chart-svg, svg.sc-bars-svg, svg.sc-funnel-svg').length,
         pinCount: pinAll.length,
         pinVisible: !!pin && !!pin.getClientRects().length && pinStyle.display !== 'none' && pinStyle.visibility !== 'hidden',
         pinText: pin ? (pin.textContent || '').trim().slice(0, 600) : '',
@@ -197,6 +201,12 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (info.pinTextOverflow != null && info.pinTextOverflow > 1) fails.push(`桌面 1440 置顶条被裁切 ${info.pinTextOverflow}px`);
     }
     if (info.chartIssues && info.chartIssues.length) fails.push(...info.chartIssues);
+    if (kind === 'theme') {
+      if (!info.chartCompReady) fails.push('主题页未加载 SiteChart 共享图表组件');
+      if (info.legacyChartFn) fails.push('主题页仍暴露旧 renderLineChart');
+      if (info.legacyChartNodes > 0) fails.push(`主题页残留旧图表节点 ${info.legacyChartNodes}`);
+      if (info.siteChartCount < 1) fails.push('主题页未渲染任何 SiteChart 图表');
+    }
     if (kind === 'theme') {
       if (!info.isThemePage) fails.push('主题页缺 #tcTopbar');
       if (!info.hasThemeSelect) fails.push('主题页缺主题下拉 #tcThemeSelect');

@@ -409,6 +409,7 @@
   <link rel="stylesheet" href="/etf-themed/theme-chrome.css">
   <link rel="stylesheet" href="/pin-banner.css">
   <link rel="stylesheet" href="/page-rail.css">
+  <link rel="stylesheet" href="/site-chart.css">
   <link rel="stylesheet" href="/etf-themed/etf-forecast.css">
   <link rel="stylesheet" href="/etf-peers.css">
 </head>
@@ -591,7 +592,7 @@
   <script src="/etf-themed/data.js"></script>
   <script src="/etf-themed/bundled-live-data.js"></script>
   <script src="/etf-themed/live-adapter.js"></script>
-  <script src="/etf-themed/charts.js"></script>
+  <script src="/site-chart.js"></script>
   <script src="/etf-themed/common-modules.js"></script>
   <script src="/etf-themed/theme-sync.js"></script>
   <script>
@@ -841,10 +842,6 @@
       function renderChart() {
         const box = document.getElementById("briefChart");
         const legend = document.getElementById("chartLegend");
-        const warmTheme = {
-          grid: "#ece7dc", axis: "#6c7789", tooltipBg: "#14213d",
-          tooltipBorder: "rgba(255,255,255,0.16)", tooltipText: "#ffffff", crosshair: "#a69e8e"
-        };
         if (cType === "flow") {
           legend.innerHTML = `<span class="c-muted">场内净申赎资金流（亿元）</span>`;
           box.innerHTML = `<div class="chart-empty"><strong>暂无足够历史资金流数据</strong><span>交易所未公开单日 PCF 净申赎明细，已收敛为空状态。</span></div>`;
@@ -860,7 +857,7 @@
         if (!isPrem && slice.series["QQQ"]) list.push({ key: "QQQ", label: "QQQ 基准(虚线)", color: "#78716c", values: slice.series["QQQ"], dashed: true });
         legend.innerHTML = list.map(s => `<span style="display:inline-flex;align-items:center;gap:6px;"><i style="width:10px;height:3px;background:${s.color};display:inline-block;"></i>${s.label}</span>`).join("") +
           `<span class="c-muted tnum" style="margin-left:auto;">${cRange} · ${slice.dates.length} 交易日</span>`;
-        window.renderLineChart(box, { dates: slice.dates, fullDates: slice.fullDates, seriesList: list, showPlus: true, zeroLine: !isPrem, height: 266, theme: warmTheme });
+        window.SiteChart.line(box, { dates: slice.dates, fullDates: slice.fullDates, seriesList: list, showPlus: true, zeroLine: !isPrem });
       }
 
       function updateV3Fee() {
