@@ -1,0 +1,226 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1370" width="1600" height="1370" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Segoe UI',sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#0a1020"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#818cf8"/>
+    </linearGradient>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#38bdf8"/>
+    </marker>
+    <marker id="ah2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#94a3b8"/>
+    </marker>
+    <marker id="ah3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#fbbf24"/>
+    </marker>
+    <style>
+      .mono { font-family: 'JetBrains Mono','SFMono-Regular',Consolas,Menlo,monospace; }
+      .panel { fill: #0f172a; stroke: #1e293b; stroke-width: 1.5; }
+      .card { fill: #111c33; stroke: #24324f; stroke-width: 1.2; }
+      .pcard { fill: #131f38; stroke: #2b3d63; stroke-width: 1.2; }
+      .t { fill: #f1f5f9; font-weight: 700; }
+      .s { fill: #94a3b8; }
+      .cy { fill: #38bdf8; }
+      .life { stroke: #334155; stroke-width: 1.5; stroke-dasharray: 5 6; }
+      .req { stroke: #38bdf8; stroke-width: 1.8; fill: none; marker-end: url(#ah); }
+      .res { stroke: #94a3b8; stroke-width: 1.6; fill: none; stroke-dasharray: 6 5; marker-end: url(#ah2); }
+      .warn { stroke: #fbbf24; stroke-width: 1.6; fill: none; stroke-dasharray: 6 5; marker-end: url(#ah3); }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1370" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1600" height="4" fill="url(#accent)"/>
+
+  <text x="40" y="34" font-size="22" font-weight="700" fill="#f8fafc">数据流转与工作流 · 前后端交互时序 + 关键流程</text>
+  <text x="40" y="56" font-size="12.5" fill="#94a3b8">所有上游请求必须经过 lib/api-cache.js；旧页走 /api/*，五风格主题页走 /data/public_*.json 数据桥（只读同一份缓存）</text>
+
+  <!-- ================= 时序图 ================= -->
+  <rect x="24" y="76" width="1552" height="772" rx="14" class="panel"/>
+  <text x="44" y="102" font-size="15" font-weight="700" fill="#93c5fd">A · 前后端交互时序（一次数据请求）</text>
+
+  <!-- 参与者 -->
+  <g>
+    <rect x="40" y="118" width="200" height="46" rx="10" class="pcard"/>
+    <text x="140" y="138" font-size="12.5" class="t" text-anchor="middle">浏览器页面 / 共享组件</text>
+    <text x="140" y="155" font-size="10.5" class="s" text-anchor="middle">旧页 JS · theme-chrome</text>
+
+    <rect x="292" y="118" width="196" height="46" rx="10" class="pcard"/>
+    <text x="390" y="138" font-size="12.5" class="t" text-anchor="middle">server.js 路由</text>
+    <text x="390" y="155" font-size="10.5" class="s" text-anchor="middle">/api/* · /data/* · 静态</text>
+
+    <rect x="548" y="118" width="204" height="46" rx="10" class="pcard"/>
+    <text x="650" y="138" font-size="12.5" class="t" text-anchor="middle">lib/api-cache.js</text>
+    <text x="650" y="155" font-size="10.5" class="s" text-anchor="middle">TTL · SWR · single-flight · 预热</text>
+
+    <rect x="812" y="118" width="216" height="46" rx="10" class="pcard"/>
+    <text x="920" y="138" font-size="12.5" class="t" text-anchor="middle">L1 内存 / L2 SQLite</text>
+    <text x="920" y="155" font-size="10.5" class="s" text-anchor="middle">mem-cache.js · db.js</text>
+
+    <rect x="1080" y="118" width="190" height="46" rx="10" class="pcard"/>
+    <text x="1175" y="138" font-size="12.5" class="t" text-anchor="middle">lib/* 业务模块</text>
+    <text x="1175" y="155" font-size="10.5" class="s" text-anchor="middle">采集 + 派生 + 口径</text>
+
+    <rect x="1326" y="118" width="232" height="46" rx="10" class="pcard"/>
+    <text x="1442" y="138" font-size="12.5" class="t" text-anchor="middle">外部上游 / 持久化</text>
+    <text x="1442" y="155" font-size="10.5" class="s" text-anchor="middle">Yahoo · 东财 · 腾讯 · FRED…</text>
+  </g>
+
+  <!-- 生命线 -->
+  <line x1="140" y1="168" x2="140" y2="812" class="life"/>
+  <line x1="390" y1="168" x2="390" y2="812" class="life"/>
+  <line x1="650" y1="168" x2="650" y2="812" class="life"/>
+  <line x1="920" y1="168" x2="920" y2="812" class="life"/>
+  <line x1="1175" y1="168" x2="1175" y2="812" class="life"/>
+  <line x1="1442" y1="168" x2="1442" y2="812" class="life"/>
+
+  <!-- 步骤 1 -->
+  <text x="140" y="196" font-size="10.5" fill="#7dd3fc" class="mono">1</text>
+  <line x1="140" y1="206" x2="384" y2="206" class="req"/>
+  <text x="152" y="200" font-size="11" fill="#e2e8f0">GET /api/vol/state · /api/etf · /api/state …（?refresh=1 可选；token / sharecode 随请求）</text>
+
+  <!-- 步骤 2 -->
+  <text x="390" y="236" font-size="10.5" fill="#7dd3fc" class="mono">2</text>
+  <line x1="390" y1="246" x2="644" y2="246" class="req"/>
+  <text x="402" y="240" font-size="11" fill="#e2e8f0">cache.get(key, ttl, loader, { force, token })：统一入口，禁止请求处理函数内直连上游</text>
+
+  <!-- 步骤 3 -->
+  <text x="650" y="276" font-size="10.5" fill="#7dd3fc" class="mono">3</text>
+  <line x1="650" y1="286" x2="914" y2="286" class="req"/>
+  <text x="662" y="280" font-size="11" fill="#e2e8f0">① 查 L1 内存（µs）→ ② 查 L2 SQLite kv / daily_closes（ms），校验 TTL 与 at 时间戳</text>
+
+  <!-- 步骤 4 -->
+  <text x="650" y="316" font-size="10.5" fill="#94a3b8" class="mono">4</text>
+  <line x1="920" y1="326" x2="656" y2="326" class="res"/>
+  <text x="662" y="320" font-size="11" fill="#cbd5e1">命中：直接返回（缓存接口 1–4ms）；过期：先返回旧值 + 后台刷新（stale-while-revalidate）</text>
+
+  <!-- 步骤 5 -->
+  <text x="650" y="358" font-size="10.5" fill="#7dd3fc" class="mono">5</text>
+  <line x1="650" y1="368" x2="1169" y2="368" class="req"/>
+  <text x="662" y="362" font-size="11" fill="#e2e8f0">miss / 过期 / force → loader()（同一 key 并发请求共享一个 Promise：single-flight）</text>
+
+  <!-- 步骤 6 -->
+  <text x="1175" y="398" font-size="10.5" fill="#7dd3fc" class="mono">6</text>
+  <line x1="1175" y1="408" x2="1436" y2="408" class="req"/>
+  <text x="1187" y="402" font-size="11" fill="#e2e8f0">fetch 上游（腾讯日 K 走串行队列 300ms + 失败退避）</text>
+
+  <!-- 步骤 7 -->
+  <text x="1175" y="438" font-size="10.5" fill="#fbbf24" class="mono">7</text>
+  <line x1="1442" y1="448" x2="1181" y2="448" class="warn"/>
+  <text x="1432" y="442" font-size="11" fill="#fde68a" text-anchor="end">成功：原始数据；失败 / 429：返回旧数据 stale:true（不抛 500）</text>
+
+  <!-- 步骤 8 -->
+  <text x="1175" y="480" font-size="10.5" fill="#7dd3fc" class="mono">8</text>
+  <line x1="1175" y1="490" x2="656" y2="490" class="res"/>
+  <text x="662" y="484" font-size="11" fill="#cbd5e1">采集 + 派生：快照 / 预判 / 全市场 ETF 对比（60 日历史）/ Mag7 均线 / 政策路径</text>
+
+  <!-- 步骤 9 -->
+  <text x="650" y="522" font-size="10.5" fill="#7dd3fc" class="mono">9</text>
+  <line x1="650" y1="532" x2="914" y2="532" class="req"/>
+  <text x="662" y="526" font-size="11" fill="#e2e8f0">写回 L1 内存 + L2 SQLite（kv / daily_closes / daily_meta；at 写真实时间戳）</text>
+
+  <!-- 步骤 10 -->
+  <text x="390" y="564" font-size="10.5" fill="#94a3b8" class="mono">10</text>
+  <line x1="650" y1="574" x2="396" y2="574" class="res"/>
+  <text x="402" y="568" font-size="11" fill="#cbd5e1">返回结果对象（含 asOf / updatedAt / stale / 计算口径）</text>
+
+  <!-- 步骤 11 -->
+  <text x="140" y="606" font-size="10.5" fill="#94a3b8" class="mono">11</text>
+  <line x1="390" y1="616" x2="146" y2="616" class="res"/>
+  <text x="152" y="610" font-size="11" fill="#cbd5e1">JSON → 页面渲染：KPI / 表格 / SiteChart 折线 · 柱状 · 漏斗；SitePinBanner 读 /api/state</text>
+
+  <!-- 数据桥说明 -->
+  <rect x="40" y="646" width="1518" height="64" rx="10" fill="#131f38" stroke="#2b3d63" stroke-width="1.2"/>
+  <text x="58" y="670" font-size="12.5" class="t">五风格主题页数据桥（只读，不触发上游）</text>
+  <text x="58" y="692" font-size="11" class="s">
+    <tspan class="mono cy">/data/public_etf.json</tspan> · <tspan class="mono cy">/data/public_vol.json</tspan> · <tspan class="mono cy">/data/public_m5.json</tspan> → server.js → lib/etf-pack-feed.js（读取 SQLite kv + state-cache.json 直接序列化）→ live-adapter 注入交付包；ETag / 304，与旧页 API 同一份缓存口径
+  </text>
+
+  <rect x="40" y="722" width="1518" height="108" rx="10" fill="#111c33" stroke="#24324f" stroke-width="1.2"/>
+  <text x="58" y="746" font-size="12.5" class="t">TTL 与降级口径（完整登记见 openspec/specs/data-and-cache/spec.md）</text>
+  <text x="58" y="768" font-size="11" class="s">· 波动率 / 各模块快照 30 分钟（内存 + SQLite kv）　· 纳指 ETF 快照 15 分钟（09:00 起整点对齐，scheduleAligned）　· 情绪指数 10 分钟</text>
+  <text x="58" y="786" font-size="11" class="s">· 日线 12 小时（SQLite daily_closes）　· 分钟线 30 分钟（仅内存）　· M5+ 状态 2 分钟（内存 + data/state-cache.json）　· ETF 每日 / 预判快照随快照写入，按日期 / slot 不可覆盖</text>
+  <text x="58" y="806" font-size="11" class="s">· 上游失败返回旧数据并标 stale:true；首屏实测 20s+ → 0.83s；启动预热不带 force（避免 Yahoo 429）</text>
+
+  <!-- ================= 工作流 ================= -->
+  <text x="44" y="882" font-size="15" font-weight="700" fill="#93c5fd">B · 关键工作流</text>
+
+  <!-- W1 -->
+  <rect x="24" y="898" width="500" height="206" rx="12" class="card"/>
+  <rect x="24" y="898" width="6" height="206" rx="3" fill="#38bdf8"/>
+  <text x="48" y="926" font-size="13.5" class="t">① 手动刷新</text>
+  <text x="48" y="952" font-size="11" class="s"><tspan class="t">旧页</tspan> 点击 <tspan class="mono cy">#refreshBtn</tspan> → 页面 load(true)</text>
+  <text x="48" y="971" font-size="11" class="s">→ fetch('/api/…?refresh=1') → api-cache 强制回源</text>
+  <text x="48" y="990" font-size="11" class="s">→ 刷新 KPI / 图表 / 置顶条数据截止时间</text>
+  <text x="48" y="1016" font-size="11" class="s"><tspan class="t">主题页</tspan> 点击 <tspan class="mono cy">#tcRefreshBtn</tspan> → theme-chrome refreshAll()</text>
+  <text x="48" y="1035" font-size="11" class="s">→ 交付包 #refreshBtn / loadLiveEtfData</text>
+  <text x="48" y="1054" font-size="11" class="s">→ refreshEtfForecast(true) → refreshEtfPeers(true)</text>
+  <text x="48" y="1073" font-size="11" class="s">→ EtfPackCache.fetchApi({force:true}) → 行情轮播</text>
+
+  <!-- W2 -->
+  <rect x="540" y="898" width="500" height="206" rx="12" class="card"/>
+  <rect x="540" y="898" width="6" height="206" rx="3" fill="#818cf8"/>
+  <text x="564" y="926" font-size="13.5" class="t">② 定时调度与预热</text>
+  <text x="564" y="952" font-size="11" class="s"><tspan class="mono cy">lib/schedule.js</tspan> 自然刻度调度（nextAlignedDelay）</text>
+  <text x="564" y="974" font-size="11" class="s">· ETF 刷新：09:00 起每 15 分钟整点对齐</text>
+  <text x="564" y="993" font-size="11" class="s">scheduleAligned(refreshEtf, 15min) → 写 SQLite slot</text>
+  <text x="564" y="1012" font-size="11" class="s">→ 数据桥 /data/public_etf.json 同步更新</text>
+  <text x="564" y="1034" font-size="11" class="s">· 启动预热：分阶段读 SQLite / 预热各模块快照</text>
+  <text x="564" y="1053" font-size="11" class="s">不带 force 回源（避免 Yahoo 429）</text>
+  <text x="564" y="1075" font-size="11" class="s">· 页面内：主题页行情轮播 60s、M5+ 2 分钟状态缓存</text>
+
+  <!-- W3 -->
+  <rect x="1056" y="898" width="520" height="206" rx="12" class="card"/>
+  <rect x="1056" y="898" width="6" height="206" rx="3" fill="#34d399"/>
+  <text x="1080" y="926" font-size="13.5" class="t">③ 五风格主题页加载与数据注入</text>
+  <text x="1080" y="952" font-size="11" class="s">vX.html 加载：site-config / site-header.css / site-footer</text>
+  <text x="1080" y="971" font-size="11" class="s">→ etf-pack-cache.js → data.js → bundled-live-data.js</text>
+  <text x="1080" y="990" font-size="11" class="s">→ live-adapter.js → site-chart.js → common-modules.js</text>
+  <text x="1080" y="1009" font-size="11" class="s">→ theme-chrome.js → etf-forecast.js → etf-peers.js</text>
+  <text x="1080" y="1031" font-size="11" class="s">theme-chrome 挂载 SiteHeader / SitePinBanner / SitePageRail / SiteFooter</text>
+  <text x="1080" y="1050" font-size="11" class="s">EtfPackCache.fetchFeeds()：sessionStorage 5 分钟命中即 hydrate</text>
+  <text x="1080" y="1069" font-size="11" class="s">否则并行拉 3 个 public_*.json → live-adapter 注入交付包</text>
+  <text x="1080" y="1088" font-size="11" class="s">离线回退 bundled-live-data.js（交付包内置真实行情）</text>
+
+  <!-- W4 -->
+  <rect x="24" y="1120" width="500" height="214" rx="12" class="card"/>
+  <rect x="24" y="1120" width="6" height="214" rx="3" fill="#fbbf24"/>
+  <text x="48" y="1148" font-size="13.5" class="t">④ 主题切换与路由跳转</text>
+  <text x="48" y="1174" font-size="11" class="s">旧页 <tspan class="mono cy">#themeSelect</tspan> change → applyTheme(id)</text>
+  <text x="48" y="1193" font-size="11" class="s">→ html[data-theme] 切换 → themes.css 即时换肤</text>
+  <text x="48" y="1212" font-size="11" class="s">→ localStorage[THEME_KEY] 持久化</text>
+  <text x="48" y="1231" font-size="11" class="s">→ Tab 的 /etf 链接按 PACK_THEME_PATHS 重映射</text>
+  <text x="48" y="1250" font-size="11" class="s">→ 当前在 /etf 时 location.replace('/etf/&lt;theme&gt;')</text>
+  <text x="48" y="1272" font-size="11" class="s">主题页 <tspan class="mono cy">#tcThemeSelect</tspan> → location.href = /etf/&lt;theme&gt;</text>
+  <text x="48" y="1291" font-size="11" class="s">（default → /etf?theme=default）→ theme-chrome 设 data-pack</text>
+  <text x="48" y="1310" font-size="11" class="s">--tc-* 主题 token 由 theme-chrome.css 统一适配</text>
+
+  <!-- W5 -->
+  <rect x="540" y="1120" width="500" height="214" rx="12" class="card"/>
+  <rect x="540" y="1120" width="6" height="214" rx="3" fill="#f87171"/>
+  <text x="564" y="1148" font-size="13.5" class="t">⑤ 配置保存与自重启回滚</text>
+  <text x="564" y="1174" font-size="11" class="s">设置面板（#cfgBtn）→ 分组整块保存</text>
+  <text x="564" y="1193" font-size="11" class="s">→ 自动备份当前配置（保留上次成功 + 本次成功 2 份）</text>
+  <text x="564" y="1212" font-size="11" class="s">→ 写入 SQLite 配置 + .env（敏感项脱敏展示）</text>
+  <text x="564" y="1231" font-size="11" class="s">→ 含需重启项（端口 / 监听地址 / 代理）时调用</text>
+  <text x="564" y="1250" font-size="11" class="s"><tspan class="mono cy">POST /api/restart</tspan>：启动新进程并校验 /api/health</text>
+  <text x="564" y="1269" font-size="11" class="s">失败自动回滚旧配置并恢复服务</text>
+  <text x="564" y="1291" font-size="11" class="s">浏览器同源 localStorage 自动备份非重启项凭据</text>
+  <text x="564" y="1310" font-size="11" class="s">支持导出 / 导入 JSON 备份（含明文，勿提交仓库）</text>
+
+  <!-- W6 -->
+  <rect x="1056" y="1120" width="520" height="214" rx="12" class="card"/>
+  <rect x="1056" y="1120" width="6" height="214" rx="3" fill="#a78bfa"/>
+  <text x="1080" y="1148" font-size="13.5" class="t">⑥ 失败降级与数据基线</text>
+  <text x="1080" y="1174" font-size="11" class="s">· 上游失败 / 限流：返回旧数据 stale:true，页面可继续用</text>
+  <text x="1080" y="1193" font-size="11" class="s">· 腾讯日 K：共享串行队列（300ms 间隔，失败退避一次）</text>
+  <text x="1080" y="1212" font-size="11" class="s">· 缓存时间戳：严禁写 0，日线用真实 at / 文件 mtime</text>
+  <text x="1080" y="1231" font-size="11" class="s">· 配置读取优先级：环境变量 &gt; SQLite &gt; .env &gt; 默认值</text>
+  <text x="1080" y="1250" font-size="11" class="s">· data/seed/：首次部署只读基线，运行时只读不写</text>
+  <text x="1080" y="1269" font-size="11" class="s">· 大对象：MemCache.json() 缓存序列化结果，避免重复</text>
+  <text x="1080" y="1288" font-size="11" class="s">  JSON.stringify 成为并发瓶颈</text>
+  <text x="1080" y="1310" font-size="11" class="s">· WAL 库复制前 PRAGMA wal_checkpoint(TRUNCATE)</text>
+</svg>

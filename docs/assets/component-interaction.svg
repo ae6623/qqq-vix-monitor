@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1050" width="1600" height="1050" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Segoe UI',sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#0a1020"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#818cf8"/>
+    </linearGradient>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#64748b"/>
+    </marker>
+    <style>
+      .mono { font-family: 'JetBrains Mono','SFMono-Regular',Consolas,Menlo,monospace; }
+      .panel { fill: #0f172a; stroke: #1e293b; stroke-width: 1.5; }
+      .box { fill: #111c33; stroke: #24324f; stroke-width: 1.2; }
+      .card { fill: #131f38; stroke: #2b3d63; stroke-width: 1.2; }
+      .t { fill: #f1f5f9; font-weight: 700; }
+      .s { fill: #94a3b8; }
+      .cy { fill: #38bdf8; }
+      .line { stroke: #64748b; stroke-width: 1.6; fill: none; marker-end: url(#a); }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1050" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1600" height="4" fill="url(#accent)"/>
+
+  <text x="40" y="34" font-size="22" font-weight="700" fill="#f8fafc">前端组件交互 · 装配加载顺序与共享组件关系</text>
+  <text x="40" y="56" font-size="12.5" fill="#94a3b8">共享组件只保留单一来源（site-config / site-header / site-footer / pin-banner / page-rail / site-chart / ui-kit），旧页与主题页只负责提供容器与页面数据</text>
+
+  <!-- ============ A. 装配加载顺序 ============ -->
+  <rect x="24" y="76" width="1552" height="408" rx="14" class="panel"/>
+  <text x="44" y="102" font-size="15" font-weight="700" fill="#93c5fd">A · 页面装配与加载顺序（16 页同构）</text>
+
+  <!-- 旧页 -->
+  <rect x="40" y="116" width="752" height="350" rx="10" class="box"/>
+  <text x="58" y="140" font-size="13.5" class="t">旧页 · 11 个路由（public/*.html）</text>
+  <text x="58" y="160" font-size="11" class="s">DOM 骨架：header.topbar → div.ticker（.top-nav）→ main.wrap → footer（由 SiteFooter 注入）</text>
+
+  <rect x="58" y="172" width="716" height="64" rx="8" class="card"/>
+  <text x="72" y="191" font-size="11.5" class="t">① CSS 顺序</text>
+  <text x="72" y="209" font-size="10.5" class="s mono">styles.css → components.css → pin-banner.css → page-rail.css → 页面.css</text>
+  <text x="72" y="225" font-size="10.5" class="s mono">→ themes.css → site-header.css → site-footer.css</text>
+
+  <rect x="58" y="246" width="716" height="64" rx="8" class="card"/>
+  <text x="72" y="265" font-size="11.5" class="t">② JS 顺序</text>
+  <text x="72" y="283" font-size="10.5" class="s mono">ui-kit.js → site-config.js → site-footer.js → pin-banner.js → page-rail.js → nav.js</text>
+  <text x="72" y="299" font-size="10.5" class="s mono">→ 页面.js（vol / app / leading / etf / … 每页一个）</text>
+
+  <rect x="58" y="320" width="716" height="136" rx="8" class="card"/>
+  <text x="72" y="340" font-size="11.5" class="t">③ nav.js 执行（共享壳层）</text>
+  <text x="72" y="359" font-size="10.5" class="s">读取 SITE_CONFIG → 解析 ?theme= 与 localStorage → 写 html[data-theme] → 在 /etf 且当前主题有主题页则 location.replace</text>
+  <text x="72" y="376" font-size="10.5" class="s">→ 渲染 SiteHeader（品牌 / 11 Tab / 状态灯 / asOf / QQQ 开关 / 设置 / 刷新 / 主题下拉）</text>
+  <text x="72" y="393" font-size="10.5" class="s">→ SitePageRail.mount(RAILS[curTab]) → SiteFooter.mount() → 绑定主题下拉、设置弹窗与刷新按钮</text>
+  <text x="72" y="410" font-size="10.5" class="s">→ 页面 JS 拉取 /api/* 并渲染内容（KPI / 表格 / 图表）</text>
+  <text x="72" y="433" font-size="10.5" class="cy mono">主题页跳转：/etf + PACK_THEME_PATHS[currentTheme] → /etf/editorial|terminal|briefing|tqqq|cyberhud</text>
+
+  <!-- 主题页 -->
+  <rect x="808" y="116" width="752" height="350" rx="10" class="box"/>
+  <text x="826" y="140" font-size="13.5" class="t">五风格主题页 · public/etf-themed/v1..v5.html</text>
+  <text x="826" y="160" font-size="11" class="s">交付包 HTML 原样保留；theme-chrome 注入公共壳层，并用 CSS 隐藏交付包自带重复头部 / 侧栏 / 底部导航 / 浮动主题条</text>
+
+  <rect x="826" y="172" width="716" height="64" rx="8" class="card"/>
+  <text x="840" y="191" font-size="11.5" class="t">① CSS 顺序</text>
+  <text x="840" y="209" font-size="10.5" class="s mono">pack-overrides.css → theme-chrome.css → site-header.css → site-footer.css</text>
+  <text x="840" y="225" font-size="10.5" class="s mono">→ pin-banner.css → page-rail.css → site-chart.css → etf-forecast.css → etf-peers.css</text>
+
+  <rect x="826" y="246" width="716" height="74" rx="8" class="card"/>
+  <text x="840" y="264" font-size="11.5" class="t">② JS 顺序</text>
+  <text x="840" y="281" font-size="10.5" class="s mono">etf-pack-cache → data → bundled-live-data → live-adapter → site-chart</text>
+  <text x="840" y="296" font-size="10.5" class="s mono">→ common-modules → theme-sync → inline → site-config → site-footer</text>
+  <text x="840" y="311" font-size="10.5" class="s mono">→ pin-banner → page-rail → theme-chrome → etf-forecast → etf-peers</text>
+
+  <rect x="826" y="330" width="716" height="126" rx="8" class="card"/>
+  <text x="840" y="350" font-size="11.5" class="t">③ theme-chrome.js 执行（公共壳层）</text>
+  <text x="840" y="369" font-size="10.5" class="s">解析 data-pack / 路由 → 写入 html[data-pack][data-theme] → 复用 SiteHeader DOM 与 CSS 注入 .tc-shell-head</text>
+  <text x="840" y="386" font-size="10.5" class="s">（品牌 / 刷新 / 主题下拉 / 11 Tab / 数据桥行情跑马灯）+ .tc-subnav</text>
+  <text x="840" y="403" font-size="10.5" class="s">→ SitePageRail.mount(pack.subs) → SitePinBanner.mount(容器, variant:'theme') → SiteFooter.mount()</text>
+  <text x="840" y="420" font-size="10.5" class="s">→ ResizeObserver 回写 --tc-h → 绑定主题跳转与 refreshAll()</text>
+  <text x="840" y="443" font-size="10.5" class="cy mono">刷新链：pack #refreshBtn → loadLiveEtfData → refreshEtfForecast(true) → refreshEtfPeers(true) → fetchApi({force})</text>
+
+  <!-- ============ B. 组件交互 ============ -->
+  <text x="44" y="518" font-size="15" font-weight="700" fill="#93c5fd">B · 组件交互关系</text>
+
+  <!-- 列 1 -->
+  <rect x="24" y="534" width="500" height="492" rx="12" class="panel"/>
+  <text x="44" y="560" font-size="13.5" class="t">① 配置下发（单一来源）</text>
+
+  <rect x="44" y="576" width="460" height="54" rx="10" fill="#12203d" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <text x="274" y="599" font-size="13" class="t" text-anchor="middle">SITE_CONFIG</text>
+  <text x="274" y="617" font-size="10.5" class="s mono" text-anchor="middle">public/site-config.js · 全站只读</text>
+
+  <line x1="274" y1="630" x2="274" y2="650" class="line"/>
+
+  <rect x="44" y="654" width="460" height="44" rx="8" class="card"/>
+  <text x="58" y="673" font-size="11.5" class="cy mono">THEMES / TABS / DEFAULT_THEME / THEME_KEY</text>
+  <text x="58" y="689" font-size="10.5" class="s">→ SiteHeader（品牌标题 / 11 Tab / 主题下拉）+ nav.js 主题切换</text>
+
+  <rect x="44" y="706" width="460" height="44" rx="8" class="card"/>
+  <text x="58" y="725" font-size="11.5" class="cy mono">APP_VERSION + FOOTER_DISCLAIMER</text>
+  <text x="58" y="741" font-size="10.5" class="s">→ SiteFooter.mount() 动态拼装「版本号（免责声明）」</text>
+
+  <rect x="44" y="758" width="460" height="44" rx="8" class="card"/>
+  <text x="58" y="777" font-size="11.5" class="cy mono">RAILS</text>
+  <text x="58" y="793" font-size="10.5" class="s">→ SitePageRail.mount(items)（宽屏左侧图标栏 / 窄屏顶部锚点）</text>
+
+  <rect x="44" y="810" width="460" height="44" rx="8" class="card"/>
+  <text x="58" y="829" font-size="11.5" class="cy mono">PACK_THEME_PATHS / PACKS</text>
+  <text x="58" y="845" font-size="10.5" class="s">→ nav.js 链接重映射 / 主题页跳转；theme-chrome 解析 pack.subs</text>
+
+  <rect x="44" y="862" width="460" height="44" rx="8" class="card"/>
+  <text x="58" y="881" font-size="11.5" class="cy mono">THEME_KEY / localStorage / ?theme=</text>
+  <text x="58" y="897" font-size="10.5" class="s">→ html[data-theme] → themes.css 五主题 token；?theme= 解析后清理 URL</text>
+
+  <rect x="44" y="914" width="460" height="84" rx="8" fill="#111c33" stroke="#24324f"/>
+  <text x="58" y="934" font-size="11.5" class="t">约束</text>
+  <text x="58" y="953" font-size="10.5" class="s">· 禁止在页面里复制 THEMES / TABS / APP_VERSION / 置顶条 / 页脚 / 顶栏渲染或样式</text>
+  <text x="58" y="970" font-size="10.5" class="s">· 新页面 / 新主题只允许改配置或 CSS 变量，不改共享组件内部逻辑</text>
+  <text x="58" y="987" font-size="10.5" class="s">· 改公共组件后必须跑 node scripts/verify-ui.js 全矩阵（16 页 × 2 视口）</text>
+
+  <!-- 列 2 -->
+  <rect x="540" y="534" width="500" height="492" rx="12" class="panel"/>
+  <text x="560" y="560" font-size="13.5" class="t">② 用户交互 → 组件 / 页面事件</text>
+
+  <rect x="560" y="576" width="460" height="58" rx="8" class="card"/>
+  <text x="574" y="596" font-size="11.5" class="t">主题下拉 change（#themeSelect / #tcThemeSelect）</text>
+  <text x="574" y="614" font-size="10.5" class="s">旧页：applyTheme → html[data-theme] + localStorage + 重映射 /etf 链接；在 /etf 则跳主题页</text>
+  <text x="574" y="628" font-size="10.5" class="s">主题页：写 THEME_KEY → location.href = /etf/&lt;theme&gt;</text>
+
+  <rect x="560" y="642" width="460" height="58" rx="8" class="card"/>
+  <text x="574" y="662" font-size="11.5" class="t">刷新按钮 click（#refreshBtn / #tcRefreshBtn）</text>
+  <text x="574" y="680" font-size="10.5" class="s">旧页：页面 load(true) → /api/…?refresh=1 强制回源，更新 asOf / 状态灯 / 图表</text>
+  <text x="574" y="694" font-size="10.5" class="s">主题页：refreshAll() → 交付包刷新 + 预判 + 全市场对比 + ticker（防重复点击）</text>
+
+  <rect x="560" y="708" width="460" height="58" rx="8" class="card"/>
+  <text x="574" y="728" font-size="11.5" class="t">设置按钮 #cfgBtn → 设置弹窗</text>
+  <text x="574" y="746" font-size="10.5" class="s">GET /api/config（脱敏）→ 分组保存 POST /api/config（先备份再写 SQLite + .env）</text>
+  <text x="574" y="760" font-size="10.5" class="s">含重启项 POST /api/restart → 校验健康 → 失败回滚；支持导出 / 导入备份 JSON</text>
+
+  <rect x="560" y="774" width="460" height="58" rx="8" class="card"/>
+  <text x="574" y="794" font-size="11.5" class="t">Tab / 锚点 / 侧栏 click</text>
+  <text x="574" y="812" font-size="10.5" class="s">SiteHeader Tab（SITE_CONFIG.TABS + aliases 高亮）；SitePageRail 锚点 → section id</text>
+  <text x="574" y="826" font-size="10.5" class="s">宽屏左侧悬浮图标栏，窄屏自动换行；?sharecode= 导航持久化</text>
+
+  <rect x="560" y="840" width="460" height="58" rx="8" class="card"/>
+  <text x="574" y="860" font-size="11.5" class="t">图表 hover / resize</text>
+  <text x="574" y="878" font-size="10.5" class="s">SiteChart：tooltip 由 requestAnimationFrame 合并，getBoundingClientRect 缓存</text>
+  <text x="574" y="892" font-size="10.5" class="s">ResizeObserver 重建；viewBox 随容器宽度（主折线 270 / 柱状 164）</text>
+
+  <rect x="560" y="906" width="460" height="92" rx="8" class="card"/>
+  <text x="574" y="926" font-size="11.5" class="t">卡片 / 表格行点击</text>
+  <text x="574" y="944" font-size="10.5" class="s">Mag7 卡片 / 指标表格行 → UIKit.renderDetailChart（MA5 / MA20 / MA200）</text>
+  <text x="574" y="961" font-size="10.5" class="s">ETF 全市场对比表头 12 列点击排序（aria-sort + 缺失值置底）</text>
+  <text x="574" y="978" font-size="10.5" class="s">行情跑马灯 / 置顶条：ResizeObserver 判断溢出，长文案单行无缝滚动</text>
+
+  <!-- 列 3 -->
+  <rect x="1056" y="534" width="520" height="492" rx="12" class="panel"/>
+  <text x="1076" y="560" font-size="13.5" class="t">③ 运行时数据 → 组件渲染</text>
+
+  <rect x="1076" y="576" width="480" height="52" rx="8" class="card"/>
+  <text x="1090" y="596" font-size="11.5" class="t">旧页数据流</text>
+  <text x="1090" y="615" font-size="10.5" class="s mono cy">/api/* → 页面 JS → DOM / SiteChart / UIKit.renderDetailChart</text>
+
+  <rect x="1076" y="638" width="480" height="52" rx="8" class="card"/>
+  <text x="1090" y="658" font-size="11.5" class="t">SitePinBanner（全站置顶条）</text>
+  <text x="1090" y="677" font-size="10.5" class="s mono cy">GET /api/state → renderFormula → 跑马灯 / 窄屏实时切换</text>
+
+  <rect x="1076" y="700" width="480" height="58" rx="8" class="card"/>
+  <text x="1090" y="720" font-size="11.5" class="t">SiteFooter（全站页脚）</text>
+  <text x="1090" y="739" font-size="10.5" class="s">SiteFooter.mount() 唯一实现 → footer#tcFooter.site-foot &gt; .ver-pill#appVer</text>
+  <text x="1090" y="753" font-size="10.5" class="s">旧页主题配色由 themes.css 覆盖；主题页由 html[data-pack] + --tc-* 适配</text>
+
+  <rect x="1076" y="768" width="480" height="52" rx="8" class="card"/>
+  <text x="1090" y="788" font-size="11.5" class="t">主题页公共壳层 theme-chrome.js</text>
+  <text x="1090" y="807" font-size="10.5" class="s">注入 SiteHeader / SitePageRail / SitePinBanner / SiteFooter；--tc-h 随顶栏高度自适应</text>
+
+  <rect x="1076" y="830" width="480" height="58" rx="8" class="card"/>
+  <text x="1090" y="850" font-size="11.5" class="t">EtfPackCache（主题页共享前端缓存）</text>
+  <text x="1090" y="869" font-size="10.5" class="s">sessionStorage 5 分钟 + 单飞 → ticker / forecast / peers / live-adapter</text>
+  <text x="1090" y="883" font-size="10.5" class="s">旧页与主题页空闲预热，切换主题零重复请求；刷新时 force 透传</text>
+
+  <rect x="1076" y="898" width="480" height="52" rx="8" class="card"/>
+  <text x="1090" y="918" font-size="11.5" class="t">live-adapter 与交付包</text>
+  <text x="1090" y="938" font-size="10.5" class="s mono cy">/data/public_*.json → live-adapter → 交付包模型 → 各主题图表（SiteChart）</text>
+
+  <rect x="1076" y="960" width="480" height="42" rx="8" class="card"/>
+  <text x="1090" y="986" font-size="10.5" class="s">离线兜底：bundled-live-data.js 内置真实行情，双击交付包也可完整查看</text>
+</svg>

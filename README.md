@@ -203,74 +203,68 @@ rm data/dashboard.db && node server.js
 
 ## 架构
 
-```
-浏览器（11 个旧页 + 5 个五风格主题页 = 16 页）
-  │
-  ├─ 共享配置与组件层（单一来源，全部 16 页加载）
-  │   ├─ public/site-config.js         APP_VERSION / FOOTER_DISCLAIMER / THEMES / TABS / PACKS / RAILS / PACK_THEME_PATHS
-  │   ├─ public/site-header.css        SiteHeader 顶部（品牌 / 11 Tab / 主题选择 / 刷新 / QQQ 开关）
-  │   ├─ public/site-footer.{js,css}   SiteFooter 页脚（读配置动态拼装「版本号（免责声明）」）
-  │   ├─ public/pin-banner.{js,css}    SitePinBanner 策略置顶条 + 无缝跑马灯
-  │   ├─ public/page-rail.{js,css}     SitePageRail 宽屏左侧图标栏 / 窄屏换行锚点
-  │   ├─ public/site-chart.{js,css}    SiteChart 折线 / 柱状 / 漏斗 + 统一 tooltip / ResizeObserver
-  │   ├─ public/themes.css             五主题样式层（按 html[data-theme] 切换）
-  │   └─ public/ui-kit.js              UIKit 工具 + renderDetailChart（均线可配置）
-  │
-  ├─ 路由与页面
-  │   ├─ /              → public/vol.html + vol.js                波动率总览
-  │   ├─ /vol           → 同上（别名）
-  │   ├─ /m5            → public/index.html + app.js              M5+ 策略
-  │   ├─ /leading       → public/leading.html + leading.js        纳指先行 / 半导体 / Mag7
-  │   ├─ /etf           → public/etf.html + etf.js                纳指 ETF 旧页（默认暗色）
-  │   ├─ /etf/editorial|terminal|briefing|tqqq|cyberhud
-  │   │                 → public/etf-themed/v1..v5.html          五风格主题页
-  │   │                   + theme-chrome.{js,css}                 公共壳层 / 主题切换 / 置顶条 / 页脚
-  │   │                   + data.js / bundled-live-data.js / live-adapter.js  交付包数据适配
-  │   │                   + etf-pack-cache.js                     sessionStorage 5 分钟缓存 / 去重
-  │   │                   + etf-forecast.{js,css} / etf-peers.{js,css} / common-modules.js
-  │   ├─ /institutional → public/institutional.html + institutional.js  机构持仓与新闻
-  │   ├─ /liquidity     → public/liquidity.html + liquidity.js    全球流动性
-  │   ├─ /cta           → public/cta.html + cta.js                CTA 动量
-  │   ├─ /commodities   → public/commodities.html + commodities.js  大宗商品
-  │   ├─ /fed           → public/fed.html + fed.js                美联储
-  │   ├─ /buybacks      → public/buybacks.html + buybacks.js      美债回购
-  │   └─ /lihuo         → public/lihuo.html + lihuo.js            九紫离火
-  │
-  └─ 数据桥（只读缓存，不触发上游）
-      └─ /data/public_etf.json | public_vol.json | public_m5.json → lib/etf-pack-feed.js
+### 系统架构图
 
-server.js (HTTP, 零框架, CommonJS; 路由 / API / 静态文件 / 限流 / 自然刻度调度)
-  │
-  ├─ lib/api-cache.js     三层缓存编排 + 启动预热 + stale-while-revalidate + single-flight
-  │    ├─ lib/mem-cache.js    内存（µs）+ 并发合并 + JSON 序列化缓存
-  │    ├─ lib/db.js           SQLite（ms）kv / daily_closes / daily_meta
-  │    └─ L3 上游             Yahoo / 东财 / 腾讯 / 新浪 / FRED / CNN / CFTC / 财政部 / RSS / 百度翻译
-  │
-  ├─ lib/schedule.js          自然刻度定时调度（ETF 15 分钟对齐刷新）
-  ├─ lib/vol-core.js          波动率快照采集、日线/分钟线加载
-  ├─ lib/vol-data.js          Yahoo / FRED 抓取与解析
-  ├─ lib/fear-greed.js        CNN Fear & Greed 抓取
-  ├─ lib/vol-alerts.js        告警规则与写入
-  ├─ lib/leading.js           纳指先行、半导体与 Mag7 预判（含 MA5/MA20/MA200）
-  ├─ lib/etf.js               纳指 ETF 行情/净值/预判/分析/研究（聚合全市场对比）
-  ├─ lib/etf-peers.js         A 股全市场纳指 ETF 对比：动态发现/东财+腾讯兜底/周期涨幅/60 日历史
-  ├─ lib/etf-pack-feed.js     五风格交付包数据桥（/data/public_*.json）
-  ├─ lib/tencent-kline.js     腾讯日 K 共享串行队列（防 HTML 拦截）
-  ├─ lib/institutional.js     机构持仓与新闻聚合（正文 / 翻译 / 缓存）
-  ├─ lib/cftc.js              CFTC 官方持仓解析
-  ├─ lib/liquidity.js         全球流动性 / 收益率曲线 / 信贷 / 套息 / 基差
-  ├─ lib/cta.js               CTA 动量与跨资产趋势
-  ├─ lib/commodities.js       大宗商品与宏观定价
-  ├─ lib/fed.js               美联储利率路径
-  ├─ lib/buybacks.js          美债回购与期限桶
-  ├─ lib/lihuo.js             九紫离火与干支择日
-  ├─ lib/translate.js         新闻翻译（百度翻译）
-  ├─ lib/config.js            API Key / .env / SQLite 配置与重启回滚
-  ├─ lib/rate-limit.js        IP 限流 + 并发上限
-  └─ lib/seed.js              种子数据恢复（首次部署兜底）
-```
+![系统架构图](./docs/assets/architecture.svg)
 
-**请求链路**：浏览器 → 静态页 + 共享组件层 → `/api/*`（`server.js` 路由）→ `lib/api-cache.js`（内存 → SQLite → 上游）→ 各 `lib/*` 模块采集/派生 → 返回 JSON；五风格主题页额外通过 `/data/public_*.json` 数据桥读取同一份缓存，保证旧页与主题页数值一致。`/api/config*` 负责配置读写与备份，`/api/restart` 负责保存后自重启与失败回滚。
+- **① 浏览器层**：11 个旧页（`html[data-theme]` + `themes.css`）与 5 个五风格主题页（`public/etf-themed/v1..v5.html`），共 16 页；全部加载同一套共享配置与组件。
+- **② 共享配置与组件层**：`site-config.js`、`site-header.css`、`site-footer.{js,css}`、`pin-banner.{js,css}`、`page-rail.{js,css}`、`site-chart.{js,css}`、`themes.css`、`ui-kit.js`，单一来源，禁止逐页复制常量或重复实现。
+- **③ 数据入口**：旧页 / 主题页走 `/api/*` JSON；五风格主题页同时通过 `/data/public_etf.json | public_vol.json | public_m5.json` 数据桥读取同一份缓存（只读，不触发上游）。
+- **④ server.js**：Node.js 原生 `http`，零框架、CommonJS；负责路由、静态文件、API 聚合、限流、自然刻度定时调度、配置读写 / 备份 / 自重启回滚。
+- **⑤ 业务模块层**：`lib/*` 按职责分为波动率与情绪、纳指先行与 ETF、宏观与机构、利率与大宗、基础设施五组（见图中模块清单）。
+- **⑥ 持久化与上游**：SQLite `data/dashboard.db`（`kv` / `daily_closes` / `daily_meta`）、`data/state-cache.json`、只读基线 `data/seed/`；外部数据源全部经 `lib/api-cache.js` 访问。
+
+### 数据流转与工作流
+
+![数据流转与工作流](./docs/assets/data-flow.svg)
+
+**一次数据请求（前后端交互）**：
+
+1. 浏览器（页面 JS / 共享组件 / 主题页 `theme-chrome`）发起 `GET /api/*`（可带 `?refresh=1`；`token` / `sharecode` 随请求）。
+2. `server.js` 路由调用 `lib/api-cache.js` 的 `cache.get(key, ttl, loader, { force, token })`，**禁止在请求处理函数内直连上游**。
+3. 依次查 L1 内存（µs）→ L2 SQLite（ms）；命中直接返回，过期先返回旧值并后台刷新（stale-while-revalidate）。
+4. 未命中 / 过期 / `force` → 调用对应 `lib/*` 模块的 `loader()`；同一 key 并发请求共享一个 Promise（single-flight）。
+5. `lib/*` 采集并派生（快照 / 预判 / 全市场对比 / Mag7 均线等），需要时访问上游（腾讯日 K 走共享串行队列）；上游失败则保留旧数据并标记 `stale: true`，不抛 500。
+6. 结果写回 L1 + L2（`at` 写入真实时间戳），再经 `server.js` 以 JSON 返回；页面渲染 KPI / 表格 / `SiteChart`，`SitePinBanner` 读 `/api/state`。
+7. 五风格主题页不直连上游：`/data/public_*.json` → `lib/etf-pack-feed.js` 直接读取同一份缓存快照 → `live-adapter.js` 注入交付包；`EtfPackCache` 用 `sessionStorage` 缓存 5 分钟并在旧页空闲时预取。
+
+**关键工作流**：
+
+| 工作流 | 触发 | 流程 |
+|---|---|---|
+| 手动刷新 | 旧页 `#refreshBtn` / 主题页 `#tcRefreshBtn` | 旧页 `load(true)` → `/api/…?refresh=1` 强制回源；主题页 `refreshAll()` → 交付包刷新 / `loadLiveEtfData` → `refreshEtfForecast(true)` → `refreshEtfPeers(true)` → `EtfPackCache.fetchApi({force:true})` → 行情轮播 |
+| 定时调度与预热 | `lib/schedule.js` | `scheduleAligned(refreshEtf, 15min)` 自 09:00 起整点对齐刷新并写 SQLite slot；启动预热分阶段恢复 SQLite / 各模块快照，**不带 `force`** 回源避免 Yahoo 429 |
+| 主题切换 | `#themeSelect` / `#tcThemeSelect` | 旧页 `applyTheme` 写 `html[data-theme]` + `localStorage[THEME_KEY]` 并重映射 `/etf` 链接；主题页直接 `location.href = /etf/<theme>`；`PACK_THEME_PATHS` 统一映射五风格路由 |
+| 配置保存与重启 | 设置面板 `#cfgBtn` | 先备份当前配置（保留 2 份历史）→ 写 SQLite + `.env`；含需重启项时 `POST /api/restart` 启动新进程并校验 `/api/health`，失败自动回滚 |
+| 失败降级 | 上游超时 / 429 / HTML 拦截 | 返回旧数据 `stale: true`；读缓存失败回退 `data/state-cache.json` 或 `data/seed/`；配置读取优先级：环境变量 > SQLite > `.env` > 默认值 |
+
+### 组件交互
+
+![前端组件交互](./docs/assets/component-interaction.svg)
+
+- **装配顺序**：旧页 `ui-kit.js → site-config.js → site-footer.js → pin-banner.js → page-rail.js → nav.js → 页面.js`；主题页先加载 `etf-pack-cache.js` → 交付包数据/适配/图表 → `site-config.js` → 共享组件脚本 → `theme-chrome.js` → `etf-forecast.js` → `etf-peers.js`。
+- **配置单一来源**：`SITE_CONFIG` 向 `SiteHeader`（`THEMES` / `TABS` / 主题）、`SiteFooter`（`APP_VERSION` + `FOOTER_DISCLAIMER`）、`SitePageRail`（`RAILS`）、导航与主题路由（`PACK_THEME_PATHS` / `PACKS`）下发配置；新增页面 / 主题只改配置或 CSS 变量，不改共享组件逻辑。
+- **主题页壳层**：`theme-chrome.js` 复用 `SiteHeader` DOM/CSS 注入 `.tc-shell-head`，依次挂载 `SitePageRail`、`SitePinBanner`、`SiteFooter`，通过 `ResizeObserver` 回写 `--tc-h`；交付包自带重复头部 / 侧栏 / 导航由 `theme-chrome.css` 隐藏。
+- **页面事件**：主题下拉切换换肤 / 跳主题页；刷新按钮调用页面 `load(true)` 或 `refreshAll()`；设置弹窗读写 `/api/config` 并触发 `/api/restart`；图表 hover 经 rAF 合并、尺寸变化由 `ResizeObserver` 重建；Meg7 / 指标表格行点击复用 `UIKit.renderDetailChart`（MA5 / MA20 / MA200）。
+- **主题页数据**：`EtfPackCache` 在 `theme-chrome` 行情轮播、`etf-forecast`、`etf-peers`、`live-adapter` 之间共享，避免重复请求；离线时回退 `bundled-live-data.js`。
+
+### 模块与接口对照
+
+| 页面路由 | 页面 / 脚本 | 数据接口 / 数据桥 | 核心 lib 模块 |
+|---|---|---|---|
+| `/`、`/vol` | `vol.html` + `vol.js` | `/api/vol/state`、`/api/fear-greed`、`/api/vol/overlay`、`/api/vol/alerts` | `vol-core.js`、`vol-data.js`、`fear-greed.js`、`vol-alerts.js` |
+| `/m5` | `index.html` + `app.js` | `/api/state` | 状态缓存（`state-cache.json`）+ `vol-core.js` |
+| `/leading` | `leading.html` + `leading.js` | `/api/leading` | `leading.js`（SOXX/SOXL · Mag7+MU · 四维先行） |
+| `/etf` | `etf.html` + `etf.js` | `/api/etf` | `etf.js`、`etf-peers.js`、`tencent-kline.js` |
+| `/etf/editorial|terminal|briefing|tqqq|cyberhud` | `etf-themed/v1..v5.html` + 公共壳层 | `/data/public_etf.json`、`/data/public_vol.json`、`/data/public_m5.json`、`/api/etf`（ticker） | `etf-pack-feed.js` + 上述 ETF 模块 |
+| `/institutional` | `institutional.html` + `institutional.js` | `/api/institutional` | `institutional.js`、`cftc.js`、`translate.js` |
+| `/liquidity` | `liquidity.html` + `liquidity.js` | `/api/liquidity` | `liquidity.js` |
+| `/cta` | `cta.html` + `cta.js` | `/api/cta` | `cta.js` |
+| `/commodities` | `commodities.html` + `commodities.js` | `/api/commodities` | `commodities.js` |
+| `/fed` | `fed.html` + `fed.js` | `/api/fed` | `fed.js` |
+| `/buybacks` | `buybacks.html` + `buybacks.js` | `/api/buybacks` | `buybacks.js` |
+| `/lihuo` | `lihuo.html` + `lihuo.js` | `/api/lihuo` | `lihuo.js` |
+| 全站公共 | `site-header` / `site-footer` / `pin-banner` / `page-rail` / `site-chart` / `ui-kit` | `/api/state`（置顶条）、`/api/config*`、`/api/restart`、`/api/health`、`/api/cache/stats` | `api-cache.js`、`config.js`、`rate-limit.js`、`schedule.js`、`seed.js` |
 
 ### 缓存分层
 

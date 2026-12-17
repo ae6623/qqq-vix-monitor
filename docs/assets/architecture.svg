@@ -1,0 +1,266 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1210" width="1600" height="1210" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Segoe UI',sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1220"/>
+      <stop offset="1" stop-color="#0a1020"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#818cf8"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#64748b"/>
+    </marker>
+    <style>
+      .mono { font-family: 'JetBrains Mono','SFMono-Regular',Consolas,Menlo,monospace; }
+      .layer-label { font-size: 15px; font-weight: 700; fill: #93c5fd; }
+      .panel { fill: #0f172a; stroke: #1e293b; stroke-width: 1.5; }
+      .box { fill: #111c33; stroke: #24324f; stroke-width: 1.2; }
+      .card { fill: #131f38; stroke: #26365a; stroke-width: 1.2; }
+      .pill { fill: #1e293b; stroke: #334155; stroke-width: 1; }
+      .title { fill: #f1f5f9; font-weight: 700; }
+      .sub { fill: #94a3b8; }
+      .file { fill: #38bdf8; font-weight: 600; }
+      .name { fill: #7dd3fc; }
+      .dim { fill: #64748b; }
+      .arrow { stroke: #64748b; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1210" fill="url(#bg)"/>
+  <rect x="0" y="0" width="1600" height="4" fill="url(#accent)"/>
+
+  <!-- 标题 -->
+  <text x="40" y="36" font-size="22" font-weight="700" fill="#f8fafc">落雨 · 美股波动率与 M5+ 策略监控看板 — 系统架构</text>
+  <text x="40" y="58" font-size="12.5" fill="#94a3b8">Node.js 22+ 原生 http ｜ node:sqlite ｜ 原生 HTML/CSS/JS ｜ 手写 SVG ｜ 零第三方依赖 ｜ 16 页（11 旧页 + 5 五风格主题页）</text>
+
+  <!-- ============ 1. 浏览器层 ============ -->
+  <rect x="24" y="76" width="1552" height="150" rx="14" class="panel"/>
+  <text x="44" y="102" class="layer-label">① 浏览器层 · 16 页</text>
+
+  <rect x="44" y="116" width="704" height="96" rx="10" class="box"/>
+  <text x="58" y="136" font-size="12" class="sub">旧页 · 11 个路由（html[data-theme] + themes.css 五主题样式层）</text>
+  <g font-size="12" class="mono" fill="#e2e8f0">
+    <rect x="58" y="148" width="34" height="24" rx="6" class="pill"/><text x="69" y="164">/</text>
+    <rect x="100" y="148" width="46" height="24" rx="6" class="pill"/><text x="111" y="164">/m5</text>
+    <rect x="154" y="148" width="72" height="24" rx="6" class="pill"/><text x="165" y="164">/leading</text>
+    <rect x="234" y="148" width="48" height="24" rx="6" class="pill"/><text x="245" y="164">/etf</text>
+    <rect x="290" y="148" width="100" height="24" rx="6" class="pill"/><text x="301" y="164">/institutional</text>
+    <rect x="398" y="148" width="80" height="24" rx="6" class="pill"/><text x="409" y="164">/liquidity</text>
+    <rect x="486" y="148" width="46" height="24" rx="6" class="pill"/><text x="497" y="164">/cta</text>
+    <rect x="540" y="148" width="96" height="24" rx="6" class="pill"/><text x="551" y="164">/commodities</text>
+  </g>
+  <g font-size="12" class="mono" fill="#e2e8f0">
+    <rect x="58" y="180" width="48" height="24" rx="6" class="pill"/><text x="69" y="196">/fed</text>
+    <rect x="114" y="180" width="82" height="24" rx="6" class="pill"/><text x="125" y="196">/buybacks</text>
+    <rect x="204" y="180" width="60" height="24" rx="6" class="pill"/><text x="215" y="196">/lihuo</text>
+    <rect x="272" y="180" width="96" height="24" rx="6" class="pill"/><text x="283" y="196">/vol · 别名</text>
+  </g>
+  <text x="384" y="197" font-size="11" class="sub">← 同一套共享组件 + 单页 JS（vol/app/leading/etf/…）</text>
+
+  <rect x="764" y="116" width="792" height="96" rx="10" class="box"/>
+  <text x="778" y="136" font-size="12" class="sub">五风格主题页 · public/etf-themed/v1..v5.html（交付包 HTML + 实时数据注入）</text>
+  <g font-size="11.5" class="mono" fill="#e2e8f0">
+    <rect x="778" y="148" width="126" height="24" rx="6" class="pill"/><text x="788" y="164">/etf/editorial V1</text>
+    <rect x="912" y="148" width="122" height="24" rx="6" class="pill"/><text x="922" y="164">/etf/terminal V2</text>
+    <rect x="1042" y="148" width="118" height="24" rx="6" class="pill"/><text x="1052" y="164">/etf/briefing V3</text>
+    <rect x="1168" y="148" width="104" height="24" rx="6" class="pill"/><text x="1178" y="164">/etf/tqqq V4</text>
+    <rect x="1280" y="148" width="132" height="24" rx="6" class="pill"/><text x="1290" y="164">/etf/cyberhud V5</text>
+  </g>
+  <text x="778" y="190" font-size="11" class="sub">公共壳层 theme-chrome.{js,css} · 数据适配 data.js / bundled-live-data.js / live-adapter.js</text>
+  <text x="778" y="205" font-size="11" class="sub">etf-pack-cache.js（public/，sessionStorage 5 分钟）· etf-forecast · etf-peers · common-modules · theme-sync.js</text>
+
+  <line x1="800" y1="226" x2="800" y2="249" class="arrow"/>
+
+  <!-- ============ 2. 共享组件层 ============ -->
+  <rect x="24" y="252" width="1552" height="148" rx="14" class="panel"/>
+  <text x="44" y="276" class="layer-label">② 共享配置与组件层 · 单一来源，16 页全部加载（禁止复制常量 / 重复实现）</text>
+
+  <g>
+    <rect x="38" y="288" width="180" height="98" rx="10" class="card"/>
+    <text x="50" y="310" font-size="13.5" class="title">SiteConfig</text>
+    <text x="50" y="328" font-size="10.5" class="file mono">site-config.js</text>
+    <text x="50" y="348" font-size="10.5" class="sub">APP_VERSION · DISCLAIMER</text>
+    <text x="50" y="363" font-size="10.5" class="sub">THEMES / TABS / PACKS / RAILS</text>
+    <text x="50" y="378" font-size="10.5" class="sub">PACK_THEME_PATHS</text>
+
+    <rect x="230" y="288" width="180" height="98" rx="10" class="card"/>
+    <text x="242" y="310" font-size="13.5" class="title">SiteHeader</text>
+    <text x="242" y="328" font-size="10.5" class="file mono">site-header.css</text>
+    <text x="242" y="348" font-size="10.5" class="sub">品牌 + 11 Tab + 主题切换</text>
+    <text x="242" y="363" font-size="10.5" class="sub">刷新 / 状态灯 / QQQ 开关</text>
+    <text x="242" y="378" font-size="10.5" class="sub">nav.js · theme-chrome.js 渲染</text>
+
+    <rect x="422" y="288" width="180" height="98" rx="10" class="card"/>
+    <text x="434" y="310" font-size="13.5" class="title">SiteFooter</text>
+    <text x="434" y="328" font-size="10.5" class="file mono">site-footer.{js,css}</text>
+    <text x="434" y="348" font-size="10.5" class="sub">页脚唯一实现</text>
+    <text x="434" y="363" font-size="10.5" class="sub">版本号（免责声明）</text>
+    <text x="434" y="378" font-size="10.5" class="sub">读配置动态拼装</text>
+
+    <rect x="614" y="288" width="180" height="98" rx="10" class="card"/>
+    <text x="626" y="310" font-size="13.5" class="title">SitePinBanner</text>
+    <text x="626" y="328" font-size="10.5" class="file mono">pin-banner.{js,css}</text>
+    <text x="626" y="348" font-size="10.5" class="sub">策略置顶条（QQQ 均线）</text>
+    <text x="626" y="363" font-size="10.5" class="sub">单行无缝跑马灯</text>
+    <text x="626" y="378" font-size="10.5" class="sub">窄屏实时切换</text>
+
+    <rect x="806" y="288" width="180" height="98" rx="10" class="card"/>
+    <text x="818" y="310" font-size="13.5" class="title">SitePageRail</text>
+    <text x="818" y="328" font-size="10.5" class="file mono">page-rail.{js,css}</text>
+    <text x="818" y="348" font-size="10.5" class="sub">宽屏左侧图标栏</text>
+    <text x="818" y="363" font-size="10.5" class="sub">窄屏锚点自动换行</text>
+    <text x="818" y="378" font-size="10.5" class="sub">滚动高亮</text>
+
+    <rect x="998" y="288" width="180" height="98" rx="10" class="card"/>
+    <text x="1010" y="310" font-size="13.5" class="title">SiteChart</text>
+    <text x="1010" y="328" font-size="10.5" class="file mono">site-chart.{js,css}</text>
+    <text x="1010" y="348" font-size="10.5" class="sub">line / bars / funnel / tip</text>
+    <text x="1010" y="363" font-size="10.5" class="sub">统一 --chart-* 尺寸配色</text>
+    <text x="1010" y="378" font-size="10.5" class="sub">ResizeObserver 重建</text>
+
+    <rect x="1190" y="288" width="180" height="98" rx="10" class="card"/>
+    <text x="1202" y="310" font-size="13.5" class="title">主题样式层</text>
+    <text x="1202" y="328" font-size="10.5" class="file mono">themes.css</text>
+    <text x="1202" y="348" font-size="10.5" class="sub">五套主题 CSS 变量 token</text>
+    <text x="1202" y="363" font-size="10.5" class="sub">html[data-theme] 切换</text>
+    <text x="1202" y="378" font-size="10.5" class="sub">localStorage 持久化</text>
+
+    <rect x="1382" y="288" width="180" height="98" rx="10" class="card"/>
+    <text x="1394" y="310" font-size="13.5" class="title">UIKit</text>
+    <text x="1394" y="328" font-size="10.5" class="file mono">ui-kit.js</text>
+    <text x="1394" y="348" font-size="10.5" class="sub">$ / esc / 数值格式化</text>
+    <text x="1394" y="363" font-size="10.5" class="sub">renderDetailChart</text>
+    <text x="1394" y="378" font-size="10.5" class="sub">MA5 / MA20 / MA200 可配</text>
+  </g>
+
+  <line x1="800" y1="400" x2="800" y2="423" class="arrow"/>
+
+  <!-- ============ 3. 数据入口 ============ -->
+  <rect x="24" y="426" width="1552" height="112" rx="14" class="panel"/>
+  <text x="44" y="450" class="layer-label">③ 数据入口</text>
+
+  <rect x="40" y="460" width="850" height="66" rx="10" class="box"/>
+  <text x="56" y="482" font-size="13" class="title">/api/* JSON（server.js 路由）</text>
+  <text x="56" y="501" font-size="11" class="sub">旧页 11 路由与主题页 fetch；支持 ?refresh=1 强制回源；上游失败返回旧数据 stale:true，不抛 500</text>
+  <text x="56" y="517" font-size="11" class="sub">限流：单 IP 300 次/分钟 · 并发 100；超限 429/503 + Retry-After</text>
+
+  <rect x="904" y="460" width="656" height="66" rx="10" class="box"/>
+  <text x="920" y="482" font-size="13" class="title">数据桥 <tspan class="mono file" font-size="12">/data/public_etf.json · public_vol.json · public_m5.json</tspan></text>
+  <text x="920" y="501" font-size="11" class="sub">→ lib/etf-pack-feed.js（只读 SQLite kv + state-cache.json，不触发上游）</text>
+  <text x="920" y="517" font-size="11" class="sub">旧页与五风格主题页共用同一份缓存快照，数值口径一致</text>
+
+  <line x1="800" y1="538" x2="800" y2="561" class="arrow"/>
+
+  <!-- ============ 4. server.js ============ -->
+  <rect x="24" y="562" width="1552" height="66" rx="12" fill="#12203d" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="1.5"/>
+  <text x="44" y="589" font-size="15" class="title">server.js · Node.js 原生 http（零框架 · CommonJS · 无 npm 依赖 · 无构建步骤）</text>
+  <text x="44" y="613" font-size="11.5" class="sub">路由与静态文件 · API 聚合 · IP 限流 · 自然刻度定时调度（scheduleAligned，ETF 15 分钟整点对齐）· 配置读写 / 备份 / 网页自重启与失败回滚</text>
+
+  <line x1="800" y1="628" x2="800" y2="651" class="arrow"/>
+
+  <!-- ============ 5. 缓存层 ============ -->
+  <rect x="24" y="652" width="1552" height="142" rx="14" class="panel"/>
+  <text x="44" y="676" class="layer-label">④ 三层缓存与调度 · lib/api-cache.js（所有上游请求必须经过缓存层）</text>
+
+  <rect x="40" y="688" width="430" height="92" rx="10" class="card"/>
+  <text x="56" y="710" font-size="13" class="title">L1 内存 · <tspan class="mono file" font-size="11.5">lib/mem-cache.js</tspan></text>
+  <text x="56" y="731" font-size="11" class="sub">µs 级读取 · 并发合并 single-flight</text>
+  <text x="56" y="748" font-size="11" class="sub">MemCache.json() 缓存大对象序列化结果</text>
+  <text x="56" y="765" font-size="11" class="sub">分钟级数据（30 分钟内）只放内存</text>
+
+  <path d="M474 734 L492 734" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <rect x="500" y="688" width="430" height="92" rx="10" class="card"/>
+  <text x="516" y="710" font-size="13" class="title">L2 SQLite · <tspan class="mono file" font-size="11.5">lib/db.js</tspan></text>
+  <text x="516" y="731" font-size="11" class="sub">node:sqlite 内置驱动 · ms 级读取</text>
+  <text x="516" y="748" font-size="11" class="sub">kv / daily_closes / daily_meta</text>
+  <text x="516" y="765" font-size="11" class="sub">data/state-cache.json 为 M5+ 的 2 分钟 JSON 兜底</text>
+
+  <path d="M934 734 L952 734" stroke="#64748b" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <rect x="960" y="688" width="340" height="92" rx="10" class="card"/>
+  <text x="976" y="710" font-size="13" class="title">L3 上游适配（按需采集）</text>
+  <text x="976" y="731" font-size="11" class="sub">stale-while-revalidate：过期先返旧值后台刷新</text>
+  <text x="976" y="748" font-size="11" class="sub">启动预热（不带 force，避免 429）</text>
+  <text x="976" y="765" font-size="11" class="sub">TTL 登记于 data-and-cache spec</text>
+
+  <rect x="1316" y="688" width="244" height="92" rx="10" class="card"/>
+  <text x="1332" y="710" font-size="13" class="title">定时与基线</text>
+  <text x="1332" y="731" font-size="11" class="sub">schedule.js 自然刻度调度</text>
+  <text x="1332" y="748" font-size="11" class="sub">ETF 15 分钟整点对齐刷新</text>
+  <text x="1332" y="765" font-size="11" class="sub">seed.js 种子恢复（首次部署兜底）</text>
+
+  <line x1="800" y1="794" x2="800" y2="817" class="arrow"/>
+
+  <!-- ============ 6. 业务模块层 ============ -->
+  <rect x="24" y="818" width="1552" height="218" rx="14" class="panel"/>
+  <text x="44" y="842" class="layer-label">⑤ 业务模块层 · lib/*（采集、派生、缓存编排，每模块对应一个 /api 路由）</text>
+
+  <!-- col 1 -->
+  <rect x="40" y="852" width="296" height="168" rx="10" class="card"/>
+  <text x="54" y="874" font-size="13" class="title">波动率与情绪</text>
+  <text x="54" y="898" font-size="10.5" class="mono name">vol-core.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">快照 / 日线 / 分钟线</tspan></text>
+  <text x="54" y="921" font-size="10.5" class="mono name">vol-data.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">Yahoo / FRED 抓取解析</tspan></text>
+  <text x="54" y="944" font-size="10.5" class="mono name">fear-greed.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">CNN 情绪指数 + 历史</tspan></text>
+  <text x="54" y="967" font-size="10.5" class="mono name">vol-alerts.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">告警规则与写入</tspan></text>
+  <text x="54" y="995" font-size="10.5" class="dim">接口：/api/vol/state · /api/fear-greed</text>
+  <text x="54" y="1010" font-size="10.5" class="dim">/api/vol/overlay · /api/vol/alerts</text>
+
+  <!-- col 2 -->
+  <rect x="346" y="852" width="296" height="168" rx="10" class="card"/>
+  <text x="360" y="874" font-size="13" class="title">纳指先行与 ETF</text>
+  <text x="360" y="898" font-size="10.5" class="mono name">leading.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">四维先行 · SOXX/SOXL · Mag7</tspan></text>
+  <text x="360" y="921" font-size="10.5" class="mono name">etf.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">行情/净值/预判/复盘/研究</tspan></text>
+  <text x="360" y="944" font-size="10.5" class="mono name">etf-peers.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">全市场 ETF 对比 · 60 日历史</tspan></text>
+  <text x="360" y="967" font-size="10.5" class="mono name">tencent-kline.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">腾讯日 K 共享串行队列</tspan></text>
+  <text x="360" y="990" font-size="10.5" class="mono name">etf-pack-feed.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">五风格数据桥 /data/public_*</tspan></text>
+  <text x="360" y="1010" font-size="10.5" class="dim">接口：/api/leading · /api/etf · /api/state</text>
+
+  <!-- col 3 -->
+  <rect x="652" y="852" width="296" height="168" rx="10" class="card"/>
+  <text x="666" y="874" font-size="13" class="title">宏观与机构</text>
+  <text x="666" y="898" font-size="10.5" class="mono name">institutional.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">持仓 / 新闻 / 摘要缓存</tspan></text>
+  <text x="666" y="921" font-size="10.5" class="mono name">cftc.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">CFTC 官方持仓解析</tspan></text>
+  <text x="666" y="944" font-size="10.5" class="mono name">liquidity.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">流动性/收益率/信贷/套息/基差</tspan></text>
+  <text x="666" y="967" font-size="10.5" class="mono name">cta.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">CTA 动量 · 跨资产趋势</tspan></text>
+  <text x="666" y="990" font-size="10.5" class="mono name">translate.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">新闻翻译（百度翻译）</tspan></text>
+  <text x="666" y="1010" font-size="10.5" class="dim">接口：/api/institutional · /api/liquidity · /api/cta</text>
+
+  <!-- col 4 -->
+  <rect x="958" y="852" width="296" height="168" rx="10" class="card"/>
+  <text x="972" y="874" font-size="13" class="title">利率与大宗</text>
+  <text x="972" y="898" font-size="10.5" class="mono name">commodities.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">大宗商品 / 宏观定价</tspan></text>
+  <text x="972" y="921" font-size="10.5" class="mono name">fed.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">美联储利率路径 / 双重使命</tspan></text>
+  <text x="972" y="944" font-size="10.5" class="mono name">buybacks.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">美债回购 / 期限桶 / 基差</tspan></text>
+  <text x="972" y="967" font-size="10.5" class="mono name">lihuo.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">九紫离火 / 干支择日</tspan></text>
+  <text x="972" y="995" font-size="10.5" class="dim">接口：/api/commodities · /api/fed</text>
+  <text x="972" y="1010" font-size="10.5" class="dim">/api/buybacks · /api/lihuo</text>
+
+  <!-- col 5 -->
+  <rect x="1264" y="852" width="296" height="168" rx="10" class="card"/>
+  <text x="1278" y="874" font-size="13" class="title">基础设施</text>
+  <text x="1278" y="898" font-size="10.5" class="mono name">config.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">配置 / .env / SQLite / 回滚</tspan></text>
+  <text x="1278" y="921" font-size="10.5" class="mono name">rate-limit.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">IP 限流 / 并发上限</tspan></text>
+  <text x="1278" y="944" font-size="10.5" class="mono name">schedule.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">自然刻度定时调度</tspan></text>
+  <text x="1278" y="967" font-size="10.5" class="mono name">seed.js<tspan dx="8" class="sub" font-family="'PingFang SC','Microsoft YaHei',sans-serif">种子恢复（只读基线）</tspan></text>
+  <text x="1278" y="995" font-size="10.5" class="dim">接口：/api/health · /api/cache/stats</text>
+  <text x="1278" y="1010" font-size="10.5" class="dim">/api/config · /api/config/backup · /api/restart</text>
+
+  <line x1="800" y1="1036" x2="800" y2="1059" class="arrow"/>
+
+  <!-- ============ 7. 存储与上游 ============ -->
+  <rect x="24" y="1060" width="1552" height="124" rx="14" class="panel"/>
+
+  <rect x="40" y="1072" width="850" height="98" rx="10" class="box"/>
+  <text x="56" y="1096" font-size="13" class="title">持久化与基线</text>
+  <text x="56" y="1118" font-size="11" class="sub">SQLite <tspan class="mono" fill="#cbd5e1">data/dashboard.db</tspan>（kv / daily_closes / daily_meta；提交种子前先 PRAGMA wal_checkpoint(TRUNCATE)）</text>
+  <text x="56" y="1137" font-size="11" class="sub"><tspan class="mono" fill="#cbd5e1">data/state-cache.json</tspan>（M5+ 2 分钟状态缓存，运行时产物不入库）</text>
+  <text x="56" y="1156" font-size="11" class="sub"><tspan class="mono" fill="#cbd5e1">data/seed/</tspan>（首次部署只读基线，必须提交；运行时只读不写）</text>
+
+  <rect x="904" y="1072" width="656" height="98" rx="10" class="box"/>
+  <text x="920" y="1096" font-size="13" class="title">外部数据源（仅经 lib/api-cache.js 访问，禁止请求内直连）</text>
+  <text x="920" y="1118" font-size="11" class="sub">Yahoo Finance · 东方财富 · 腾讯行情 / 腾讯日 K · 新浪 · FRED</text>
+  <text x="920" y="1137" font-size="11" class="sub">CNN Fear &amp; Greed · CFTC · 美国财政部 · RSS · 百度翻译</text>
+  <text x="920" y="1156" font-size="11" class="sub">失败策略：返回旧数据并标记 stale:true，不抛 500</text>
+</svg>
