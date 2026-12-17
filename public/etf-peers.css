@@ -492,6 +492,14 @@ html[data-pack="v3"] .etp-title {
   transition: opacity 0.15s ease, stroke-width 0.15s ease;
 }
 
+.etp-line.core {
+  stroke-width: 3;
+}
+
+.etp-line.minor {
+  stroke-dasharray: 5 4;
+}
+
 .etp-chart-svg.has-focus .etp-line {
   opacity: 0.12;
 }
@@ -499,6 +507,14 @@ html[data-pack="v3"] .etp-title {
 .etp-chart-svg.has-focus .etp-line.focus {
   opacity: 1;
   stroke-width: 2.8;
+}
+
+.etp-chart-svg.has-focus .etp-line.core.focus {
+  stroke-width: 3.6;
+}
+
+.etp-chart-svg.has-focus .etp-line.minor.focus {
+  stroke-width: 2.4;
 }
 
 .etp-line-label {
