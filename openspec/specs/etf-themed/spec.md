@@ -40,12 +40,15 @@
 
 - 5 个主题页必须同时引入 `/etf-themed/theme-chrome.css` 与 `/etf-themed/theme-chrome.js`（head 中样式、body 末尾脚本）。
 - `theme-chrome.js` 注入：
-  - `header#tcTopbar`：品牌 + 全站 11 Tab（`nav.tc-nav`，链接与旧页 `nav.js` 的 `TABS` 保持一致，保留 `?token=`、主题由 localStorage 带过去）+ `#tcRefreshBtn` + 右上角 `#tcThemeSelect`（6 选项：默认 + V1–V5）+ 页内锚点 `nav.tc-subnav`；
+  - `header#tcTopbar` 固定三行：`tc-inner`（品牌 + 全站 11 Tab（`nav.tc-nav`，链接与旧页 `nav.js` 的 `TABS` 保持一致，保留 `?token=`、主题由 localStorage 带过去）+ `#tcRefreshBtn` + 右上角 `#tcThemeSelect`（6 选项：默认 + V1–V5））、`tc-pagebar`（左 `.tc-page-title` 页面标题独立一行，右 `#tcTicker` 行情跑马灯）、`nav.tc-subnav` 页内锚点；页面标题不得与 logo/品牌同行；
   - `footer#tcFooter`：版本号（沿用 `APP_VERSION` 口径）+ 当前风格 + 数据说明。
+- ticker 口径与默认主题 `etf.js renderTicker()` 一致：纳指期货 `$价格 ±x.xx%` + 每只 ETF `名称 价格 ±x.xx% · 溢价 ±x.xx%`（`premiumPct` 优先，否则 `navPremiumPct` 标「净值溢价 …（IOPV 缺失）」）；双份内容 CSS `translateX(-50%)` 无缝滚动、hover 暂停、`prefers-reduced-motion` 停动画；数据优先复用 `EtfPackCache.fetchApi`，60s 可见轮询与 `#tcRefreshBtn` 联动；涨跌色走 `html[data-pack]` 的 `--tc-up/--tc-down`，移动端不产生页面横向溢出。
 - 主题切换统一入口：右上角 `#tcThemeSelect`。选中 V1–V5 写 `localStorage['__dashboard_theme']` 并跳 `/etf/<theme>`，选「默认暗色」跳 `/etf?theme=default`；保留当前 URL 的 `token`。
 - 交付包自带重复头部/侧栏/底栏/浮条（`.style-dock`、`.site-footer`、V1 `.sidebar/.cat-bar`、V2 `.topbar/.tape`、V3 `.masthead`、V4 `.topbar/.bottom-nav`、V5 `.top-sticky`）统一在 `theme-chrome.css` 隐藏，其 DOM 保留给交付包脚本引用；配色通过 `html[data-pack="v1".."v5"]` 的 `--tc-*` 变量随主题变化。
 - 顶栏为 sticky，`ResizeObserver` 回写 `--tc-h` 并设置 `scroll-padding-top`，锚点跳转不能被顶栏遮挡。
-- 公共刷新按钮先触发交付包原刷新逻辑（隐藏按钮），再依次调用 `window.refreshEtfForecast(true)` 与 `window.refreshEtfPeers(true)`。
+- 公共刷新按钮先触发交付包原刷新逻辑（隐藏按钮），再依次调用 `window.refreshEtfForecast(true)` 与 `window.refreshEtfPeers(true, EtfPackCache.peekApi())`。
+- 主题页前端缓存（强制）：5 个主题 HTML 必须在 `/etf-themed/data.js` 前引入 `/etf-pack-cache.js`（`window.EtfPackCache`，sessionStorage TTL 5 分钟缓存 feeds 与 `/api/etf`，in-flight 去重）；`live-adapter.js` 启动同步 hydrate feeds 首屏，缓存有效时首次 `loadLiveEtfData('live')` 跳过网络，回源成功写缓存；`etf-forecast.js`/`etf-peers.js` 初始化非强制并共享缓存，同一 `/api/etf` 不重复下载；`theme-chrome.js` ticker 复用同一缓存；刷新按钮/force 必须回源。旧页/首页由 `nav.js` load 后空闲预取 `warmAll()`。
+- 性能验收：首页转入主题页时 `/api/etf` 与 `/data/public_*` 请求数 0（走缓存 hydrate）；`#tcRefreshBtn` 后重新请求 `public_*.json` 与 `/api/etf`。
 
 ## 实时预判模块（`etf-forecast.css` / `etf-forecast.js`）
 
@@ -56,6 +59,14 @@
   3. 每日复盘条（`.efc-review` + `.efc-chip` / `.efc-chip-live`）。
 - 60s 轮询 + 页面可见时才请求；`refreshEtfForecast(force)` 按数据签名跳过无变化重绘；新增渲染值一律 `esc()` 转义。
 - 悬停/触摸交互必须自包含（缓存 `getBoundingClientRect`、`requestAnimationFrame` 合并、resize 更新缓存），不依赖交付包脚本。
+- 折线图标签（强制）：点位标签与收盘标签在价格后紧跟全角括号涨跌百分比 `<tspan class="efc-chart-pct up|down|flat">（±x.xx%）</tspan>`（收盘标签后仍带 ETF 简称）；涨跌沿用 A 股习惯涨红跌绿（`--efc-up/--efc-down`）；SVG `<text>` 显式声明 sans 字体栈（Inter/PingFang SC/Microsoft YaHei/sans-serif），右侧留白 `mR` 需容纳加长标签且收盘标签间距 ≥ 12 防重叠。旧页 `etf.js`/`etf.css` 同口径（类前缀 `etf-chart-*`，默认暗色涨跌 `#f87171/#34d399`）。
+
+## 主题视觉约束（V1/V3/V4）
+
+- V1 `v1-editorial.html`：`.hero` 必须透明背景（不得用深色渐变大块），文字用页面深色变量；`.hero-pill` 用浅色表面 `var(--bg-section)` + `var(--border)`，`.hp-val` 涨跌/警告用深色可读值（涨 `#cf1322`、跌 `#147a50`、警告 `#8a5300`）。
+- V3 `v3-briefing.html`：`--font-serif` 必须指向清晰 sans 栈（`Microsoft YaHei`/`PingFang SC` 优先，不得用 Songti/Noto Serif/Georgia 衬线），body 不得 `-webkit-font-smoothing: antialiased`；`etf-forecast.css` V3 `.efc-title` 同步 sans。
+- V4 `v4-tqqq.html`：`.execution-strip` 与 `.broker-panel` 用浅色半透明表面 `rgba(17,21,16,0.05)` + `var(--line)` 边框，文字/涨跌色用 `var(--ink)/var(--muted)/var(--red)/var(--green)`，禁止大面积纯黑硬编码块与深色主题浅字色（含 JS 内联 `style` 颜色）。
+- 浅色三主题（editorial/briefing/tqqq）：`.error-banner/.err-banner/#etfQualityBanner` 警告横幅在 `themes.css` 浅色段统一深琥珀色（实测对比度 ≥ 4.5，`!important` 压过样式层）；`etf.html` 的 `#etfQualityBanner` 不得带内联黄色。
 
 ## 全市场对比模块（`etf-peers.css` / `etf-peers.js`）
 
@@ -87,3 +98,4 @@
 - 旧页 + 5 主题页均显示全市场对比模块 14 只标的、5 张汇总卡与排序交互，数值（含日内/周内/月内/今年涨幅与基准日 title）与 `/api/etf.nasdaqEtfs` 逐项一致；12 列表头与快捷按钮升降序切换后顺序与 API 数据同规则排序一致；公共刷新与旧页刷新后数据保留，浅色/深色主题对比度审计（含量化排序表头/按钮与周期涨跌文字）≥ 4.5。
 - 主题页内站内链接与模块下拉链接 0 个 404；`/etf?theme=editorial` → `/etf/editorial`、`/etf?theme=default` 回旧页；主题页点任意全站 Tab 后主题在旧页继续生效，旧页右上角切主题再进入 ETF 自动打开对应风格页。
 - 浅色三主题下不存在「浅底浅字 / 深底深字」残留：对比度审计脚本输出 0 个真实低对比元素。
+- 5 主题页顶栏显示 ticker 滚动行情、页面标题独立一行不挤 logo 行；折线图标签含全角括号涨跌幅且字体为 sans；V1 hero 透明、V3 无衬线/无 antialiased、V4 无纯黑块；桌面/手机均无横向溢出。

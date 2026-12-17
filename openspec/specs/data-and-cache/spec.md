@@ -193,6 +193,14 @@
 - `.env` 与 `.env.local` 已在 `.gitignore` 忽略，仅提交 `.env.example`（纯占位符，不含任何真实凭据或密码）；`.env` 与快照 JSON 均由保存逻辑以临时文件 + rename 原子写入。
 - 设置面板由 `public/nav.js` 注入全站顶栏，默认脱敏；保存成功提示后刷新页面，回滚提示与强制回源逻辑见上条。
 
+## 前端缓存与 HTTP 条件请求（强制）
+
+- **静态资源与主题数据桥**：`serveFile(req, res, filePath)` 必须输出 `ETag: W/"size-mtimeMs"`（hex）+ `Cache-Control: no-cache`，请求带匹配 `If-None-Match` 时返回 `304` 且空 body；`/data/public_etf.json|public_vol.json|public_m5.json` 使用 feeds 指纹 ETag（`etf-pack-feed` key/长度 hash）并同样支持 304；禁止对线上静态资源使用 `immutable` 长缓存（主题频繁迭代，需 304 立即生效）。
+- **API 实时接口**：`/api/etf` 等数据 API 保持 `Cache-Control: no-store`，不得由浏览器 HTTP 缓存。
+- **服务端预热**：启动时在 `warmupEtf()` 后主动调用 `getPackFeedsJson()` 预热三个 public JSON，日志输出 `[cache] 主题页 feeds 预热=...`；上游刷新后 feeds 指纹变化自动失效。
+- **前端会话缓存 `public/etf-pack-cache.js`（`window.EtfPackCache`）**：用 `sessionStorage` 缓存 `__etf_pack_feeds_v1`（`{etf, vol, m5}` 原文）与 `__etf_api_v1`（`/api/etf` 响应），TTL 5 分钟（不做 localStorage 永久缓存）；`fetchFeeds`/`fetchApi` 带 in-flight 去重与 `?token=` 鉴权头；缓存读取失败静默降级回源。
+- **预取与 hydrate**：旧页/首页由 `nav.js` 在 `load` 后空闲（`requestIdleCallback`/`setTimeout`）动态加载 `etf-pack-cache.js` 并 `warmAll()` 预取写入 sessionStorage；主题页 5 个 HTML 显式引入脚本，`live-adapter.js` 首屏同步 hydrate feeds、缓存有效时首次 `loadLiveEtfData('live')` 跳过网络，`etf-forecast.js`/`etf-peers.js`/`theme-chrome.js` ticker 共用 `fetchApi`；用户主动刷新（`force`/刷新按钮）必须回源并写回缓存。
+
 ## 缓存规则
 
 ### 必须做
