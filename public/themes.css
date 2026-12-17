@@ -1,11 +1,5 @@
-/* ===== 全站铺满：宽度放开到视口（原来的 1440px 居中 + 28px 留白去掉） ===== */
-body > .bg-glow { inset: 0; }.wrap { padding-left: 16px; padding-right: 16px; }.site-foot { padding-left: 16px; padding-right: 16px; }.global-pin-banner {
-  width: calc(100% - 32px) !important;
-  max-width: none !important;
-}@media (max-width: 720px) {
-
-.global-pin-banner { width: calc(100% - 24px) !important; }
-}/* ===================== V1 研究年鉴（editorial） ===================== */
+/* ===== 全站铺满：宽度放开到视口 ===== */
+body > .bg-glow { inset: 0; }.site-foot { padding-left: var(--shell-right, 16px); padding-right: var(--shell-right, 16px); }/* ===================== V1 研究年鉴（editorial） ===================== */
 html[data-theme="editorial"] {
   --bg: #ffffff;
   --bg-2: #fafafa;

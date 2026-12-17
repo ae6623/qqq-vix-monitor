@@ -142,3 +142,7 @@
 3. 共享脚本使用 IIFE + `window.*` 暴露，不引入 ESM/打包器；只读配置不修改全局业务状态。
 4. 新共享样式放独立 `.css` 并登记到本文件与 HTML 加载清单；旧的选择器若被替换，必须同步更新规范文档（如 `etf-themed/spec.md`）。
 5. 组件行为变更必须跑 `scripts/verify-ui.js` 全页面矩阵 + 受影响页面真实交互验证；只改调用方不验证视为未完成。
+
+### 全站外壳对齐（强制）
+- 共享 `public/page-rail.css` 定义外壳 token：`--shell-pad-x`（桌面 14px / ≤720px 12px）、`--shell-left`（有竖条导航时 = pad + 56px rail + 12px gap = 82px）、`--shell-right` = pad；外层左右对称居中，`.page-rail` 固定贴 `--shell-pad-x` 最左。
+- 顶部栏/行情条（`site-header.css`）、置顶条（`components.css` / `theme-chrome.css`）、主题页 `.tc-subnav`、桌面 `.asof` 右侧、旧页 `.wrap` 与五主题页主容器（`.main-wrap/.desk/.page/.wrap/.shell`）必须统一引用 `--shell-left/--shell-right`，禁止各主题写独立左右内边距；V1 内部 `.panel-inner/.hero-inner/.cat-bar-inner` 与 V4 外层 margin/width 需贴齐内容列。

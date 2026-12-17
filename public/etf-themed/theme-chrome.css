@@ -197,7 +197,7 @@ html[data-pack="v4"] .tc-ticker { background: #fbfcf9; }
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 14px;
-  padding: 7px 16px;
+  padding: 7px var(--shell-right, 16px) 7px var(--shell-left, 16px);
   border-top: 1px solid var(--tc-border-soft);
   overflow: visible;
   width: 100%;
@@ -245,9 +245,9 @@ html[data-pack="v4"] .tc-pin .pin-tier {
   display: flex;
   align-items: center;
   gap: 12px;
-  width: calc(100% - 56px);
+  width: auto;
   max-width: none;
-  margin: 10px 28px 0;
+  margin: 10px var(--shell-right, 16px) 0 var(--shell-left, 16px);
   padding: 9px 16px;
   background: var(--tc-bg-2);
   border: 1px solid var(--tc-border);
@@ -305,7 +305,7 @@ html[data-pack="v4"] .tc-pin .pin-tier {
   color: var(--tc-accent);
 }
 @media (max-width: 768px) {
-  .tc-pin { width: calc(100% - 24px); margin: 10px 12px 0; padding: 8px 10px; gap: 8px; font-size: 12px; }
+  .tc-pin { width: auto; margin: 10px var(--shell-right, 12px) 0 var(--shell-left, 12px); padding: 8px 10px; gap: 8px; font-size: 12px; }
 }
 
 /* ===== 隐藏交付包自带重复头部 / 侧栏 / 底部导航 / 浮动主题条 / 旧页脚 ===== */
@@ -372,7 +372,7 @@ html[data-pack="v5"] #sec-forecast {
     width: 100%;
   }
   .tc-subnav {
-    padding: 6px 10px;
+    padding: 6px var(--shell-right, 12px) 6px var(--shell-left, 12px);
     gap: 2px 12px;
   }
 }

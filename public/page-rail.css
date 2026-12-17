@@ -7,6 +7,10 @@
 :root {
   --page-rail-w: 56px;
   --page-rail-gap: 12px;
+  /* 全站统一外壳：外层左右对称留白（居中），竖条导航在最左，内容列 = 左外壳 + 竖条 + 间隙 */
+  --shell-pad-x: 14px;
+  --shell-left: var(--shell-pad-x);
+  --shell-right: var(--shell-pad-x);
   --rail-bg: rgba(22, 32, 36, 0.66);
   --rail-fg: #f1f5f9;
   --rail-border: rgba(255, 255, 255, 0.18);
@@ -102,6 +106,10 @@ html[data-theme="cyberhud"] {
 }
 
 @media (min-width: 1180px) {
+  html.has-page-rail {
+    --shell-left: calc(var(--shell-pad-x) + var(--page-rail-w) + var(--page-rail-gap));
+    --shell-right: var(--shell-pad-x);
+  }
   html.has-page-rail .tc-subnav {
     display: none !important;
   }
@@ -112,7 +120,7 @@ html[data-theme="cyberhud"] {
     align-items: center;
     gap: 6px;
     position: fixed;
-    left: 14px;
+    left: var(--shell-pad-x);
     top: 50%;
     transform: translateY(-50%);
     width: var(--page-rail-w);
@@ -172,18 +180,6 @@ html[data-theme="cyberhud"] {
     outline-offset: 2px;
   }
 
-  /* 五套主题页主容器统一预留左侧安全区，避免侧栏压住正文 */
-  html.has-page-rail[data-pack="v1"] .main-wrap,
-  html.has-page-rail[data-pack="v2"] .desk,
-  html.has-page-rail[data-pack="v3"] .page,
-  html.has-page-rail[data-pack="v4"] .wrap,
-  html.has-page-rail[data-pack="v5"] .shell {
-    padding-left: calc(var(--page-rail-w) + 26px) !important;
-  }
-  /* 旧页主容器（main.wrap，max-width 1440 居中）预留同样的左侧安全区 */
-  html.has-page-rail:not([data-pack]) .wrap {
-    padding-left: calc(var(--page-rail-w) + 26px);
-  }
 }
 
 @media (max-width: 1179px) {
@@ -220,5 +216,47 @@ html[data-theme="cyberhud"] {
   .page-rail,
   .page-rail-mobile {
     display: none !important;
+  }
+}
+
+
+/* ===== 全站统一外壳组件布局：竖条导航在最左，内容列/顶部栏/置顶条/页脚内边距统一为 --shell-left / --shell-right ===== */
+html:not([data-pack]) .wrap,
+html[data-pack="v1"] .main-wrap,
+html[data-pack="v2"] .desk,
+html[data-pack="v3"] .page,
+html[data-pack="v4"] .wrap,
+html[data-pack="v5"] .shell {
+  padding-left: var(--shell-left) !important;
+  padding-right: var(--shell-right) !important;
+}
+html[data-pack="v4"] .wrap {
+  width: 100% !important;
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+/* 主题页内部自带居中的内层容器（V1 panel-inner / hero / cat-bar / 预判模块）一并贴齐外壳内容列 */
+html[data-pack="v1"] .panel-inner,
+html[data-pack="v1"] .hero-inner,
+html[data-pack="v1"] .cat-bar-inner {
+  max-width: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+html[data-pack="v1"] .main-wrap > .hero {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+html[data-pack="v1"] .main-wrap > section,
+html[data-pack="v1"] .main-wrap > .sfc-module {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+@media (max-width: 720px) {
+  :root {
+    --shell-pad-x: 12px;
   }
 }

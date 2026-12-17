@@ -278,10 +278,10 @@
   max-width: none !important;
   width: 100%;
 }
-.topbar.site-header { padding-left: 16px; padding-right: 16px; }
-.ticker.site-header { padding-left: 16px; padding-right: 16px; }
+.topbar.site-header { padding-left: var(--shell-left, 16px); padding-right: var(--shell-right, 16px); }
+.ticker.site-header { padding-left: var(--shell-left, 16px); padding-right: var(--shell-right, 16px); }
 @media (max-width: 720px) {
-.topbar.site-header, .ticker.site-header { padding-left: 12px; padding-right: 12px; }
+.topbar.site-header, .ticker.site-header { padding-left: var(--shell-left, 12px); padding-right: var(--shell-right, 12px); }
 }
 /* V1 研究年鉴边框统一色：改这一处联动旧页与五主题页 */
 html[data-theme="editorial"] { --v1-border: #8b92a0; }
@@ -606,7 +606,7 @@ html[data-theme] .site-header .asof,
 .site-header .asof {
   position: absolute;
   top: 3px;
-  right: 16px;
+  right: var(--shell-right, 16px);
   display: block;
   padding: 0;
   margin: 0;

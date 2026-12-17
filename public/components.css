@@ -370,7 +370,7 @@
     flex-direction: column !important;
     align-items: stretch !important;
     gap: 6px !important;
-    padding: 4px 14px 6px !important;
+    padding: 4px var(--shell-right, 12px) 6px var(--shell-left, 12px) !important;
     overflow: hidden;
   }
   .ticker-nav {
@@ -461,9 +461,9 @@
 
 /* -------- 全站统一置顶策略消息组件（位于 nav 下方，与 .ticker/.wrap 同宽对齐） -------- */
 .global-pin-banner {
-  width: calc(100% - 56px);
-  max-width: 1384px;
-  margin: 12px auto 0;
+  width: auto;
+  max-width: none;
+  margin: 12px var(--shell-right, 16px) 0 var(--shell-left, 16px);
   padding: 11px 16px;
   display: flex;
   align-items: center;
@@ -523,8 +523,8 @@
 }
 @media (max-width: 768px) {
   .global-pin-banner {
-    width: calc(100% - 28px);
-    margin: 10px auto 0;
+    width: auto;
+    margin: 10px var(--shell-right, 12px) 0 var(--shell-left, 12px);
   }
 }
 @media (max-width: 640px) {
