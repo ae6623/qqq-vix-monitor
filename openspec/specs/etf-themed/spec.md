@@ -55,7 +55,7 @@
 - 所有 5 个主题页必须渲染 `#etfForecastModule`（独立 `efc-` 前缀样式，按 `data-pack` 套用五风格配色），数据来自 `/api/etf` 的 `forecast` / `review` / `etfs`；交付包原有不完整预判区（V1/V5 `#sec-forecast`）隐藏。
 - 内容必须包含三块：
   1. 今日预判矩阵（`.efc-table`）：开盘预判 / 收盘预判 / 实时预判三行 × 三只 ETF，区间与依据同 `/api/etf`；
-  2. 09:00→15:00 实时预判历史折线图（`.efc-chart-svg`，`details.efc-history` 默认展开）：三只 ETF 各色实线预测价、最后一段虚线实际收盘价（菱形 `.efc-chart-close-dot` + 标签）、缺失小时不补点、误差正橙负蓝、悬停 rAF 合并十字线与 `.efc-tip`；
+  2. 09:00→15:00 实时预判历史折线图（`.efc-chart-svg`，`details.efc-history` 默认展开）：三只 ETF 各色实线预测价、最后一段虚线实际收盘价（菱形 `.efc-chart-close-dot` + 标签）、缺失小时不补点、误差正橙负蓝、悬停 rAF 合并十字线与 `.efc-tip`；SVG 的 `viewBox` 宽度必须等于容器实际可用宽度（不得设 1400 等上限），桌面高度固定约 310px、手机约 230px，严禁宽屏下高度被等比放大（旧页 `etf.js` 同口径）；
   3. 每日复盘条（`.efc-review` + `.efc-chip` / `.efc-chip-live`）。
 - 60s 轮询 + 页面可见时才请求；`refreshEtfForecast(force)` 按数据签名跳过无变化重绘；新增渲染值一律 `esc()` 转义。
 - 悬停/触摸交互必须自包含（缓存 `getBoundingClientRect`、`requestAnimationFrame` 合并、resize 更新缓存），不依赖交付包脚本。
