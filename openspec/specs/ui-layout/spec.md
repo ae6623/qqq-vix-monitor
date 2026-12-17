@@ -17,8 +17,9 @@
 **查询参数不得丢失**：线上通过 `?sharecode=` 分享访问，顶部 tab 跳转必须原样带上当前 `location.search`（由 `public/nav.js` 在七页统一处理），禁止硬编码裸路径导致分享链接失效。
 
 **移动端 7-Tab 导航与公共组件（强制）**：
-- `≤ 768px` 移动端 `.ticker` 采用纵向两行排布：`.ticker-nav` 独占首行整宽横向滑动，行情条独占第二行，避免 Tab 被挤压。
-- `public/nav.js` 加载后自动将 `.top-nav a.active` 居中滚动进可视区，并动态维护 `.can-scroll-left` / `.can-scroll-right` 左右渐隐遮罩提示。
+- 顶部全站导航 `.top-nav` / `.ticker-nav` 必须允许 `flex-wrap: wrap`（Tab 自身 `flex: none; white-space: nowrap`，只在 Tab 间换行不拆字），禁止用 `overflow-x: auto` 单行横向裁切隐藏右侧 Tab；视口变窄时自动换行铺开。
+- `≤ 768px` 移动端 `.ticker` 采用纵向两行排布：`.ticker-nav` 独占首行整宽并自动换行，行情条独占第二行横向滚动，避免 Tab 被挤压。
+- 主题页公共壳层（`theme-chrome.css`）的 `.tc-nav` 与 `.tc-subnav` 同样必须允许换行、不得裁切；v4 激活态 Tab 保留与非激活态一致的边框占位（`1.5px solid transparent`），避免切换时高度跳动；壳层高度变化须同步 `--tc-h`（`ResizeObserver`）保证页内锚点滚动留白。
 - 全站四维判定卡、分类标签、可滑动历史 K 线图与多序列归一化对比图统一由 `public/components.css` 与 `public/ui-kit.js`（`window.UIKit`）提供，新增页面禁止再复制粘贴判定卡 CSS 或手写无滑动交互的静态 SVG 图。
 
 ## 主题切换（强制）
