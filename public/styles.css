@@ -105,7 +105,7 @@ h1 span { color: var(--muted); font-weight: 500; }
 
 .top-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
-.top-nav { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: rgba(15, 23, 40, 0.6); }
+.top-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: rgba(15, 23, 40, 0.6); }
 .top-nav a { padding: 6px 12px; border-radius: 7px; color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 650; }
 .top-nav a.active { color: #e2e8f0; background: rgba(56, 189, 248, 0.14); }
 .top-nav a:hover { color: #e2e8f0; }
@@ -202,7 +202,7 @@ h1 span { color: var(--muted); font-weight: 500; }
   min-height: 42px;
 }
 
-.ticker-nav { flex: none; }
+.ticker-nav { flex: 0 1 auto; max-width: 100%; flex-wrap: wrap; align-items: center; }
 .ticker-nav a { padding: 7px 11px; }
 .ticker-items { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
@@ -717,9 +717,8 @@ h1 span { color: var(--muted); font-weight: 500; }
   .top-actions { gap: 6px; width: 100%; flex-wrap: nowrap; }
 
   /* 行情行：tab 固定 + 行情横向滚动，禁止换行堆叠 */
-  .ticker { flex-wrap: nowrap; gap: 8px; align-items: center; overflow: hidden; }
-  .ticker-nav { flex: 0 1 auto; max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .ticker-nav::-webkit-scrollbar { display: none; }
+  .ticker { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; overflow: hidden; }
+  .ticker-nav { flex: none; width: 100%; max-width: 100%; flex-wrap: wrap; }
   .ticker-nav a { flex: none; white-space: nowrap; }
   .ticker-items {
     flex: 1 1 auto;

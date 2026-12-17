@@ -118,8 +118,8 @@ html[data-pack] body {
 .tc-inner {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 16px;
+  gap: 6px 12px;
+  padding: 4px 16px;
   min-height: 46px;
   width: 100%;
   max-width: 100%;
@@ -158,13 +158,12 @@ html[data-pack] body {
 
 .tc-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1px;
+  gap: 2px 1px;
   flex: 1 1 auto;
   min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
+  overflow: visible;
 }
 
 .tc-nav::-webkit-scrollbar {
@@ -194,11 +193,15 @@ html[data-pack] body {
   font-weight: 700;
 }
 
+html[data-pack="v4"] .tc-nav a {
+  border: 1.5px solid transparent;
+  padding: 4px 8px;
+}
+
 html[data-pack="v4"] .tc-nav a.tc-active {
   color: #111510;
-  border: 1.5px solid #111510;
+  border-color: #111510;
   box-shadow: 1.5px 1.5px 0 #111510;
-  padding: 4px 8px;
 }
 
 .tc-actions {
@@ -389,14 +392,12 @@ html[data-pack="v5"] .tc-theme-select option {
 
 .tc-subnav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px 14px;
+  gap: 4px 14px;
   padding: 7px 16px;
   border-top: 1px solid var(--tc-border-soft);
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-  white-space: nowrap;
+  overflow: visible;
   width: 100%;
   max-width: 100%;
 }

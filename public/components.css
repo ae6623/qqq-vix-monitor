@@ -359,11 +359,10 @@
 .ticker-nav {
   flex: 0 1 auto;
   max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
+  flex-wrap: wrap;
+  align-items: center;
+  overflow: visible;
 }
-.ticker-nav::-webkit-scrollbar { display: none; }
 .ticker-nav a { flex: none; white-space: nowrap; }
 
 @media (max-width: 768px) {
@@ -377,6 +376,7 @@
   .ticker-nav {
     width: 100%;
     max-width: 100%;
+    flex-wrap: wrap;
     padding: 4px;
     gap: 4px;
     scroll-behavior: smooth;

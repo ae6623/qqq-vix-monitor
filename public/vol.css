@@ -210,9 +210,9 @@
   .vol-cards { grid-template-columns: repeat(2, 1fr); }
   .rules { grid-template-columns: 1fr; }
 
-  /* 行情行：tab 固定 + 行情横向滚动，禁止换行堆叠成竖列 */
+  /* 行情行：tab 自动换行铺开 + 行情横向滚动 */
   .ticker { flex-wrap: nowrap; gap: 8px; align-items: center; }
-  .ticker-nav { flex: none; }
+  .ticker-nav { flex: none; flex-wrap: wrap; }
   .ticker-nav a { padding: 5px 8px; font-size: 10.5px; }
   .vol-ticker {
     flex: 1 1 auto;
