@@ -27,7 +27,8 @@
 .site-foot .ver-pill,
 .site-foot .visit-count,
 .site-foot .top-module,
-.site-foot .top-theme {
+.site-foot .top-theme,
+.site-foot .foot-notice {
   font-size: 11px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
@@ -39,6 +40,11 @@
   padding: 0;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.site-foot .foot-notice {
+  font-size: 10.5px;
+  max-width: 960px;
 }
 
 html[data-pack] .site-foot {
@@ -59,7 +65,8 @@ html[data-pack] .site-foot-inner {
 html[data-pack] .site-foot .ver-pill,
 html[data-pack] .site-foot .visit-count,
 html[data-pack] .site-foot .top-module,
-html[data-pack] .site-foot .top-theme {
+html[data-pack] .site-foot .top-theme,
+html[data-pack] .site-foot .foot-notice {
   color: var(--tc-muted);
   background: transparent;
   border: 0;

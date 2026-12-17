@@ -16,7 +16,9 @@
     const version = CFG.APP_VERSION || '';
     const disclaimer = CFG.FOOTER_DISCLAIMER || '';
     const text = disclaimer ? `${version}（${disclaimer}）` : version;
-    footer.innerHTML = `<div class="site-foot-inner"><span class="ver-pill" id="appVer" title="当前部署版本">${esc(text)}</span><span class="visit-count" id="visitCount" title="访问次数为累计 PV；访问人数按访客去重；当前在线为近 5 分钟内有访问的访客"><span class="visit-pv">访问次数：--</span> · <span class="visit-uv">访问人数：--</span> · <span class="visit-online">当前在线：--</span></span><span class="top-module" id="topModule" title="按模块点击率（模块内点击次数 / 模块曝光次数）统计最高">最受欢迎的模块：--</span><span class="top-theme" id="topTheme" title="按主题维度统计累计访问次数最高（不含默认主题）">最受欢迎的主题：--</span></div>`;
+    const notice = CFG.FOOTER_NOTICE || '';
+    const noticeHtml = notice ? `<span class="foot-notice" id="footerNotice" role="note">${esc(notice)}</span>` : '';
+    footer.innerHTML = `<div class="site-foot-inner"><span class="ver-pill" id="appVer" title="当前部署版本">${esc(text)}</span><span class="visit-count" id="visitCount" title="访问次数为累计 PV；访问人数按访客去重；当前在线为近 5 分钟内有访问的访客"><span class="visit-pv">访问次数：--</span> · <span class="visit-uv">访问人数：--</span> · <span class="visit-online">当前在线：--</span></span><span class="top-module" id="topModule" title="按模块点击率（模块内点击次数 / 模块曝光次数）统计最高">最受欢迎的模块：--</span><span class="top-theme" id="topTheme" title="按主题维度统计累计访问次数最高（不含默认主题）">最受欢迎的主题：--</span>${noticeHtml}</div>`;
     document.body.appendChild(footer);
     loadVisitCount();
     setTimeout(loadVisitCount, 2000);

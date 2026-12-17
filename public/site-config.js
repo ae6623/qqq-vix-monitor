@@ -5,6 +5,7 @@
 
   const APP_VERSION = 'v1.2.0 · 2026-12-15 · Release 1.2.0';
   const FOOTER_DISCLAIMER = '不构成任何投资建议，投资要谨慎再谨慎！';
+  const FOOTER_NOTICE = '⚠️本站仅作为个人风险观察专用，所有指标与信号仅供参考与记录，不构成任何投资建议。九紫离火模块为命理研究与娱乐模块，同样不构成投资建议';
   const THEME_KEY = '__dashboard_theme';
   const DEFAULT_THEME = 'cyberhud';
 
@@ -334,6 +335,7 @@
   window.SITE_CONFIG = {
     APP_VERSION,
     FOOTER_DISCLAIMER,
+    FOOTER_NOTICE,
     THEME_KEY,
     DEFAULT_THEME,
     THEMES,

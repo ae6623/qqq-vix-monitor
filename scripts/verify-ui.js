@@ -123,6 +123,10 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const topThemeText = topThemeEl ? (topThemeEl.textContent || '').trim() : '';
       const topModuleEl = document.getElementById('topModule');
       const topModuleText = topModuleEl ? (topModuleEl.textContent || '').trim() : '';
+      const footerNoticeEl = document.getElementById('footerNotice');
+      const footerNoticeText = footerNoticeEl ? (footerNoticeEl.textContent || '').trim() : '';
+      const footerInner = footer ? footer.querySelector('.site-foot-inner') : null;
+      const footerNoticeLast = !!(footerInner && footerInner.lastElementChild === footerNoticeEl);
       const onlineEl = visitCountEl ? visitCountEl.querySelector('.visit-online') : null;
       const onlineColor = onlineEl ? getComputedStyle(onlineEl).color : '';
       const onlineWeight = onlineEl ? getComputedStyle(onlineEl).fontWeight : '';
@@ -213,6 +217,8 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         visitCountText,
         topThemeText,
         topModuleText,
+        footerNoticeText,
+        footerNoticeLast,
         onlineColor,
         onlineWeight,
         visitColor,
@@ -298,6 +304,10 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
     if (!/^最受欢迎的模块：(暂无|\S.*（(?:[^\s（）]+ · )?点击率 \d+(?:\.\d+)?%）)$/.test(info.topModuleText || '')) {
       fails.push('页脚最受欢迎的模块缺失/格式异常: ' + (info.topModuleText || '空'));
     }
+    if (!/本站仅作为个人风险观察专用，所有指标与信号仅供参考与记录，不构成任何投资建议。九紫离火模块为命理研究与娱乐模块，同样不构成投资建议/.test(info.footerNoticeText || '')) {
+      fails.push('页脚底部免责声明缺失: ' + (info.footerNoticeText || '空'));
+    }
+    if (!info.footerNoticeLast) fails.push('页脚免责声明未位于最下方');
     if (!info.onlineColor || info.onlineColor === info.visitColor || Number(info.onlineWeight) < 600) {
       fails.push('页脚当前在线未高亮: color=' + (info.onlineColor || '') + ' weight=' + (info.onlineWeight || ''));
     }
