@@ -184,7 +184,7 @@
   const sel = header.querySelector('#tcThemeSelect');
   if (sel) {
     sel.addEventListener('change', () => {
-      const val = sel.value || 'default';
+      const val = sel.value || pack.theme;
       try { localStorage.setItem(THEME_KEY, val); } catch (e) {}
       if (val === 'default') location.href = withToken('/etf?theme=default');
       else location.href = withToken('/etf/' + val);
@@ -294,4 +294,22 @@
   };
   if (refreshBtn) refreshBtn.addEventListener('click', refreshAll);
   window.tcRefreshAll = refreshAll;
+
+  // ===== 隐藏交付包旧静态「昨日复盘 (12-16)」入口 =====
+  // 每日复盘统一由公共模块 #etfForecastModule 的实时复盘卡呈现（数据来自 /api/etf.review）
+  const hideLegacyReview = () => {
+    const selectors = [
+      '#forecastViewTabs button[data-tab="review"]',
+      '#dockTabs .tab-btn[data-pane="review"]',
+      '#matMode button[data-m="review"]',
+      '#v4ForecastSeg button[data-m="review"]',
+    ];
+    selectors.forEach((sel) => {
+      document.querySelectorAll(sel).forEach((el) => { el.style.display = 'none'; });
+    });
+    const wrap = document.getElementById('forecastReviewWrap');
+    if (wrap) wrap.style.display = 'none';
+  };
+  hideLegacyReview();
+  window.addEventListener('load', hideLegacyReview);
 })();

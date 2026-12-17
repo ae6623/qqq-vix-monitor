@@ -21,7 +21,8 @@
     { id: 'cyberhud', name: 'V5 赛博 HUD', hint: '深空金边 · 发光面板' },
   ];
   const THEME_KEY = '__dashboard_theme';
-  const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
+  const DEFAULT_THEME = 'cyberhud';
+  const themeById = (id) => THEMES.find((t) => t.id === id) || THEMES.find((t) => t.id === DEFAULT_THEME) || THEMES[0];
   const applyTheme = (id) => {
     const t = themeById(id);
     if (t.id === 'default') document.documentElement.removeAttribute('data-theme');
@@ -41,8 +42,8 @@
     qTheme = new URLSearchParams(location.search).get('theme') || '';
     const saved = qTheme || localStorage.getItem(THEME_KEY);
     if (qTheme) localStorage.setItem(THEME_KEY, qTheme);
-    curTheme = applyTheme(saved || 'default');
-  } catch { curTheme = applyTheme('default'); }
+    curTheme = applyTheme(saved || DEFAULT_THEME);
+  } catch { curTheme = applyTheme(DEFAULT_THEME); }
   const normPathForTheme = (p) => String(p || '/').replace(/\/+$/, '') || '/';
   const onOldEtfPage = normPathForTheme(location.pathname) === '/etf';
   if (onOldEtfPage && PACK_THEME_PATHS[curTheme.id]) {
