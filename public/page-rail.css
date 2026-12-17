@@ -13,10 +13,10 @@
   --rail-shadow: 0 12px 30px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --rail-hover-bg: rgba(255, 255, 255, 0.14);
   --rail-hover-fg: #ffffff;
-  --rail-active-bg: #46dba2;
-  --rail-active-fg: #0b3b2c;
-  --rail-active-shadow: 0 4px 14px -4px rgba(70, 219, 162, 0.55);
-  --rail-focus: #46dba2;
+  --rail-active-bg: #ff0000;
+  --rail-active-fg: #000000;
+  --rail-active-shadow: 0 4px 14px -4px rgba(255, 0, 0, 0.55);
+  --rail-focus: #ff0000;
 }
 
 /* V1 研究年鉴：白底 + 靛蓝强调 */
