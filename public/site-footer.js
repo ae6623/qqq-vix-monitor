@@ -16,9 +16,48 @@
     const version = CFG.APP_VERSION || '';
     const disclaimer = CFG.FOOTER_DISCLAIMER || '';
     const text = disclaimer ? `${version}（${disclaimer}）` : version;
-    footer.innerHTML = `<div class="site-foot-inner"><span class="ver-pill" id="appVer" title="当前部署版本">${esc(text)}</span></div>`;
+    footer.innerHTML = `<div class="site-foot-inner"><span class="ver-pill" id="appVer" title="当前部署版本">${esc(text)}</span><span class="visit-count" id="visitCount" title="访问次数为累计 PV；访问人数按访客去重；当前在线为近 5 分钟内有访问的访客"><span class="visit-pv">访问次数：--</span> · <span class="visit-uv">访问人数：--</span> · <span class="visit-online">当前在线：--</span></span><span class="top-module" id="topModule" title="按模块点击率（模块内点击次数 / 模块曝光次数）统计最高">最受欢迎的模块：--</span><span class="top-theme" id="topTheme" title="按主题维度统计累计访问次数最高（不含默认主题）">最受欢迎的主题：--</span></div>`;
     document.body.appendChild(footer);
+    loadVisitCount();
+    setTimeout(loadVisitCount, 2000);
     return footer;
+  }
+
+  function loadVisitCount() {
+    const el = document.getElementById('visitCount');
+    if (!el) return;
+    fetch('/api/analytics/count', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.ok) {
+          el.innerHTML = '<span class="visit-pv">访问次数：' + (Number(d.pv) || 0)
+            + '</span> · <span class="visit-uv">访问人数：' + (Number(d.uv) || 0)
+            + '</span> · <span class="visit-online">当前在线：' + (Number(d.online) || 0) + '</span>';
+          const topEl = document.getElementById('topTheme');
+          if (topEl) {
+            const tt = d.topTheme;
+            if (tt && tt.theme) {
+              const meta = (CFG.THEMES || []).find((t) => t.id === tt.theme);
+              topEl.textContent = '最受欢迎的主题：' + (meta ? meta.name : tt.theme);
+            } else {
+              topEl.textContent = '最受欢迎的主题：暂无';
+            }
+          }
+          const modEl = document.getElementById('topModule');
+          if (modEl) {
+            const tm = d.topModule;
+            if (tm && (tm.label || tm.target)) {
+              const rate = Number(tm.ratePct);
+              const code = tm.target && tm.label && tm.target !== tm.label ? ' · ' + tm.target : '';
+              modEl.textContent = '最受欢迎的模块：' + (tm.label || tm.target) + code
+                + '（点击率 ' + (Number.isFinite(rate) ? rate : 0) + '%）';
+            } else {
+              modEl.textContent = '最受欢迎的模块：暂无';
+            }
+          }
+        }
+      })
+      .catch(() => {});
   }
 
   window.SiteFooter = { mount };

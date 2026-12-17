@@ -10,6 +10,7 @@ const { collect: collectVol, DATA_DIR: VOL_DIR, loadDaily: volLoadDaily } = requ
 const { readAlerts: volReadAlerts, logAlerts: volLogAlerts } = require('./lib/vol-alerts');
 const apiCache = require('./lib/api-cache');
 const rateLimit = require('./lib/rate-limit');
+const analytics = require('./lib/analytics');
 const seed = require('./lib/seed');
 const config = require('./lib/config');
 const { getLiquidity } = require('./lib/liquidity');
@@ -1205,6 +1206,39 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, JSON.stringify(config.getRestartState()), null, { 'Access-Control-Allow-Origin': '*' });
   }
 
+  if (url.pathname === '/api/analytics/collect') {
+    if (req.method !== 'POST') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+    try {
+      const body = await readJsonBody(req, 48 * 1024);
+      const out = analytics.record(body, req);
+      return send(res, 200, JSON.stringify({ ok: true, accepted: out.accepted }));
+    } catch (e) {
+      const msg = String(e && e.message ? e.message : e);
+      const status = msg.includes('过大') ? 413 : 400;
+      return send(res, status, JSON.stringify({ ok: false, error: msg }));
+    }
+  }
+
+  if (url.pathname === '/api/analytics/count') {
+    if (req.method !== 'GET') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+    try {
+      return send(res, 200, JSON.stringify({ ok: true, ...analytics.overview() }));
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) }));
+    }
+  }
+
+  if (url.pathname === '/api/analytics/summary') {
+    if (req.method !== 'GET') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+    try {
+      const days = Number(url.searchParams.get('days')) || 7;
+      const recentLimit = Number(url.searchParams.get('recent')) || 100;
+      return send(res, 200, JSON.stringify(analytics.summary({ days, recentLimit })));
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) }));
+    }
+  }
+
   if (url.pathname === '/api/restart') {
     if (req.method !== 'POST') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
     if (restartInProgress || restartScheduled) return send(res, 409, JSON.stringify({ error: '服务正在重启，请稍候' }));
@@ -1436,7 +1470,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/cache/stats') {
-    return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats() }));
+    return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats(), analytics: analytics.stats() }));
   }
 
   if (url.pathname === '/vol' || url.pathname === '/vol/') {
@@ -1536,6 +1570,7 @@ const server = http.createServer(async (req, res) => {
 ensureDirs();
 // 种子恢复完成后再启用 DB 配置层，避免在空库上读取配置
 config.enableDb();
+analytics.start();
 
 /* ---------------- 启动即构建缓存 ---------------- */
 // 0. M5+ 页：先把上次落盘的状态灌进内存，首访不等网络

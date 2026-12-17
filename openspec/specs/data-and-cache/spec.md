@@ -29,6 +29,7 @@
 | 波动率快照 | 30 分钟 | kv + 内存 | 用户指定，含 VIX/VVIX/VXN/期限结构/QQQ/SPY |
 | 情绪指数 | 10 分钟 | kv + 内存 | CNN Fear & Greed |
 | 日线 | 12 小时 | daily_closes + 内存 | QQQ/SPY/VIX 按天数据 |
+| 访问埋点（PV/UV/点击/曝光/复制/浏览记录/页面流转/主题维度/模块点击率） | 内存缓存 30 秒（`ANALYTICS_FLUSH_MS`）定时异步刷库；读取叠加未落库缓存 | analytics_* 表 + 内存缓存 | `lib/analytics.js`：`POST /api/analytics/collect` 写内存，`setInterval` 30s 单事务批量 upsert；保留 180 天（`ANALYTICS_RETENTION_DAYS`）；`GET /api/analytics/summary?days=7&recent=100`（含 `themes/topTheme`、`modules/topModule`）、`GET /api/analytics/count`（累计 PV/UV、近 5 分钟在线人数 `ANALYTICS_ONLINE_WINDOW_MS` 可调、排除 `default` 的主题访问排行 `themes/topTheme`，以及按点击率排序的模块排行 `modules/topModule`） |
 | 分钟线 | 30 分钟 | 内存 | 仅用于日内 RV 和量比 |
 | M5+ 状态 | 2 分钟 | state-cache.json + 内存 | 价格类，实时性要求高 |
 | 流动性快照 | 30 分钟 | kv(`liquidity`) + 内存 | FRED 20+ 序列 + Yahoo DXY + 东财 EURIBOR + 财政部 Buyback + TreasuryDirect 拍卖；净流动性按 WALCL 周三截面计算；启动 5s 预热，服务端每 30 分钟 force 刷新 |
@@ -201,6 +202,7 @@
 - **API 实时接口**：`/api/etf` 等数据 API 保持 `Cache-Control: no-store`，不得由浏览器 HTTP 缓存。
 - **服务端预热**：启动时在 `warmupEtf()` 后主动调用 `getPackFeedsJson()` 预热三个 public JSON，日志输出 `[cache] 主题页 feeds 预热=...`；上游刷新后 feeds 指纹变化自动失效。
 - **前端会话缓存 `public/etf-pack-cache.js`（`window.EtfPackCache`）**：用 `sessionStorage` 缓存 `__etf_pack_feeds_v1`（`{etf, vol, m5}` 原文）与 `__etf_api_v1`（`/api/etf` 响应），TTL 5 分钟（不做 localStorage 永久缓存）；`fetchFeeds`/`fetchApi` 带 in-flight 去重与 `?token=` 鉴权头；缓存读取失败静默降级回源。
+- **前端埋点缓存**：`public/site-analytics.js` 用 `localStorage.__site_vid_v1` 持久访客 ID、`sessionStorage.__site_sid_v1` 会话 ID、`sessionStorage.__site_prev_path_v1` 上一页 path；埋点队列仅内存缓存（满 30 条 / 4s 批量 `sendBeacon`），不做跨刷新本地队列，事件由服务端内存缓存定时异步落库。
 - **预取与 hydrate**：旧页/首页由 `nav.js` 在 `load` 后空闲（`requestIdleCallback`/`setTimeout`）动态加载 `etf-pack-cache.js` 并 `warmAll()` 预取写入 sessionStorage；主题页 5 个 HTML 显式引入脚本，`live-adapter.js` 首屏同步 hydrate feeds、缓存有效时首次 `loadLiveEtfData('live')` 跳过网络，`site-forecast.js`/`etf-peers.js`/`theme-chrome.js` ticker 共用 `fetchApi`；用户主动刷新（`force`/刷新按钮）必须回源并写回缓存。
 
 ## 缓存规则
@@ -241,6 +243,48 @@ CREATE TABLE daily_meta (
   symbol TEXT PRIMARY KEY,
   fetched_at INTEGER NOT NULL
 );
+
+CREATE TABLE analytics_pv (
+  day TEXT NOT NULL, path TEXT NOT NULL, pv INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL, PRIMARY KEY (day, path)
+);
+
+CREATE TABLE analytics_clicks (
+  day TEXT NOT NULL, path TEXT NOT NULL, target TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '', clicks INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL, PRIMARY KEY (day, path, target, label)
+);
+
+CREATE TABLE analytics_visitors (
+  day TEXT NOT NULL, visitor TEXT NOT NULL, first_ts INTEGER NOT NULL,
+  last_ts INTEGER NOT NULL, pv INTEGER NOT NULL DEFAULT 0,
+  ip TEXT NOT NULL DEFAULT '', ua TEXT NOT NULL DEFAULT '', PRIMARY KEY (day, visitor)
+);
+
+CREATE TABLE analytics_visits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, day TEXT NOT NULL,
+  visitor TEXT NOT NULL, ip TEXT NOT NULL DEFAULT '', ua TEXT NOT NULL DEFAULT '',
+  path TEXT NOT NULL, referer TEXT NOT NULL DEFAULT '', title TEXT NOT NULL DEFAULT '',
+  session TEXT NOT NULL DEFAULT '', prev_path TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE analytics_exposures (
+  day TEXT NOT NULL, path TEXT NOT NULL, target TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '', exposures INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL, PRIMARY KEY (day, path, target, label)
+);
+
+CREATE TABLE analytics_copies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, day TEXT NOT NULL,
+  visitor TEXT NOT NULL, ip TEXT NOT NULL DEFAULT '', ua TEXT NOT NULL DEFAULT '',
+  path TEXT NOT NULL, target TEXT NOT NULL DEFAULT '', label TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE analytics_module_clicks (
+  day TEXT NOT NULL, path TEXT NOT NULL, target TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT '', clicks INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL, PRIMARY KEY (day, path, target, label)
+);
 ```
 
 ### 约定
@@ -249,6 +293,17 @@ CREATE TABLE daily_meta (
 - `kv.updated_at` 用毫秒时间戳
 - 首次启动自动从 `data/vol/*.json` 迁移，迁移后原文件可删
 - `data/dashboard.db` 不提交到 git（见 `.gitignore`）
+
+### 埋点数据（`lib/analytics.js` + `lib/db.js`）
+
+- **写入路径**：`POST /api/analytics/collect`（48KB 上限，单批最多 80 条）只写内存缓存并立即返回 `{ok:true, accepted}`，不在请求线程里写 SQLite；`setInterval` 默认 30 秒交换快照并调用 `db.analyticsFlush` 单事务批量 upsert；flush 失败把快照并回内存、记录 `lastError`；高水位 1500 事件触发 `setImmediate(flushAsync)`；进程 `exit` 同步兜底 flush。
+- **事件类型**：`pv / click / exposure / copy`；时间戳限制在服务器当前时间前 15 分钟至后 1 分钟，按 `Asia/Shanghai`（`ANALYTICS_TZ` 可调）自然日归档。
+- **IP 与 UV**：每条 PV（`analytics_visits`）保存客户端 IP（`x-forwarded-for` 首个地址，缺省 socket 地址）、UA、referer、title、session、上一页 path、`theme`（`THEME_IDS` 校验，`/etf/<theme>` 路径回退，旧数据空值查表用 CASE 回退）；`analytics_visitors` 按 `day+visitor` 去重，前端合法 `visitorId` 优先，缺失时用 `sha1(ip|ua)` 前缀 `ip_` 兜底；`analytics_copies` 同样保存 IP/UA 与复制内容（≤2000 字）。
+- **查询与聚合**：`GET /api/analytics/summary?days=7&recent=100` 返回 `today{day,pv,uv,clicks,exposures,copies}`、`days[]` 时间序列、`pages[]`（pv/clicks/exposures）、`clicks[]`、`exposures[]`、`copies[]`（最近复制记录含内容/IP/visitor）、`recent[]`（浏览记录含 IP/UA/prev/session/theme）、`themes[]` 与 `topTheme`（按主题维度累计访问次数排序，排除 `default` 默认主题）、`modules[]` 与 `topModule`（按模块点击率 CTR 排序）、`pageFlow{transitions[], paths[], sessions}`（按 session 时间序推导页面流转路径与相邻跳转）及 `buffer`（内存缓存/flush 状态）；查询结果始终叠加未落库内存缓存，flush 前后不重复计数。
+- **模块点击率**：模块全名（`target`）为点分命名 `主题.一级.二级.三级[.四级…]`（层级可无限扩展，`SITE_CONFIG.ANALYTICS_MODULES` 为唯一映射，详见 components 规范）；曝光以模块全名写入 `analytics_exposures`，模块内点击额外写入 `analytics_module_clicks`；CTR = 模块内点击次数 / 模块曝光次数（仅计入 clicks>0 且 exposures>0，按 `path+target` 聚合，`label` 取最新），`rankModules` 按 rate 降序、clicks 降序、exposures 降序、label 升序。
+- **页脚访问统计**：`GET /api/analytics/count` 返回 `{ok, pv, uv, online, onlineWindowMs, themes, topTheme, modules, topModule}`：`pv` 为全部保留期累计 PV（`analytics_pv` 求和），`uv` 为累计去重访客（`analytics_visitors` 跨日去重），`online` 为近 5 分钟内（`ANALYTICS_ONLINE_WINDOW_MS`，默认 300000ms）有访问的去重访客（`analytics_visits.ts >= now-window`），`themes/topTheme` 为排除 `default` 后的主题访问次数排行，`modules/topModule` 为叠加内存待落库曝光与模块点击后的 CTR 排行（`topModule` 含 `{path,target,label,clicks,exposures,rate,ratePct}`），并叠加内存中未落库的 PV/访客/访问记录；页脚组件 `SiteFooter` 展示 `访问次数：{pv} · 访问人数：{uv} · 当前在线：{online}`（当前在线高亮）、`最受欢迎的模块：{label} · {target}（点击率 {ratePct}%）` 与最下方 `最受欢迎的主题：{name}`（不显示次数）。
+- **清理**：启动时 `analyticsPrune(180)` 删除 180 天前的 7 张埋点表记录（含 `analytics_module_clicks`）；无 SQLite 时降级写 `kv(analytics-store)`。
+- **运维统计**：`GET /api/cache/stats` 的 `analytics` 字段返回 pending/flushCount/lastFlushAt/lastFlushMs/lastError/lastFlushed。
 
 ### 排查命令
 

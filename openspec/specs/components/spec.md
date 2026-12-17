@@ -7,7 +7,8 @@
 | 组件 | 文件 | 作用域 | 关键契约 |
 |---|---|---|---|
 | 全站配置 | `public/site-config.js` | 全部页面 | `window.SITE_CONFIG`：`APP_VERSION`、`THEME_KEY`、`DEFAULT_THEME`、`THEMES`、`PACK_THEME_PATHS`、`TABS`、`PACKS`、`RAILS`（旧页页内锚点，键为 Tab href）。版本号/Tab/主题/页内锚点配置只改这里。 |
-| 全站页脚组件 | `public/site-footer.js` + `public/site-footer.css` | 全部 16 页 | `window.SiteFooter.mount()`：唯一页脚实现，旧页与主题页均生成 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer`（页脚只保留版本号，不附加风格/数据说明等话术）；版本号唯一来源 `SITE_CONFIG.APP_VERSION`，页脚免责声明唯一来源 `SITE_CONFIG.FOOTER_DISCLAIMER`，组件按 `版本号（免责声明）` 拼接（禁止把免责声明写进 `APP_VERSION` 或组件常量）；页脚样式为纯文本一句话：无背景色、无边框、无胶囊底色，字体灰色（旧页 `var(--muted)` / 主题页 `var(--tc-muted)`），≤720px 自动换行。禁止再维护 `.tc-footer/.tc-ver/.ver-pill` 第二套或按主题覆盖页脚底色/边框。 |
+| 全站埋点组件 | `public/site-analytics.js` | 全部 16 页 | `window.SiteAnalytics = { visitorId, track, trackExposure, flush }`：唯一埋点实现；`localStorage.__site_vid_v1` 访客标识（UV 依据）、`sessionStorage.__site_sid_v1` 会话 ID、`sessionStorage.__site_prev_path_v1` 上一页路径；加载即上报 PV（`path` 去 query/hash、`title`、`referer`、`prev`）；捕获阶段收集可交互元素点击（`target` 稳定选择器/`data-track` + `label`，并附带最近模块容器的 `module`/`moduleLabel` 用于模块点击率）；`IntersectionObserver` 自动曝光 `[data-exposure], main section[id], main > section, [id$="Module"], .mag7-card`（每页每 target 一次，阈值 0.35，动态 DOM 500ms 重扫），曝光与点击的模块标识统一走 `SITE_CONFIG.ANALYTICS_MODULES` 的点分名称 `主题.一级.二级.三级（可继续 .四级.五级…无限扩展）`；`copy` 事件上报复制来源 target/label 与复制内容（≤2000 字）；队列满 30 条或 4s 批量上报 `/api/analytics/collect`，`visibilitychange(hidden)`/`pagehide`/`beforeunload` 用 `sendBeacon` 兜底，不支持时 `fetch keepalive`。禁止页面内联埋点或另写第二套上报。 |
+| 全站页脚组件 | `public/site-footer.js` + `public/site-footer.css` | 全部 16 页 | `window.SiteFooter.mount()`：唯一页脚实现，旧页与主题页均生成 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer + .visit-count#visitCount + .top-module#topModule + .top-theme#topTheme` 四行；版本号唯一来源 `SITE_CONFIG.APP_VERSION`，免责声明唯一来源 `SITE_CONFIG.FOOTER_DISCLAIMER`，组件按 `版本号（免责声明）` 拼接；`#visitCount` 读取 `GET /api/analytics/count` 显示 `访问次数：pv · 访问人数：uv · 当前在线：online`（访问次数=累计 PV，访问人数=累计去重 UV，当前在线=近 5 分钟有访问的去重访客），其中 `.visit-online` 高亮（旧页 `var(--sky, #38bdf8)`、主题页 `var(--tc-accent)` 且 `font-weight:700`，全主题对比度 ≥4.5）；`#topModule` 位于 `#topTheme` 之前，读同一接口 `topModule`（按模块点击率 CTR = 模块内点击次数 / 模块曝光次数最高，仅统计 clicks>0 且 exposures>0，并列按点击次数、曝光次数、名称排序）并显示 `最受欢迎的模块：{中文名} · {主题.一级.二级.三级…}（点击率 {ratePct}%）`（模块名层级不限，无数据为「暂无」）；`#topTheme` 为最下方一行，读同一接口 `topTheme`（按主题维度累计访问次数最高，排除 `default` 默认主题）并以 `SITE_CONFIG.THEMES` 映射名称显示 `最受欢迎的主题：{name}`（无数字，无数据时为「暂无」），mount 后请求并在 2s 后刷新一次；页脚纯文本四行：无背景色、无边框、无胶囊底色，字体灰色（旧页 `var(--muted)` / 主题页 `var(--tc-muted)`），`.site-foot` 采用 flex 水平居中、靠上对齐（`align-items:flex-start`，桌面 padding `8px 16px 10px`、≤720px `8px 12px 10px`，不再使用大留白/垂直居中），≤720px 文本自动换行。禁止再维护 `.tc-footer/.tc-ver/.ver-pill` 第二套或按主题覆盖页脚底色/边框。 |
 | 全站顶部组件 | `public/site-header.js` + `public/site-header.css` | 全部 16 页 | `window.SiteHeader.topbarHtml(opts)` + `formatAsof(value)`：唯一顶部栏 DOM 模板（品牌行 + `.top-actions`，控件顺序固定 LIVE/asof/QQQ 开关/设置/刷新/主题下拉，按 opts 能力开关；全部 16 页完整操作栏，主题页用 `tc*` 独立 id 避免重复），旧页 `nav.js` 与主题页 `theme-chrome.js` 必须复用，禁止各自拼接模板；`titleSub` 为空时不输出空 `<span>` 与多余空格。样式唯一来源 `public/site-header.css`：`header.topbar.site-header` + `div.ticker.site-header`，按 `html[data-theme="editorial\|terminal\|briefing\|tqqq\|cyberhud"]` 提供五主题品牌/导航/控件样式；旧页与主题页必须渲染同一套 class/DOM，禁止再维护第二套 `.tc-topbar/.tc-brand/.tc-nav` 样式。 |
 | 全站设置面板 | `public/site-settings.js` + `public/site-settings.css` | 全部 16 页 | `window.SiteSettings.mount(cfgBtn)` + `runAfterConfigLoad({ refreshId, cfgId })`：旧页与主题页共用同一 `#cfgModal` 设置面板与 API Key/运行配置交互，禁止在页面脚本复制弹窗实现；全部 16 页按 `site-header.{css,js}` 之后加载。 |
 | 策略置顶条 | `public/pin-banner.js` + `public/pin-banner.css` | 旧页（`nav.js`）与五风格主题页（`theme-chrome.js`） | `window.SitePinBanner.mount(el, { variant: 'legacy'\|'theme' })`；内部 DOM `.pin-tag` + `.pin-text`（含 `.pin-num`、`.pin-tier`、`.pin-pct.pos/.neg` 绿涨红跌）；数据固定 `/api/state`；跑马灯类 `.pin-marquee-host`/`.pin-track`/`.pin-copy`。 |
@@ -36,6 +37,7 @@
 <script src="/site-header.js"></script>
 <script src="/site-settings.js"></script>
 <script src="/site-footer.js"></script>
+<script src="/site-analytics.js"></script>
 <script src="/page-rail.js"></script>
 <script src="/pin-banner.js"></script>
 <script src="/nav.js"></script>
@@ -57,6 +59,7 @@
 <script src="/site-header.js"></script>
 <script src="/site-settings.js"></script>
 <script src="/site-footer.js"></script>
+<script src="/site-analytics.js"></script>
 <script src="/pin-banner.js"></script>
 <script src="/page-rail.js"></script>
 <script src="/etf-themed/theme-chrome.js"></script>
@@ -66,7 +69,7 @@
 
 旧页 `public/etf.html` 额外在 `etf.css` 后加载 `/site-forecast.css`，在 `/etf.js` 前加载 `/site-forecast.js`。
 
-- `site-header.css` 与 `site-footer.css` 全部 16 页必载：旧页放在 `themes.css` 之后，主题页放在 `theme-chrome.css` 之后，保证五主题样式最后生效；`site-footer.js` 必须在 `site-config.js` 之后、`nav.js` / `theme-chrome.js` 之前加载；
+- `site-header.css` 与 `site-footer.css` 全部 16 页必载：旧页放在 `themes.css` 之后，主题页放在 `theme-chrome.css` 之后，保证五主题样式最后生效；`site-footer.js` 必须在 `site-config.js` 之后、`nav.js` / `theme-chrome.js` 之前加载；`site-analytics.js` 全部 16 页在 `site-footer.js` 之后、`nav.js` / `theme-chrome.js` 之前加载；
 - `site-config.js` 必须先于 `site-header.js` 加载，`site-header.js` 必须先于 `nav.js` / `theme-chrome.js` 加载（顶部栏 DOM 统一由 `SiteHeader.topbarHtml` 生成）；`pin-banner.js` / `page-rail.js` 必须先于 `nav.js` / `theme-chrome.js` 执行；旧页 `page-rail.css` 在 `pin-banner.css` 之后加载，主题页在 `theme-chrome.css` 之后加载以覆盖主容器左侧安全区。
 - 新增公共脚本/样式必须同步更新全部相关 HTML（11 旧页 + 5 主题页），不得只改单页。
 
@@ -117,9 +120,21 @@
 - 回归守门见 `scripts/verify-ui.js`：`.sfc-history[open]` 可见、summary 与 `.sfc-basis` 含 `YYYY-MM-DD`、预判模块/历史/图表无横向溢出、主题页 `#etfForecastModule` 位于主内容首位。
 
 ### 页脚 `SiteFooter`
-- 唯一实现：`public/site-footer.js` + `public/site-footer.css`，全部 16 页加载；旧页由 `nav.js` 与主题页由 `theme-chrome.js` 统一调用 `window.SiteFooter.mount()`；DOM 统一为 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer`，禁止添加 `.site-foot-note` 或其它页脚文案。
-- 版本号统一 `SITE_CONFIG.APP_VERSION`，禁止在页面/壳层重复写版本号或维护 `.tc-footer/.tc-ver` 第二套样式；≤720px `.ver-pill` 允许换行（`max-width:100%; white-space:normal; line-height:1.45; overflow-wrap:anywhere`），320px 起无横向溢出。
-- 配色：统一由 `site-footer.css` 单源控制——透明背景、零边框、灰色文字（旧页 `var(--muted)`、主题页 `var(--tc-muted)`），禁止任何主题在 `themes.css` 等文件再给页脚/版本号加背景色、边框或彩色胶囊；交付包自带 `.site-footer` 继续隐藏。
+- 唯一实现：`public/site-footer.js` + `public/site-footer.css`，全部 16 页加载；旧页由 `nav.js` 与主题页由 `theme-chrome.js` 统一调用 `window.SiteFooter.mount()`；DOM 统一为 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer + .visit-count#visitCount + .top-module#topModule + .top-theme#topTheme` 四行；`#visitCount` 请求 `GET /api/analytics/count` 渲染 `访问次数：{pv} · 访问人数：{uv} · 当前在线：{online}`（近 5 分钟有访问的去重访客），`#topModule` 渲染 `最受欢迎的模块：{label} · {target}（点击率 {ratePct}%）`（读同一接口 `topModule`，按 CTR 排名，无数据为「暂无」），`#topTheme` 渲染 `最受欢迎的主题：{name}`（读同一接口 `topTheme`，排除 `default` 主题，不显示次数，无数据为「暂无」），mount 时请求并在 2s 后刷新一次；除版本号、访问统计、最受欢迎的模块与最受欢迎的主题外禁止添加其它页脚文案或第二套页脚样式。
+- 版本号统一 `SITE_CONFIG.APP_VERSION`，禁止在页面/壳层重复写版本号或维护 `.tc-footer/.tc-ver` 第二套样式；≤720px `.ver-pill`/`.visit-count`/`.top-module`/`.top-theme` 允许换行（`max-width:100%; white-space:normal; line-height:1.45; overflow-wrap:anywhere`），320px 起无横向溢出。
+- 布局：用户明确取消底部垂直居中，改为紧凑靠上对齐——`.site-foot` flex 水平居中 + `align-items:flex-start`，`.site-foot-inner` 纵向居中排列四行（gap 4px），padding 顶部 8px / 底部 10px（≤720px 左右 12px），同时 `.wrap` 与主题页主容器底部 padding 收敛到 12px，避免正文末尾大段空白。
+- 配色：统一由 `site-footer.css` 单源控制——透明背景、零边框、灰色文字（旧页 `var(--muted)`、主题页 `var(--tc-muted)`），`.visit-online` 以 `var(--sky, #38bdf8)`（主题页 `var(--tc-accent)`）加粗 700 高亮且全主题对比度 ≥4.5；禁止任何主题在 `themes.css` 等文件再给页脚/版本号/访问统计加背景色、边框或彩色胶囊；交付包自带 `.site-footer` 继续隐藏。
+
+### 埋点组件 `SiteAnalytics`
+- 唯一实现：`public/site-analytics.js`，全部 16 页在 `/site-footer.js` 之后加载，暴露 `window.SiteAnalytics = { visitorId, track, trackExposure, flush }`；禁止在页面脚本内联埋点或复制上报逻辑。
+- 事件模型（发往 `POST /api/analytics/collect`，单批 ≤30 条、单事件 ≤80 条由服务端兜底）：
+  - `pv`：`path`（仅 pathname，去 query/hash/token）、`prev`（同会话上一页 path，刷新同页置空）、`title`、`referer`、`theme`、`ts`；`theme` 由 `currentTheme()` 依次从 `html[data-theme]`、`html[data-pack]` 映射、`/etf/<theme>` 路径、`?theme=`、localStorage `SITE_CONFIG.THEME_KEY`、`SITE_CONFIG.DEFAULT_THEME` 解析（埋点脚本早于 nav/theme-chrome 加载，必须多源解析）；`visitorId` 存 `localStorage.__site_vid_v1`，`sessionId` 存 `sessionStorage.__site_sid_v1`。
+  - `click`：捕获阶段监听可交互元素（`a/button/summary/select/input/textarea/label/[role=button|tab|link]/[onclick]/[data-tab|pane|sort|metric|m|track|chart]/.mag7-card/.etf-row/.level-row`），`target` 优先 `data-track`（前缀 `track:`）否则 `tag#id` / `tag.class` + data 属性，`label` 取 `data-track-label`/`aria-label`/`title`/文本（≤90）；若点击元素位于最近模块容器（`EXPOSURE_SEL`）内，事件附带 `module`（点分模块全名）与 `moduleLabel`（规范中文名）用于模块点击率统计。
+  - `exposure`：`IntersectionObserver` 自动观察 `[data-exposure], main section[id], main > section, [id$="Module"], .mag7-card`，可见比例 ≥0.35 触发一次（同页同 target 去重），动态插入节点由 `MutationObserver` 500ms 防抖重扫；`target` 为点分模块全名（`主题.一级.二级.三级…`，层级不限）、`label` 为规范中文名；`trackExposure(name,label)` 可手动补报。
+  - `copy`：捕获 `copy` 事件，读取选区文本（≤2000 字，保留换行）与来源元素（`section[id]/[id$="Module"]/[data-track]/.card/.mag7-card/table/pre/code/...`）的 `target`/`label`，服务端保存复制内容与 IP。
+- 上报：队列满 30 条或 4s 定时批量；`visibilitychange(hidden)`/`pagehide`/`beforeunload` 用 `navigator.sendBeacon`（`Blob application/json`），不支持时退回 `fetch(..., { keepalive: true })`；失败静默不触发页面报错。
+- **点分模块命名（A.B.C.D.E…，强制）**：唯一配置源 `public/site-config.js` 的 `SITE_CONFIG.ANALYTICS_MODULES`（DOM id → `{code:"一级.二级.三级[.四级.五级…]", name:"中文名"}`）。模块全名 = `${currentTheme()}.${code}`，如 `briefing.etf.realtime.forecast`；第一段为主题前缀，同一语义模块在不同主题下 code 后缀一致、由主题前缀区分。**层级可无限扩展**（`主题.一级.二级.三级.四级.五级…`），代码与文档不得写死段数；**大模块（靠前的公共层级，如一级/二级）跨主题/跨页必须统一**（如 `etf.overview.verdict`、`etf.realtime.forecast`、`etf.realtime.kill`、`etf.charts.history`、`etf.research.conditions` 等），仅允许靠后的细分子模块按主题页面布局存在差异；禁止在页面内写死模块名或复制映射表。`.mag7-card` 动态命名 `主题.leading.mag7.<key>`；未登记模块回退 `主题.页key.unknown.<slug>`。
+- 回归守门：`scripts/verify-ui.js` 断言全部 16 页均存在 `window.SiteAnalytics.track` 与合法 `visitorId`，并断言页脚 `#topModule` 格式。
 
 ### 图表
 - 手写 SVG，零图表库；`viewBox` 宽度跟随容器实际宽度（按实际 `clientWidth` 重建，禁止固定宽度后靠 `width:100%;height:auto` 拉伸）；悬停 `requestAnimationFrame` 合并、缓存 `getBoundingClientRect`；折线末端/图例统一 `名称 (代码) 数值`。

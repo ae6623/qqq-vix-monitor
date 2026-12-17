@@ -97,6 +97,14 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const el = document.querySelector('#tcLiveText, #liveText');
       return !!(el && el.textContent && el.textContent.trim() !== '连接中');
     }, { timeout: 6000 }).catch(() => {});
+    await page.waitForFunction(() => {
+      const el = document.getElementById('visitCount');
+      const top = document.getElementById('topTheme');
+      const mod = document.getElementById('topModule');
+      return !!(el && /访问次数：\d+/.test(el.textContent || '')
+        && top && !/--/.test(top.textContent || '')
+        && mod && !/--/.test(mod.textContent || ''));
+    }, { timeout: 4000 }).catch(() => {});
     await page.waitForTimeout(600);
     info = await page.evaluate(({ kind }) => {
       const de = document.documentElement;
@@ -109,6 +117,16 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const navLinks = nav ? Array.from(nav.querySelectorAll('a')).filter((a) => a.getClientRects().length).length : 0;
       const footer = document.querySelector('#tcFooter, footer.site-foot, .site-foot');
       const footerText = footer ? footer.textContent : '';
+      const visitCountEl = document.getElementById('visitCount');
+      const visitCountText = visitCountEl ? (visitCountEl.textContent || '').trim() : '';
+      const topThemeEl = document.getElementById('topTheme');
+      const topThemeText = topThemeEl ? (topThemeEl.textContent || '').trim() : '';
+      const topModuleEl = document.getElementById('topModule');
+      const topModuleText = topModuleEl ? (topModuleEl.textContent || '').trim() : '';
+      const onlineEl = visitCountEl ? visitCountEl.querySelector('.visit-online') : null;
+      const onlineColor = onlineEl ? getComputedStyle(onlineEl).color : '';
+      const onlineWeight = onlineEl ? getComputedStyle(onlineEl).fontWeight : '';
+      const visitColor = visitCountEl ? getComputedStyle(visitCountEl).color : '';
       const themeSel = document.querySelector('#tcThemeSelect');
       const forecast = document.querySelector('#etfForecastModule');
       const legacyForecast = document.querySelector('.etf-forecast-card');
@@ -187,10 +205,17 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const dupIds = Object.keys(idCounts).filter((k) => idCounts[k] > 1);
       return {
         siteHeaderReady: !!(window.SiteHeader && typeof window.SiteHeader.topbarHtml === 'function'),
+        analyticsReady: !!(window.SiteAnalytics && typeof window.SiteAnalytics.track === 'function' && /^[A-Za-z0-9_.:-]{6,64}$/.test(window.SiteAnalytics.visitorId || '')),
         topTitle,
         actionCount: actionKids.length,
         actionKinds,
         liveText,
+        visitCountText,
+        topThemeText,
+        topModuleText,
+        onlineColor,
+        onlineWeight,
+        visitColor,
         asofText,
         asofPlain,
         dupIds,
@@ -264,7 +289,20 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
     if (/正在同步|策略数据暂不可用/.test(info.pinText)) fails.push('置顶条停留在占位/不可用');
     if (info.navLinks < 11) fails.push(`导航 Tab 可见数=${info.navLinks}`);
     if (!info.hasFooter || !info.footerHasVersion) fails.push('页脚缺统一版本号');
+    if (!/访问次数：\d+ · 访问人数：\d+ · 当前在线：\d+/.test(info.visitCountText || '')) {
+      fails.push('页脚访问统计缺失/格式异常: ' + (info.visitCountText || '空'));
+    }
+    if (!/^最受欢迎的主题：(暂无|\S.*)$/.test(info.topThemeText || '') || /（\d+ 次）/.test(info.topThemeText || '')) {
+      fails.push('页脚最受欢迎的主题缺失/格式异常: ' + (info.topThemeText || '空'));
+    }
+    if (!/^最受欢迎的模块：(暂无|\S.*（(?:[^\s（）]+ · )?点击率 \d+(?:\.\d+)?%）)$/.test(info.topModuleText || '')) {
+      fails.push('页脚最受欢迎的模块缺失/格式异常: ' + (info.topModuleText || '空'));
+    }
+    if (!info.onlineColor || info.onlineColor === info.visitColor || Number(info.onlineWeight) < 600) {
+      fails.push('页脚当前在线未高亮: color=' + (info.onlineColor || '') + ' weight=' + (info.onlineWeight || ''));
+    }
     if (!info.siteHeaderReady) fails.push('未加载共享 SiteHeader 顶部组件');
+    if (!info.analyticsReady) fails.push('未加载共享 SiteAnalytics 埋点组件');
     if (/溢价与申赎监控/.test(info.topTitle)) fails.push('顶部标题仍含「溢价与申赎监控」');
     if (route.startsWith('/etf') && !/纳指 ETF/.test(info.topTitle)) fails.push(`纳指 ETF 顶部标题异常: ${info.topTitle}`);
     if (info.actionCount < 1) fails.push('顶部操作栏无可见控件');

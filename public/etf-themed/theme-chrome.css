@@ -349,7 +349,14 @@ html[data-pack="v4"] .bottom-nav {
 }
 
 html[data-pack="v4"] .wrap {
-  padding-bottom: 36px !important;
+  padding-bottom: 12px !important;
+}
+
+html[data-pack="v1"] .main-wrap,
+html[data-pack="v2"] .desk,
+html[data-pack="v3"] .page,
+html[data-pack="v5"] .shell {
+  padding-bottom: 12px !important;
 }
 
 html[data-pack="v5"] .top-sticky {
