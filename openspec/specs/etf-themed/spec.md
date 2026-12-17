@@ -40,7 +40,7 @@
 
 - 5 个主题页必须同时引入 `/etf-themed/theme-chrome.css` 与 `/etf-themed/theme-chrome.js`（head 中样式、body 末尾脚本）。
 - `theme-chrome.js` 注入：
-  - `header#tcTopbar` 固定三行：`tc-inner`（品牌 + 全站 11 Tab（`nav.tc-nav`，链接与旧页 `nav.js` 的 `TABS` 保持一致，保留 `?token=`、主题由 localStorage 带过去）+ `#tcRefreshBtn` + 右上角 `#tcThemeSelect`（6 选项：默认 + V1–V5））、`tc-pagebar`（左 `.tc-page-title` 页面标题独立一行，右 `#tcTicker` 行情跑马灯）、`nav.tc-subnav` 页内锚点；页面标题不得与 logo/品牌同行；`.tc-nav` / `.tc-subnav` 必须 `flex-wrap: wrap` 换行显示、不得用 `overflow-x: auto` 裁切右侧 Tab；
+  - `header#tcTopbar` 固定三行：`tc-inner`（品牌 + 全站 11 Tab（`nav.tc-nav`，链接与旧页 `nav.js` 的 `TABS` 保持一致，保留 `?token=`、主题由 localStorage 带过去）+ `#tcRefreshBtn` + 右上角 `#tcThemeSelect`（6 选项：默认 + V1–V5））、`tc-pagebar`（左 `.tc-page-title` 页面标题独立一行，仅显示「纳指 ETF」，禁止在标题/Tab 旁追加主题名如「· V5 赛博 HUD」；右 `#tcTicker` 行情跑马灯）、`nav.tc-subnav` 页内锚点；页面标题不得与 logo/品牌同行；`.tc-nav` / `.tc-subnav` 必须 `flex-wrap: wrap` 换行显示、不得用 `overflow-x: auto` 裁切右侧 Tab；
   - `footer#tcFooter`：版本号（沿用 `APP_VERSION` 口径）+ 当前风格 + 数据说明。
 - ticker 口径与默认主题 `etf.js renderTicker()` 一致：纳指期货 `$价格 ±x.xx%` + 每只 ETF `名称 价格 ±x.xx% · 溢价 ±x.xx%`（`premiumPct` 优先，否则 `navPremiumPct` 标「净值溢价 …（IOPV 缺失）」）；双份内容 CSS `translateX(-50%)` 无缝滚动、hover 暂停、`prefers-reduced-motion` 停动画；数据优先复用 `EtfPackCache.fetchApi`，60s 可见轮询与 `#tcRefreshBtn` 联动；涨跌色走 `html[data-pack]` 的 `--tc-up/--tc-down`，移动端不产生页面横向溢出。
 - 主题切换统一入口：右上角 `#tcThemeSelect`。选中 V1–V5 写 `localStorage['__dashboard_theme']` 并跳 `/etf/<theme>`，选「默认暗色」跳 `/etf?theme=default`；保留当前 URL 的 `token`。
