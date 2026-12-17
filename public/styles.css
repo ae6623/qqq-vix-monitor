@@ -50,7 +50,8 @@
   font-variant-numeric: tabular-nums;
 }.tick .sym { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.4px; }.tick .px { font-size: 14px; font-weight: 700; }.tick .chg { font-size: 12px; }/* 中国市场惯例：涨红、跌绿 */
 .up { color: var(--rose) !important; }.down { color: var(--emerald) !important; }.flat { color: var(--muted) !important; }.wrap {
-  max-width: 1440px;
+  max-width: none;
+  width: 100%;
   margin: 0 auto;
   padding: 18px 28px 48px;
   display: flex;

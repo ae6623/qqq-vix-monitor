@@ -1,7 +1,8 @@
 /* ===== extracted from public/styles.css ===== */
 .topbar.site-header, .ticker.site-header { position: relative; z-index: 1; }
 .topbar.site-header {
-  max-width: 1440px;
+  max-width: none;
+  width: 100%;
   height: auto;
   min-height: 0;
   margin: 0 auto;
@@ -151,7 +152,8 @@
 .site-header .refresh-btn.loading svg { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .ticker.site-header {
-  max-width: 1440px;
+  max-width: none;
+  width: 100%;
   margin: 0 auto;
   padding: 0 28px;
   display: flex;
