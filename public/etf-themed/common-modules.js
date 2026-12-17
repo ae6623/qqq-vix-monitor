@@ -47,13 +47,20 @@
     if (!triggerEl) return;
     const isDark = !!(opts && opts.dark);
     const isFile = location.protocol === "file:";
-    const localMods = [
-      { label: "五风格总览页", href: withToken("index.html") },
-      { label: "V1 研究年鉴风", href: withToken("v1-editorial.html") },
-      { label: "V2 精密终端风", href: withToken("v2-terminal.html") },
-      { label: "V3 财富简报风", href: withToken("v3-briefing.html") },
-      { label: "V4 TQQQ量化风", href: withToken("v4-tqqq.html") },
-      { label: "V5 赛博视觉版", href: withToken("v5-cyberhud.html") }
+    const localMods = isFile ? [
+      { label: "五风格总览页", href: "index.html" },
+      { label: "V1 研究年鉴风", href: "v1-editorial.html" },
+      { label: "V2 精密终端风", href: "v2-terminal.html" },
+      { label: "V3 财富简报风", href: "v3-briefing.html" },
+      { label: "V4 TQQQ量化风", href: "v4-tqqq.html" },
+      { label: "V5 赛博视觉版", href: "v5-cyberhud.html" }
+    ] : [
+      { label: "五风格总览页", href: withToken("/etf?theme=default") },
+      { label: "V1 研究年鉴风", href: withToken("/etf/editorial") },
+      { label: "V2 精密终端风", href: withToken("/etf/terminal") },
+      { label: "V3 财富简报风", href: withToken("/etf/briefing") },
+      { label: "V4 TQQQ量化风", href: withToken("/etf/tqqq") },
+      { label: "V5 赛博视觉版", href: withToken("/etf/cyberhud") }
     ];
     const extMods = isFile ? [
       { label: "综合判定", href: "#sec-verdict" },
@@ -61,10 +68,10 @@
       { label: "历史走势图", href: "#sec-charts" },
       { label: "因子与切换", href: "#sec-research" }
     ] : [
-      { label: "M5+ 策略净值", href: withToken("/charts/public/index.html#m5") },
-      { label: "波动率与情绪", href: withToken("/charts/public/index.html#vol") },
-      { label: "先行与流动性", href: withToken("/charts/public/index.html#macro") },
-      { label: "原版场内 ETF", href: withToken("/charts/public/index.html#etf") }
+      { label: "M5+ 策略净值", href: withToken("/m5") },
+      { label: "波动率与情绪", href: withToken("/") },
+      { label: "先行与流动性", href: withToken("/leading") },
+      { label: "原版场内 ETF", href: withToken("/etf?theme=default") }
     ];
 
     const menu = document.createElement("div");
