@@ -24,7 +24,8 @@ function renderVerdict(s) {
 
 function semiCardHtml(card) {
   const tCls = card.trendScore >= 2 ? 'up' : card.trendScore <= -2 ? 'down' : 'flat';
-  return `<div class="semi-stat-card ${card.key === 'SOXL' ? 'is-soxl' : ''}">
+  const extraCls = card.key === 'SOXL' ? ' is-soxl' : (card.key === 'MU' || card.key === 'NVDA') ? ' is-comp' : '';
+  return `<div class="semi-stat-card${extraCls}">
     <div class="semi-stat-top">
       <div>
         <div class="semi-stat-sym">${card.key}</div>
@@ -46,16 +47,21 @@ function drawSemiCompareChart(s) {
   const semi = s.semi || {};
   const soxx = semi.cards?.find((c) => c.key === 'SOXX')?.hist || [];
   const soxl = semi.cards?.find((c) => c.key === 'SOXL')?.hist || [];
+  const mu = semi.cards?.find((c) => c.key === 'MU')?.hist || [];
+  const nvda = semi.cards?.find((c) => c.key === 'NVDA')?.hist || [];
   const qqq = s.qqq || [];
-  renderCompareChart($('semiChartWrap'), [
+  const lines = [
     { key: 'QQQ', label: 'QQQ（纳指100）', shortLabel: 'QQQ', color: '#f87171', width: 1.8, prefix: '$', hist: qqq },
     { key: 'SOXX', label: 'SOXX（1x 半导体）', shortLabel: 'SOXX', color: '#38bdf8', width: 2.0, prefix: '$', hist: soxx },
     { key: 'SOXL', label: 'SOXL（3x 半导体）', shortLabel: 'SOXL', color: '#f5b942', width: 1.6, dash: '4 2', prefix: '$', hist: soxl },
-  ], {
+    { key: 'MU', label: 'MU（美光）', shortLabel: 'MU', color: '#a78bfa', width: 1.4, prefix: '$', hist: mu },
+    { key: 'NVDA', label: 'NVDA（英伟达）', shortLabel: 'NVDA', color: '#f472b6', width: 1.4, prefix: '$', hist: nvda },
+  ].filter((l) => l.hist && l.hist.length);
+  renderCompareChart($('semiChartWrap'), lines, {
     rangeMonths: semiRangeMonths,
     H: 240,
     showLegend: true,
-    ariaLabel: 'SOXX SOXL QQQ 归一化累计涨跌对比',
+    ariaLabel: 'SOXX SOXL MU NVDA QQQ 归一化累计涨跌对比',
   });
 }
 
@@ -75,6 +81,19 @@ function renderSemi(s) {
     banner.innerHTML = `${semi.note || ''} <span class="semi-banner-metrics">｜ 5日超额 <b class="${toneCls(semi.rel5d)}">${pctStr(semi.rel5d, 2)}</b> · 20日超额 <b class="${toneCls(r20)}">${pctStr(r20, 2)}</b> · 5日领先相关性 <b>${semi.lead5dCorr == null ? '--' : fmtNum(semi.lead5dCorr, 2)}</b> · SOXL 20日波动损耗 <b class="${toneCls(drag)}">${pctStr(drag, 2)}</b></span>`;
   }
   if (grid) grid.innerHTML = (semi.cards || []).map(semiCardHtml).join('');
+  const linkGrid = $('semiLinkageGrid');
+  if (linkGrid) {
+    const rows = semi.linkage || [];
+    linkGrid.innerHTML = rows.length ? rows.map((it) => `<div class="semi-link-card">
+      <div class="semi-link-head">
+        <span class="semi-link-sym">${it.key}</span>
+        <span class="semi-link-name">${it.name}</span>
+        <span class="lead-verdict-pill flat">${it.level || '联动'}</span>
+      </div>
+      <div class="semi-link-main">与 SOXX 60日相关性 <b>${fmtNum(it.corrSoxx60, 2)}</b> · 与 SOXL 60日相关性 <b>${fmtNum(it.corrSoxl60, 2)}</b></div>
+      <div class="semi-link-sub">5日相对SOXX <b class="${toneCls(it.rel5d)}">${pctStr(it.rel5d, 2)}</b> · 20日相对SOXX <b class="${toneCls(it.rel20d)}">${pctStr(it.rel20d, 2)}</b></div>
+    </div>`).join('') : '<div class="liq-loading">暂无联动数据</div>';
+  }
   drawSemiCompareChart(s);
 }
 
@@ -107,7 +126,7 @@ function renderMag7(s) {
   if (chip) {
     const a20 = list.filter((x) => x.distMa20Pct != null && x.distMa20Pct > 0).length;
     const a60 = list.filter((x) => x.distMa60Pct != null && x.distMa60Pct > 0).length;
-    chip.textContent = `站上 MA20：${a20}/${list.length} · 站上 MA60：${a60}/${list.length}`;
+    chip.textContent = `Mag7+MU · 站上 MA20：${a20}/${list.length} · 站上 MA60：${a60}/${list.length}`;
   }
   if (!grid) return;
   grid.innerHTML = list.map((m) => {
