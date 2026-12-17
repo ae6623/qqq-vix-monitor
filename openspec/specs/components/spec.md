@@ -7,7 +7,7 @@
 | 组件 | 文件 | 作用域 | 关键契约 |
 |---|---|---|---|
 | 全站配置 | `public/site-config.js` | 全部页面 | `window.SITE_CONFIG`：`APP_VERSION`、`THEME_KEY`、`DEFAULT_THEME`、`THEMES`、`PACK_THEME_PATHS`、`TABS`、`PACKS`、`RAILS`（旧页页内锚点，键为 Tab href）。版本号/Tab/主题/页内锚点配置只改这里。 |
-| 全站页脚组件 | `public/site-footer.js` + `public/site-footer.css` | 全部 16 页 | `window.SiteFooter.mount({ note? })`：唯一页脚实现，旧页与主题页均生成 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer (+ .site-foot-note)`；版本号唯一来源 `SITE_CONFIG.APP_VERSION`；配色按 `html[data-pack]` / 旧页 `data-theme` 变量覆盖；≤720px 版本胶囊自动换行。禁止再维护 `.tc-footer/.tc-ver/.ver-pill` 第二套实现。 |
+| 全站页脚组件 | `public/site-footer.js` + `public/site-footer.css` | 全部 16 页 | `window.SiteFooter.mount()`：唯一页脚实现，旧页与主题页均生成 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer`（页脚只保留版本号，不附加风格/数据说明等话术）；版本号唯一来源 `SITE_CONFIG.APP_VERSION`；配色按 `html[data-pack]` / 旧页 `data-theme` 变量覆盖；≤720px 版本胶囊自动换行。禁止再维护 `.tc-footer/.tc-ver/.ver-pill` 第二套实现。 |
 | 全站顶部组件 | `public/site-header.css`（DOM 由 `nav.js` / `theme-chrome.js` 统一渲染） | 全部 16 页 | 唯一顶部样式来源：`header.topbar.site-header` + `div.ticker.site-header`（`nav.top-nav.ticker-nav` + ticker），按 `html[data-theme="editorial\|terminal\|briefing\|tqqq\|cyberhud"]` 提供与旧页一致的五主题品牌/导航/控件样式；旧页与主题页必须渲染同一套 class/DOM，禁止再维护第二套 `.tc-topbar/.tc-brand/.tc-nav` 样式。 |
 | 策略置顶条 | `public/pin-banner.js` + `public/pin-banner.css` | 旧页（`nav.js`）与五风格主题页（`theme-chrome.js`） | `window.SitePinBanner.mount(el, { variant: 'legacy'\|'theme' })`；内部 DOM `.pin-tag` + `.pin-text`（含 `.pin-num`、`.pin-tier`、`.pin-pct.pos/.neg` 绿涨红跌）；数据固定 `/api/state`；跑马灯类 `.pin-marquee-host`/`.pin-track`/`.pin-copy`。 |
 | 旧页公共壳层 | `public/nav.js` + `public/ui-kit.js` + `public/components.css` + `site-header.css` | 旧页 11 个 HTML | `header.topbar.site-header`、`nav.top-nav.ticker-nav`、`#globalPinBanner`、`footer.site-foot`；只负责容器与视觉，不重复置顶条/配置逻辑。 |
@@ -94,7 +94,7 @@
 - 主题页顶部与旧页同构：直接复用 `site-header.css` 的 `header.topbar.site-header` 与 `div.ticker.site-header`（品牌行 + 独立第二行导航），不再使用 `.tc-navrow`；V1–V5 背景/分隔线/导航带/激活态与旧页完全一致。
 
 ### 页脚 `SiteFooter`
-- 唯一实现：`public/site-footer.js` + `public/site-footer.css`，全部 16 页加载；旧页由 `nav.js` 调用 `window.SiteFooter.mount()`，主题页由 `theme-chrome.js` 调用 `mount({ note })`；DOM 统一为 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer (+ .site-foot-note)`。
+- 唯一实现：`public/site-footer.js` + `public/site-footer.css`，全部 16 页加载；旧页由 `nav.js` 与主题页由 `theme-chrome.js` 统一调用 `window.SiteFooter.mount()`；DOM 统一为 `footer#tcFooter.site-foot > .site-foot-inner > .ver-pill#appVer`，禁止添加 `.site-foot-note` 或其它页脚文案。
 - 版本号统一 `SITE_CONFIG.APP_VERSION`，禁止在页面/壳层重复写版本号或维护 `.tc-footer/.tc-ver` 第二套样式；≤720px `.ver-pill` 允许换行（`max-width:100%; white-space:normal; line-height:1.45; overflow-wrap:anywhere`），320px 起无横向溢出。
 - 配色：旧页沿用 `themes.css` 各 `html[data-theme] .site-foot/.ver-pill`；主题页由 `site-footer.css` 的 `html[data-pack]` 规则读取 `--tc-*` 变量；交付包自带 `.site-footer` 继续隐藏。
 

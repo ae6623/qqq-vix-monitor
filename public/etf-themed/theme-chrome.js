@@ -99,11 +99,7 @@
   }
 
   // ===== 公共页脚（共享组件 SiteFooter，与旧页同一实现） =====
-  if (window.SiteFooter) {
-    window.SiteFooter.mount({
-      note: `落雨 · 纳指 ETF 研究看板 · 当前风格：${pack.name} · 实时数据由本站缓存桥接，仅供研究，不构成投资建议`,
-    });
-  }
+  if (window.SiteFooter) window.SiteFooter.mount();
 
   // 顶栏实际高度回写 --tc-h，锚点滚动留出空间（含移动端换行）
   const syncHeaderHeight = () => {

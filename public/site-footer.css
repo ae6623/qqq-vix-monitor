@@ -33,12 +33,6 @@
   white-space: nowrap;
 }
 
-.site-foot-note {
-  font-size: 11.5px;
-  line-height: 1.6;
-  color: var(--muted, #94a3b8);
-}
-
 html[data-pack] .site-foot {
   display: block;
   padding: 0;

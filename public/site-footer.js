@@ -7,14 +7,13 @@
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-  function mount(opts) {
-    const o = opts || {};
+  function mount() {
     const old = document.querySelector('footer.site-foot');
     if (old) old.remove();
     const footer = document.createElement('footer');
     footer.className = 'site-foot';
     footer.id = 'tcFooter';
-    footer.innerHTML = `<div class="site-foot-inner"><span class="ver-pill" id="appVer" title="当前部署版本">${esc(CFG.APP_VERSION || '')}</span>${o.note ? `<span class="site-foot-note">${esc(o.note)}</span>` : ''}</div>`;
+    footer.innerHTML = `<div class="site-foot-inner"><span class="ver-pill" id="appVer" title="当前部署版本">${esc(CFG.APP_VERSION || '')}</span></div>`;
     document.body.appendChild(footer);
     return footer;
   }
