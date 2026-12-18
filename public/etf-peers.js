@@ -106,11 +106,25 @@
   let chartMetric = 'price';
   const chartHidden = new Set();
   const projHidden = new Set();
+  let hiddenDefaultsApplied = false;
   let chartRangeMonths = 0;
   let chartBrush = null;
   let chartYZoom = 1;
 
   const isNum = (v) => v != null && Number.isFinite(Number(v));
+
+  function applyDefaultCoreHidden(items) {
+    if (hiddenDefaultsApplied) return;
+    hiddenDefaultsApplied = true;
+    const chartItems = (items || []).filter((it) => !it.lof);
+    const core = new Set(chartItems.filter((it) => it.core).map((it) => it.code));
+    if (!core.size) return;
+    chartItems.forEach((it) => {
+      if (core.has(it.code)) return;
+      chartHidden.add(it.code);
+      projHidden.add(it.code);
+    });
+  }
 
   function sortItems(items) {
     const key = sortKey;
@@ -1327,6 +1341,7 @@
       return;
     }
     const items = sortItems(rawItems);
+    applyDefaultCoreHidden(items);
     const summary = peers.summary || {};
     const count = summary.count != null ? summary.count : items.length;
     const coreCount = items.filter((x) => x.core).length;
@@ -1510,7 +1525,7 @@
       </div>
       <div class="etp-foot">
         <span>口径：日内涨幅 = 现价相对上一交易日收盘；周内涨幅 = 现价相对上周最后一个交易日收盘；月内涨幅 = 现价相对上月最后一个交易日收盘；今年涨幅 = 现价相对上年最后一个交易日收盘（自然周期，基准缺失显示 —，悬停单元格可看基准日）；实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯；点击表头或顶部快捷按钮可切换升/降序，缺失值始终置底。</span>
-        <span>走势图取近 250 个交易日腾讯日 K：可切换指标与对比表表头一一对应（最新价、日内/周内/月内/今年涨幅、份额、成交量、成交额、换手率），涨跌口径按自然周期基准日收盘计算；核心跟踪标的（513100 / 513300 / 159509）以加粗虚线绘制，其余非核心标的以实线绘制；IOPV 仅提供实时快照，图区给出按最新值降序的图例；实时溢价按最新快照溢价锚定每日收盘价估算（今日无收盘价则落到上一交易日），末点即实时快照值；图例直接显示当前指标最新值并按降序排列，点击可显隐标的；主走势图与追赶预测图各自有独立的「选择显示标的」多选器（全选 / 仅核心快捷切换，互不影响）；日期范围复用共享图表组件底部时间轴滑块与 3M / 6M / 1Y / 全部 快捷按钮，+/− 为纵轴缩放（拉开贴近的折线并自适应加高画布，不裁切折线、不改变日期范围），悬停图表读取逐日数值。</span>
+        <span>走势图取近 250 个交易日腾讯日 K：可切换指标与对比表表头一一对应（最新价、日内/周内/月内/今年涨幅、份额、成交量、成交额、换手率），涨跌口径按自然周期基准日收盘计算；核心跟踪标的（513100 / 513300 / 159509）以加粗虚线绘制，其余非核心标的以实线绘制；IOPV 仅提供实时快照，图区给出按最新值降序的图例；实时溢价按最新快照溢价锚定每日收盘价估算（今日无收盘价则落到上一交易日），末点即实时快照值；图例直接显示当前指标最新值并按降序排列，点击可显隐标的；主走势图与追赶预测图默认仅显示核心跟踪标的（其余非核心标的默认隐藏，可在各自独立的「选择显示标的」多选器中勾选展开或点「全选」，两图筛选互不影响）；日期范围复用共享图表组件底部时间轴滑块与 3M / 6M / 1Y / 全部 快捷按钮，+/− 为纵轴缩放（拉开贴近的折线并自适应加高画布，不裁切折线、不改变日期范围），悬停图表读取逐日数值。</span>
         <span>代码 513100 / 513300 / 159509 为本站深度跟踪核心标的；其余为全市场纳指 ETF 横向对比，注意 159509（纳指科技）跟踪指数与纳指 100 不同；跟踪指数不可比的纳指生物科技 ETF 已从对比池剔除；场内基金（LOF，如 161130 纳斯达克100LOF，是 159696 纳指ETF易方达的联接基金）在表中置灰标注、计入汇总仅作参考，不进入走势图且不计入 ETF 汇总统计；159696 本身为深交所上市的场内 ETF（QDII），与其余 ETF 一起正常参与对比表与走势图。</span>
       </div>`;
     paintChart();

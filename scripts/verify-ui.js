@@ -147,11 +147,13 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const peerPickSummaryText = peerPickSummary ? (peerPickSummary.textContent || '').trim() : '';
       const peerPickInputs = peerPicker ? peerPicker.querySelectorAll('input[data-etp-pick]').length : 0;
       const peerPickChecked = peerPicker ? peerPicker.querySelectorAll('input[data-etp-pick]:checked').length : 0;
+      const peerPickCores = peerPicker ? peerPicker.querySelectorAll('.etp-pick-item.core').length : 0;
       const projPicker = peers ? peers.querySelector('#etpProjPicker') : null;
       const projPickSummary = projPicker ? projPicker.querySelector('#etpProjPickSummary') : null;
       const projPickSummaryText = projPickSummary ? (projPickSummary.textContent || '').trim() : '';
       const projPickInputs = projPicker ? projPicker.querySelectorAll('input[data-etp-pick]').length : 0;
       const projPickChecked = projPicker ? projPicker.querySelectorAll('input[data-etp-pick]:checked').length : 0;
+      const projPickCores = projPicker ? projPicker.querySelectorAll('.etp-pick-item.core').length : 0;
       const peerChartSvg = peers ? peers.querySelector('#etpChartBody .ui-chart-svg') : null;
       const peerChartLines = peers ? peers.querySelectorAll('#etpChartBody .ui-chart-line').length : 0;
       const peerBrush = peers ? peers.querySelector('.ui-brush') : null;
@@ -373,10 +375,12 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         peerPickSummaryText,
         peerPickInputs,
         peerPickChecked,
+        peerPickCores,
         hasProjPicker: !!projPicker,
         projPickSummaryText,
         projPickInputs,
         projPickChecked,
+        projPickCores,
         hasPeerChart: !!peerChartSvg,
         peerChartLines,
         hasPeerBrush: !!peerBrush,
@@ -549,13 +553,13 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (!info.sfcFirst) fails.push('主题页预判模块未排在首个模块位');
       if (!info.hasPeers) fails.push('主题页缺 #etfPeersModule');
       if (!info.hasPeerPicker) fails.push('主题页缺走势图标的筛选 #etpChartPicker');
-      if (!/^选择显示标的：已选 \d+\/\d+$/.test(info.peerPickSummaryText || '')) fails.push('主题页走势图筛选摘要格式异常: ' + (info.peerPickSummaryText || '空'));
-      if (info.peerPickInputs < 10 || info.peerPickChecked !== info.peerPickInputs) fails.push(`主题页走势图默认筛选状态异常 checked=${info.peerPickChecked}/${info.peerPickInputs}`);
+      if (info.peerPickSummaryText !== `选择显示标的：已选 ${info.peerPickChecked}/${info.peerPickInputs}`) fails.push('主题页走势图筛选摘要格式异常: ' + (info.peerPickSummaryText || '空'));
+      if (info.peerPickInputs < 10 || info.peerPickCores < 2 || info.peerPickChecked !== info.peerPickCores) fails.push(`主题页走势图默认应仅勾选核心标的 core=${info.peerPickCores} checked=${info.peerPickChecked}/${info.peerPickInputs}`);
       if (!info.hasProjPicker) fails.push('主题页预测图缺独立标的筛选 #etpProjPicker');
-      if (!/^选择显示标的：已选 \d+\/\d+$/.test(info.projPickSummaryText || '')) fails.push('主题页预测图筛选摘要格式异常: ' + (info.projPickSummaryText || '空'));
-      if (info.projPickInputs < 10 || info.projPickChecked !== info.projPickInputs) fails.push(`主题页预测图默认筛选状态异常 checked=${info.projPickChecked}/${info.projPickInputs}`);
+      if (info.projPickSummaryText !== `选择显示标的：已选 ${info.projPickChecked}/${info.projPickInputs}`) fails.push('主题页预测图筛选摘要格式异常: ' + (info.projPickSummaryText || '空'));
+      if (info.projPickInputs < 10 || info.projPickCores < 2 || info.projPickChecked !== info.projPickCores) fails.push(`主题页预测图默认应仅勾选核心标的 core=${info.projPickCores} checked=${info.projPickChecked}/${info.projPickInputs}`);
       if (!info.hasPeerChart) fails.push('主题页走势图未复用共享 UIKit 对比图组件 .ui-chart-svg');
-      if (info.peerChartLines < 10) fails.push('主题页走势图折线数量异常 ' + info.peerChartLines);
+      if (info.peerChartLines < 2 || info.peerChartLines !== info.peerPickChecked) fails.push(`主题页走势图默认折线数量应等于已选核心数 ${info.peerChartLines}/${info.peerPickChecked}`);
       if (!info.hasPeerBrush) fails.push('主题页缺共享组件底部时间轴滑块 .ui-brush');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(info.peerBrushStart || '') || !/^\d{4}-\d{2}-\d{2}$/.test(info.peerBrushEnd || '')) fails.push('主题页时间轴滑块日期异常: ' + (info.peerBrushStart || '空') + ' ~ ' + (info.peerBrushEnd || '空'));
       if (info.peerRangeBtns !== 4) fails.push('主题页日期范围快捷按钮数量异常 ' + info.peerRangeBtns);
@@ -564,14 +568,14 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (info.peerZoomBtns < 3) fails.push('主题页纵轴缩放按钮不足 ' + info.peerZoomBtns);
       if (!/^×\d+(\.\d+)?$/.test(info.peerZoomValText || '')) fails.push('主题页纵轴缩放倍率异常: ' + (info.peerZoomValText || '空'));
       if (!info.zoomTest || info.zoomTest.zoomValAfterText !== '×1.5' || !(info.zoomTest.zoomedH > info.zoomTest.baseH + 20)
-        || Math.abs(info.zoomTest.plotRatio - 1.5) > 0.03 || !info.zoomTest.inBounds || info.zoomTest.pathCount < 10
+        || Math.abs(info.zoomTest.plotRatio - 1.5) > 0.03 || !info.zoomTest.inBounds || info.zoomTest.pathCount < 2
         || info.zoomTest.resetH !== info.zoomTest.baseH || info.zoomTest.resetValText !== '×1') {
         fails.push('主题页纵轴缩放画布自适应/折线不裁切断言失败: ' + JSON.stringify(info.zoomTest || null));
       }
       if (!info.hasPeerProject) fails.push('主题页缺多标的追赶与交叉预测区 #etpProject');
       if (!info.peerProjectSvg) fails.push('主题页预测图未复用共享 UIKit 对比图组件 .ui-chart-svg');
-      if (info.peerProjectLines < 10) fails.push('主题页预测图折线数量异常 ' + info.peerProjectLines);
-      if (info.peerProjectTrends < 10) fails.push('主题页预测趋势卡不足 ' + info.peerProjectTrends);
+      if (info.peerProjectLines < 2) fails.push('主题页预测图折线数量异常 ' + info.peerProjectLines);
+      if (info.peerProjectTrends !== info.projPickChecked) fails.push(`主题页预测趋势卡数量应等于预测图已选核心数 ${info.peerProjectTrends}/${info.projPickChecked}`);
       if (!info.peerProjectPairs) fails.push('主题页缺两两追赶预测卡 #etpProjectPairs');
       if (info.peerProjectPairText.some((t) => !/当前差距/.test(t) || !/追平估算/.test(t) || !/未来 20 日再相遇概率/.test(t) || !/相遇后趋势/.test(t) || !/最近信号/.test(t))) {
         fails.push('主题页两两预测卡缺当前差距/追平估算/再相遇概率/相遇后趋势/最近信号字段');
@@ -623,13 +627,13 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (!info.hasLegacyForecast) fails.push('ETF 旧页缺 .etf-forecast-card');
       if (!info.hasPeers) fails.push('ETF 旧页缺 #etfPeersModule');
       if (!info.hasPeerPicker) fails.push('ETF 旧页缺走势图标的筛选 #etpChartPicker');
-      if (!/^选择显示标的：已选 \d+\/\d+$/.test(info.peerPickSummaryText || '')) fails.push('ETF 旧页走势图筛选摘要格式异常: ' + (info.peerPickSummaryText || '空'));
-      if (info.peerPickInputs < 10 || info.peerPickChecked !== info.peerPickInputs) fails.push(`ETF 旧页走势图默认筛选状态异常 checked=${info.peerPickChecked}/${info.peerPickInputs}`);
+      if (info.peerPickSummaryText !== `选择显示标的：已选 ${info.peerPickChecked}/${info.peerPickInputs}`) fails.push('ETF 旧页走势图筛选摘要格式异常: ' + (info.peerPickSummaryText || '空'));
+      if (info.peerPickInputs < 10 || info.peerPickCores < 2 || info.peerPickChecked !== info.peerPickCores) fails.push(`ETF 旧页走势图默认应仅勾选核心标的 core=${info.peerPickCores} checked=${info.peerPickChecked}/${info.peerPickInputs}`);
       if (!info.hasProjPicker) fails.push('ETF 旧页预测图缺独立标的筛选 #etpProjPicker');
-      if (!/^选择显示标的：已选 \d+\/\d+$/.test(info.projPickSummaryText || '')) fails.push('ETF 旧页预测图筛选摘要格式异常: ' + (info.projPickSummaryText || '空'));
-      if (info.projPickInputs < 10 || info.projPickChecked !== info.projPickInputs) fails.push(`ETF 旧页预测图默认筛选状态异常 checked=${info.projPickChecked}/${info.projPickInputs}`);
+      if (info.projPickSummaryText !== `选择显示标的：已选 ${info.projPickChecked}/${info.projPickInputs}`) fails.push('ETF 旧页预测图筛选摘要格式异常: ' + (info.projPickSummaryText || '空'));
+      if (info.projPickInputs < 10 || info.projPickCores < 2 || info.projPickChecked !== info.projPickCores) fails.push(`ETF 旧页预测图默认应仅勾选核心标的 core=${info.projPickCores} checked=${info.projPickChecked}/${info.projPickInputs}`);
       if (!info.hasPeerChart) fails.push('ETF 旧页走势图未复用共享 UIKit 对比图组件 .ui-chart-svg');
-      if (info.peerChartLines < 10) fails.push('ETF 旧页走势图折线数量异常 ' + info.peerChartLines);
+      if (info.peerChartLines < 2 || info.peerChartLines !== info.peerPickChecked) fails.push(`ETF 旧页走势图默认折线数量应等于已选核心数 ${info.peerChartLines}/${info.peerPickChecked}`);
       if (!info.hasPeerBrush) fails.push('ETF 旧页缺共享组件底部时间轴滑块 .ui-brush');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(info.peerBrushStart || '') || !/^\d{4}-\d{2}-\d{2}$/.test(info.peerBrushEnd || '')) fails.push('ETF 旧页时间轴滑块日期异常: ' + (info.peerBrushStart || '空') + ' ~ ' + (info.peerBrushEnd || '空'));
       if (info.peerRangeBtns !== 4) fails.push('ETF 旧页日期范围快捷按钮数量异常 ' + info.peerRangeBtns);
@@ -638,14 +642,14 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (info.peerZoomBtns < 3) fails.push('ETF 旧页纵轴缩放按钮不足 ' + info.peerZoomBtns);
       if (!/^×\d+(\.\d+)?$/.test(info.peerZoomValText || '')) fails.push('ETF 旧页纵轴缩放倍率异常: ' + (info.peerZoomValText || '空'));
       if (!info.zoomTest || info.zoomTest.zoomValAfterText !== '×1.5' || !(info.zoomTest.zoomedH > info.zoomTest.baseH + 20)
-        || Math.abs(info.zoomTest.plotRatio - 1.5) > 0.03 || !info.zoomTest.inBounds || info.zoomTest.pathCount < 10
+        || Math.abs(info.zoomTest.plotRatio - 1.5) > 0.03 || !info.zoomTest.inBounds || info.zoomTest.pathCount < 2
         || info.zoomTest.resetH !== info.zoomTest.baseH || info.zoomTest.resetValText !== '×1') {
         fails.push('ETF 旧页纵轴缩放画布自适应/折线不裁切断言失败: ' + JSON.stringify(info.zoomTest || null));
       }
       if (!info.hasPeerProject) fails.push('ETF 旧页缺多标的追赶与交叉预测区 #etpProject');
       if (!info.peerProjectSvg) fails.push('ETF 旧页预测图未复用共享 UIKit 对比图组件 .ui-chart-svg');
-      if (info.peerProjectLines < 10) fails.push('ETF 旧页预测图折线数量异常 ' + info.peerProjectLines);
-      if (info.peerProjectTrends < 10) fails.push('ETF 旧页预测趋势卡不足 ' + info.peerProjectTrends);
+      if (info.peerProjectLines < 2) fails.push('ETF 旧页预测图折线数量异常 ' + info.peerProjectLines);
+      if (info.peerProjectTrends !== info.projPickChecked) fails.push(`ETF 旧页预测趋势卡数量应等于预测图已选核心数 ${info.peerProjectTrends}/${info.projPickChecked}`);
       if (!info.peerProjectPairs) fails.push('ETF 旧页缺两两追赶预测卡 #etpProjectPairs');
       if (info.peerProjectPairText.some((t) => !/当前差距/.test(t) || !/追平估算/.test(t) || !/未来 20 日再相遇概率/.test(t) || !/相遇后趋势/.test(t) || !/最近信号/.test(t))) {
         fails.push('ETF 旧页两两预测卡缺当前差距/追平估算/再相遇概率/相遇后趋势/最近信号字段');
