@@ -17,6 +17,7 @@
   --ui-chart-tools-muted: var(--chart-axis, var(--muted-2, #64748b));
   --ui-chart-tools-accent: #38bdf8;
   --ui-chart-tools-accent-bg: rgba(56, 189, 248, 0.14);
+  --ui-chart-marker-halo: rgba(8, 13, 25, 0.88);
 
   /* 共享图表底部时间轴缩放带（Time Brush） */
 }
@@ -162,6 +163,21 @@
   font-family: inherit;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.ui-chart-marker-dot {
+  fill: var(--ui-chart-marker-color, var(--ui-chart-tools-accent));
+  stroke: var(--ui-chart-marker-halo);
+  stroke-width: 1.5;
+}
+.ui-chart-marker-text {
+  fill: var(--ui-chart-marker-color, var(--ui-chart-tools-accent));
+  font-family: inherit;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--ui-chart-marker-halo);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
 }
 .ui-chart-tools {
   display: flex;

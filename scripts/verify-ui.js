@@ -147,8 +147,8 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const peerPickSummaryText = peerPickSummary ? (peerPickSummary.textContent || '').trim() : '';
       const peerPickInputs = peers ? peers.querySelectorAll('input[data-etp-pick]').length : 0;
       const peerPickChecked = peers ? peers.querySelectorAll('input[data-etp-pick]:checked').length : 0;
-      const peerChartSvg = peers ? peers.querySelector('.ui-chart-svg') : null;
-      const peerChartLines = peers ? peers.querySelectorAll('.ui-chart-line').length : 0;
+      const peerChartSvg = peers ? peers.querySelector('#etpChartBody .ui-chart-svg') : null;
+      const peerChartLines = peers ? peers.querySelectorAll('#etpChartBody .ui-chart-line').length : 0;
       const peerBrush = peers ? peers.querySelector('.ui-brush') : null;
       const peerBrushStart = peerBrush && peerBrush.querySelector('.ui-brush-start') ? (peerBrush.querySelector('.ui-brush-start').textContent || '').trim() : '';
       const peerBrushEnd = peerBrush && peerBrush.querySelector('.ui-brush-end') ? (peerBrush.querySelector('.ui-brush-end').textContent || '').trim() : '';
@@ -160,6 +160,20 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const peerZoomValText = peerZoomVal ? (peerZoomVal.textContent || '').trim() : '';
       const peerChartSub = peers ? peers.querySelector('#etpChartSub') : null;
       const peerChartSubText = peerChartSub ? (peerChartSub.textContent || '').trim() : '';
+      const peerProject = peers ? peers.querySelector('#etpProject') : null;
+      const peerProjectBody = peers ? peers.querySelector('#etpProjectBody') : null;
+      const peerProjectSub = peers ? peers.querySelector('#etpProjectSub') : null;
+      const peerProjectSubText = peerProjectSub ? (peerProjectSub.textContent || '').trim() : '';
+      const peerProjectSvg = peerProjectBody ? peerProjectBody.querySelector('.ui-chart-svg') : null;
+      const peerProjectLines = peerProjectBody ? peerProjectBody.querySelectorAll('.ui-chart-line').length : 0;
+      const peerProjectTrends = peers ? peers.querySelectorAll('#etpProjectTrends .etp-project-trend').length : 0;
+      const peerProjectPairs = peers ? peers.querySelectorAll('#etpProjectPairs .etp-project-pair').length : 0;
+      const peerProjectPairText = peers ? Array.from(peers.querySelectorAll('#etpProjectPairs .etp-project-pair')).map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim()) : [];
+      const peerProjectMarkers = peerProjectBody ? Array.from(peerProjectBody.querySelectorAll('.ui-chart-marker')) : [];
+      const peerProjectMarkerCount = peerProjectMarkers.length;
+      const peerProjectMarkerKinds = Array.from(new Set(peerProjectMarkers.map((el) => (el.getAttribute('class') || '').replace(/.*ui-chart-marker-/, ''))));
+      const peerProjectFootText = peers && peers.querySelector('#etpProject .etp-project-foot') ? (peers.querySelector('#etpProject .etp-project-foot').textContent || '').trim() : '';
+      const peerProjectOverflow = [peerProject, peerProjectBody].filter(Boolean).reduce((mx, el) => Math.max(mx, el.scrollWidth - el.clientWidth), 0);
       const tcTop = document.querySelector('#tcTopbar');
       const rail = document.querySelector('#pageRail');
       const subnav = document.querySelector('#tcTopbar .tc-subnav');
@@ -290,6 +304,17 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         peerZoomBtns,
         peerZoomValText,
         peerChartSubText,
+        hasPeerProject: !!peerProject && peerProject.getClientRects().length > 0 && getComputedStyle(peerProject).display !== 'none' && !peerProject.hidden,
+        peerProjectSubText,
+        peerProjectSvg: !!peerProjectSvg,
+        peerProjectLines,
+        peerProjectTrends,
+        peerProjectPairs,
+        peerProjectPairText,
+        peerProjectMarkerCount,
+        peerProjectMarkerKinds,
+        peerProjectFootText,
+        peerProjectOverflow,
         hasTcTopbar: !!tcTop,
         railVisible: vis(rail),
         railLeft: railRect ? Math.round(railRect.left) : null,
@@ -404,6 +429,19 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (!/显示 250\/250 个交易日/.test(info.peerChartSubText || '')) fails.push('主题页走势图未显示 250 个交易日: ' + (info.peerChartSubText || '空'));
       if (info.peerZoomBtns < 3) fails.push('主题页纵轴缩放按钮不足 ' + info.peerZoomBtns);
       if (!/^×\d+(\.\d+)?$/.test(info.peerZoomValText || '')) fails.push('主题页纵轴缩放倍率异常: ' + (info.peerZoomValText || '空'));
+      if (!info.hasPeerProject) fails.push('主题页缺多标的追赶与交叉预测区 #etpProject');
+      if (!info.peerProjectSvg) fails.push('主题页预测图未复用共享 UIKit 对比图组件 .ui-chart-svg');
+      if (info.peerProjectLines < 10) fails.push('主题页预测图折线数量异常 ' + info.peerProjectLines);
+      if (info.peerProjectTrends < 10) fails.push('主题页预测趋势卡不足 ' + info.peerProjectTrends);
+      if (!info.peerProjectPairs) fails.push('主题页缺两两追赶预测卡 #etpProjectPairs');
+      if (info.peerProjectPairText.some((t) => !/当前差距/.test(t) || !/追平估算/.test(t) || !/未来 20 日再相遇概率/.test(t) || !/最近信号/.test(t))) {
+        fails.push('主题页两两预测卡缺当前差距/追平估算/再相遇概率/最近信号字段');
+      }
+      if (info.peerProjectMarkerCount < 1) fails.push('主题页预测图缺触底/触顶/相遇标记 .ui-chart-marker');
+      if (!info.peerProjectMarkerKinds.some((k) => /^(bottom|top|cross)$/.test(k))) fails.push('主题页预测图标记类型异常: ' + info.peerProjectMarkerKinds.join(','));
+      if (!/触底/.test(info.peerProjectFootText || '') || !/触顶/.test(info.peerProjectFootText || '') || !/不构成任何投资建议/.test(info.peerProjectFootText || '')) fails.push('主题页预测区口径说明缺触底/触顶/免责声明');
+      if (!/未来 20 个工作日推算/.test(info.peerProjectSubText || '')) fails.push('主题页预测区副标题缺未来 20 个工作日推算');
+      if (info.peerProjectOverflow > 1) fails.push('主题页预测区横向溢出 ' + info.peerProjectOverflow + 'px');
       if (vp.name === 'desktop') {
         if (!info.railVisible) fails.push('桌面主题页缺左侧页内导航 #pageRail');
         if (info.subnavVisible) fails.push('桌面主题页顶部 .tc-subnav 未隐藏');
@@ -435,6 +473,19 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (!/显示 250\/250 个交易日/.test(info.peerChartSubText || '')) fails.push('ETF 旧页走势图未显示 250 个交易日: ' + (info.peerChartSubText || '空'));
       if (info.peerZoomBtns < 3) fails.push('ETF 旧页纵轴缩放按钮不足 ' + info.peerZoomBtns);
       if (!/^×\d+(\.\d+)?$/.test(info.peerZoomValText || '')) fails.push('ETF 旧页纵轴缩放倍率异常: ' + (info.peerZoomValText || '空'));
+      if (!info.hasPeerProject) fails.push('ETF 旧页缺多标的追赶与交叉预测区 #etpProject');
+      if (!info.peerProjectSvg) fails.push('ETF 旧页预测图未复用共享 UIKit 对比图组件 .ui-chart-svg');
+      if (info.peerProjectLines < 10) fails.push('ETF 旧页预测图折线数量异常 ' + info.peerProjectLines);
+      if (info.peerProjectTrends < 10) fails.push('ETF 旧页预测趋势卡不足 ' + info.peerProjectTrends);
+      if (!info.peerProjectPairs) fails.push('ETF 旧页缺两两追赶预测卡 #etpProjectPairs');
+      if (info.peerProjectPairText.some((t) => !/当前差距/.test(t) || !/追平估算/.test(t) || !/未来 20 日再相遇概率/.test(t) || !/最近信号/.test(t))) {
+        fails.push('ETF 旧页两两预测卡缺当前差距/追平估算/再相遇概率/最近信号字段');
+      }
+      if (info.peerProjectMarkerCount < 1) fails.push('ETF 旧页预测图缺触底/触顶/相遇标记 .ui-chart-marker');
+      if (!info.peerProjectMarkerKinds.some((k) => /^(bottom|top|cross)$/.test(k))) fails.push('ETF 旧页预测图标记类型异常: ' + info.peerProjectMarkerKinds.join(','));
+      if (!/触底/.test(info.peerProjectFootText || '') || !/触顶/.test(info.peerProjectFootText || '') || !/不构成任何投资建议/.test(info.peerProjectFootText || '')) fails.push('ETF 旧页预测区口径说明缺触底/触顶/免责声明');
+      if (!/未来 20 个工作日推算/.test(info.peerProjectSubText || '')) fails.push('ETF 旧页预测区副标题缺未来 20 个工作日推算');
+      if (info.peerProjectOverflow > 1) fails.push('ETF 旧页预测区横向溢出 ' + info.peerProjectOverflow + 'px');
       if (vp.name === 'desktop') {
         if (!info.railVisible) fails.push('桌面旧页缺左侧页内导航 #pageRail');
         if (info.railLeft == null || info.railLeft < 0) fails.push('桌面旧页页内导航左侧位置异常');

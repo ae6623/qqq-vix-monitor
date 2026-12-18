@@ -49,6 +49,8 @@
 
   const CORE_COLORS = { '513100': '#ef4444', '513300': '#8b5cf6', '159509': '#f59e0b', '159941': '#000000' };
   const PALETTE = ['#3b82f6', '#10b981', '#ec4899', '#06b6d4', '#84cc16', '#f97316', '#6366f1', '#14b8a6', '#a855f7', '#0ea5e9', '#64748b', '#d946ef', '#22c55e', '#e11d48'];
+  const PROJ_HORIZON = 20;
+  const PROJ_MAX_PAIRS = 10;
   // 与对比表数值表头一一对应；noHist 表示行情接口无历史序列，仅实时快照
   const METRICS = [
     { key: 'price', label: '最新价', unit: '元', histKey: 'c', kind: 'price' },
@@ -204,6 +206,496 @@
     return v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
   }
 
+  function metricAbsFmt(v, metric) {
+    if (v == null || !Number.isFinite(Number(v))) return '—';
+    const n = Number(v);
+    if (metric.kind === 'price') return `${n.toFixed(3)}${metric.unit ? ` ${metric.unit}` : ''}`;
+    if (metric.kind === 'num') return `${n.toFixed(2)}${metric.unit ? ` ${metric.unit}` : ''}`;
+    if (metric.kind === 'pctSigned' || metric.kind === 'pct') return `${n.toFixed(2)}%`;
+    return n.toFixed(2);
+  }
+
+  function metricDeltaFmt(v, metric) {
+    if (v == null || !Number.isFinite(Number(v))) return '—';
+    const n = Number(v);
+    const sign = n >= 0 ? '+' : '';
+    if (metric.kind === 'price') return `${sign}${n.toFixed(3)}${metric.unit ? ` ${metric.unit}` : ''}`;
+    if (metric.kind === 'num') return `${sign}${n.toFixed(2)}${metric.unit ? ` ${metric.unit}` : ''}`;
+    if (metric.kind === 'pctSigned' || metric.kind === 'pct') return `${sign}${n.toFixed(2)}pp`;
+    return `${sign}${n.toFixed(2)}`;
+  }
+
+  function relValFmt(v, metric, relMode) {
+    if (v == null || !Number.isFinite(Number(v))) return '—';
+    const n = Number(v);
+    const sign = n >= 0 ? '+' : '';
+    if (relMode) return `${sign}${n.toFixed(2)}%`;
+    if (metric.kind === 'pctSigned' || metric.kind === 'pct') return `${sign}${n.toFixed(2)}pp`;
+    return `${sign}${n.toFixed(2)}${metric.unit ? ` ${metric.unit}` : ''}`;
+  }
+
+  function linReg(ts, ys) {
+    const n = ts.length;
+    if (n < 2) return { slope: 0, intercept: ys[0] || 0, n };
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (let i = 0; i < n; i++) {
+      sx += ts[i];
+      sy += ys[i];
+      sxx += ts[i] * ts[i];
+      sxy += ts[i] * ys[i];
+    }
+    const denom = n * sxx - sx * sx;
+    const slope = Math.abs(denom) > 1e-12 ? (n * sxy - sx * sy) / denom : 0;
+    const intercept = (sy - slope * sx) / n;
+    return { slope, intercept, n };
+  }
+
+  function normCdf(x) {
+    if (!Number.isFinite(x)) return x > 0 ? 1 : 0;
+    const ax = Math.abs(x);
+    const t = 1 / (1 + 0.2316419 * ax);
+    const d = 0.3989422804014327 * Math.exp(-ax * ax / 2);
+    const p = d * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+    return x >= 0 ? 1 - p : p;
+  }
+
+  function nextBusinessDates(lastDate, count) {
+    const out = [];
+    const start = Date.parse(`${lastDate}T00:00:00Z`);
+    if (!Number.isFinite(start)) return out;
+    let cur = start;
+    while (out.length < count) {
+      cur += 86400000;
+      const day = new Date(cur).getUTCDay();
+      if (day === 0 || day === 6) continue;
+      out.push(new Date(cur).toISOString().slice(0, 10));
+    }
+    return out;
+  }
+
+  function fitSeriesTrend(vals, sIdx, eIdx, metric) {
+    const pts = [];
+    for (let i = sIdx; i <= eIdx; i++) {
+      const v = vals[i];
+      if (v != null && Number.isFinite(Number(v))) pts.push({ t: i - sIdx, v: Number(v) });
+    }
+    if (pts.length < 5) return null;
+    const logMode = pts.every((p) => p.v > 0);
+    const ys = pts.map((p) => (logMode ? Math.log(p.v) : p.v));
+    const ts = pts.map((p) => p.t);
+    const reg = linReg(ts, ys);
+    const drift = reg.slope;
+    let ss = 0;
+    let m = 0;
+    for (let k = 1; k < pts.length; k++) {
+      const dt = ts[k] - ts[k - 1] || 1;
+      const dy = ys[k] - ys[k - 1];
+      const resid = dy - drift * dt;
+      ss += (resid * resid) / dt;
+      m++;
+    }
+    const sigma = m > 1 ? Math.sqrt(ss / (m - 1)) : 0;
+    const lastVal = pts[pts.length - 1].v;
+    const expectedRaw = logMode ? (Math.exp(drift * PROJ_HORIZON) - 1) * 100 : drift * PROJ_HORIZON;
+    let dir = 'flat';
+    if (pts.length >= 6 && sigma > 1e-9) {
+      const z = (Math.abs(drift) * Math.sqrt(PROJ_HORIZON)) / sigma;
+      if (z >= 0.25 && Math.abs(expectedRaw) >= (logMode ? 0.15 : 0.005)) dir = drift > 0 ? 'up' : 'down';
+    } else if (Math.abs(drift) > 1e-12) {
+      dir = drift > 0 ? 'up' : 'down';
+    }
+    return {
+      logMode,
+      drift,
+      sigma,
+      lastVal,
+      expectedRaw,
+      dir,
+      dirLabel: dir === 'up' ? '上行' : dir === 'down' ? '下行' : '震荡',
+      expectedText: logMode
+        ? `${expectedRaw >= 0 ? '+' : ''}${expectedRaw.toFixed(2)}%`
+        : metricDeltaFmt(expectedRaw, metric),
+    };
+  }
+
+  function detectPairEvents(xs, pts, sigma) {
+    const n = xs.length;
+    const events = [];
+    if (n < 5) return events;
+    const k = Math.max(2, Math.min(5, Math.floor(n / 10)));
+    const thresh = Math.max((sigma || 0) * Math.sqrt(k) * 0.7, 1e-9);
+    const picked = new Map();
+    const add = (ev) => {
+      const prev = picked.get(ev.date);
+      if (!prev || ev.priority > prev.priority) picked.set(ev.date, ev);
+    };
+    for (let i = k; i < n - k; i++) {
+      const v = xs[i];
+      let allGe = true;
+      let allLe = true;
+      let someAbove = false;
+      let someBelow = false;
+      for (let j = i - k; j <= i + k; j++) {
+        if (j === i) continue;
+        if (xs[j] < v) allGe = false;
+        if (xs[j] > v) allLe = false;
+        if (xs[j] > v) someAbove = true;
+        if (xs[j] < v) someBelow = true;
+      }
+      if (allGe && someAbove) {
+        let maxAfter = xs[i + 1];
+        for (let j = i + 2; j <= i + k; j++) if (xs[j] > maxAfter) maxAfter = xs[j];
+        const rise = maxAfter - v;
+        const fallBefore = xs[i - k] - v;
+        if (rise > thresh && fallBefore > thresh * 0.5) {
+          add({ i, date: pts[i].date, kind: 'bottom', label: '触底', icon: '⬆️', priority: 2 });
+        }
+      } else if (allLe && someBelow) {
+        let minAfter = xs[i + 1];
+        for (let j = i + 2; j <= i + k; j++) if (xs[j] < minAfter) minAfter = xs[j];
+        const fall = v - minAfter;
+        const riseBefore = v - xs[i - k];
+        if (fall > thresh && riseBefore > thresh * 0.5) {
+          add({ i, date: pts[i].date, kind: 'top', label: '触顶', icon: '⬇️', priority: 2 });
+        }
+      }
+    }
+    for (let i = 1; i < n; i++) {
+      const a = xs[i - 1];
+      const b = xs[i];
+      if ((a < 0 && b >= 0) || (a > 0 && b <= 0)) {
+        const idx = Math.abs(a) <= Math.abs(b) ? i - 1 : i;
+        add({ i: idx, date: pts[idx].date, kind: 'cross', label: '相遇', icon: '◆', priority: 1 });
+      }
+    }
+    return [...picked.values()].sort((a, b) => a.date.localeCompare(b.date) || b.priority - a.priority);
+  }
+
+  function analyzePair(a, b, metric, dates, sIdx, eIdx) {
+    const pts = [];
+    for (let i = sIdx; i <= eIdx; i++) {
+      const va = a.values[i];
+      const vb = b.values[i];
+      if (va == null || vb == null || !Number.isFinite(Number(va)) || !Number.isFinite(Number(vb))) continue;
+      pts.push({ t: i - sIdx, i, date: dates[i], va: Number(va), vb: Number(vb) });
+    }
+    if (pts.length < 5) return null;
+    const baseA = pts[0].va;
+    const baseB = pts[0].vb;
+    const logMode = baseA > 0 && baseB > 0 && pts.every((p) => p.va > 0 && p.vb > 0);
+    const xs = pts.map((p) => (logMode
+      ? Math.log(p.va / baseA) - Math.log(p.vb / baseB)
+      : (p.va - baseA) - (p.vb - baseB)));
+    const ts = pts.map((p) => p.t);
+    const reg = linReg(ts, xs);
+    const beta = reg.slope;
+    const xLast = xs[xs.length - 1];
+    let ss = 0;
+    let m = 0;
+    for (let k = 1; k < pts.length; k++) {
+      const dt = ts[k] - ts[k - 1] || 1;
+      const dx = xs[k] - xs[k - 1];
+      const resid = dx - beta * dt;
+      ss += (resid * resid) / dt;
+      m++;
+    }
+    const sigma = m > 1 ? Math.sqrt(ss / (m - 1)) : 0;
+    const leader = xLast >= 0 ? a : b;
+    const trailing = xLast >= 0 ? b : a;
+    const gapMag = Math.abs(xLast);
+    const gapPct = logMode ? Math.abs(Math.exp(xLast) - 1) * 100 : null;
+    const gapText = gapMag <= 1e-9
+      ? '当前持平'
+      : `${leader.name} 领先 ${logMode ? `${gapPct.toFixed(2)}%` : metricAbsFmt(gapMag, metric)}`;
+    const speed = xLast > 0 ? -beta : beta;
+    const closing = gapMag > 1e-9 && speed > 1e-9;
+    let catchDays = null;
+    let catchText;
+    if (gapMag <= 1e-9) {
+      catchDays = 0;
+      catchText = `${a.name} 与 ${b.name} 当前已相遇`;
+    } else if (closing) {
+      const rawDays = gapMag / speed;
+      catchDays = rawDays;
+      const days = Math.max(1, Math.ceil(rawDays));
+      catchText = `${trailing.name} 追平 ${leader.name}：约 ${days} 个交易日${days > 250 ? '（较远）' : ''}`;
+    } else if (speed < -1e-9) {
+      catchText = `${trailing.name} 追平 ${leader.name}：差距仍在扩大，暂无追平信号`;
+    } else {
+      catchText = `${trailing.name} 追平 ${leader.name}：趋势未收敛，暂无追平信号`;
+    }
+    let prob;
+    if (sigma < 1e-9) {
+      prob = gapMag <= 1e-9 ? 1 : (closing && catchDays != null && catchDays <= PROJ_HORIZON ? 1 : 0);
+    } else {
+      const mu = xLast > 0 ? beta : -beta;
+      const d = gapMag;
+      const sd = sigma * Math.sqrt(PROJ_HORIZON);
+      const z1 = (-mu * PROJ_HORIZON - d) / sd;
+      const z2 = (mu * PROJ_HORIZON - d) / sd;
+      const expo = Math.max(-700, Math.min(700, (-2 * mu * d) / (sigma * sigma)));
+      prob = normCdf(z1) + Math.exp(expo) * normCdf(z2);
+      if (!Number.isFinite(prob)) prob = 0;
+      prob = Math.max(0, Math.min(1, prob));
+    }
+    const events = detectPairEvents(xs, pts, sigma);
+    return {
+      a,
+      b,
+      logMode,
+      beta,
+      sigma,
+      xLast,
+      gapMag,
+      gapText,
+      leader,
+      trailing,
+      speed,
+      closing,
+      catchDays,
+      catchText,
+      probPct: Math.round(prob * 100),
+      events,
+      latestEvent: events.length ? events[events.length - 1] : null,
+    };
+  }
+
+  let projRaf = 0;
+  let projPending = null;
+
+  function hideProjection() {
+    if (projRaf) {
+      cancelAnimationFrame(projRaf);
+      projRaf = 0;
+    }
+    projPending = null;
+    const wrap = $('etpProject');
+    if (wrap) wrap.hidden = true;
+  }
+
+  function scheduleProjection(metric, rawSeries, dates, sIdx, eIdx) {
+    projPending = { metric, rawSeries, dates, sIdx, eIdx };
+    if (projRaf) return;
+    projRaf = requestAnimationFrame(() => {
+      projRaf = 0;
+      const p = projPending;
+      projPending = null;
+      if (p) paintProjection(p.metric, p.rawSeries, p.dates, p.sIdx, p.eIdx);
+    });
+  }
+
+  function paintProjection(metric, rawSeries, dates, sIdx, eIdx) {
+    if (projRaf) {
+      cancelAnimationFrame(projRaf);
+      projRaf = 0;
+    }
+    projPending = null;
+    const wrap = $('etpProject');
+    const body = $('etpProjectBody');
+    const trendsEl = $('etpProjectTrends');
+    const pairsEl = $('etpProjectPairs');
+    const subEl = $('etpProjectSub');
+    const pairNoteEl = $('etpProjectPairNote');
+    if (!wrap || !body || !trendsEl || !pairsEl) return;
+    const selected = (rawSeries || []).filter((sr) => Array.isArray(sr.values)).map((sr) => ({
+      code: String(sr.key),
+      name: sr.shortName || sr.tipLabel || String(sr.key),
+      color: sr.color || '#94a3b8',
+      values: sr.values,
+    }));
+    if (selected.length < 2 || !dates || eIdx - sIdx < 4) {
+      wrap.hidden = true;
+      return;
+    }
+    wrap.hidden = false;
+    const visibleDates = dates.slice(sIdx, eIdx + 1);
+    const trendStats = selected.map((sr) => ({ sr, stat: fitSeriesTrend(sr.values, sIdx, eIdx, metric) }));
+    let relMode = metric.kind === 'price' || metric.kind === 'num';
+    const baseMap = new Map();
+    for (const sr of selected) {
+      let base = null;
+      for (let i = sIdx; i <= eIdx; i++) {
+        const v = sr.values[i];
+        if (v != null && Number.isFinite(Number(v))) { base = Number(v); break; }
+      }
+      baseMap.set(sr.code, base);
+      if (relMode && !(base > 0)) relMode = false;
+    }
+    const statMap = new Map(trendStats.map((x) => [x.sr.code, x.stat]));
+    const futureDates = nextBusinessDates(dates[eIdx], PROJ_HORIZON);
+    const chartDates = visibleDates.concat(futureDates);
+    const relByDateMap = new Map();
+    const chartSeries = [];
+    for (const sr of selected) {
+      const base = baseMap.get(sr.code);
+      if (base == null || !Number.isFinite(base)) continue;
+      const relVal = (v) => (relMode ? (v / base - 1) * 100 : v - base);
+      const stat = statMap.get(sr.code);
+      const drift = stat ? stat.drift : 0;
+      const logMode = stat ? stat.logMode : false;
+      const histVals = [];
+      const relMap = new Map();
+      let lastVal = null;
+      for (let i = sIdx; i <= eIdx; i++) {
+        const raw = sr.values[i];
+        if (raw == null || !Number.isFinite(Number(raw))) { histVals.push(null); continue; }
+        const num = Number(raw);
+        lastVal = num;
+        const rv = relVal(num);
+        histVals.push(rv);
+        relMap.set(dates[i], rv);
+      }
+      relByDateMap.set(sr.code, relMap);
+      const futVals = [];
+      if (lastVal != null) {
+        for (let h = 1; h <= PROJ_HORIZON; h++) {
+          const pred = logMode ? lastVal * Math.exp(drift * h) : lastVal + drift * h;
+          futVals.push(relVal(pred));
+        }
+      } else {
+        for (let h = 1; h <= PROJ_HORIZON; h++) futVals.push(null);
+      }
+      const vals = histVals.concat(futVals);
+      const endVal = latestVal(vals);
+      chartSeries.push({
+        key: sr.code,
+        label: `${sr.name} (${sr.code})`,
+        tipLabel: `${sr.name} (${sr.code})`,
+        shortName: sr.name,
+        color: sr.color,
+        values: vals,
+        endLabel: `${sr.name} 预测 ${relValFmt(endVal, metric, relMode)}`,
+      });
+    }
+    const pairList = [];
+    for (let i = 0; i < selected.length; i++) {
+      for (let j = i + 1; j < selected.length; j++) {
+        const res = analyzePair(selected[i], selected[j], metric, dates, sIdx, eIdx);
+        if (res) pairList.push(res);
+      }
+    }
+    pairList.sort((p, q) => {
+      const pc = p.catchDays == null ? 1e9 : p.catchDays;
+      const qc = q.catchDays == null ? 1e9 : q.catchDays;
+      if (pc !== qc) return pc - qc;
+      if (q.probPct !== p.probPct) return q.probPct - p.probPct;
+      return p.a.code.localeCompare(q.a.code) || p.b.code.localeCompare(q.b.code);
+    });
+    const shownPairs = pairList.slice(0, PROJ_MAX_PAIRS);
+    const markerRaw = [];
+    const perPairMax = shownPairs.length <= 4 ? 3 : 1;
+    shownPairs.forEach((p) => {
+      p.events.slice(-perPairMax).forEach((ev) => {
+        const ma = relByDateMap.get(p.a.code);
+        const mb = relByDateMap.get(p.b.code);
+        const va = ma ? ma.get(ev.date) : null;
+        const vb = mb ? mb.get(ev.date) : null;
+        const finite = [va, vb].filter((v) => v != null && Number.isFinite(v));
+        if (!finite.length) return;
+        const y = finite.reduce((sum, v) => sum + v, 0) / finite.length;
+        markerRaw.push({
+          date: ev.date,
+          kind: ev.kind,
+          value: y,
+          text: `${ev.icon} ${ev.label}`,
+          tip: `${ev.date} ${ev.icon} ${ev.label} · ${p.a.name}(${p.a.code}) ↔ ${p.b.name}(${p.b.code})`,
+        });
+      });
+    });
+    const mergedMarkers = new Map();
+    markerRaw.forEach((m) => {
+      const key = `${m.date}|${m.kind}`;
+      const prev = mergedMarkers.get(key);
+      if (!prev) {
+        mergedMarkers.set(key, { date: m.date, kind: m.kind, text: m.text, ySum: m.value, n: 1, tips: [m.tip] });
+      } else {
+        prev.ySum += m.value;
+        prev.n += 1;
+        prev.tips.push(m.tip);
+      }
+    });
+    const allMarkers = [...mergedMarkers.values()].sort((a, b) => a.date.localeCompare(b.date));
+    const totalMarkerMax = shownPairs.length <= 4 ? 12 : 10;
+    const chartMarkers = (allMarkers.length > totalMarkerMax ? allMarkers.slice(allMarkers.length - totalMarkerMax) : allMarkers)
+      .map((m) => ({
+        date: m.date,
+        kind: m.kind,
+        value: m.ySum / m.n,
+        text: m.text,
+        tip: m.tips.join('；'),
+      }));
+    const lastHistDate = dates[eIdx];
+    const unitLabel = metric.unit ? `${metric.label}（${metric.unit}）` : metric.label;
+    const relTxt = relMode ? '相对区间起点涨跌（%）' : `相对区间起点变化（${metric.unit ? `${metric.unit}，` : ''}${metric.kind === 'pctSigned' || metric.kind === 'pct' ? 'pp' : '指标单位'}）`;
+    if (subEl) {
+      subEl.textContent = `${selected.length} 只标的 · ${dates[sIdx]} → ${dates[eIdx]}（${eIdx - sIdx + 1} 个交易日）· 历史走势 + 未来 ${PROJ_HORIZON} 个工作日推算 · 纵轴为${relTxt} · ⬆️ 触底 / ⬇️ 触顶 / ◆ 相遇`;
+    }
+    const width = Math.max(280, Math.round(body.clientWidth || 960));
+    const compact = width < 560;
+    const projOpts = {
+      dates: chartDates,
+      W: width,
+      minWidth: 280,
+      H: compact ? 280 : 330,
+      showLegend: false,
+      normalize: false,
+      includeZero: false,
+      showBrush: false,
+      zoomable: true,
+      ariaLabel: `追赶与交叉预测图（历史 + 未来 ${PROJ_HORIZON} 个交易日）`,
+      yFormat: (v) => relValFmt(v, metric, relMode),
+      valueFormat: (v) => relValFmt(v, metric, relMode),
+      tooltipTitle: (d) => {
+        const fut = String(d) > lastHistDate;
+        return `<div class="tt-date etp-chart-tip-date"><span>${esc(String(d))}</span><em>${fut ? '预测' : esc(unitLabel)}</em></div>`;
+      },
+      tooltipRow: (sr, pt, d) => {
+        const fut = String(d) > lastHistDate;
+        return `<div class="tt-row etp-chart-tip-row"><span class="tt-dot" style="background:${esc(sr.color)}"></span><span class="etp-chart-tip-code">${esc(sr.tipLabel)}${fut ? ' · 预测' : ''}</span><span class="etp-chart-tip-val">${esc(relValFmt(pt.val, metric, relMode))}</span></div>`;
+      },
+      endLabels: true,
+      labelFontSize: compact ? 8.5 : 10.5,
+      markers: chartMarkers,
+    };
+    const hasUIKit = window.UIKit && typeof window.UIKit.renderCompareChart === 'function';
+    const projInfo = hasUIKit ? window.UIKit.renderCompareChart(body, chartSeries, projOpts) : null;
+    if (!hasUIKit) {
+      body.innerHTML = '<div class="etp-chart-empty">共享图表组件未加载，无法绘制预测图</div>';
+    }
+    trendsEl.innerHTML = trendStats.map(({ sr, stat }) => {
+      const dir = stat ? stat.dir : 'flat';
+      const dirLabel = stat ? stat.dirLabel : '数据不足';
+      const move = stat ? stat.expectedText : '—';
+      return `<span class="etp-project-trend" data-code="${esc(sr.code)}"><span class="etp-chart-dot" style="background:${esc(sr.color)}"></span><span class="name">${esc(sr.name)} (${esc(sr.code)})</span><span class="dir ${dir}">${esc(dirLabel)}</span><span class="move">未来 ${PROJ_HORIZON} 日推算 ${esc(move)}</span></span>`;
+    }).join('');
+    if (pairNoteEl) {
+      pairNoteEl.textContent = pairList.length > shownPairs.length
+        ? `共 ${pairList.length} 组，按追平时间优先展示前 ${shownPairs.length} 组`
+        : `共 ${pairList.length} 组`;
+    }
+    pairsEl.innerHTML = shownPairs.length
+      ? shownPairs.map((p) => {
+        const latest = p.latestEvent;
+        const latestHtml = latest
+          ? `<span class="etp-project-event ${latest.kind}">${esc(latest.date.slice(5))} ${latest.icon} ${esc(latest.label)}</span>`
+          : '<span class="etp-project-event none">区间内暂无信号</span>';
+        const catchTone = p.catchDays == null ? 'diverging' : p.catchDays <= PROJ_HORIZON ? 'converge' : 'slow';
+        const probTone = p.probPct >= 60 ? 'hi' : p.probPct >= 30 ? 'mid' : 'lo';
+        return `<div class="etp-project-pair" data-pair="${esc(p.a.code)}-${esc(p.b.code)}">
+          <div class="etp-project-pair-head">
+            <span class="etp-chart-dot" style="background:${esc(p.a.color)}"></span><span class="pair-name">${esc(p.a.name)} (${esc(p.a.code)})</span>
+            <span class="vs">↔</span>
+            <span class="etp-chart-dot" style="background:${esc(p.b.color)}"></span><span class="pair-name">${esc(p.b.name)} (${esc(p.b.code)})</span>
+          </div>
+          <div class="etp-project-pair-row"><span class="k">当前差距</span><span class="v">${esc(p.gapText)}</span></div>
+          <div class="etp-project-pair-row"><span class="k">追平估算</span><span class="v ${catchTone}">${esc(p.catchText)}</span></div>
+          <div class="etp-project-pair-row"><span class="k">未来 ${PROJ_HORIZON} 日再相遇概率</span><span class="v prob ${probTone}">${p.probPct}%</span></div>
+          <div class="etp-project-pair-row"><span class="k">最近信号</span><span class="v event-cell">${latestHtml}</span></div>
+        </div>`;
+      }).join('')
+      : '<div class="etp-project-empty">所选区间内数据不足（至少需要 5 个共同交易日），暂无法生成两两预测。</div>';
+  }
+
   function estimateTextW(text, fontSize) {
     let w = 0;
     for (const ch of String(text)) {
@@ -283,6 +775,7 @@
     };
 
     if (metric.noHist) {
+      hideProjection();
       if (rangeBox) rangeBox.hidden = true;
       const rows = chartItems
         .filter((it) => !chartHidden.has(it.code) && isNum(it[metric.key]))
@@ -295,6 +788,7 @@
     }
 
     if (!hist || !Array.isArray(hist.dates) || hist.dates.length < 2 || !hist.byCode) {
+      hideProjection();
       if (rangeBox) rangeBox.hidden = true;
       host.innerHTML = '<div class="etp-chart-empty">历史 K 线暂不可用，稍后随快照自动刷新</div>';
       legend.innerHTML = '';
@@ -337,6 +831,7 @@
         key: it.code,
         label: `${name} (${it.code})`,
         tipLabel: `${name} (${it.code})`,
+        shortName: name,
         color: colorOf[it.code] || '#94a3b8',
         width: it.core ? 3 : 1.6,
         dash: it.core ? '7 4' : '',
@@ -350,6 +845,7 @@
       return chartChip(it.code, shortNameOf(it.code), !!it.core, colorOf[it.code] || '#94a3b8', metricFmt(v, metric), true, chartHidden.has(it.code), metric.label);
     }).join('');
     if (!rawSeries.length) {
+      hideProjection();
       host.innerHTML = '<div class="etp-chart-empty">当前指标暂无可用数据，可切换其他指标或稍后刷新</div>';
       legend.innerHTML = legendHtml;
       if (sub) sub.textContent = `${metric.label} · 已选 0/${chartItems.length} 只 · 请勾选要显示在走势图中的标的`;
@@ -385,12 +881,15 @@
         chartBrush = { s, e };
         updateRangeButtons();
         setChartSub(metric, { startDate: d0, endDate: d1, count: e - s + 1 }, allN);
+        if (rawSeries.length >= 2) scheduleProjection(metric, rawSeries, dates, s, e);
+        else hideProjection();
       },
     };
     const infoThat = window.UIKit && typeof window.UIKit.renderCompareChart === 'function'
       ? window.UIKit.renderCompareChart(host, rawSeries, opts)
       : null;
     if (!infoThat) {
+      hideProjection();
       host.innerHTML = '<div class="etp-chart-empty">共享图表组件未加载，无法绘制走势图</div>';
       legend.innerHTML = legendHtml;
       if (sub) sub.textContent = '';
@@ -398,6 +897,8 @@
     }
     legend.innerHTML = legendHtml;
     setChartSub(metric, infoThat, allN);
+    if (rawSeries.length >= 2) scheduleProjection(metric, rawSeries, dates, infoThat.startIdx, infoThat.endIdx);
+    else hideProjection();
   }
 
   function setChartFocus(code) {
@@ -549,6 +1050,19 @@
         </div>
         <div class="etp-chart-body" id="etpChartBody"></div>
         <div class="etp-chart-legend" id="etpChartLegend"></div>
+        <div class="etp-project" id="etpProject" hidden>
+          <div class="etp-project-head">
+            <div class="etp-project-title">
+              <span class="etp-project-name">多标的追赶与交叉预测</span>
+              <span class="etp-project-sub" id="etpProjectSub"></span>
+            </div>
+          </div>
+          <div class="etp-project-trends" id="etpProjectTrends"></div>
+          <div class="etp-project-chart" id="etpProjectBody"></div>
+          <div class="etp-project-note"><span>两两组合（追平时间最短、再相遇概率优先）</span><span id="etpProjectPairNote"></span></div>
+          <div class="etp-project-pairs" id="etpProjectPairs"></div>
+          <div class="etp-project-foot">模型口径：单标的与两两相对强弱（相对区间起点）均采用区间线性回归外推，追平天数 = |当前相对差距| ÷ |收敛速度|，未来 ${PROJ_HORIZON} 个工作日再相遇概率按带漂移布朗运动首达近似计算；触底/触顶来自两两相对强弱序列的局部极值反转（⬆️ 触底 / ⬇️ 触顶 / ◆ 相遇）。推算为统计外推，仅供参考，不构成任何投资建议。</div>
+        </div>
       </div>`;
 
     root.innerHTML = `

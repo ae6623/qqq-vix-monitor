@@ -454,6 +454,7 @@
       endLabels = false,
       endLabelOf = null,
       labelFontSize = null,
+      markers = null,
       yZoom: initYZoom = null,
       onZoomChange = null,
     } = opts;
@@ -647,6 +648,77 @@
       return `<path class="ui-chart-line${sr.core ? ' is-core' : ''}" data-key="${esc(String(key))}" d="${d}" fill="none" stroke="${esc(sr.color || '#38bdf8')}" stroke-width="${sr.width || 1.8}"${dash} opacity="${sr.opacity != null ? sr.opacity : 0.95}"/>`;
     }).join('');
 
+    let markersHtml = '';
+    if (Array.isArray(markers) && markers.length) {
+      const markerFont = W < 560 ? 9 : 10;
+      const items = [];
+      markers.forEach((m) => {
+        if (!m || m.date == null) return;
+        const md = String(m.date);
+        if (md < startDate || md > endDate) return;
+        let val = m.value != null && Number.isFinite(Number(m.value)) ? Number(m.value) : null;
+        if (val == null && m.seriesKey != null) {
+          const sr = seriesList.find((s) => String(s.key) === String(m.seriesKey));
+          const pt = sr && sr.byDate.get(md);
+          if (pt && pt.val != null && Number.isFinite(Number(pt.val))) val = pt.val;
+        }
+        if (val == null) return;
+        const text = String(m.text != null ? m.text : m.label != null ? m.label : m.icon || '');
+        if (!text) return;
+        const cx = X(md);
+        const cy = Math.max(T, Math.min(H - B, Y(val)));
+        const color = m.color || '#38bdf8';
+        items.push({ m, md, cx, cy, text, color });
+      });
+      const placed = [];
+      const textWidthOf = (txt) => {
+        let tw = 0;
+        for (const ch of txt) {
+          tw += /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch) ? markerFont : markerFont * 0.62;
+        }
+        return tw;
+      };
+      markersHtml = items.map((it) => {
+        const tw = textWidthOf(it.text);
+        let tx = it.cx;
+        let anchor = 'middle';
+        if (tx - tw / 2 < L) { tx = L + 2; anchor = 'start'; }
+        else if (tx + tw / 2 > W - R - 2) { tx = W - R - 2; anchor = 'end'; }
+        const left = anchor === 'middle' ? tx - tw / 2 : anchor === 'start' ? tx : tx - tw;
+        const right = left + tw;
+        const th = markerFont + 2;
+        const step = th + 3;
+        const candidates = [];
+        for (let m = 0; m <= 5; m++) {
+          candidates.push(it.cy - 5 - th - m * step);
+          candidates.push(it.cy + 5 + m * step);
+        }
+        const minTop = T + 1;
+        const maxTop = H - B - th - 1;
+        let bestTop = null;
+        let bestScore = Infinity;
+        for (const topRaw of candidates) {
+          const top = Math.max(minTop, Math.min(maxTop, topRaw));
+          const rect = { x1: left - 1, x2: right + 1, y1: top, y2: top + th };
+          let score = 0;
+          for (const p of placed) {
+            const ox = Math.min(rect.x2, p.x2) - Math.max(rect.x1, p.x1);
+            const oy = Math.min(rect.y2, p.y2) - Math.max(rect.y1, p.y1);
+            if (ox > 0 && oy > 0) score += ox * oy;
+          }
+          if (score === 0) { bestTop = top; bestScore = 0; break; }
+          if (score < bestScore) { bestScore = score; bestTop = top; }
+        }
+        if (bestTop == null) bestTop = Math.max(minTop, Math.min(maxTop, it.cy - 5 - th));
+        placed.push({ x1: left - 1, x2: right + 1, y1: bestTop, y2: bestTop + th });
+        const ty = bestTop + markerFont;
+        const kind = it.m.kind ? String(it.m.kind).replace(/[^a-z0-9_-]/gi, '') : '';
+        const tip = it.m.tip || `${it.md} ${it.text}`;
+        const colorStyle = it.m.color ? ` style="--ui-chart-marker-color:${esc(String(it.m.color))}"` : '';
+        return `<g class="ui-chart-marker${kind ? ` ui-chart-marker-${kind}` : ''}" data-date="${esc(it.md)}"${colorStyle}><title>${esc(String(tip))}</title><circle class="ui-chart-marker-dot" cx="${it.cx.toFixed(1)}" cy="${it.cy.toFixed(1)}" r="3"/><text class="ui-chart-marker-text" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${markerFont}">${esc(it.text)}</text></g>`;
+      }).join('');
+    }
+
     let endLabelsHtml = '';
     if (endLabels && lastPts.length) {
       const labels = lastPts.map(({ sr, pt }) => {
@@ -705,6 +777,7 @@
         ${grids}
         <g clip-path="url(#${clipId})">${paths}</g>
         ${endLabelsHtml}
+        ${markersHtml}
         <text x="${L}" y="${H - 8}" class="ui-chart-xtick">${esc(startMonth)}</text>
         <text x="${W - R}" y="${H - 8}" text-anchor="end" class="ui-chart-xtick">${esc(endMonth)}</text>
         <line class="liq-chart-guide ui-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>
