@@ -162,16 +162,21 @@
           ${extra.length ? `<div class="etf-rv-extra">${esc(extra.join(' · '))}</div>` : ''}
         </div>`;
       }).join('');
+      const wasOpen = !!rvBox.querySelector('.etf-rv-collapse[open]');
       rvBox.innerHTML = `
-        <div class="etf-rv-head">
-          <div class="etf-rv-title">
-            <span class="pin-tag rv-tag">每日复盘</span>
-            <b class="etf-rv-date">${esc(rv.cnDate || '--')}</b>
-            <span class="etf-rv-desc">依据前晚 ${esc(rv.usDate || '--')} QQQ <em class="${toneCls(rv.usChgPct)}">${fmtS(rv.usChgPct)}</em> · 实时预判取收盘前最后盘中快照 vs 实收</span>
-          </div>
-          <div class="etf-rv-kpis">${kpis.join('')}</div>
-        </div>
-        <div class="etf-rv-grid">${cards}</div>
+        <details class="etf-rv-collapse"${wasOpen ? ' open' : ''}>
+          <summary class="etf-rv-head etf-rv-summary">
+            <span class="etf-rv-arrow" aria-hidden="true"></span>
+            <span class="etf-rv-title">
+              <span class="pin-tag rv-tag">每日复盘</span>
+              <b class="etf-rv-date">${esc(rv.cnDate || '--')}</b>
+              <span class="etf-rv-desc">依据前晚 ${esc(rv.usDate || '--')} QQQ <em class="${toneCls(rv.usChgPct)}">${fmtS(rv.usChgPct)}</em> · 实时预判取收盘前最后盘中快照 vs 实收</span>
+              <span class="etf-rv-hint"><span class="etf-rv-when-closed">点击展开</span><span class="etf-rv-when-open">点击收起</span></span>
+            </span>
+            <span class="etf-rv-kpis">${kpis.join('')}</span>
+          </summary>
+          <div class="etf-rv-grid">${cards}</div>
+        </details>
       `;
     }
   }

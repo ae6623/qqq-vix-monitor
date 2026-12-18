@@ -216,13 +216,45 @@
   gap: 10px;
   margin-bottom: 10px;
 }
+.etf-rv-collapse {
+  margin: 0;
+}
+.etf-rv-summary {
+  list-style: none;
+  cursor: pointer;
+  margin-bottom: 0;
+  gap: 8px;
+  user-select: none;
+}
+.etf-rv-summary::-webkit-details-marker { display: none; }
+.etf-rv-summary:hover .etf-rv-date { color: var(--accent, #38bdf8); }
+.etf-rv-collapse[open] > .etf-rv-summary { margin-bottom: 10px; }
+.etf-rv-arrow {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-left: 5px solid var(--muted);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  transition: transform 0.16s ease;
+}
+.etf-rv-collapse[open] .etf-rv-arrow { transform: rotate(90deg); }
 .etf-rv-title {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
+  flex: 1 1 320px;
 }
+.etf-rv-hint {
+  font-size: 11px;
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+.etf-rv-when-open { display: none; }
+.etf-rv-collapse[open] .etf-rv-when-closed { display: none; }
+.etf-rv-collapse[open] .etf-rv-when-open { display: inline; }
 .etf-review-box .rv-tag {
   color: #7dd3fc;
   background: rgba(56, 189, 248, 0.16);
