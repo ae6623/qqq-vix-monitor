@@ -142,6 +142,17 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const sfcOverflow = [sfcHost, sfcHist, sfcChart].filter(Boolean).reduce((mx, el) => Math.max(mx, el.scrollWidth - el.clientWidth), 0);
       const sfcFirst = !!(forecast && forecast.parentElement && forecast.parentElement.firstElementChild === forecast);
       const peers = document.querySelector('#etfPeersModule');
+      const peerPicker = peers ? peers.querySelector('#etpChartPicker') : null;
+      const peerPickSummary = peers ? peers.querySelector('#etpPickSummary') : null;
+      const peerPickSummaryText = peerPickSummary ? (peerPickSummary.textContent || '').trim() : '';
+      const peerPickInputs = peers ? peers.querySelectorAll('input[data-etp-pick]').length : 0;
+      const peerPickChecked = peers ? peers.querySelectorAll('input[data-etp-pick]:checked').length : 0;
+      const peerRangeSvg = peers ? peers.querySelector('#etpRangeSvg svg') : null;
+      const peerRangeInfo = peers ? peers.querySelector('#etpRangeInfo') : null;
+      const peerRangeInfoText = peerRangeInfo ? (peerRangeInfo.textContent || '').trim() : '';
+      const peerZoomBtns = peers ? peers.querySelectorAll('[data-etp-zoom]').length : 0;
+      const peerZoomPct = peers ? peers.querySelector('#etpZoomPct') : null;
+      const peerZoomPctText = peerZoomPct ? (peerZoomPct.textContent || '').trim() : '';
       const tcTop = document.querySelector('#tcTopbar');
       const rail = document.querySelector('#pageRail');
       const subnav = document.querySelector('#tcTopbar .tc-subnav');
@@ -258,6 +269,14 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         sfcOverflow,
         sfcFirst,
         hasPeers: !!peers && !!peers.getClientRects().length,
+        hasPeerPicker: !!peerPicker,
+        peerPickSummaryText,
+        peerPickInputs,
+        peerPickChecked,
+        hasPeerRange: !!peerRangeSvg,
+        peerRangeInfoText,
+        peerZoomBtns,
+        peerZoomPctText,
         hasTcTopbar: !!tcTop,
         railVisible: vis(rail),
         railLeft: railRect ? Math.round(railRect.left) : null,
@@ -360,6 +379,13 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (!info.hasForecast) fails.push('主题页缺 #etfForecastModule');
       if (!info.sfcFirst) fails.push('主题页预判模块未排在首个模块位');
       if (!info.hasPeers) fails.push('主题页缺 #etfPeersModule');
+      if (!info.hasPeerPicker) fails.push('主题页缺走势图标的筛选 #etpChartPicker');
+      if (!/^选择显示标的：已选 \d+\/\d+$/.test(info.peerPickSummaryText || '')) fails.push('主题页走势图筛选摘要格式异常: ' + (info.peerPickSummaryText || '空'));
+      if (info.peerPickInputs < 10 || info.peerPickChecked !== info.peerPickInputs) fails.push(`主题页走势图默认筛选状态异常 checked=${info.peerPickChecked}/${info.peerPickInputs}`);
+      if (!info.hasPeerRange) fails.push('主题页缺走势图日期范围图 #etpRangeSvg');
+      if (!/共 \d+ 个交易日/.test(info.peerRangeInfoText || '')) fails.push('主题页日期范围图信息异常: ' + (info.peerRangeInfoText || '空'));
+      if (info.peerZoomBtns < 3) fails.push('主题页走势图缩放按钮不足 ' + info.peerZoomBtns);
+      if (!/^\d+\/\d+日$/.test(info.peerZoomPctText || '')) fails.push('主题页走势图缩放计数异常: ' + (info.peerZoomPctText || '空'));
       if (vp.name === 'desktop') {
         if (!info.railVisible) fails.push('桌面主题页缺左侧页内导航 #pageRail');
         if (info.subnavVisible) fails.push('桌面主题页顶部 .tc-subnav 未隐藏');
@@ -379,6 +405,13 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
     } else if (route.startsWith('/etf')) {
       if (!info.hasLegacyForecast) fails.push('ETF 旧页缺 .etf-forecast-card');
       if (!info.hasPeers) fails.push('ETF 旧页缺 #etfPeersModule');
+      if (!info.hasPeerPicker) fails.push('ETF 旧页缺走势图标的筛选 #etpChartPicker');
+      if (!/^选择显示标的：已选 \d+\/\d+$/.test(info.peerPickSummaryText || '')) fails.push('ETF 旧页走势图筛选摘要格式异常: ' + (info.peerPickSummaryText || '空'));
+      if (info.peerPickInputs < 10 || info.peerPickChecked !== info.peerPickInputs) fails.push(`ETF 旧页走势图默认筛选状态异常 checked=${info.peerPickChecked}/${info.peerPickInputs}`);
+      if (!info.hasPeerRange) fails.push('ETF 旧页缺走势图日期范围图 #etpRangeSvg');
+      if (!/共 \d+ 个交易日/.test(info.peerRangeInfoText || '')) fails.push('ETF 旧页日期范围图信息异常: ' + (info.peerRangeInfoText || '空'));
+      if (info.peerZoomBtns < 3) fails.push('ETF 旧页走势图缩放按钮不足 ' + info.peerZoomBtns);
+      if (!/^\d+\/\d+日$/.test(info.peerZoomPctText || '')) fails.push('ETF 旧页走势图缩放计数异常: ' + (info.peerZoomPctText || '空'));
       if (vp.name === 'desktop') {
         if (!info.railVisible) fails.push('桌面旧页缺左侧页内导航 #pageRail');
         if (info.railLeft == null || info.railLeft < 0) fails.push('桌面旧页页内导航左侧位置异常');
