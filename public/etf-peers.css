@@ -683,6 +683,15 @@ html[data-pack="v3"] .etp-title {
   gap: 4px 10px;
   margin-bottom: 8px;
 }
+.etp-project-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
 .etp-project-title {
   display: flex;
   flex-wrap: wrap;
@@ -843,6 +852,13 @@ html[data-pack="v3"] .etp-title {
 }
 .etp-project-pair-row .v.prob.lo {
   color: var(--etp-muted);
+}
+.etp-project-pair-row .v.trend.strong {
+  color: var(--etp-accent);
+}
+.etp-project-pair-row .v.trend.flat {
+  color: var(--etp-muted);
+  font-weight: 500;
 }
 .etp-project-event {
   display: inline-flex;
@@ -1386,6 +1402,13 @@ html[data-pack="v3"] .etp-title {
     right: auto;
     width: 100%;
     max-width: none;
+  }
+  .etp-project-head {
+    align-items: stretch;
+  }
+  .etp-project-controls {
+    justify-content: flex-start;
+    width: 100%;
   }
   .etp-chart-tabs {
     display: grid;

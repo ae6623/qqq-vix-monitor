@@ -164,6 +164,13 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.ui-chart-marker-line {
+  stroke: var(--ui-chart-marker-color, var(--ui-chart-tools-accent));
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: 0.45;
+  pointer-events: none;
+}
 .ui-chart-marker-dot {
   fill: var(--ui-chart-marker-color, var(--ui-chart-tools-accent));
   stroke: var(--ui-chart-marker-halo);

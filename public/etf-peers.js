@@ -105,6 +105,7 @@
   let sortDir = 'desc';
   let chartMetric = 'price';
   const chartHidden = new Set();
+  const projHidden = new Set();
   let chartRangeMonths = 0;
   let chartBrush = null;
   let chartYZoom = 1;
@@ -371,7 +372,7 @@
     return [...picked.values()].sort((a, b) => a.date.localeCompare(b.date) || b.priority - a.priority);
   }
 
-  function analyzePair(a, b, metric, dates, sIdx, eIdx) {
+  function analyzePair(a, b, metric, dates, sIdx, eIdx, statA = null, statB = null) {
     const pts = [];
     for (let i = sIdx; i <= eIdx; i++) {
       const va = a.values[i];
@@ -438,6 +439,28 @@
       if (!Number.isFinite(prob)) prob = 0;
       prob = Math.max(0, Math.min(1, prob));
     }
+    let relDir = 'flat';
+    const relExpRaw = logMode ? (Math.exp(beta * PROJ_HORIZON) - 1) * 100 : beta * PROJ_HORIZON;
+    if (sigma > 1e-9) {
+      const z = (Math.abs(beta) * Math.sqrt(PROJ_HORIZON)) / sigma;
+      if (z >= 0.25 && Math.abs(relExpRaw) >= (logMode ? 0.15 : 0.005)) relDir = beta > 0 ? 'a' : 'b';
+    } else if (Math.abs(beta) > 1e-12) {
+      relDir = beta > 0 ? 'a' : 'b';
+    }
+    const relExpText = logMode
+      ? `${relExpRaw >= 0 ? '+' : ''}${relExpRaw.toFixed(2)}%`
+      : metricDeltaFmt(relExpRaw, metric);
+    const dirA = statA ? statA.dirLabel : '数据不足';
+    const moveA = statA ? statA.expectedText : '—';
+    const dirB = statB ? statB.dirLabel : '数据不足';
+    const moveB = statB ? statB.expectedText : '—';
+    const relStrong = relDir === 'a'
+      ? `${a.name} 相对 ${b.name} 走强`
+      : relDir === 'b'
+        ? `${b.name} 相对 ${a.name} 走强`
+        : `${a.name} 与 ${b.name} 相对走势震荡`;
+    const postTrendShort = `${relStrong}${relDir === 'flat' ? '' : `（未来 ${PROJ_HORIZON} 日相对 ${relExpText}）`}`;
+    const postTrendText = `${postTrendShort}；${a.name} ${dirA} ${moveA}，${b.name} ${dirB} ${moveB}`;
     const events = detectPairEvents(xs, pts, sigma);
     return {
       a,
@@ -457,11 +480,17 @@
       probPct: Math.round(prob * 100),
       events,
       latestEvent: events.length ? events[events.length - 1] : null,
+      relDir,
+      relExpText,
+      postTrendText,
+      postTrendShort,
+      postTrendTone: relDir === 'flat' ? 'flat' : 'strong',
     };
   }
 
   let projRaf = 0;
   let projPending = null;
+  let projInput = null;
 
   function hideProjection() {
     if (projRaf) {
@@ -469,12 +498,14 @@
       projRaf = 0;
     }
     projPending = null;
+    projInput = null;
     const wrap = $('etpProject');
     if (wrap) wrap.hidden = true;
   }
 
   function scheduleProjection(metric, rawSeries, dates, sIdx, eIdx) {
-    projPending = { metric, rawSeries, dates, sIdx, eIdx };
+    projInput = { metric, rawSeries, dates, sIdx, eIdx };
+    projPending = projInput;
     if (projRaf) return;
     projRaf = requestAnimationFrame(() => {
       projRaf = 0;
@@ -482,6 +513,12 @@
       projPending = null;
       if (p) paintProjection(p.metric, p.rawSeries, p.dates, p.sIdx, p.eIdx);
     });
+  }
+
+  function repaintProjection() {
+    syncPickers();
+    if (!projInput) return;
+    scheduleProjection(projInput.metric, projInput.rawSeries, projInput.dates, projInput.sIdx, projInput.eIdx);
   }
 
   function paintProjection(metric, rawSeries, dates, sIdx, eIdx) {
@@ -497,12 +534,14 @@
     const subEl = $('etpProjectSub');
     const pairNoteEl = $('etpProjectPairNote');
     if (!wrap || !body || !trendsEl || !pairsEl) return;
-    const selected = (rawSeries || []).filter((sr) => Array.isArray(sr.values)).map((sr) => ({
-      code: String(sr.key),
-      name: sr.shortName || sr.tipLabel || String(sr.key),
-      color: sr.color || '#94a3b8',
-      values: sr.values,
-    }));
+    const selected = (rawSeries || [])
+      .filter((sr) => Array.isArray(sr.values) && !projHidden.has(String(sr.key)))
+      .map((sr) => ({
+        code: String(sr.key),
+        name: sr.shortName || sr.tipLabel || String(sr.key),
+        color: sr.color || '#94a3b8',
+        values: sr.values,
+      }));
     if (selected.length < 2 || !dates || eIdx - sIdx < 4) {
       wrap.hidden = true;
       return;
@@ -570,7 +609,10 @@
     const pairList = [];
     for (let i = 0; i < selected.length; i++) {
       for (let j = i + 1; j < selected.length; j++) {
-        const res = analyzePair(selected[i], selected[j], metric, dates, sIdx, eIdx);
+        const res = analyzePair(
+          selected[i], selected[j], metric, dates, sIdx, eIdx,
+          statMap.get(selected[i].code), statMap.get(selected[j].code),
+        );
         if (res) pairList.push(res);
       }
     }
@@ -598,7 +640,7 @@
           kind: ev.kind,
           value: y,
           text: `${ev.icon} ${ev.label}`,
-          tip: `${ev.date} ${ev.icon} ${ev.label} · ${p.a.name}(${p.a.code}) ↔ ${p.b.name}(${p.b.code})`,
+          tip: `${ev.date} ${ev.icon} ${ev.label} · ${p.a.name}(${p.a.code}) ↔ ${p.b.name}(${p.b.code}) · 后续 ${p.postTrendShort}`,
         });
       });
     });
@@ -690,6 +732,7 @@
           <div class="etp-project-pair-row"><span class="k">当前差距</span><span class="v">${esc(p.gapText)}</span></div>
           <div class="etp-project-pair-row"><span class="k">追平估算</span><span class="v ${catchTone}">${esc(p.catchText)}</span></div>
           <div class="etp-project-pair-row"><span class="k">未来 ${PROJ_HORIZON} 日再相遇概率</span><span class="v prob ${probTone}">${p.probPct}%</span></div>
+          <div class="etp-project-pair-row"><span class="k">相遇后趋势</span><span class="v trend ${p.postTrendTone}">${esc(p.postTrendText)}</span></div>
           <div class="etp-project-pair-row"><span class="k">最近信号</span><span class="v event-cell">${latestHtml}</span></div>
         </div>`;
       }).join('')
@@ -720,13 +763,32 @@
     return items.filter((it) => !it.lof).map((it) => it.code);
   }
 
-  function syncPicker() {
+  function pickerHtml({ id, summaryId, pickerKey, title, hiddenSet, chartItems, colorOf, shortNameOf }) {
+    const coreCount = chartItems.filter((it) => it.core).length;
+    return `<details class="etp-picker" id="${esc(id)}" data-picker="${esc(pickerKey)}">
+      <summary class="etp-picker-btn" id="${esc(summaryId)}" title="${esc(title)}">选择显示标的</summary>
+      <div class="etp-picker-panel">
+        <div class="etp-picker-actions">
+          <button type="button" class="etp-picker-act" data-etp-pick-all>全选</button>
+          <button type="button" class="etp-picker-act" data-etp-pick-core>仅核心 ${coreCount} 只</button>
+        </div>
+        <div class="etp-picker-list">
+          ${chartItems.map((it) => `<label class="etp-pick-item${it.core ? ' core' : ''}" title="${esc(`${it.name || it.code} (${it.code})`)}"><input type="checkbox" data-etp-pick="${esc(it.code)}"${hiddenSet.has(it.code) ? '' : ' checked'}><span class="etp-chart-dot" style="background:${colorOf[it.code] || '#94a3b8'}"></span><span class="etp-pick-name">${esc(shortNameOf(it))} (${esc(it.code)})</span>${it.core ? '<span class="etp-chart-core">核心</span>' : ''}</label>`).join('')}
+        </div>
+      </div>
+    </details>`;
+  }
+
+  function syncPickers() {
     const codes = pickerCodes();
-    const selected = codes.filter((c) => !chartHidden.has(c)).length;
-    const summary = $('etpPickSummary');
-    if (summary) summary.textContent = `选择显示标的：已选 ${selected}/${codes.length}`;
-    root.querySelectorAll('input[data-etp-pick]').forEach((inp) => {
-      inp.checked = !chartHidden.has(inp.getAttribute('data-etp-pick'));
+    root.querySelectorAll('.etp-picker[data-picker]').forEach((box) => {
+      const hiddenSet = box.getAttribute('data-picker') === 'project' ? projHidden : chartHidden;
+      const selected = codes.filter((c) => !hiddenSet.has(c)).length;
+      const summary = box.querySelector('summary');
+      if (summary) summary.textContent = `选择显示标的：已选 ${selected}/${codes.length}`;
+      box.querySelectorAll('input[data-etp-pick]').forEach((inp) => {
+        inp.checked = !hiddenSet.has(inp.getAttribute('data-etp-pick'));
+      });
     });
   }
 
@@ -750,7 +812,7 @@
     const extra = metric.key === 'premiumPct'
       ? ' · 估算口径：以最新快照溢价锚定每日收盘价，今日无收盘自动落到上一交易日'
       : '';
-    sub.textContent = `${metric.label} · ${info.startDate} → ${info.endDate} · 显示 ${info.count}/${total} 个交易日${extra} · 核心 3 只加粗虚线、其余实线 · 折线末端标注 名称(代码) 最新值 · 日期范围按钮（3M/6M/1Y/全部）与 +/− 纵轴缩放（只放大纵轴，不改日期），底部拖动时间轴滑块 · 点击图例显隐 · 悬停图表读数`;
+    sub.textContent = `${metric.label} · ${info.startDate} → ${info.endDate} · 显示 ${info.count}/${total} 个交易日${extra} · 核心 3 只加粗虚线、其余实线 · 折线末端标注 名称(代码) 最新值 · 日期范围按钮（3M/6M/1Y/全部）与 +/− 纵轴缩放（只放大纵轴并自适应加高画布，不改日期），底部拖动时间轴滑块 · 点击图例显隐 · 悬停图表读数`;
   }
 
   function paintChart() {
@@ -759,7 +821,7 @@
     const sub = $('etpChartSub');
     const rangeBox = $('etpChartRange');
     if (!host || !legend) return;
-    syncPicker();
+    syncPickers();
     updateRangeButtons();
     const peers = lastData && lastData.nasdaqEtfs;
     const hist = peers && peers.hist;
@@ -820,14 +882,13 @@
       if (bv !== av) return bv - av;
       return a.code.localeCompare(b.code);
     });
-    const rawSeries = [];
+    const allSeries = [];
     for (const it of chartItems) {
-      if (chartHidden.has(it.code)) continue;
       const vals = valMap.get(it.code);
       if (!vals) continue;
       const name = shortNameOf(it.code);
       const latest = latestVal(vals);
-      rawSeries.push({
+      allSeries.push({
         key: it.code,
         label: `${name} (${it.code})`,
         tipLabel: `${name} (${it.code})`,
@@ -840,12 +901,18 @@
         core: !!it.core,
       });
     }
+    const rawSeries = allSeries.filter((sr) => !chartHidden.has(sr.key));
     const legendHtml = legendOrder.map((it) => {
       const v = latestMap.get(it.code);
       return chartChip(it.code, shortNameOf(it.code), !!it.core, colorOf[it.code] || '#94a3b8', metricFmt(v, metric), true, chartHidden.has(it.code), metric.label);
     }).join('');
     if (!rawSeries.length) {
-      hideProjection();
+      if (allSeries.length >= 2 && window.UIKit && typeof window.UIKit.resolveCompareWindow === 'function') {
+        const win = window.UIKit.resolveCompareWindow(dates, chartRangeParams());
+        scheduleProjection(metric, allSeries, dates, win.sIdx, win.eIdx);
+      } else {
+        hideProjection();
+      }
       host.innerHTML = '<div class="etp-chart-empty">当前指标暂无可用数据，可切换其他指标或稍后刷新</div>';
       legend.innerHTML = legendHtml;
       if (sub) sub.textContent = `${metric.label} · 已选 0/${chartItems.length} 只 · 请勾选要显示在走势图中的标的`;
@@ -881,7 +948,7 @@
         chartBrush = { s, e };
         updateRangeButtons();
         setChartSub(metric, { startDate: d0, endDate: d1, count: e - s + 1 }, allN);
-        if (rawSeries.length >= 2) scheduleProjection(metric, rawSeries, dates, s, e);
+        if (allSeries.length >= 2) scheduleProjection(metric, allSeries, dates, s, e);
         else hideProjection();
       },
     };
@@ -897,7 +964,7 @@
     }
     legend.innerHTML = legendHtml;
     setChartSub(metric, infoThat, allN);
-    if (rawSeries.length >= 2) scheduleProjection(metric, rawSeries, dates, infoThat.startIdx, infoThat.endIdx);
+    if (allSeries.length >= 2) scheduleProjection(metric, allSeries, dates, infoThat.startIdx, infoThat.endIdx);
     else hideProjection();
   }
 
@@ -1033,18 +1100,16 @@
                 <button type="button" data-etp-range="12" title="最近 1 年">1Y</button>
                 <button type="button" data-etp-range="0" class="on active" aria-pressed="true" title="全部 250 个交易日">全部</button>
               </div>
-              <details class="etp-picker" id="etpChartPicker">
-                <summary class="etp-picker-btn" id="etpPickSummary" title="多选要显示在走势图中的标的">选择显示标的</summary>
-                <div class="etp-picker-panel">
-                  <div class="etp-picker-actions">
-                    <button type="button" class="etp-picker-act" data-etp-pick-all>全选</button>
-                    <button type="button" class="etp-picker-act" data-etp-pick-core>仅核心 ${items.filter((it) => it.core && !it.lof).length} 只</button>
-                  </div>
-                  <div class="etp-picker-list">
-                    ${chartItems.map((it) => `<label class="etp-pick-item${it.core ? ' core' : ''}" title="${esc(`${it.name || it.code} (${it.code})`)}"><input type="checkbox" data-etp-pick="${esc(it.code)}"${chartHidden.has(it.code) ? '' : ' checked'}><span class="etp-chart-dot" style="background:${chartColorOf[it.code] || '#94a3b8'}"></span><span class="etp-pick-name">${esc(shortNameOf(it))} (${esc(it.code)})</span>${it.core ? '<span class="etp-chart-core">核心</span>' : ''}</label>`).join('')}
-                  </div>
-                </div>
-              </details>
+              ${pickerHtml({
+                id: 'etpChartPicker',
+                summaryId: 'etpPickSummary',
+                pickerKey: 'main',
+                title: '多选要显示在走势图中的标的',
+                hiddenSet: chartHidden,
+                chartItems,
+                colorOf: chartColorOf,
+                shortNameOf,
+              })}
             </div>
           </div>
         </div>
@@ -1056,12 +1121,24 @@
               <span class="etp-project-name">多标的追赶与交叉预测</span>
               <span class="etp-project-sub" id="etpProjectSub"></span>
             </div>
+            <div class="etp-project-controls">
+              ${pickerHtml({
+                id: 'etpProjPicker',
+                summaryId: 'etpProjPickSummary',
+                pickerKey: 'project',
+                title: '多选要显示在追赶预测图中的标的',
+                hiddenSet: projHidden,
+                chartItems,
+                colorOf: chartColorOf,
+                shortNameOf,
+              })}
+            </div>
           </div>
           <div class="etp-project-trends" id="etpProjectTrends"></div>
           <div class="etp-project-chart" id="etpProjectBody"></div>
           <div class="etp-project-note"><span>两两组合（追平时间最短、再相遇概率优先）</span><span id="etpProjectPairNote"></span></div>
           <div class="etp-project-pairs" id="etpProjectPairs"></div>
-          <div class="etp-project-foot">模型口径：单标的与两两相对强弱（相对区间起点）均采用区间线性回归外推，追平天数 = |当前相对差距| ÷ |收敛速度|，未来 ${PROJ_HORIZON} 个工作日再相遇概率按带漂移布朗运动首达近似计算；触底/触顶来自两两相对强弱序列的局部极值反转（⬆️ 触底 / ⬇️ 触顶 / ◆ 相遇）。推算为统计外推，仅供参考，不构成任何投资建议。</div>
+          <div class="etp-project-foot">模型口径：单标的与两两相对强弱（相对区间起点）均采用区间线性回归外推，追平天数 = |当前相对差距| ÷ |收敛速度|，未来 ${PROJ_HORIZON} 个工作日再相遇概率按带漂移布朗运动首达近似计算；相遇后趋势 = 相对强弱回归方向（未来 ${PROJ_HORIZON} 日相对变化）+ 双方单标的 20 日趋势推算；触底/触顶来自两两相对强弱序列的局部极值反转（⬆️ 触底 / ⬇️ 触顶 / ◆ 相遇），竖虚线标出事件日期并可在悬停标题查看后续趋势。推算为统计外推，仅供参考，不构成任何投资建议。</div>
         </div>
       </div>`;
 
@@ -1089,11 +1166,11 @@
       </div>
       <div class="etp-foot">
         <span>口径：日内涨幅 = 现价相对上一交易日收盘；周内涨幅 = 现价相对上周最后一个交易日收盘；月内涨幅 = 现价相对上月最后一个交易日收盘；今年涨幅 = 现价相对上年最后一个交易日收盘（自然周期，基准缺失显示 —，悬停单元格可看基准日）；实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯；点击表头或顶部快捷按钮可切换升/降序，缺失值始终置底。</span>
-        <span>走势图取近 250 个交易日腾讯日 K：可切换指标与对比表表头一一对应（最新价、日内/周内/月内/今年涨幅、份额、成交量、成交额、换手率），涨跌口径按自然周期基准日收盘计算；核心跟踪标的（513100 / 513300 / 159509）以加粗虚线绘制，其余非核心标的以实线绘制；IOPV 仅提供实时快照，图区给出按最新值降序的图例；实时溢价按最新快照溢价锚定每日收盘价估算（今日无收盘价则落到上一交易日），末点即实时快照值；图例直接显示当前指标最新值并按降序排列，点击可显隐标的；图区右上方「选择显示标的」可多选只显示所选标的（全选 / 仅核心快捷切换）；日期范围复用共享图表组件底部时间轴滑块与 3M / 6M / 1Y / 全部 快捷按钮，+/− 为纵轴缩放（拉开贴近的折线，不改变日期范围），悬停图表读取逐日数值。</span>
+        <span>走势图取近 250 个交易日腾讯日 K：可切换指标与对比表表头一一对应（最新价、日内/周内/月内/今年涨幅、份额、成交量、成交额、换手率），涨跌口径按自然周期基准日收盘计算；核心跟踪标的（513100 / 513300 / 159509）以加粗虚线绘制，其余非核心标的以实线绘制；IOPV 仅提供实时快照，图区给出按最新值降序的图例；实时溢价按最新快照溢价锚定每日收盘价估算（今日无收盘价则落到上一交易日），末点即实时快照值；图例直接显示当前指标最新值并按降序排列，点击可显隐标的；主走势图与追赶预测图各自有独立的「选择显示标的」多选器（全选 / 仅核心快捷切换，互不影响）；日期范围复用共享图表组件底部时间轴滑块与 3M / 6M / 1Y / 全部 快捷按钮，+/− 为纵轴缩放（拉开贴近的折线并自适应加高画布，不裁切折线、不改变日期范围），悬停图表读取逐日数值。</span>
         <span>代码 513100 / 513300 / 159509 为本站深度跟踪核心标的；其余为全市场纳指 ETF 横向对比，注意 159509（纳指科技）跟踪指数与纳指 100 不同；跟踪指数不可比的纳指生物科技 ETF 已从对比池剔除；场内基金（LOF，如 161130 纳斯达克100LOF，是 159696 纳指ETF易方达的联接基金）在表中置灰标注、计入汇总仅作参考，不进入走势图且不计入 ETF 汇总统计；159696 本身为深交所上市的场内 ETF（QDII），与其余 ETF 一起正常参与对比表与走势图。</span>
       </div>`;
     paintChart();
-    syncPicker();
+    syncPickers();
   }
 
   async function refreshEtfPeers(force, dataArg) {
@@ -1127,8 +1204,9 @@
   }
 
   root.addEventListener('click', (ev) => {
-    const pickerEl = $('etpChartPicker');
-    if (pickerEl && pickerEl.open && ev.target && ev.target.closest && !ev.target.closest('#etpChartPicker')) pickerEl.open = false;
+    root.querySelectorAll('.etp-picker[open]').forEach((p) => {
+      if (ev.target && !p.contains(ev.target)) p.open = false;
+    });
     const chip = ev.target && ev.target.closest ? ev.target.closest('.etp-chart-chip') : null;
     if (chip) {
       if (chip.classList.contains('static')) return;
@@ -1151,13 +1229,17 @@
     }
     const pickAct = ev.target && ev.target.closest ? ev.target.closest('[data-etp-pick-all], [data-etp-pick-core]') : null;
     if (pickAct) {
-      chartHidden.clear();
+      const picker = pickAct.closest('.etp-picker');
+      const isProject = !!(picker && picker.getAttribute('data-picker') === 'project');
+      const hiddenSet = isProject ? projHidden : chartHidden;
+      hiddenSet.clear();
       if (pickAct.hasAttribute('data-etp-pick-core')) {
         const items = (lastData && lastData.nasdaqEtfs && lastData.nasdaqEtfs.items) || [];
         const core = new Set(items.filter((it) => it.core && !it.lof).map((it) => it.code));
-        pickerCodes().forEach((c) => { if (!core.has(c)) chartHidden.add(c); });
+        pickerCodes().forEach((c) => { if (!core.has(c)) hiddenSet.add(c); });
       }
-      paintChart();
+      if (isProject) repaintProjection();
+      else paintChart();
       return;
     }
     const tab = ev.target && ev.target.closest ? ev.target.closest('.etp-chart-tab') : null;
@@ -1192,9 +1274,13 @@
     if (!inp) return;
     const code = inp.getAttribute('data-etp-pick');
     if (!code) return;
-    if (inp.checked) chartHidden.delete(code);
-    else chartHidden.add(code);
-    paintChart();
+    const picker = inp.closest('.etp-picker');
+    const isProject = !!(picker && picker.getAttribute('data-picker') === 'project');
+    const hiddenSet = isProject ? projHidden : chartHidden;
+    if (inp.checked) hiddenSet.delete(code);
+    else hiddenSet.add(code);
+    if (isProject) repaintProjection();
+    else paintChart();
   });
 
   root.addEventListener('mouseover', (ev) => {

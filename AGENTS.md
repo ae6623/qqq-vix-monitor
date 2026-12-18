@@ -293,6 +293,8 @@ README 与本文件同步维护「更新说明（精简版）」，按日期倒�
 
 | 日期 | 核心迭代变化 |
 |---|---|
+| 2026-12-18 | 纳指 ETF 走势图纵轴缩放改为画布自适应：共享 `UIKit.renderCompareChart` 不再收窄纵轴 y 范围，改为全量 y 范围 + `H = T+B+(baseH−T−B)×yZoom` 加高画布（主图与预测图同步生效，`重置` 恢复基准高度），折线不裁切；`verify-ui.js` 增加缩放后倍率/viewBox 增高/绘图区比例/折线路径全在绘图区/重置断言 |
+| 2026-12-18 | 纳指 ETF 追赶预测图标记增加贯穿绘图区的日期竖线 `.ui-chart-marker-line`（同色虚线），两两预测卡新增「相遇后趋势」（相对走强/走弱/震荡 + 各自 20 日趋势）且标记悬停含后续摘要；主走势图 `#etpChartPicker`（`chartHidden`）与预测图 `#etpProjPicker`（`projHidden`）拆为两套独立筛选/重绘互不影响，`UIKit` 导出 `resolveCompareWindow` |
 | 2026-12-18 | 纳指 ETF 走势图下方新增多标的追赶与交叉预测 `#etpProject`（≥2 只可见且有历史时显示）：预测图复用共享 `UIKit.renderCompareChart`（历史相对区间起点变化 + 未来 20 个工作日外推 + 纵轴缩放/悬停），趋势芯片给出各标的上行/下行/震荡与 20 日推算，两两预测卡按追平时间优先展示前 10 组（总组数提示）含当前差距/追平估算/未来 20 日再相遇概率/最近信号；共享 `UIKit` 新增通用 `opts.markers`（触底 ⬆️ / 触顶 ⬇️ / 相遇 ◆，防重叠布局与 `--ui-chart-marker-color` 主题映射），`ui-chart.css` 补标记样式，与日期范围/时间轴滑块/多选筛选/指标切换联动 |
 | 2026-12-18 | 纳指 ETF 全市场对比走势图 159941 固定为黑色（`CORE_COLORS` 单一映射，折线/末端标签/图例/表格色点一致） |
 | 2026-12-18 | 纳指 ETF 全市场对比走势图升级：历史 60→250 个交易日（缓存键 `etf-nasdaq-period-v2`），走势图改由共享 `UIKit.renderCompareChart` 绘制（对齐日期原始值模式 + 内建底部时间轴滑块 `.ui-brush` + `#etpChartRange` `.liq-range` 3M/6M/1Y/全部 日期按钮 + `[data-ui-zoom]` 纵轴缩放 `+`/`−`/`重置`/`.ui-zoom-val`，纵轴按倍率收窄不改变日期范围），共享样式抽为 `public/ui-chart.css`（`.ui-chart-*`/`.ui-brush*`/`.liq-range` 单一来源，全站 16 页加载，5 主题页补 `ui-kit.js`）；新增多选标的筛选 `#etpChartPicker`（摘要 `已选 N/M`、全选/仅核心），只渲染所选标的折线/标签/tooltip/静态图例，图例点击与聚焦同步，日期区间与纵轴倍率跨指标/排序/刷新保持；`verify-ui.js` 更新共享组件/滑块/纵轴缩放断言 |

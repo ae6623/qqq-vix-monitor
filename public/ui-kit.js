@@ -431,13 +431,29 @@
   }
 
   /* -------- 公共多序列累计涨跌（%）/原始值对比图（可选底部时间轴缩放带与纵轴缩放） -------- */
+  function resolveCompareWindow(dates, { rangeMonths = null, startIdx = null, endIdx = null } = {}) {
+    const total = dates.length;
+    let sIdx = 0;
+    let eIdx = total - 1;
+    if (startIdx != null && endIdx != null) {
+      sIdx = Math.max(0, Math.min(total - 2, Number(startIdx) || 0));
+      eIdx = Math.max(sIdx + 1, Math.min(total - 1, Number(endIdx)));
+    } else if (rangeMonths) {
+      const lastMs = Date.parse(dates[total - 1] + 'T00:00:00Z');
+      const fromMs = lastMs - rangeMonths * 30.44 * 86400000;
+      const found = dates.findIndex((d) => Date.parse(d + 'T00:00:00Z') >= fromMs);
+      sIdx = found >= 0 ? Math.min(found, total - 2) : 0;
+    }
+    return { sIdx, eIdx };
+  }
+
   function renderCompareChart(container, rawSeries, opts = {}) {
     if (!container) return null;
     const {
       rangeMonths = 6,
       W: optW = null,
       minWidth = 640,
-      H = 250,
+      H: baseH = 250,
       showLegend = false,
       ariaLabel = '归一化累计涨跌对比图',
       startIdx: initStartIdx = null,
@@ -505,17 +521,11 @@
       container._uiCompareState = state;
     }
     const total = refDates.length;
-    let sIdx = 0;
-    let eIdx = total - 1;
-    if (initStartIdx != null && initEndIdx != null) {
-      sIdx = Math.max(0, Math.min(total - 2, Number(initStartIdx) || 0));
-      eIdx = Math.max(sIdx + 1, Math.min(total - 1, Number(initEndIdx)));
-    } else if (rangeMonths) {
-      const lastMs = Date.parse(refDates[total - 1] + 'T00:00:00Z');
-      const fromMs = lastMs - rangeMonths * 30.44 * 86400000;
-      const found = refDates.findIndex((d) => Date.parse(d + 'T00:00:00Z') >= fromMs);
-      sIdx = found >= 0 ? Math.min(found, total - 2) : 0;
-    }
+    const { sIdx, eIdx } = resolveCompareWindow(refDates, {
+      rangeMonths,
+      startIdx: initStartIdx,
+      endIdx: initEndIdx,
+    });
     const startDate = refDates[sIdx] || '';
     const endDate = refDates[eIdx] || '9999-12-31';
     const winDates = refDates.slice(sIdx, eIdx + 1);
@@ -590,14 +600,10 @@
     }
 
     const yZoom = zoomable ? Math.max(1, Number(state.yZoom) || 1) : 1;
-    let yMin = min;
-    let yMax = max;
-    if (yZoom > 1) {
-      const mid = (min + max) / 2;
-      const half = (max - min) / 2 / yZoom;
-      yMin = mid - half;
-      yMax = mid + half;
-    }
+    const plotH = Math.max(60, baseH - T - B);
+    const H = Math.round(T + B + plotH * yZoom);
+    const yMin = min;
+    const yMax = max;
 
     const t0 = Date.parse(winDates[0] + 'T00:00:00Z');
     const t1 = Date.parse(winDates[winDates.length - 1] + 'T00:00:00Z');
@@ -612,7 +618,7 @@
       grids += `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" class="ui-chart-grid-line${isZero ? ' is-zero' : ''}"/>`;
       grids += `<text x="${L - 8}" y="${(Number(y) + 3.5).toFixed(1)}" text-anchor="end" class="ui-chart-ytick">${esc(fmtY(v))}</text>`;
     };
-    if (normalize && yZoom === 1) {
+    if (normalize) {
       addGrid(max, false);
       addGrid(0, true);
       addGrid(min, false);
@@ -715,7 +721,7 @@
         const kind = it.m.kind ? String(it.m.kind).replace(/[^a-z0-9_-]/gi, '') : '';
         const tip = it.m.tip || `${it.md} ${it.text}`;
         const colorStyle = it.m.color ? ` style="--ui-chart-marker-color:${esc(String(it.m.color))}"` : '';
-        return `<g class="ui-chart-marker${kind ? ` ui-chart-marker-${kind}` : ''}" data-date="${esc(it.md)}"${colorStyle}><title>${esc(String(tip))}</title><circle class="ui-chart-marker-dot" cx="${it.cx.toFixed(1)}" cy="${it.cy.toFixed(1)}" r="3"/><text class="ui-chart-marker-text" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${markerFont}">${esc(it.text)}</text></g>`;
+        return `<g class="ui-chart-marker${kind ? ` ui-chart-marker-${kind}` : ''}" data-date="${esc(it.md)}"${colorStyle}><title>${esc(String(tip))}</title><line class="ui-chart-marker-line" x1="${it.cx.toFixed(1)}" y1="${T}" x2="${it.cx.toFixed(1)}" y2="${(H - B).toFixed(1)}"/><circle class="ui-chart-marker-dot" cx="${it.cx.toFixed(1)}" cy="${it.cy.toFixed(1)}" r="3"/><text class="ui-chart-marker-text" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${markerFont}">${esc(it.text)}</text></g>`;
       }).join('');
     }
 
@@ -755,8 +761,8 @@
     const toolbarHtml = zoomable ? `<div class="ui-chart-tools">
         <span class="ui-chart-zoom-label">纵轴缩放</span>
         <div class="ui-zoom" role="group" aria-label="折线图纵轴缩放">
-          <button type="button" class="ui-zoom-btn" data-ui-zoom="in" title="放大纵轴（拉开密集折线）"${yZoom >= zoomLevels[zoomLevels.length - 1] ? ' disabled' : ''}>+</button>
-          <button type="button" class="ui-zoom-btn" data-ui-zoom="out" title="缩小纵轴（恢复全幅）"${yZoom <= 1 ? ' disabled' : ''}>−</button>
+          <button type="button" class="ui-zoom-btn" data-ui-zoom="in" title="放大纵轴（自适应加高画布，拉开密集折线）"${yZoom >= zoomLevels[zoomLevels.length - 1] ? ' disabled' : ''}>+</button>
+          <button type="button" class="ui-zoom-btn" data-ui-zoom="out" title="缩小纵轴（自适应降低画布）"${yZoom <= 1 ? ' disabled' : ''}>−</button>
           <button type="button" class="ui-zoom-btn ui-zoom-reset" data-ui-zoom="reset" title="恢复默认纵轴">重置</button>
           <span class="ui-zoom-val" aria-live="polite">${zoomVal}</span>
         </div>
@@ -861,6 +867,7 @@
       count: eIdx - sIdx + 1,
       total,
       zoom: yZoom,
+      height: H,
     };
   }
 
@@ -874,6 +881,7 @@
   global.UIKit = {
     $, esc, fmtNum, pctStr, signedStr, toneCls,
     mountPinMarquee,
+    resolveCompareWindow,
     renderVerdictCard, renderDetailChart, renderCompareChart, bindCrosshair, mountTimeBrush,
   };
 })(window);
