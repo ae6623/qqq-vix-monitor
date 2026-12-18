@@ -2,7 +2,7 @@
 
 - change-id：`etf-peers-chart-range-zoom`
 - 日期：2026-12-18
-- 状态：已实现
+- 状态：已修正（缩放语义与范围图实现被 `etf-peers-chart-shared-yzoom` 取代：缩放改为纵轴缩放、日期范围改用共享 `UIKit.renderCompareChart` 内建 `.ui-brush` 滑块；后端 250 日展期保留）
 
 ## 背景
 

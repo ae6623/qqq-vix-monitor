@@ -430,139 +430,365 @@
     }
   }
 
-  /* -------- 公共多序列归一化累计涨跌（%）对比图 -------- */
+  /* -------- 公共多序列累计涨跌（%）/原始值对比图（可选底部时间轴缩放带与纵轴缩放） -------- */
   function renderCompareChart(container, rawSeries, opts = {}) {
-    if (!container) return;
+    if (!container) return null;
     const {
       rangeMonths = 6,
       W: optW = null,
+      minWidth = 640,
       H = 250,
       showLegend = false,
       ariaLabel = '归一化累计涨跌对比图',
       startIdx: initStartIdx = null,
       endIdx: initEndIdx = null,
       showBrush = true,
+      dates: alignedDates = null,
+      normalize = true,
+      includeZero = normalize,
+      yFormat = null,
+      valueFormat = null,
+      tooltipTitle = null,
+      tooltipRow = null,
+      zoomable = false,
+      endLabels = false,
+      endLabelOf = null,
+      labelFontSize = null,
+      yZoom: initYZoom = null,
+      onZoomChange = null,
     } = opts;
-    const W = Math.max(640, Math.round(optW || container.clientWidth || 740));
 
-    const valid = (rawSeries || []).filter((s) => Array.isArray(s.hist) && s.hist.length >= 2);
+    const zoomLevels = [1, 1.5, 2, 3, 4, 6, 8];
+    const aligned = Array.isArray(alignedDates) && alignedDates.length >= 2;
+    const isValidSeries = (s) => {
+      if (!s) return false;
+      if (aligned) return Array.isArray(s.values) && s.values.length >= 2;
+      return Array.isArray(s.hist) && s.hist.length >= 2;
+    };
+    const valid = (rawSeries || []).filter(isValidSeries);
     if (!valid.length) {
       container.innerHTML = '<div class="liq-chart-empty">暂无足够历史数据</div>';
-      return;
+      return null;
     }
 
-    const refHist = valid[0].hist.filter((p) => p && p.d != null && Number.isFinite(p.v));
+    let refDates;
+    let seriesRaw;
+    if (aligned) {
+      refDates = alignedDates.map((d) => String(d));
+      seriesRaw = valid.map((s) => ({
+        ...s,
+        rawPts: refDates.map((d, i) => {
+          const raw = s.values[i];
+          const v = raw != null && Number.isFinite(Number(raw)) ? Number(raw) : null;
+          return { d, v };
+        }),
+      }));
+    } else {
+      const refHist = valid[0].hist.filter((p) => p && p.d != null && Number.isFinite(p.v));
+      if (refHist.length < 2) {
+        container.innerHTML = '<div class="liq-chart-empty">暂无足够历史数据</div>';
+        return null;
+      }
+      refDates = refHist.map((p) => String(p.d));
+      seriesRaw = valid.map((s) => ({
+        ...s,
+        rawPts: s.hist
+          .filter((p) => p && p.d != null && Number.isFinite(p.v))
+          .map((p) => ({ d: String(p.d), v: Number(p.v) })),
+      }));
+    }
+
+    let state = container._uiCompareState;
+    if (!state) {
+      state = { yZoom: initYZoom != null ? Math.max(1, Number(initYZoom) || 1) : 1 };
+      container._uiCompareState = state;
+    }
+    const total = refDates.length;
     let sIdx = 0;
-    let eIdx = refHist.length - 1;
+    let eIdx = total - 1;
     if (initStartIdx != null && initEndIdx != null) {
-      sIdx = Math.max(0, Math.min(refHist.length - 2, initStartIdx));
-      eIdx = Math.max(sIdx + 1, Math.min(refHist.length - 1, initEndIdx));
+      sIdx = Math.max(0, Math.min(total - 2, Number(initStartIdx) || 0));
+      eIdx = Math.max(sIdx + 1, Math.min(total - 1, Number(initEndIdx)));
     } else if (rangeMonths) {
-      const lastMs = Date.parse(refHist[refHist.length - 1].d + 'T00:00:00Z');
+      const lastMs = Date.parse(refDates[total - 1] + 'T00:00:00Z');
       const fromMs = lastMs - rangeMonths * 30.44 * 86400000;
-      const found = refHist.findIndex((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
-      sIdx = found >= 0 ? Math.min(found, refHist.length - 2) : 0;
+      const found = refDates.findIndex((d) => Date.parse(d + 'T00:00:00Z') >= fromMs);
+      sIdx = found >= 0 ? Math.min(found, total - 2) : 0;
     }
-    const startDate = refHist[sIdx]?.d || '';
-    const endDate = refHist[eIdx]?.d || '9999-12-31';
+    const startDate = refDates[sIdx] || '';
+    const endDate = refDates[eIdx] || '9999-12-31';
+    const winDates = refDates.slice(sIdx, eIdx + 1);
 
-    const seriesList = valid.map((s) => {
-      const win = s.hist.filter((p) => p && p.d >= startDate && p.d <= endDate && Number.isFinite(p.v));
-      if (win.length < 2) return null;
-      const base = win[0].v;
-      const pts = win.map((p) => ({ d: p.d, close: p.v, pct: base ? (p.v / base - 1) * 100 : 0 }));
-      return { ...s, pts };
+    const seriesList = seriesRaw.map((sr) => {
+      const win = sr.rawPts.filter((p) => p.d >= startDate && p.d <= endDate);
+      const finite = win.filter((p) => p.v != null && Number.isFinite(p.v));
+      if (finite.length < 2) return null;
+      const base = normalize ? finite[0].v : 1;
+      const byDate = new Map();
+      const pts = win.map((p) => {
+        const ok = p.v != null && Number.isFinite(p.v);
+        const val = ok ? (normalize ? (base ? (p.v / base - 1) * 100 : 0) : p.v) : null;
+        const pt = { d: p.d, close: p.v, val };
+        if (val != null) byDate.set(p.d, pt);
+        return pt;
+      });
+      return { ...sr, pts, byDate };
     }).filter(Boolean);
-
     if (!seriesList.length) {
       container.innerHTML = '<div class="liq-chart-empty">当前窗口数据不足</div>';
-      return;
+      return null;
     }
 
-    const L = 54, R = 18, T = 16, B = 28;
-    const refPts = seriesList[0].pts;
-    const t0 = Date.parse(refPts[0].d + 'T00:00:00Z');
-    const t1 = Date.parse(refPts[refPts.length - 1].d + 'T00:00:00Z');
-    const allPcts = seriesList.flatMap((sr) => sr.pts.map((p) => p.pct));
-    let min = Math.min(...allPcts, 0), max = Math.max(...allPcts, 0);
-    if (max === min) { max += 5; min -= 5; }
+    const W = Math.max(minWidth, Math.round(optW || container.clientWidth || 740));
+    const L = 54;
+    const T = 16;
+    const B = 28;
+
+    const allVals = [];
+    seriesList.forEach((sr) => sr.pts.forEach((p) => {
+      if (p.val != null && Number.isFinite(p.val)) allVals.push(p.val);
+    }));
+    if (!allVals.length) {
+      container.innerHTML = '<div class="liq-chart-empty">暂无足够历史数据</div>';
+      return null;
+    }
+    let min = Math.min(...allVals);
+    let max = Math.max(...allVals);
+    if (includeZero) {
+      min = Math.min(min, 0);
+      max = Math.max(max, 0);
+    }
+    if (max === min) {
+      const d = normalize ? 5 : (Math.abs(max) || 1) * 0.02;
+      max += d;
+      min -= d;
+    }
     const pad = (max - min) * 0.08;
-    min -= pad; max += pad;
+    min -= pad;
+    max += pad;
 
-    const X = (t) => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R);
-    const Y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
-    const pathOf = (pts) => pts.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${Y(p.pct).toFixed(1)}`).join(' ');
+    const gap = (labelFontSize != null ? labelFontSize : (W < 560 ? 8.5 : 10.5)) + 8;
+    const lastPts = endLabels ? seriesList.map((sr) => {
+      for (let i = sr.pts.length - 1; i >= 0; i--) {
+        const p = sr.pts[i];
+        if (p.val != null && Number.isFinite(p.val)) return { sr, pt: p };
+      }
+      return null;
+    }).filter(Boolean) : [];
+    let R = 18;
+    if (endLabels && lastPts.length) {
+      let maxW = 0;
+      lastPts.forEach(({ sr, pt }) => {
+        const txt = endLabelOf ? endLabelOf(sr, pt) : (sr.endLabel || sr.shortLabel || sr.label || sr.key || '');
+        let w = 0;
+        for (const ch of String(txt)) w += /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch) ? gap - 8 : (gap - 8) * 0.58;
+        if (w > maxW) maxW = w;
+      });
+      R = Math.min(Math.round(W * 0.52), Math.max(60, Math.ceil(maxW) + 24));
+      if (W - L - R < 120) R = Math.max(18, W - L - 120);
+    }
 
-    const grids = [max, 0, min].map((v) => {
+    const yZoom = zoomable ? Math.max(1, Number(state.yZoom) || 1) : 1;
+    let yMin = min;
+    let yMax = max;
+    if (yZoom > 1) {
+      const mid = (min + max) / 2;
+      const half = (max - min) / 2 / yZoom;
+      yMin = mid - half;
+      yMax = mid + half;
+    }
+
+    const t0 = Date.parse(winDates[0] + 'T00:00:00Z');
+    const t1 = Date.parse(winDates[winDates.length - 1] + 'T00:00:00Z');
+    const X = (d) => L + (t1 === t0 ? 0 : (Date.parse(d + 'T00:00:00Z') - t0) / (t1 - t0)) * (W - L - R);
+    const Y = (v) => T + (1 - (v - yMin) / (yMax - yMin)) * (H - T - B);
+    const fmtY = yFormat || ((v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`);
+    const fmtV = valueFormat || ((v) => fmtNum(v, 2));
+
+    let grids = '';
+    const addGrid = (v, isZero) => {
       const y = Y(v).toFixed(1);
-      return `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" class="liq-chart-grid${v === 0 ? ' is-zero' : ''}"/>
-        <text x="${L - 8}" y="${Number(y) + 3.5}" text-anchor="end" class="liq-chart-ytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`;
+      grids += `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" class="ui-chart-grid-line${isZero ? ' is-zero' : ''}"/>`;
+      grids += `<text x="${L - 8}" y="${(Number(y) + 3.5).toFixed(1)}" text-anchor="end" class="ui-chart-ytick">${esc(fmtY(v))}</text>`;
+    };
+    if (normalize && yZoom === 1) {
+      addGrid(max, false);
+      addGrid(0, true);
+      addGrid(min, false);
+    } else {
+      for (let k = 0; k <= 4; k++) {
+        const v = yMin + ((yMax - yMin) * k) / 4;
+        addGrid(v, Math.abs(v) < 1e-9);
+      }
+      if (yMin < 0 && yMax > 0) {
+        const zy = Y(0).toFixed(1);
+        grids += `<line x1="${L}" y1="${zy}" x2="${W - R}" y2="${zy}" class="ui-chart-grid-line is-zero"/>`;
+      }
+    }
+
+    renderCompareChart._seq = (renderCompareChart._seq || 0) + 1;
+    const clipId = 'uiChartClip' + renderCompareChart._seq;
+    const paths = seriesList.map((sr) => {
+      let d = '';
+      let pen = false;
+      for (const p of sr.pts) {
+        if (p.val == null || !Number.isFinite(p.val)) {
+          pen = false;
+          continue;
+        }
+        const sx = X(p.d).toFixed(1);
+        const sy = Y(p.val).toFixed(1);
+        d += `${pen ? 'L' : 'M'}${sx},${sy}`;
+        pen = true;
+      }
+      if (!d) return '';
+      const dash = sr.dash ? ` stroke-dasharray="${esc(sr.dash)}"` : '';
+      const key = sr.key != null ? sr.key : (sr.label || '');
+      return `<path class="ui-chart-line${sr.core ? ' is-core' : ''}" data-key="${esc(String(key))}" d="${d}" fill="none" stroke="${esc(sr.color || '#38bdf8')}" stroke-width="${sr.width || 1.8}"${dash} opacity="${sr.opacity != null ? sr.opacity : 0.95}"/>`;
     }).join('');
+
+    let endLabelsHtml = '';
+    if (endLabels && lastPts.length) {
+      const labels = lastPts.map(({ sr, pt }) => {
+        const txt = endLabelOf ? endLabelOf(sr, pt) : (sr.endLabel || sr.shortLabel || sr.label || sr.key || '');
+        const px = X(pt.d);
+        const py = Math.max(T, Math.min(H - B, Y(pt.val)));
+        return { sr, px, py, y: py, text: txt };
+      });
+      labels.sort((a, b) => a.y - b.y || String(a.sr.key || '').localeCompare(String(b.sr.key || '')));
+      const topLimit = T + (gap - 8) * 0.4;
+      const botLimit = H - B;
+      const ly = labels.map((l) => l.y);
+      for (let i = 0; i < labels.length; i++) {
+        ly[i] = Math.max(ly[i], i ? ly[i - 1] + gap : topLimit);
+      }
+      if (labels.length && ly[labels.length - 1] > botLimit) {
+        ly[labels.length - 1] = botLimit;
+        for (let i = labels.length - 2; i >= 0; i--) ly[i] = Math.min(ly[i], ly[i + 1] - gap);
+      }
+      const labelX = W - R + 7;
+      const lfs = gap - 8;
+      endLabelsHtml = labels.map((l, i) => {
+        const yAdj = ly[i];
+        const color = l.sr.color || '#38bdf8';
+        const key = l.sr.key != null ? l.sr.key : (l.sr.label || '');
+        return `<g class="ui-chart-line-label" data-key="${esc(String(key))}"><line x1="${l.px.toFixed(1)}" y1="${l.py.toFixed(1)}" x2="${(labelX - 4).toFixed(1)}" y2="${yAdj.toFixed(1)}" stroke="${esc(color)}" stroke-width="0.8" opacity="0.55"/><circle cx="${(labelX + 1.5).toFixed(1)}" cy="${yAdj.toFixed(1)}" r="2.3" fill="${esc(color)}"/><text class="ui-chart-end-label" x="${(labelX + 6).toFixed(1)}" y="${(yAdj + lfs * 0.35).toFixed(1)}" font-size="${lfs}">${esc(l.text)}</text></g>`;
+      }).join('');
+    }
 
     const legendHtml = showLegend
-      ? `<div class="liq-chart-legend">${seriesList.map((sr) => `<span><i style="background:${sr.color}"></i>${esc(sr.label)}</span>`).join('')}</div>`
+      ? `<div class="liq-chart-legend">${seriesList.map((sr) => `<span><i style="background:${esc(sr.color)}"></i>${esc(sr.label || sr.key || '')}</span>`).join('')}</div>`
       : '';
+    const zoomVal = `×${yZoom}`;
+    const toolbarHtml = zoomable ? `<div class="ui-chart-tools">
+        <span class="ui-chart-zoom-label">纵轴缩放</span>
+        <div class="ui-zoom" role="group" aria-label="折线图纵轴缩放">
+          <button type="button" class="ui-zoom-btn" data-ui-zoom="in" title="放大纵轴（拉开密集折线）"${yZoom >= zoomLevels[zoomLevels.length - 1] ? ' disabled' : ''}>+</button>
+          <button type="button" class="ui-zoom-btn" data-ui-zoom="out" title="缩小纵轴（恢复全幅）"${yZoom <= 1 ? ' disabled' : ''}>−</button>
+          <button type="button" class="ui-zoom-btn ui-zoom-reset" data-ui-zoom="reset" title="恢复默认纵轴">重置</button>
+          <span class="ui-zoom-val" aria-live="polite">${zoomVal}</span>
+        </div>
+      </div>` : '';
 
-    const paths = seriesList.map((sr) => {
-      const dash = sr.dash ? ` stroke-dasharray="${sr.dash}"` : '';
-      return `<path d="${pathOf(sr.pts)}" fill="none" stroke="${sr.color}" stroke-width="${sr.width || 1.8}"${dash} opacity="0.95"/>`;
-    }).join('');
+    const startMonth = winDates[0] ? String(winDates[0]).slice(0, 7) : '';
+    const endMonth = winDates[winDates.length - 1] ? String(winDates[winDates.length - 1]).slice(0, 7) : '';
 
     let stage = container.querySelector(':scope > .ui-chart-stage');
     if (!stage) {
       container.innerHTML = '<div class="ui-chart-stage"></div>';
       stage = container.querySelector(':scope > .ui-chart-stage');
     }
-
-    stage.innerHTML = `<div class="liq-chart-box">
+    stage.innerHTML = `${toolbarHtml}<div class="ui-chart-box">
       ${legendHtml}
-      <svg class="liq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">
+      <svg class="ui-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">
+        <defs><clipPath id="${clipId}"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath></defs>
         ${grids}
-        ${paths}
-        <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${refPts[0].d.slice(0, 7)}</text>
-        <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${refPts[refPts.length - 1].d.slice(0, 7)}</text>
-        <line class="liq-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>
-        <rect class="liq-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:crosshair"/>
+        <g clip-path="url(#${clipId})">${paths}</g>
+        ${endLabelsHtml}
+        <text x="${L}" y="${H - 8}" class="ui-chart-xtick">${esc(startMonth)}</text>
+        <text x="${W - R}" y="${H - 8}" text-anchor="end" class="ui-chart-xtick">${esc(endMonth)}</text>
+        <line class="liq-chart-guide ui-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>
+        <rect class="liq-hit ui-chart-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:crosshair"/>
       </svg>
       <div class="chart-tip"></div>
     </div>`;
 
-    const box = stage.querySelector('.liq-chart-box');
-    const xs = refPts.map((p) => X(Date.parse(p.d + 'T00:00:00Z')));
-    const maps = seriesList.map((sr) => ({
-      label: sr.shortLabel || sr.label,
-      color: sr.color,
-      prefix: sr.prefix || '',
-      byDate: new Map(sr.pts.map((p) => [p.d, p])),
-    }));
+    const box = stage.querySelector('.ui-chart-box');
+    const xs = winDates.map((d) => X(d));
+    const maps = seriesList.map((sr) => ({ sr, byDate: sr.byDate }));
 
     bindCrosshair(box, {
       W,
       xs,
       onIndex: (i) => {
-        const d = refPts[i].d;
-        const rowsHtml = maps.map((m) => {
-          const pt = m.byDate.get(d);
+        const d = winDates[i];
+        const head = tooltipTitle ? tooltipTitle(d, i) : `<div class="tt-date">${esc(d)}</div>`;
+        const rowsHtml = maps.map(({ sr, byDate }) => {
+          const pt = byDate.get(d);
           if (!pt) return '';
-          return `<div class="tt-row"><span class="tt-dot" style="background:${m.color}"></span>${esc(m.label)}：${m.prefix}${fmtNum(pt.close, 2)}（${pctStr(pt.pct, 1)}）</div>`;
+          if (tooltipRow) return tooltipRow(sr, pt, d);
+          if (normalize) {
+            return `<div class="tt-row"><span class="tt-dot" style="background:${esc(sr.color)}"></span>${esc(sr.tipLabel || sr.label || sr.key || '')}：${esc(sr.prefix || '')}${fmtNum(pt.close, 2)}（${pctStr(pt.val, 1)}）</div>`;
+          }
+          return `<div class="tt-row"><span class="tt-dot" style="background:${esc(sr.color)}"></span>${esc(sr.tipLabel || sr.label || sr.key || '')}：${esc(fmtV(pt.val))}</div>`;
         }).filter(Boolean).join('');
-        return `<div class="tt-date">${d}</div>${rowsHtml}`;
+        return head + rowsHtml;
       },
     });
 
-    if (showBrush && refHist.length > 4) {
+    if (zoomable) {
+      stage.querySelectorAll('[data-ui-zoom]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const act = btn.getAttribute('data-ui-zoom');
+          const cur = Math.max(1, Number(state.yZoom) || 1);
+          let idx = zoomLevels.findIndex((v) => v >= cur - 1e-6);
+          if (idx < 0) idx = zoomLevels.length - 1;
+          if (act === 'in') idx = Math.min(zoomLevels.length - 1, idx + 1);
+          else if (act === 'out') idx = Math.max(0, idx - 1);
+          else if (act === 'reset') idx = 0;
+          state.yZoom = zoomLevels[idx];
+          if (typeof onZoomChange === 'function') onZoomChange(state.yZoom);
+          renderCompareChart(container, rawSeries, {
+            ...opts,
+            startIdx: sIdx,
+            endIdx: eIdx,
+            showBrush: false,
+          });
+        });
+      });
+    }
+
+    if (showBrush && total > 4) {
       const oldBrush = container.querySelector(':scope > .ui-brush');
       if (oldBrush) oldBrush.remove();
       mountTimeBrush(container, {
-        dates: refHist.map((p) => p.d),
+        dates: refDates,
         startIdx: sIdx,
         endIdx: eIdx,
         minSpan: 3,
         onChange: (ns, ne) => {
-          renderCompareChart(container, rawSeries, { ...opts, startIdx: ns, endIdx: ne, showBrush: false });
+          renderCompareChart(container, rawSeries, {
+            ...opts,
+            startIdx: ns,
+            endIdx: ne,
+            showBrush: false,
+          });
+          if (typeof opts.onBrushChange === 'function') {
+            opts.onBrushChange(refDates[ns] || '', refDates[ne] || '', ns, ne, total);
+          }
         },
       });
     }
+
+    return {
+      startIdx: sIdx,
+      endIdx: eIdx,
+      startDate,
+      endDate,
+      count: eIdx - sIdx + 1,
+      total,
+      zoom: yZoom,
+    };
   }
 
   // 置顶条跑马灯已抽到 /pin-banner.js（window.SitePinBanner），此处仅保留兼容委托
