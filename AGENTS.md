@@ -56,7 +56,7 @@
 3. openspec 拆解     openspec/changes/<change-id>/{proposal,tasks}.md
 4. 读规范 + 查组件   先读对应 specs，grep 是否已有共享组件/实现；重复逻辑先抽组件
 5. 开始实现          改代码（一次只做一件事）
-6. 测试 + 发布门槛   node scripts/verify-ui.js 全矩阵通过 + 针对性实测 + 规范验收
+6. 测试 + 发布门槛   打开改动页面浏览器实测（console 0 error/pageerror、交互与布局正常）+ 规范验收；默认不跑 `scripts/verify-ui.js`（费积分），仅用户明确要求全量回归时才执行
 7. 完成 openspec     勾选 tasks、补验收数据、沉淀 specs
 8. 提交              语义化 commit
 9. push              推送到 main（或提 PR）
@@ -66,7 +66,7 @@
 - G1 文档完整（REQ 原文诉求/根因/方案/实测验收；proposal 含放弃方案；tasks 全勾）
 - G2 规范与组件：新约束已沉淀 specs；无重复实现（置顶条/配置/跑马灯等只保留单一来源）
 - G3 接口冒烟：`/api/health` 200；改动接口经 `curl` 与页面数值一致
-- G4 自动回归：`node scripts/verify-ui.js` 退出码 0（16 页 × 桌面/手机：0 console error/pageerror/失败请求、无横向溢出、11 Tab、置顶条与页脚断言、主题页模块完整）
+- G4 页面冒烟（默认）：打开改动页面检查 0 console error / 0 pageerror / 0 失败请求、无横向溢出、关键交互正常；**默认不跑 `scripts/verify-ui.js`**，仅用户明确要求全量回归时才运行并作为门槛
 - G5 针对性验收：按改动类型做尺寸/溢出/对比度/排序/图表/悬停实测，数字写入 REQ
 - G6 变更卫生：`git status` 无运行时产物/临时文件；一个 commit 只做一件事
 - G7 同步：`README.md` 与 `AGENTS.md` 顶部更新说明行已追加
@@ -206,7 +206,7 @@ fear-greed 的磁盘缓存 at 恒为 0 导致从未命中，本次一并修复�
 - **涨跌配色：涨红 `#f87171`、跌绿 `#34d399`**（A 股习惯，与欧美相反）
 - 公共配置只读 `window.SITE_CONFIG`（`public/site-config.js`）；置顶条只走 `window.SitePinBanner`（`public/pin-banner.js`）；顶部/页脚只走共享组件 `site-header.css` / `SiteFooter`（`public/site-footer.{js,css}`），禁止在页面里复制 `THEMES/TABS/APP_VERSION`、置顶条、页脚或顶栏渲染/样式
 - 新增共享脚本/样式必须更新全部旧页（11 个）与主题页（5 个）HTML 引用，加载顺序见 `openspec/specs/components/spec.md`
-- 改公共组件/配置后必须跑全矩阵（`node scripts/verify-ui.js`），不只是看当前页
+- 改公共组件/配置后需抽查受影响页面（桌面 + 手机）；默认不跑全量 `node scripts/verify-ui.js`（避免浪费积分），用户明确要求时才跑
 
 ### 布局与视觉
 
@@ -266,7 +266,7 @@ fear-greed 的磁盘缓存 at 恒为 0 导致从未命中，本次一并修复�
 - [ ] `openspec/changes/<id>/proposal.md` 已写（含放弃的方案）
 - [ ] `openspec/changes/<id>/tasks.md` 全部勾选
 - [ ] 本地 `node server.js` 起得来，页面无 console error
-- [ ] `node scripts/verify-ui.js` 退出码 0（桌面 1440×900 + 手机 390×844 全部 16 页通过）
+- [ ] 已打开改动页面实测：console 0 error、无横向溢出、桌面/手机关键交互正常（默认不跑 `scripts/verify-ui.js`，用户明确要求才跑）
 - [ ] 桌面 + 手机视口都看过；改动类型的尺寸/对比度/排序/图表/交互实测数字已写入 REQ
 - [ ] 共享配置/置顶条/跑马灯/顶部/页脚无重复实现，改动中可复用逻辑已抽组件，无新增硬编码或逐页补丁；新规范已沉淀到 `openspec/specs/`
 - [ ] 发布门槛 G1–G8 全部通过（见 `openspec/specs/testing/spec.md`）

@@ -63,7 +63,7 @@
 - [ ] G1 文档：REQ 已完成（含原文诉求、根因、方案、实测验收数字），openspec proposal 已写且状态「已实现」，tasks 全部勾选。
 - [ ] G2 规范：涉及的新约束已沉淀到 `openspec/specs/`；共享组件/配置无重复实现（已 grep 确认）。
 - [ ] G3 接口：`/api/health` 200，改动涉及的接口字段经 `curl` 校验与页面一致。
-- [ ] G4 全矩阵：`node scripts/verify-ui.js` 退出码 0，桌面+手机全部页面 0 console error / 0 pageerror / 0 失败请求 / 无横向溢出 / 壳层与置顶条断言通过。
+- [ ] G4 页面冒烟（默认）：打开改动页面检查 0 console error / 0 pageerror / 0 失败请求、无横向溢出、关键交互正常；**默认不运行 `node scripts/verify-ui.js`**，仅用户明确要求全量回归时执行并作为门槛。
 - [ ] G5 针对性验收：第 4 节对应项全部实测通过并记录数字/截图结论。
 - [ ] G6 变更卫生：`git status` 无运行时产物/`.db`/临时文件；`git diff` 只含本次改动；一次 commit 只做一件事。
 - [ ] G7 同步：`README.md` 与 `AGENTS.md` 顶部更新说明行已追加本次核心变化；未引入依赖/构建工具。
