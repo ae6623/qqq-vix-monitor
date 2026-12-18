@@ -721,7 +721,14 @@
         const kind = it.m.kind ? String(it.m.kind).replace(/[^a-z0-9_-]/gi, '') : '';
         const tip = it.m.tip || `${it.md} ${it.text}`;
         const colorStyle = it.m.color ? ` style="--ui-chart-marker-color:${esc(String(it.m.color))}"` : '';
-        return `<g class="ui-chart-marker${kind ? ` ui-chart-marker-${kind}` : ''}" data-date="${esc(it.md)}"${colorStyle}><title>${esc(String(tip))}</title><line class="ui-chart-marker-line" x1="${it.cx.toFixed(1)}" y1="${T}" x2="${it.cx.toFixed(1)}" y2="${(H - B).toFixed(1)}"/><circle class="ui-chart-marker-dot" cx="${it.cx.toFixed(1)}" cy="${it.cy.toFixed(1)}" r="3"/><text class="ui-chart-marker-text" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${markerFont}">${esc(it.text)}</text></g>`;
+        let spanHtml = '';
+        if (it.m.spanTo != null && Number.isFinite(Number(it.m.spanTo))) {
+          const spanY = Math.max(T, Math.min(H - B, Y(Number(it.m.spanTo))));
+          if (Math.abs(spanY - it.cy) >= 0.5) {
+            spanHtml = `<line class="ui-chart-marker-span" x1="${it.cx.toFixed(1)}" y1="${Math.min(it.cy, spanY).toFixed(1)}" x2="${it.cx.toFixed(1)}" y2="${Math.max(it.cy, spanY).toFixed(1)}"/>`;
+          }
+        }
+        return `<g class="ui-chart-marker${kind ? ` ui-chart-marker-${kind}` : ''}" data-date="${esc(it.md)}"${colorStyle}><title>${esc(String(tip))}</title><line class="ui-chart-marker-line" x1="${it.cx.toFixed(1)}" y1="${T}" x2="${it.cx.toFixed(1)}" y2="${(H - B).toFixed(1)}"/>${spanHtml}<circle class="ui-chart-marker-dot" cx="${it.cx.toFixed(1)}" cy="${it.cy.toFixed(1)}" r="3"/><text class="ui-chart-marker-text" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${markerFont}">${esc(it.text)}</text></g>`;
       }).join('');
     }
 
@@ -783,11 +790,11 @@
         ${grids}
         <g clip-path="url(#${clipId})">${paths}</g>
         ${endLabelsHtml}
-        ${markersHtml}
         <text x="${L}" y="${H - 8}" class="ui-chart-xtick">${esc(startMonth)}</text>
         <text x="${W - R}" y="${H - 8}" text-anchor="end" class="ui-chart-xtick">${esc(endMonth)}</text>
         <line class="liq-chart-guide ui-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>
         <rect class="liq-hit ui-chart-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:crosshair"/>
+        ${markersHtml}
       </svg>
       <div class="chart-tip"></div>
     </div>`;

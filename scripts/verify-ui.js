@@ -178,6 +178,13 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const peerProjectMarkerCount = peerProjectMarkers.length;
       const peerProjectMarkerLineCount = peerProjectBody ? peerProjectBody.querySelectorAll('.ui-chart-marker-line').length : 0;
       const peerProjectMarkerKinds = Array.from(new Set(peerProjectMarkers.map((el) => (el.getAttribute('class') || '').replace(/.*ui-chart-marker-/, ''))));
+      const peerProjectMarkerSpanCount = peerProjectBody ? peerProjectBody.querySelectorAll('.ui-chart-marker-span').length : 0;
+      const peerProjectNonCrossCount = peerProjectMarkers.filter((el) => !/ui-chart-marker-cross/.test(el.getAttribute('class') || '')).length;
+      const peerProjectHit = peerProjectBody ? peerProjectBody.querySelector('.ui-chart-hit') : null;
+      const peerProjectMarkerAboveHit = !!(peerProjectHit && peerProjectMarkers[0] && (peerProjectHit.compareDocumentPosition(peerProjectMarkers[0]) & 4));
+      const peerProjectFocus = peers ? peers.querySelector('#etpProjFocus') : null;
+      const peerProjectFocusOptions = peerProjectFocus ? peerProjectFocus.options.length : 0;
+      const peerProjectFocusValue = peerProjectFocus ? peerProjectFocus.value : null;
       const peerProjectFootText = peers && peers.querySelector('#etpProject .etp-project-foot') ? (peers.querySelector('#etpProject .etp-project-foot').textContent || '').trim() : '';
       const peerProjectOverflow = [peerProject, peerProjectBody].filter(Boolean).reduce((mx, el) => Math.max(mx, el.scrollWidth - el.clientWidth), 0);
       const tcTop = document.querySelector('#tcTopbar');
@@ -384,6 +391,11 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         peerProjectMarkerCount,
         peerProjectMarkerLineCount,
         peerProjectMarkerKinds,
+        peerProjectMarkerSpanCount,
+        peerProjectNonCrossCount,
+        peerProjectMarkerAboveHit,
+        peerProjectFocusOptions,
+        peerProjectFocusValue,
         peerProjectFootText,
         peerProjectOverflow,
         hasTcTopbar: !!tcTop,
@@ -401,6 +413,34 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         isThemePage: kind === 'theme',
       };
     }, { kind });
+    if (route.startsWith('/etf') && info && info.peerProjectFocusOptions > 1) {
+      info.focusTest = await page.evaluate(async () => {
+        const sel = document.querySelector('#etpProjFocus');
+        const read = () => {
+          const body = document.querySelector('#etpProjectBody');
+          const markers = body ? Array.from(body.querySelectorAll('.ui-chart-marker')) : [];
+          return {
+            count: markers.length,
+            texts: markers.map((el) => (el.querySelector('.ui-chart-marker-text')?.textContent || '').trim()),
+            lines: body ? body.querySelectorAll('.ui-chart-marker-line').length : 0,
+            spans: body ? body.querySelectorAll('.ui-chart-marker-span').length : 0,
+            nonCross: markers.filter((el) => !/ui-chart-marker-cross/.test(el.getAttribute('class') || '')).length,
+            sub: (document.querySelector('#etpProjectSub')?.textContent || '').trim(),
+          };
+        };
+        const before = read();
+        if (!sel || sel.options.length < 2) return { ok: false, before };
+        sel.value = sel.options[1].value;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 120));
+        const focused = read();
+        sel.value = '';
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 120));
+        const restored = read();
+        return { ok: true, before, focused, restored };
+      }).catch(() => null);
+    }
   } catch (e) {
     loadErr = 'load: ' + (e && e.message ? e.message : String(e));
   }
@@ -519,6 +559,18 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (info.peerProjectMarkerCount < 1) fails.push('主题页预测图缺触底/触顶/相遇标记 .ui-chart-marker');
       if (info.peerProjectMarkerLineCount < info.peerProjectMarkerCount) fails.push(`主题页预测图标记缺日期竖线 .ui-chart-marker-line ${info.peerProjectMarkerLineCount}/${info.peerProjectMarkerCount}`);
       if (!info.peerProjectMarkerKinds.some((k) => /^(bottom|top|cross)$/.test(k))) fails.push('主题页预测图标记类型异常: ' + info.peerProjectMarkerKinds.join(','));
+      if (info.peerProjectMarkerSpanCount !== info.peerProjectNonCrossCount) fails.push(`主题页预测图 A-B 价差连线 .ui-chart-marker-span 数量异常 ${info.peerProjectMarkerSpanCount}/${info.peerProjectNonCrossCount}`);
+      if (!info.peerProjectMarkerAboveHit) fails.push('主题页预测图标记未位于命中层之上，无法悬停显示价差连线/提示');
+      if (!info.peerProjectFocusOptions || info.peerProjectFocusOptions < 2) fails.push('主题页预测区缺标记聚焦配对下拉 #etpProjFocus 或选项不足');
+      if (info.peerProjectFocusValue !== '') fails.push('主题页标记聚焦默认应为全部配对: ' + info.peerProjectFocusValue);
+      if (!info.focusTest || !info.focusTest.ok || !info.focusTest.focused || !info.focusTest.restored
+        || info.focusTest.focused.count < 1 || info.focusTest.focused.count > 12 || info.focusTest.focused.nonCross < 1
+        || info.focusTest.focused.lines < info.focusTest.focused.count || info.focusTest.focused.spans !== info.focusTest.focused.nonCross
+        || !info.focusTest.focused.texts.every((t) => /触底|触顶|相遇/.test(t))
+        || !/标记聚焦单对/.test(info.focusTest.focused.sub || '')
+        || info.focusTest.restored.count !== info.focusTest.before.count || /标记聚焦单对/.test(info.focusTest.restored.sub || '')) {
+        fails.push('主题页标记聚焦交互断言失败: ' + JSON.stringify(info.focusTest || null));
+      }
       if (!/触底/.test(info.peerProjectFootText || '') || !/触顶/.test(info.peerProjectFootText || '') || !/不构成任何投资建议/.test(info.peerProjectFootText || '')) fails.push('主题页预测区口径说明缺触底/触顶/免责声明');
       if (!/未来 20 个工作日推算/.test(info.peerProjectSubText || '')) fails.push('主题页预测区副标题缺未来 20 个工作日推算');
       if (info.peerProjectOverflow > 1) fails.push('主题页预测区横向溢出 ' + info.peerProjectOverflow + 'px');
@@ -572,6 +624,18 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (info.peerProjectMarkerCount < 1) fails.push('ETF 旧页预测图缺触底/触顶/相遇标记 .ui-chart-marker');
       if (info.peerProjectMarkerLineCount < info.peerProjectMarkerCount) fails.push(`ETF 旧页预测图标记缺日期竖线 .ui-chart-marker-line ${info.peerProjectMarkerLineCount}/${info.peerProjectMarkerCount}`);
       if (!info.peerProjectMarkerKinds.some((k) => /^(bottom|top|cross)$/.test(k))) fails.push('ETF 旧页预测图标记类型异常: ' + info.peerProjectMarkerKinds.join(','));
+      if (info.peerProjectMarkerSpanCount !== info.peerProjectNonCrossCount) fails.push(`ETF 旧页预测图 A-B 价差连线 .ui-chart-marker-span 数量异常 ${info.peerProjectMarkerSpanCount}/${info.peerProjectNonCrossCount}`);
+      if (!info.peerProjectMarkerAboveHit) fails.push('ETF 旧页预测图标记未位于命中层之上，无法悬停显示价差连线/提示');
+      if (!info.peerProjectFocusOptions || info.peerProjectFocusOptions < 2) fails.push('ETF 旧页预测区缺标记聚焦配对下拉 #etpProjFocus 或选项不足');
+      if (info.peerProjectFocusValue !== '') fails.push('ETF 旧页标记聚焦默认应为全部配对: ' + info.peerProjectFocusValue);
+      if (!info.focusTest || !info.focusTest.ok || !info.focusTest.focused || !info.focusTest.restored
+        || info.focusTest.focused.count < 1 || info.focusTest.focused.count > 12 || info.focusTest.focused.nonCross < 1
+        || info.focusTest.focused.lines < info.focusTest.focused.count || info.focusTest.focused.spans !== info.focusTest.focused.nonCross
+        || !info.focusTest.focused.texts.every((t) => /触底|触顶|相遇/.test(t))
+        || !/标记聚焦单对/.test(info.focusTest.focused.sub || '')
+        || info.focusTest.restored.count !== info.focusTest.before.count || /标记聚焦单对/.test(info.focusTest.restored.sub || '')) {
+        fails.push('ETF 旧页标记聚焦交互断言失败: ' + JSON.stringify(info.focusTest || null));
+      }
       if (!/触底/.test(info.peerProjectFootText || '') || !/触顶/.test(info.peerProjectFootText || '') || !/不构成任何投资建议/.test(info.peerProjectFootText || '')) fails.push('ETF 旧页预测区口径说明缺触底/触顶/免责声明');
       if (!/未来 20 个工作日推算/.test(info.peerProjectSubText || '')) fails.push('ETF 旧页预测区副标题缺未来 20 个工作日推算');
       if (info.peerProjectOverflow > 1) fails.push('ETF 旧页预测区横向溢出 ' + info.peerProjectOverflow + 'px');

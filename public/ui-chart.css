@@ -171,10 +171,27 @@
   opacity: 0.45;
   pointer-events: none;
 }
+.ui-chart-marker-span {
+  stroke: var(--ui-chart-marker-color, var(--ui-chart-tools-accent));
+  stroke-width: 2.5;
+  stroke-dasharray: 2 2;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+.ui-chart-marker:hover .ui-chart-marker-line {
+  opacity: 0.8;
+}
+.ui-chart-marker:hover .ui-chart-marker-span {
+  opacity: 0.9;
+}
 .ui-chart-marker-dot {
   fill: var(--ui-chart-marker-color, var(--ui-chart-tools-accent));
   stroke: var(--ui-chart-marker-halo);
   stroke-width: 1.5;
+}
+.ui-chart-marker-dot:hover {
+  cursor: pointer;
 }
 .ui-chart-marker-text {
   fill: var(--ui-chart-marker-color, var(--ui-chart-tools-accent));

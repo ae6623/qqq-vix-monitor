@@ -699,6 +699,35 @@ html[data-pack="v3"] .etp-title {
   gap: 4px 10px;
   min-width: 0;
 }
+.etp-project-focus-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--etp-muted);
+  min-width: 0;
+  max-width: 100%;
+}
+.etp-project-focus {
+  appearance: none;
+  border: 1px solid var(--etp-border);
+  background: var(--etp-bg);
+  color: var(--etp-text);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 4px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+  max-width: 220px;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.etp-project-focus:hover,
+.etp-project-focus:focus-visible {
+  border-color: var(--etp-accent);
+  outline: none;
+}
 .etp-project-name {
   font-size: 12.5px;
   font-weight: 800;
@@ -1409,6 +1438,13 @@ html[data-pack="v3"] .etp-title {
   .etp-project-controls {
     justify-content: flex-start;
     width: 100%;
+  }
+  .etp-project-focus-wrap {
+    width: 100%;
+  }
+  .etp-project-focus {
+    flex: 1 1 auto;
+    max-width: none;
   }
   .etp-chart-tabs {
     display: grid;

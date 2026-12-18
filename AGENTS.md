@@ -293,6 +293,7 @@ README 与本文件同步维护「更新说明（精简版）」，按日期倒�
 
 | 日期 | 核心迭代变化 |
 |---|---|
+| 2026-12-18 | 纳指 ETF 预测标记算法改造：`detectPairEvents` 改为线性去趋势残差 + 波动率自适应 ZigZag（自适应反转阈值/最小波段间隔/确认回撤/`prominence`）与死区滞回相遇；`bottom/top` 标记锚定主体 A 曲线并附 `spanTo`（悬停显示 A-B 价差连线 `.ui-chart-marker-span`），`cross` 落两曲线交点中值，禁止跨组合并平均 y；多对标 `图标 + A/B 简称`、按显著度+时间近度截断（每对 ≤2、≤4 对 3、总 ≤12），新增 `#etpProjFocus` 聚焦单对并精简标签；UIKit 标记层移到命中层之上并支持悬停连线，`verify-ui.js` 增加 span/聚焦/层级断言 |
 | 2026-12-18 | 纳指 ETF 走势图纵轴缩放改为画布自适应：共享 `UIKit.renderCompareChart` 不再收窄纵轴 y 范围，改为全量 y 范围 + `H = T+B+(baseH−T−B)×yZoom` 加高画布（主图与预测图同步生效，`重置` 恢复基准高度），折线不裁切；`verify-ui.js` 增加缩放后倍率/viewBox 增高/绘图区比例/折线路径全在绘图区/重置断言 |
 | 2026-12-18 | 纳指 ETF 追赶预测图标记增加贯穿绘图区的日期竖线 `.ui-chart-marker-line`（同色虚线），两两预测卡新增「相遇后趋势」（相对走强/走弱/震荡 + 各自 20 日趋势）且标记悬停含后续摘要；主走势图 `#etpChartPicker`（`chartHidden`）与预测图 `#etpProjPicker`（`projHidden`）拆为两套独立筛选/重绘互不影响，`UIKit` 导出 `resolveCompareWindow` |
 | 2026-12-18 | 纳指 ETF 走势图下方新增多标的追赶与交叉预测 `#etpProject`（≥2 只可见且有历史时显示）：预测图复用共享 `UIKit.renderCompareChart`（历史相对区间起点变化 + 未来 20 个工作日外推 + 纵轴缩放/悬停），趋势芯片给出各标的上行/下行/震荡与 20 日推算，两两预测卡按追平时间优先展示前 10 组（总组数提示）含当前差距/追平估算/未来 20 日再相遇概率/最近信号；共享 `UIKit` 新增通用 `opts.markers`（触底 ⬆️ / 触顶 ⬇️ / 相遇 ◆，防重叠布局与 `--ui-chart-marker-color` 主题映射），`ui-chart.css` 补标记样式，与日期范围/时间轴滑块/多选筛选/指标切换联动 |

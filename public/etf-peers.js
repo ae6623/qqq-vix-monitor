@@ -319,57 +319,116 @@
     };
   }
 
-  function detectPairEvents(xs, pts, sigma) {
-    const n = xs.length;
-    const events = [];
-    if (n < 5) return events;
-    const k = Math.max(2, Math.min(5, Math.floor(n / 10)));
-    const thresh = Math.max((sigma || 0) * Math.sqrt(k) * 0.7, 1e-9);
-    const picked = new Map();
-    const add = (ev) => {
-      const prev = picked.get(ev.date);
-      if (!prev || ev.priority > prev.priority) picked.set(ev.date, ev);
+  function detectPairEvents(series, alpha, beta, sigma, isLogMode = true) {
+    const n = series.length;
+    if (n < 10) return [];
+    const residuals = series.map((p) => p.x - (alpha + beta * p.t));
+    let rMin = Infinity;
+    let rMax = -Infinity;
+    for (let i = 0; i < n; i++) {
+      if (residuals[i] < rMin) rMin = residuals[i];
+      if (residuals[i] > rMax) rMax = residuals[i];
+    }
+    const rSpan = Math.max(rMax - rMin, 1e-9);
+    const scaleWindow = Math.min(15, Math.max(5, n / 15));
+    const minAbsFloor = isLogMode ? 0.012 : rSpan * 0.12;
+    const revThresh = Math.max(2.2 * (sigma || 0) * Math.sqrt(scaleWindow), minAbsFloor, 1e-9);
+    const minBars = Math.max(3, Math.min(10, Math.floor(n / 25)));
+    const rawEvents = [];
+    const pushEvent = (kind, idx, prominence) => {
+      const p = series[idx];
+      const label = kind === 'bottom' ? '触底' : kind === 'top' ? '触顶' : '相遇';
+      const icon = kind === 'bottom' ? '⬆️' : kind === 'top' ? '⬇️' : '◆';
+      rawEvents.push({ kind, type: kind, idx, i: idx, date: p.date, x: p.x, residual: residuals[idx], prominence, label, icon });
     };
-    for (let i = k; i < n - k; i++) {
-      const v = xs[i];
-      let allGe = true;
-      let allLe = true;
-      let someAbove = false;
-      let someBelow = false;
-      for (let j = i - k; j <= i + k; j++) {
-        if (j === i) continue;
-        if (xs[j] < v) allGe = false;
-        if (xs[j] > v) allLe = false;
-        if (xs[j] > v) someAbove = true;
-        if (xs[j] < v) someBelow = true;
-      }
-      if (allGe && someAbove) {
-        let maxAfter = xs[i + 1];
-        for (let j = i + 2; j <= i + k; j++) if (xs[j] > maxAfter) maxAfter = xs[j];
-        const rise = maxAfter - v;
-        const fallBefore = xs[i - k] - v;
-        if (rise > thresh && fallBefore > thresh * 0.5) {
-          add({ i, date: pts[i].date, kind: 'bottom', label: '触底', icon: '⬆️', priority: 2 });
-        }
-      } else if (allLe && someBelow) {
-        let minAfter = xs[i + 1];
-        for (let j = i + 2; j <= i + k; j++) if (xs[j] < minAfter) minAfter = xs[j];
-        const fall = v - minAfter;
-        const riseBefore = v - xs[i - k];
-        if (fall > thresh && riseBefore > thresh * 0.5) {
-          add({ i, date: pts[i].date, kind: 'top', label: '触顶', icon: '⬇️', priority: 2 });
-        }
-      }
-    }
+    let state = 0;
+    let pivotIdx = 0;
+    let pivotVal = residuals[0];
+    let lastConfirmedIdx = -minBars;
+    let lastConfirmedVal = residuals[0];
     for (let i = 1; i < n; i++) {
-      const a = xs[i - 1];
-      const b = xs[i];
-      if ((a < 0 && b >= 0) || (a > 0 && b <= 0)) {
-        const idx = Math.abs(a) <= Math.abs(b) ? i - 1 : i;
-        add({ i: idx, date: pts[idx].date, kind: 'cross', label: '相遇', icon: '◆', priority: 1 });
+      const val = residuals[i];
+      if (state === 0) {
+        if (val - pivotVal >= revThresh) {
+          state = 1;
+          pivotIdx = i;
+          pivotVal = val;
+        } else if (pivotVal - val >= revThresh) {
+          state = -1;
+          pivotIdx = i;
+          pivotVal = val;
+        } else if (Math.abs(val - residuals[0]) > Math.abs(pivotVal - residuals[0])) {
+          pivotVal = val;
+          pivotIdx = i;
+        }
+        continue;
+      }
+      if (state === 1) {
+        if (val > pivotVal) {
+          pivotVal = val;
+          pivotIdx = i;
+          continue;
+        }
+        if (pivotVal - val >= revThresh) {
+          if (pivotIdx - lastConfirmedIdx >= minBars) {
+            const dt = Math.max(1, pivotIdx - Math.max(0, lastConfirmedIdx));
+            pushEvent('top', pivotIdx, Math.abs(pivotVal - lastConfirmedVal) / Math.max((sigma || 0) * Math.sqrt(dt), 1e-9));
+            lastConfirmedIdx = pivotIdx;
+            lastConfirmedVal = pivotVal;
+          }
+          state = -1;
+          pivotIdx = i;
+          pivotVal = val;
+        }
+      } else if (state === -1) {
+        if (val < pivotVal) {
+          pivotVal = val;
+          pivotIdx = i;
+          continue;
+        }
+        if (val - pivotVal >= revThresh) {
+          if (pivotIdx - lastConfirmedIdx >= minBars) {
+            const dt = Math.max(1, pivotIdx - Math.max(0, lastConfirmedIdx));
+            pushEvent('bottom', pivotIdx, Math.abs(pivotVal - lastConfirmedVal) / Math.max((sigma || 0) * Math.sqrt(dt), 1e-9));
+            lastConfirmedIdx = pivotIdx;
+            lastConfirmedVal = pivotVal;
+          }
+          state = 1;
+          pivotIdx = i;
+          pivotVal = val;
+        }
       }
     }
-    return [...picked.values()].sort((a, b) => a.date.localeCompare(b.date) || b.priority - a.priority);
+    const deadband = Math.max(0.5 * (sigma || 0), isLogMode ? 0.002 : rSpan * 0.02);
+    let lastSide = 0;
+    let lastSideIdx = 0;
+    for (let i = 0; i < n; i++) {
+      const x = series[i].x;
+      const curSide = x > deadband ? 1 : (x < -deadband ? -1 : 0);
+      if (curSide === 0) continue;
+      if (lastSide && curSide !== lastSide) {
+        let bestIdx = i;
+        let bestAbs = Math.abs(series[i].x);
+        for (let j = lastSideIdx; j <= i; j++) {
+          const absX = Math.abs(series[j].x);
+          if (absX < bestAbs) {
+            bestAbs = absX;
+            bestIdx = j;
+          }
+        }
+        pushEvent('cross', bestIdx, 1);
+      }
+      lastSide = curSide;
+      lastSideIdx = i;
+    }
+    const byDate = new Map();
+    rawEvents.forEach((ev) => {
+      const prev = byDate.get(ev.date);
+      const prio = ev.kind === 'cross' ? 1 : 2;
+      const prevPrio = prev ? (prev.kind === 'cross' ? 1 : 2) : 0;
+      if (!prev || prio > prevPrio || (prio === prevPrio && ev.prominence > prev.prominence)) byDate.set(ev.date, ev);
+    });
+    return Array.from(byDate.values()).sort((a, b) => a.idx - b.idx);
   }
 
   function analyzePair(a, b, metric, dates, sIdx, eIdx, statA = null, statB = null) {
@@ -461,11 +520,14 @@
         : `${a.name} 与 ${b.name} 相对走势震荡`;
     const postTrendShort = `${relStrong}${relDir === 'flat' ? '' : `（未来 ${PROJ_HORIZON} 日相对 ${relExpText}）`}`;
     const postTrendText = `${postTrendShort}；${a.name} ${dirA} ${moveA}，${b.name} ${dirB} ${moveB}`;
-    const events = detectPairEvents(xs, pts, sigma);
+    const series = pts.map((p, idx) => ({ date: p.date, t: p.t, x: xs[idx], idx }));
+    const events = detectPairEvents(series, reg.intercept, beta, sigma, logMode);
     return {
       a,
       b,
+      pairKey: `${a.code}|${b.code}`,
       logMode,
+      alpha: reg.intercept,
       beta,
       sigma,
       xLast,
@@ -491,6 +553,7 @@
   let projRaf = 0;
   let projPending = null;
   let projInput = null;
+  let projFocusPair = null;
 
   function hideProjection() {
     if (projRaf) {
@@ -519,6 +582,55 @@
     syncPickers();
     if (!projInput) return;
     scheduleProjection(projInput.metric, projInput.rawSeries, projInput.dates, projInput.sIdx, projInput.eIdx);
+  }
+
+  function buildProjectionMarkers(shownPairs, relByDateMap, focusedPairKey) {
+    const brief = (name) => String(name || '').replace(/^(纳斯达克100|纳斯达克|纳指100|纳指)/, '') || String(name || '');
+    const isFocused = !!focusedPairKey;
+    const targetPairs = isFocused ? shownPairs.filter((p) => p.pairKey === focusedPairKey) : shownPairs;
+    const perPairMax = isFocused ? 12 : (targetPairs.length <= 4 ? 3 : 2);
+    const totalMarkerMax = 12;
+    const markers = [];
+    targetPairs.forEach((pair) => {
+      const relA = relByDateMap.get(pair.a.code);
+      const relB = relByDateMap.get(pair.b.code);
+      if (!relA || !relB || !Array.isArray(pair.events) || !pair.events.length) return;
+      let picked = pair.events;
+      if (!isFocused && picked.length > perPairMax) {
+        const latestIdx = picked[picked.length - 1].idx || 1;
+        const score = (ev) => (Number(ev.prominence) || 0) * 0.6 + ((ev.idx || 0) / latestIdx) * 2.0;
+        picked = [...picked].sort((a, b) => score(b) - score(a)).slice(0, perPairMax).sort((a, b) => a.idx - b.idx);
+      } else if (isFocused && picked.length > perPairMax) {
+        picked = picked.slice(-perPairMax);
+      }
+      picked.forEach((ev) => {
+        const yA = relA.get(ev.date);
+        const yB = relB.get(ev.date);
+        if (yA == null || yB == null || !Number.isFinite(yA) || !Number.isFinite(yB)) return;
+        const isCross = ev.kind === 'cross';
+        const gapTxt = pair.logMode ? `${(Math.abs(Math.exp(ev.x) - 1) * 100).toFixed(2)}%` : fmtNum(ev.x, 4);
+        markers.push({
+          date: ev.date,
+          kind: ev.kind,
+          value: isCross ? (yA + yB) / 2 : yA,
+          spanTo: isCross ? null : yB,
+          color: pair.a.color,
+          text: isFocused ? `${ev.icon} ${ev.label}` : `${ev.icon} ${brief(pair.a.name)}/${brief(pair.b.name)}`,
+          tip: `${ev.date} ${ev.icon} ${ev.label} · ${pair.a.name}(${pair.a.code}) ↔ ${pair.b.name}(${pair.b.code}) · 相对价差 ${gapTxt} · 后续 ${pair.postTrendShort}`,
+          prominence: ev.prominence,
+          idx: ev.idx,
+          pairKey: pair.pairKey,
+        });
+      });
+    });
+    let out = markers;
+    if (!isFocused && out.length > totalMarkerMax) {
+      const maxIdx = out.reduce((m, x) => Math.max(m, x.idx || 0), 1) || 1;
+      const score = (m) => (Number(m.prominence) || 0) * 0.6 + ((m.idx || 0) / maxIdx) * 2.0;
+      out = [...out].sort((a, b) => score(b) - score(a)).slice(0, totalMarkerMax);
+    }
+    out.sort((a, b) => a.date.localeCompare(b.date) || (b.prominence || 0) - (a.prominence || 0));
+    return out;
   }
 
   function paintProjection(metric, rawSeries, dates, sIdx, eIdx) {
@@ -624,53 +736,19 @@
       return p.a.code.localeCompare(q.a.code) || p.b.code.localeCompare(q.b.code);
     });
     const shownPairs = pairList.slice(0, PROJ_MAX_PAIRS);
-    const markerRaw = [];
-    const perPairMax = shownPairs.length <= 4 ? 3 : 1;
-    shownPairs.forEach((p) => {
-      p.events.slice(-perPairMax).forEach((ev) => {
-        const ma = relByDateMap.get(p.a.code);
-        const mb = relByDateMap.get(p.b.code);
-        const va = ma ? ma.get(ev.date) : null;
-        const vb = mb ? mb.get(ev.date) : null;
-        const finite = [va, vb].filter((v) => v != null && Number.isFinite(v));
-        if (!finite.length) return;
-        const y = finite.reduce((sum, v) => sum + v, 0) / finite.length;
-        markerRaw.push({
-          date: ev.date,
-          kind: ev.kind,
-          value: y,
-          text: `${ev.icon} ${ev.label}`,
-          tip: `${ev.date} ${ev.icon} ${ev.label} · ${p.a.name}(${p.a.code}) ↔ ${p.b.name}(${p.b.code}) · 后续 ${p.postTrendShort}`,
-        });
-      });
-    });
-    const mergedMarkers = new Map();
-    markerRaw.forEach((m) => {
-      const key = `${m.date}|${m.kind}`;
-      const prev = mergedMarkers.get(key);
-      if (!prev) {
-        mergedMarkers.set(key, { date: m.date, kind: m.kind, text: m.text, ySum: m.value, n: 1, tips: [m.tip] });
-      } else {
-        prev.ySum += m.value;
-        prev.n += 1;
-        prev.tips.push(m.tip);
-      }
-    });
-    const allMarkers = [...mergedMarkers.values()].sort((a, b) => a.date.localeCompare(b.date));
-    const totalMarkerMax = shownPairs.length <= 4 ? 12 : 10;
-    const chartMarkers = (allMarkers.length > totalMarkerMax ? allMarkers.slice(allMarkers.length - totalMarkerMax) : allMarkers)
-      .map((m) => ({
-        date: m.date,
-        kind: m.kind,
-        value: m.ySum / m.n,
-        text: m.text,
-        tip: m.tips.join('；'),
-      }));
+    const focusSel = $('etpProjFocus');
+    const shownKeys = new Set(shownPairs.map((p) => p.pairKey));
+    if (projFocusPair && !shownKeys.has(projFocusPair)) projFocusPair = null;
+    if (focusSel) {
+      focusSel.innerHTML = `<option value="">全部配对（${shownPairs.length} 组）</option>` + shownPairs.map((p) => `<option value="${esc(p.pairKey)}">${esc(`${p.a.name}(${p.a.code}) ↔ ${p.b.name}(${p.b.code})`)}</option>`).join('');
+      focusSel.value = projFocusPair || '';
+    }
+    const chartMarkers = buildProjectionMarkers(shownPairs, relByDateMap, projFocusPair);
     const lastHistDate = dates[eIdx];
     const unitLabel = metric.unit ? `${metric.label}（${metric.unit}）` : metric.label;
     const relTxt = relMode ? '相对区间起点涨跌（%）' : `相对区间起点变化（${metric.unit ? `${metric.unit}，` : ''}${metric.kind === 'pctSigned' || metric.kind === 'pct' ? 'pp' : '指标单位'}）`;
     if (subEl) {
-      subEl.textContent = `${selected.length} 只标的 · ${dates[sIdx]} → ${dates[eIdx]}（${eIdx - sIdx + 1} 个交易日）· 历史走势 + 未来 ${PROJ_HORIZON} 个工作日推算 · 纵轴为${relTxt} · ⬆️ 触底 / ⬇️ 触顶 / ◆ 相遇`;
+      subEl.textContent = `${selected.length} 只标的 · ${dates[sIdx]} → ${dates[eIdx]}（${eIdx - sIdx + 1} 个交易日）· 历史走势 + 未来 ${PROJ_HORIZON} 个工作日推算 · 纵轴为${relTxt} · ⬆️ 触底 / ⬇️ 触顶 / ◆ 相遇${projFocusPair ? ' · 标记聚焦单对' : ' · 标记按显著度筛选，可聚焦单对'}`;
     }
     const width = Math.max(280, Math.round(body.clientWidth || 960));
     const compact = width < 560;
@@ -1122,6 +1200,12 @@
               <span class="etp-project-sub" id="etpProjectSub"></span>
             </div>
             <div class="etp-project-controls">
+              <label class="etp-project-focus-wrap" for="etpProjFocus" title="选择要聚焦查看触底/触顶/相遇标记的配对">
+                <span>标记聚焦</span>
+                <select id="etpProjFocus" class="etp-project-focus" aria-label="标记聚焦配对">
+                  <option value="">全部配对</option>
+                </select>
+              </label>
               ${pickerHtml({
                 id: 'etpProjPicker',
                 summaryId: 'etpProjPickSummary',
@@ -1138,7 +1222,7 @@
           <div class="etp-project-chart" id="etpProjectBody"></div>
           <div class="etp-project-note"><span>两两组合（追平时间最短、再相遇概率优先）</span><span id="etpProjectPairNote"></span></div>
           <div class="etp-project-pairs" id="etpProjectPairs"></div>
-          <div class="etp-project-foot">模型口径：单标的与两两相对强弱（相对区间起点）均采用区间线性回归外推，追平天数 = |当前相对差距| ÷ |收敛速度|，未来 ${PROJ_HORIZON} 个工作日再相遇概率按带漂移布朗运动首达近似计算；相遇后趋势 = 相对强弱回归方向（未来 ${PROJ_HORIZON} 日相对变化）+ 双方单标的 20 日趋势推算；触底/触顶来自两两相对强弱序列的局部极值反转（⬆️ 触底 / ⬇️ 触顶 / ◆ 相遇），竖虚线标出事件日期并可在悬停标题查看后续趋势。推算为统计外推，仅供参考，不构成任何投资建议。</div>
+          <div class="etp-project-foot">模型口径：单标的与两两相对强弱（相对区间起点）均采用区间线性回归外推，追平天数 = |当前相对差距| ÷ |收敛速度|，未来 ${PROJ_HORIZON} 个工作日再相遇概率按带漂移布朗运动首达近似计算；相遇后趋势 = 相对强弱回归方向（未来 ${PROJ_HORIZON} 日相对变化）+ 双方单标的 20 日趋势推算；触底/触顶来自两两相对强弱序列去趋势残差（x_t − 回归线）的波动率自适应 ZigZag 反转确认（过滤横盘小噪声），相遇为相对价差有效穿越死区；⬆️ 触底 / ⬇️ 触顶 锚定主体 A 曲线并标出 A/B 简称（悬停显示 A-B 竖直价差线），◆ 相遇落在两曲线交点；竖虚线标出事件日期，可用「标记聚焦」聚焦单对查看全部标记。推算为统计外推，仅供参考，不构成任何投资建议。</div>
         </div>
       </div>`;
 
@@ -1270,6 +1354,12 @@
   });
 
   root.addEventListener('change', (ev) => {
+    const focusSel = ev.target && ev.target.closest ? ev.target.closest('#etpProjFocus') : null;
+    if (focusSel) {
+      projFocusPair = focusSel.value || null;
+      repaintProjection();
+      return;
+    }
     const inp = ev.target && ev.target.closest ? ev.target.closest('input[data-etp-pick]') : null;
     if (!inp) return;
     const code = inp.getAttribute('data-etp-pick');
