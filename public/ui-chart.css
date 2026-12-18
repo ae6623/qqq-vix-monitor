@@ -164,6 +164,17 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.ui-chart-forecast-band {
+  fill: rgba(148, 163, 184, 0.06);
+  pointer-events: none;
+}
+.ui-chart-forecast-label {
+  fill: var(--ui-chart-label);
+  opacity: 0.72;
+  font-size: 10px;
+  font-weight: 600;
+  pointer-events: none;
+}
 .ui-chart-marker-line {
   stroke: var(--ui-chart-marker-color, var(--ui-chart-tools-accent));
   stroke-width: 1;

@@ -740,6 +740,68 @@ html[data-pack="v3"] .etp-title {
   color: var(--etp-muted);
   overflow-wrap: anywhere;
 }
+.etp-project-forecast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border: 1px dashed var(--etp-border-soft);
+  border-radius: var(--etp-radius);
+  background: var(--etp-bg-2);
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--etp-muted);
+}
+.etp-project-forecast:empty {
+  display: none;
+}
+.etp-project-forecast-tag {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--etp-accent-bg);
+  color: var(--etp-accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.etp-project-forecast-pair {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 4px;
+  min-width: 0;
+  color: var(--etp-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.etp-project-forecast-text {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.etp-project-forecast-text.converge {
+  color: var(--etp-accent);
+}
+.etp-project-forecast-text.slow {
+  color: var(--etp-warn);
+}
+.etp-project-forecast-text.diverging {
+  color: var(--etp-muted);
+  font-weight: 500;
+}
+.etp-project-forecast-meta {
+  flex: 0 0 auto;
+  color: var(--etp-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.etp-project-pair-row .v.forecast {
+  font-weight: 600;
+}
+
 .etp-project-trends {
   display: flex;
   flex-wrap: wrap;

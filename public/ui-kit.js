@@ -471,6 +471,8 @@
       endLabelOf = null,
       labelFontSize = null,
       markers = null,
+      forecastFrom = null,
+      forecastLabel = '',
       yZoom: initYZoom = null,
       onZoomChange = null,
     } = opts;
@@ -579,7 +581,7 @@
     max += pad;
 
     const gap = (labelFontSize != null ? labelFontSize : (W < 560 ? 8.5 : 10.5)) + 8;
-    const lastPts = endLabels ? seriesList.map((sr) => {
+    const lastPts = endLabels ? seriesList.filter((sr) => !sr.noEndLabel).map((sr) => {
       for (let i = sr.pts.length - 1; i >= 0; i--) {
         const p = sr.pts[i];
         if (p.val != null && Number.isFinite(p.val)) return { sr, pt: p };
@@ -630,6 +632,19 @@
       if (yMin < 0 && yMax > 0) {
         const zy = Y(0).toFixed(1);
         grids += `<line x1="${L}" y1="${zy}" x2="${W - R}" y2="${zy}" class="ui-chart-grid-line is-zero"/>`;
+      }
+    }
+
+    let forecastBandHtml = '';
+    let forecastLabelHtml = '';
+    if (forecastFrom != null) {
+      const fx = Math.max(L, Math.min(W - R, X(String(forecastFrom))));
+      const bw = Math.max(0, W - R - fx);
+      if (bw > 1) {
+        forecastBandHtml = `<rect class="ui-chart-forecast-band" x="${fx.toFixed(1)}" y="${T}" width="${bw.toFixed(1)}" height="${Math.max(0, H - T - B)}"/>`;
+        if (forecastLabel) {
+          forecastLabelHtml = `<text class="ui-chart-forecast-label" x="${(fx + bw - 4).toFixed(1)}" y="${(T + 11).toFixed(1)}" text-anchor="end">${esc(String(forecastLabel))}</text>`;
+        }
       }
     }
 
@@ -724,9 +739,7 @@
         let spanHtml = '';
         if (it.m.spanTo != null && Number.isFinite(Number(it.m.spanTo))) {
           const spanY = Math.max(T, Math.min(H - B, Y(Number(it.m.spanTo))));
-          if (Math.abs(spanY - it.cy) >= 0.5) {
-            spanHtml = `<line class="ui-chart-marker-span" x1="${it.cx.toFixed(1)}" y1="${Math.min(it.cy, spanY).toFixed(1)}" x2="${it.cx.toFixed(1)}" y2="${Math.max(it.cy, spanY).toFixed(1)}"/>`;
-          }
+          spanHtml = `<line class="ui-chart-marker-span" x1="${it.cx.toFixed(1)}" y1="${Math.min(it.cy, spanY).toFixed(1)}" x2="${it.cx.toFixed(1)}" y2="${Math.max(it.cy, spanY).toFixed(1)}"/>`;
         }
         return `<g class="ui-chart-marker${kind ? ` ui-chart-marker-${kind}` : ''}" data-date="${esc(it.md)}"${colorStyle}><title>${esc(String(tip))}</title><line class="ui-chart-marker-line" x1="${it.cx.toFixed(1)}" y1="${T}" x2="${it.cx.toFixed(1)}" y2="${(H - B).toFixed(1)}"/>${spanHtml}<circle class="ui-chart-marker-dot" cx="${it.cx.toFixed(1)}" cy="${it.cy.toFixed(1)}" r="3"/><text class="ui-chart-marker-text" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${markerFont}">${esc(it.text)}</text></g>`;
       }).join('');
@@ -787,9 +800,11 @@
       ${legendHtml}
       <svg class="ui-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">
         <defs><clipPath id="${clipId}"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath></defs>
+        ${forecastBandHtml}
         ${grids}
         <g clip-path="url(#${clipId})">${paths}</g>
         ${endLabelsHtml}
+        ${forecastLabelHtml}
         <text x="${L}" y="${H - 8}" class="ui-chart-xtick">${esc(startMonth)}</text>
         <text x="${W - R}" y="${H - 8}" text-anchor="end" class="ui-chart-xtick">${esc(endMonth)}</text>
         <line class="liq-chart-guide ui-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>

@@ -320,27 +320,40 @@
   }
 
   function detectPairEvents(series, alpha, beta, sigma, isLogMode = true) {
-    const n = series.length;
+    const n = series ? series.length : 0;
     if (n < 10) return [];
-    const residuals = series.map((p) => p.x - (alpha + beta * p.t));
+    const residuals = new Array(n);
+    let rSum = 0;
     let rMin = Infinity;
     let rMax = -Infinity;
     for (let i = 0; i < n; i++) {
-      if (residuals[i] < rMin) rMin = residuals[i];
-      if (residuals[i] > rMax) rMax = residuals[i];
+      const r = series[i].x - (alpha + beta * series[i].t);
+      residuals[i] = r;
+      rSum += r;
+      if (r < rMin) rMin = r;
+      if (r > rMax) rMax = r;
     }
-    const rSpan = Math.max(rMax - rMin, 1e-9);
-    const scaleWindow = Math.min(15, Math.max(5, n / 15));
-    const minAbsFloor = isLogMode ? 0.012 : rSpan * 0.12;
-    const revThresh = Math.max(2.2 * (sigma || 0) * Math.sqrt(scaleWindow), minAbsFloor, 1e-9);
-    const minBars = Math.max(3, Math.min(10, Math.floor(n / 25)));
-    const rawEvents = [];
-    const pushEvent = (kind, idx, prominence) => {
-      const p = series[idx];
+    const rMean = rSum / n;
+    let rVar = 0;
+    for (let i = 0; i < n; i++) {
+      const d = residuals[i] - rMean;
+      rVar += d * d;
+    }
+    const sigmaR = Math.sqrt(rVar / Math.max(1, n - 1));
+    const rSpan = rMax - rMin;
+    if (!Number.isFinite(sigmaR) || sigmaR < 1e-6 || rSpan < 1e-6) return [];
+    const minFloor = isLogMode ? 0.0035 : rSpan * 0.12;
+    const revThresh = Math.max(1.25 * sigmaR, 1.8 * (sigma || 0), minFloor);
+    const minBars = Math.max(3, Math.min(8, Math.floor(n / 35)));
+    const makeEvent = (kind, idx, prominence, confirmIdx = null) => {
+      const pt = series[idx];
       const label = kind === 'bottom' ? '触底' : kind === 'top' ? '触顶' : '相遇';
       const icon = kind === 'bottom' ? '⬆️' : kind === 'top' ? '⬇️' : '◆';
-      rawEvents.push({ kind, type: kind, idx, i: idx, date: p.date, x: p.x, residual: residuals[idx], prominence, label, icon });
+      const ev = { kind, type: kind, idx, i: idx, date: pt.date, x: pt.x, residual: residuals[idx], prominence, label, icon };
+      if (confirmIdx != null) ev.confirmIdx = confirmIdx;
+      return ev;
     };
+    const pivots = [];
     let state = 0;
     let pivotIdx = 0;
     let pivotVal = residuals[0];
@@ -371,8 +384,8 @@
         }
         if (pivotVal - val >= revThresh) {
           if (pivotIdx - lastConfirmedIdx >= minBars) {
-            const dt = Math.max(1, pivotIdx - Math.max(0, lastConfirmedIdx));
-            pushEvent('top', pivotIdx, Math.abs(pivotVal - lastConfirmedVal) / Math.max((sigma || 0) * Math.sqrt(dt), 1e-9));
+            const prom = Math.abs(pivotVal - lastConfirmedVal) / Math.max(sigmaR, 1e-9);
+            pivots.push(makeEvent('top', pivotIdx, prom, i));
             lastConfirmedIdx = pivotIdx;
             lastConfirmedVal = pivotVal;
           }
@@ -388,8 +401,8 @@
         }
         if (val - pivotVal >= revThresh) {
           if (pivotIdx - lastConfirmedIdx >= minBars) {
-            const dt = Math.max(1, pivotIdx - Math.max(0, lastConfirmedIdx));
-            pushEvent('bottom', pivotIdx, Math.abs(pivotVal - lastConfirmedVal) / Math.max((sigma || 0) * Math.sqrt(dt), 1e-9));
+            const prom = Math.abs(pivotVal - lastConfirmedVal) / Math.max(sigmaR, 1e-9);
+            pivots.push(makeEvent('bottom', pivotIdx, prom, i));
             lastConfirmedIdx = pivotIdx;
             lastConfirmedVal = pivotVal;
           }
@@ -399,27 +412,26 @@
         }
       }
     }
-    const deadband = Math.max(0.5 * (sigma || 0), isLogMode ? 0.002 : rSpan * 0.02);
-    let lastSide = 0;
-    let lastSideIdx = 0;
-    for (let i = 0; i < n; i++) {
-      const x = series[i].x;
-      const curSide = x > deadband ? 1 : (x < -deadband ? -1 : 0);
-      if (curSide === 0) continue;
-      if (lastSide && curSide !== lastSide) {
-        let bestIdx = i;
-        let bestAbs = Math.abs(series[i].x);
-        for (let j = lastSideIdx; j <= i; j++) {
-          const absX = Math.abs(series[j].x);
-          if (absX < bestAbs) {
-            bestAbs = absX;
-            bestIdx = j;
-          }
+    const rawEvents = pivots.filter((ev) => (Number(ev.prominence) || 0) >= 1.2);
+    const deadband = Math.max(0.35 * sigmaR, isLogMode ? 0.0015 : rSpan * 0.02);
+    const minExcursion = 0.8 * sigmaR;
+    for (let p = 0; p < pivots.length; p++) {
+      const startIdx = pivots[p].idx;
+      const endIdx = p + 1 < pivots.length ? pivots[p + 1].idx : n - 1;
+      const startX = series[startIdx].x;
+      if (Math.abs(startX) < minExcursion) continue;
+      const startSign = startX > 0 ? 1 : -1;
+      let holdBars = 0;
+      for (let i = startIdx + 1; i <= endIdx; i++) {
+        const x = series[i].x;
+        if (x * startSign > deadband) {
+          holdBars++;
+        } else if (x * startSign <= 0 && holdBars >= 2) {
+          const bestIdx = Math.abs(series[i - 1].x) < Math.abs(x) ? i - 1 : i;
+          rawEvents.push(makeEvent('cross', bestIdx, 0.9));
+          break;
         }
-        pushEvent('cross', bestIdx, 1);
       }
-      lastSide = curSide;
-      lastSideIdx = i;
     }
     const byDate = new Map();
     rawEvents.forEach((ev) => {
@@ -431,7 +443,133 @@
     return Array.from(byDate.values()).sort((a, b) => a.idx - b.idx);
   }
 
-  function analyzePair(a, b, metric, dates, sIdx, eIdx, statA = null, statB = null) {
+  function predictPairTrajectory(series, latestRelA, latestRelB, horizon = PROJ_HORIZON, isLogMode = true, relMode = true) {
+    const n = series ? series.length : 0;
+    const empty = (status, label, extra = {}) => ({
+      status,
+      label,
+      etaDays: null,
+      etaDate: null,
+      prob20: null,
+      prob60: null,
+      halfLife: null,
+      pathA: [],
+      pathB: [],
+      ...extra,
+    });
+    if (n < 30 || !Number.isFinite(latestRelA) || !Number.isFinite(latestRelB)) {
+      return empty('insufficient', '样本不足，暂不预测');
+    }
+    const win = Math.min(n, 120);
+    const start = n - win;
+    const m = win - 1;
+    let sumX = 0;
+    let sumY = 0;
+    for (let i = start + 1; i < n; i++) {
+      sumX += series[i - 1].x;
+      sumY += series[i].x;
+    }
+    const meanX = sumX / m;
+    const meanY = sumY / m;
+    let varX = 0;
+    let cov = 0;
+    for (let i = start + 1; i < n; i++) {
+      const dx = series[i - 1].x - meanX;
+      const dy = series[i].x - meanY;
+      varX += dx * dx;
+      cov += dx * dy;
+    }
+    varX /= m;
+    cov /= m;
+    if (!Number.isFinite(varX) || varX < 1e-12) {
+      return empty('flat', '价差波动过小，暂不预测');
+    }
+    const phi = cov / varX;
+    const c = meanY - phi * meanX;
+    let sse = 0;
+    for (let i = start + 1; i < n; i++) {
+      const err = series[i].x - (c + phi * series[i - 1].x);
+      sse += err * err;
+    }
+    const sigmaEps = Math.sqrt(sse / Math.max(1, m - 2));
+    const xLast = series[n - 1].x;
+    const deadband = Math.max(0.4 * sigmaEps, isLogMode ? 0.0015 : 0.002);
+    if (Math.abs(xLast) <= deadband) {
+      return empty('already_crossed', '当前已接近相遇', { etaDays: 0, prob20: 1, prob60: 1 });
+    }
+    if (!Number.isFinite(phi) || phi >= 0.985 || phi <= 0.05) {
+      return empty('diverging', '价差呈趋势或逐步发散，暂不预计相遇');
+    }
+    const mu = c / (1 - phi);
+    const halfLife = Math.log(2) / -Math.log(phi);
+    const signLast = xLast > 0 ? 1 : -1;
+    const forecastAt = (h) => {
+      const phiH = Math.pow(phi, h);
+      const meanH = mu + (xLast - mu) * phiH;
+      const varH = (sigmaEps * sigmaEps) * (1 - phiH * phiH) / (1 - phi * phi);
+      const sdH = Math.sqrt(Math.max(varH, 1e-12));
+      const crossProb = normCdf((-signLast * meanH) / sdH);
+      return { meanH, sdH, crossProb: Math.max(0, Math.min(1, crossProb)) };
+    };
+    const f20 = forecastAt(20);
+    const f60 = forecastAt(60);
+    let etaDays = null;
+    if (mu * signLast < 0 && Math.abs(xLast - mu) > 1e-12) {
+      const ratio = -mu / (xLast - mu);
+      if (ratio > 0) {
+        const raw = Math.log(ratio) / Math.log(phi);
+        if (Number.isFinite(raw) && raw > 0) etaDays = Math.max(1, Math.round(raw));
+      }
+    }
+    if (etaDays == null && Math.abs(mu) < Math.abs(xLast) && f60.crossProb >= 0.5) {
+      for (let h = 1; h <= 60; h++) {
+        if (forecastAt(h).crossProb >= 0.5) { etaDays = h; break; }
+      }
+    }
+    let etaDate = null;
+    if (etaDays != null && etaDays > 0 && etaDays <= 250) {
+      const etaDates = nextBusinessDates(series[n - 1].date, etaDays);
+      etaDate = etaDates.length ? etaDates[etaDates.length - 1] : null;
+    }
+    const p20 = Math.round(f20.crossProb * 100);
+    const p60 = Math.round(f60.crossProb * 100);
+    const label = etaDays != null && etaDays <= 60
+      ? `预计 ${etaDays} 个交易日后相遇（20日概率 ${p20}%）`
+      : `价差收敛较慢（20日相遇概率 ${p20}%，60日 ${p60}%）`;
+    const curSpread = latestRelA - latestRelB;
+    let yScale = relMode ? 100 : 1;
+    if (Math.abs(xLast) > 1e-6 && Number.isFinite(curSpread)) {
+      const dyn = curSpread / xLast;
+      if (Number.isFinite(dyn) && dyn > 1e-6) yScale = dyn;
+    }
+    const midBase = (latestRelA + latestRelB) / 2;
+    const pathA = [];
+    const pathB = [];
+    for (let h = 1; h <= horizon; h++) {
+      const fh = forecastAt(h);
+      const half = (fh.meanH * yScale) / 2;
+      pathA.push({ step: h, y: midBase + half, sd: fh.sdH * yScale });
+      pathB.push({ step: h, y: midBase - half, sd: fh.sdH * yScale });
+    }
+    return {
+      status: 'ok',
+      label,
+      etaDays,
+      etaDate,
+      prob20: f20.crossProb,
+      prob60: f60.crossProb,
+      halfLife: Number.isFinite(halfLife) ? Math.round(halfLife * 10) / 10 : null,
+      pathA,
+      pathB,
+      midBase,
+      yScale,
+      xLast,
+      mu,
+      phi,
+    };
+  }
+
+  function analyzePair(a, b, metric, dates, sIdx, eIdx, statA = null, statB = null, relMode = null) {
     const pts = [];
     for (let i = sIdx; i <= eIdx; i++) {
       const va = a.values[i];
@@ -522,6 +660,11 @@
     const postTrendText = `${postTrendShort}；${a.name} ${dirA} ${moveA}，${b.name} ${dirB} ${moveB}`;
     const series = pts.map((p, idx) => ({ date: p.date, t: p.t, x: xs[idx], idx }));
     const events = detectPairEvents(series, reg.intercept, beta, sigma, logMode);
+    const useRel = relMode != null ? !!relMode : (metric.kind === 'price' || metric.kind === 'num');
+    const lastPt = pts[pts.length - 1];
+    const latestRelA = useRel ? (lastPt.va / baseA - 1) * 100 : lastPt.va - baseA;
+    const latestRelB = useRel ? (lastPt.vb / baseB - 1) * 100 : lastPt.vb - baseB;
+    const prediction = predictPairTrajectory(series, latestRelA, latestRelB, PROJ_HORIZON, logMode, useRel);
     return {
       a,
       b,
@@ -542,6 +685,7 @@
       probPct: Math.round(prob * 100),
       events,
       latestEvent: events.length ? events[events.length - 1] : null,
+      prediction,
       relDir,
       relExpText,
       postTrendText,
@@ -588,48 +732,69 @@
     const brief = (name) => String(name || '').replace(/^(纳斯达克100|纳斯达克|纳指100|纳指)/, '') || String(name || '');
     const isFocused = !!focusedPairKey;
     const targetPairs = isFocused ? shownPairs.filter((p) => p.pairKey === focusedPairKey) : shownPairs;
-    const perPairMax = isFocused ? 12 : (targetPairs.length <= 4 ? 3 : 2);
-    const totalMarkerMax = 12;
-    const markers = [];
+    const perPairPivotMax = isFocused ? 12 : 2;
+    const totalPivotMax = isFocused ? 12 : 10;
+    const maxKeyCross = isFocused ? 4 : 0;
+    const pivotMarkers = [];
+    const crossMarkers = [];
     targetPairs.forEach((pair) => {
       const relA = relByDateMap.get(pair.a.code);
       const relB = relByDateMap.get(pair.b.code);
       if (!relA || !relB || !Array.isArray(pair.events) || !pair.events.length) return;
-      let picked = pair.events;
-      if (!isFocused && picked.length > perPairMax) {
-        const latestIdx = picked[picked.length - 1].idx || 1;
-        const score = (ev) => (Number(ev.prominence) || 0) * 0.6 + ((ev.idx || 0) / latestIdx) * 2.0;
-        picked = [...picked].sort((a, b) => score(b) - score(a)).slice(0, perPairMax).sort((a, b) => a.idx - b.idx);
-      } else if (isFocused && picked.length > perPairMax) {
-        picked = picked.slice(-perPairMax);
+      const pivots = pair.events.filter((ev) => ev.kind === 'bottom' || ev.kind === 'top');
+      const crosses = pair.events.filter((ev) => ev.kind === 'cross');
+      let pickedPivots = pivots;
+      if (!isFocused && pickedPivots.length > perPairPivotMax) {
+        const latestIdx = pickedPivots[pickedPivots.length - 1].idx || 1;
+        const score = (ev) => (Number(ev.prominence) || 0) * 0.7 + ((ev.idx || 0) / latestIdx) * 1.5;
+        pickedPivots = [...pickedPivots].sort((a, b) => score(b) - score(a)).slice(0, perPairPivotMax).sort((a, b) => a.idx - b.idx);
+      } else if (isFocused && pickedPivots.length > perPairPivotMax) {
+        pickedPivots = pickedPivots.slice(-perPairPivotMax);
       }
-      picked.forEach((ev) => {
+      pickedPivots.forEach((ev) => {
         const yA = relA.get(ev.date);
         const yB = relB.get(ev.date);
         if (yA == null || yB == null || !Number.isFinite(yA) || !Number.isFinite(yB)) return;
-        const isCross = ev.kind === 'cross';
+        const isBottom = ev.kind === 'bottom';
         const gapTxt = pair.logMode ? `${(Math.abs(Math.exp(ev.x) - 1) * 100).toFixed(2)}%` : fmtNum(ev.x, 4);
-        markers.push({
+        pivotMarkers.push({
           date: ev.date,
           kind: ev.kind,
-          value: isCross ? (yA + yB) / 2 : yA,
-          spanTo: isCross ? null : yB,
-          color: pair.a.color,
+          value: yA,
+          spanTo: yB,
+          color: isBottom ? '#f87171' : '#34d399',
           text: isFocused ? `${ev.icon} ${ev.label}` : `${ev.icon} ${brief(pair.a.name)}/${brief(pair.b.name)}`,
-          tip: `${ev.date} ${ev.icon} ${ev.label} · ${pair.a.name}(${pair.a.code}) ↔ ${pair.b.name}(${pair.b.code}) · 相对价差 ${gapTxt} · 后续 ${pair.postTrendShort}`,
+          tip: `${ev.date} ${ev.icon} ${ev.label} · ${pair.a.name}(${pair.a.code}) ↔ ${pair.b.name}(${pair.b.code}) · 相对价差 ${gapTxt} · 显著度 ${(Number(ev.prominence) || 0).toFixed(1)}σ · 后续 ${pair.postTrendShort}`,
           prominence: ev.prominence,
           idx: ev.idx,
           pairKey: pair.pairKey,
         });
       });
+      if (maxKeyCross > 0 && crosses.length) {
+        crosses.slice(-maxKeyCross).forEach((ev) => {
+          const yA = relA.get(ev.date);
+          const yB = relB.get(ev.date);
+          if (yA == null || yB == null || !Number.isFinite(yA) || !Number.isFinite(yB)) return;
+          const gapTxt = pair.logMode ? `${(Math.abs(Math.exp(ev.x) - 1) * 100).toFixed(2)}%` : fmtNum(ev.x, 4);
+          crossMarkers.push({
+            date: ev.date,
+            kind: 'cross',
+            value: (yA + yB) / 2,
+            spanTo: null,
+            color: '#94a3b8',
+            text: '◆ 相遇',
+            tip: `${ev.date} ◆ 相遇（反转后关键回归） · ${pair.a.name}(${pair.a.code}) ↔ ${pair.b.name}(${pair.b.code}) · 相对价差 ${gapTxt} · 后续 ${pair.postTrendShort}`,
+            prominence: ev.prominence,
+            idx: ev.idx,
+            pairKey: pair.pairKey,
+          });
+        });
+      }
     });
-    let out = markers;
-    if (!isFocused && out.length > totalMarkerMax) {
-      const maxIdx = out.reduce((m, x) => Math.max(m, x.idx || 0), 1) || 1;
-      const score = (m) => (Number(m.prominence) || 0) * 0.6 + ((m.idx || 0) / maxIdx) * 2.0;
-      out = [...out].sort((a, b) => score(b) - score(a)).slice(0, totalMarkerMax);
-    }
-    out.sort((a, b) => a.date.localeCompare(b.date) || (b.prominence || 0) - (a.prominence || 0));
+    pivotMarkers.sort((a, b) => a.date.localeCompare(b.date) || (a.idx || 0) - (b.idx || 0));
+    const finalPivots = pivotMarkers.length > totalPivotMax ? pivotMarkers.slice(-totalPivotMax) : pivotMarkers;
+    const out = finalPivots.concat(crossMarkers);
+    out.sort((a, b) => (a.idx || 0) - (b.idx || 0) || a.date.localeCompare(b.date));
     return out;
   }
 
@@ -645,6 +810,7 @@
     const pairsEl = $('etpProjectPairs');
     const subEl = $('etpProjectSub');
     const pairNoteEl = $('etpProjectPairNote');
+    const forecastEl = $('etpProjForecast');
     if (!wrap || !body || !trendsEl || !pairsEl) return;
     const selected = (rawSeries || [])
       .filter((sr) => Array.isArray(sr.values) && !projHidden.has(String(sr.key)))
@@ -723,7 +889,7 @@
       for (let j = i + 1; j < selected.length; j++) {
         const res = analyzePair(
           selected[i], selected[j], metric, dates, sIdx, eIdx,
-          statMap.get(selected[i].code), statMap.get(selected[j].code),
+          statMap.get(selected[i].code), statMap.get(selected[j].code), relMode,
         );
         if (res) pairList.push(res);
       }
@@ -743,12 +909,76 @@
       focusSel.innerHTML = `<option value="">全部配对（${shownPairs.length} 组）</option>` + shownPairs.map((p) => `<option value="${esc(p.pairKey)}">${esc(`${p.a.name}(${p.a.code}) ↔ ${p.b.name}(${p.b.code})`)}</option>`).join('');
       focusSel.value = projFocusPair || '';
     }
-    const chartMarkers = buildProjectionMarkers(shownPairs, relByDateMap, projFocusPair);
+    const activePair = projFocusPair
+      ? shownPairs.find((p) => p.pairKey === projFocusPair) || null
+      : (shownPairs[0] || null);
+    const activePred = activePair ? activePair.prediction : null;
     const lastHistDate = dates[eIdx];
+    const chartMarkers = buildProjectionMarkers(shownPairs, relByDateMap, projFocusPair);
+    if (activePair && activePred && activePred.status === 'ok' && activePred.etaDays != null
+      && activePred.etaDays >= 1 && activePred.etaDays <= PROJ_HORIZON
+      && activePred.pathA && activePred.pathA.length) {
+      const etaIdx = visibleDates.length + activePred.etaDays - 1;
+      const etaDate = chartDates[etaIdx];
+      if (etaDate) {
+        chartMarkers.push({
+          date: etaDate,
+          kind: 'forecast',
+          value: activePred.midBase,
+          spanTo: null,
+          color: '#94a3b8',
+          text: '◇ 预计相遇',
+          tip: `${etaDate} ◇ 预计相遇 · ${activePair.a.name}(${activePair.a.code}) ↔ ${activePair.b.name}(${activePair.b.code}) · 约 ${activePred.etaDays} 个交易日后（20日概率 ${Math.round((activePred.prob20 || 0) * 100)}%） · 非历史数据，仅供参考`,
+          prominence: 1,
+          idx: etaIdx,
+          pairKey: activePair.pairKey,
+        });
+        chartMarkers.sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.idx || 0) - (b.idx || 0));
+      }
+    }
+    if (activePair && activePred && activePred.status === 'ok' && activePred.pathA && activePred.pathA.length) {
+      const codeA = activePair.a.code;
+      const codeB = activePair.b.code;
+      chartSeries.forEach((sr) => {
+        if (sr.key === codeA || sr.key === codeB) {
+          for (let i = visibleDates.length; i < sr.values.length; i++) sr.values[i] = null;
+        }
+      });
+      const lastIdx = visibleDates.length - 1;
+      const makePredSeries = (code, name, color, relMap, path) => {
+        const lastVal = relMap ? relMap.get(lastHistDate) : null;
+        if (lastVal == null || !Number.isFinite(lastVal)) return null;
+        const vals = new Array(chartDates.length).fill(null);
+        vals[lastIdx] = lastVal;
+        path.forEach((pt, i) => {
+          const idx = visibleDates.length + i;
+          if (idx >= vals.length) return;
+          vals[idx] = Number.isFinite(pt.y) ? pt.y : null;
+        });
+        return {
+          key: `${code}~ou`,
+          label: `${name} OU 预测`,
+          tipLabel: `${name} (${code}) · OU 预测`,
+          shortName: name,
+          color,
+          values: vals,
+          endLabel: '',
+          role: 'forecast',
+          noEndLabel: true,
+          dash: '5 4',
+          opacity: 0.8,
+          width: 1.8,
+        };
+      };
+      const predA = makePredSeries(codeA, activePair.a.name, activePair.a.color, relByDateMap.get(codeA), activePred.pathA);
+      const predB = makePredSeries(codeB, activePair.b.name, activePair.b.color, relByDateMap.get(codeB), activePred.pathB);
+      if (predA) chartSeries.push(predA);
+      if (predB) chartSeries.push(predB);
+    }
     const unitLabel = metric.unit ? `${metric.label}（${metric.unit}）` : metric.label;
     const relTxt = relMode ? '相对区间起点涨跌（%）' : `相对区间起点变化（${metric.unit ? `${metric.unit}，` : ''}${metric.kind === 'pctSigned' || metric.kind === 'pct' ? 'pp' : '指标单位'}）`;
     if (subEl) {
-      subEl.textContent = `${selected.length} 只标的 · ${dates[sIdx]} → ${dates[eIdx]}（${eIdx - sIdx + 1} 个交易日）· 历史走势 + 未来 ${PROJ_HORIZON} 个工作日推算 · 纵轴为${relTxt} · ⬆️ 触底 / ⬇️ 触顶 / ◆ 相遇${projFocusPair ? ' · 标记聚焦单对' : ' · 标记按显著度筛选，可聚焦单对'}`;
+      subEl.textContent = `${selected.length} 只标的 · ${dates[sIdx]} → ${dates[eIdx]}（${eIdx - sIdx + 1} 个交易日）· 历史走势 + 未来 ${PROJ_HORIZON} 个工作日推算 · 纵轴为${relTxt} · ⬆️ 触底 / ⬇️ 触顶${projFocusPair ? ' / ◆ 关键相遇' : ''}${projFocusPair ? ' · 标记聚焦单对' : ' · 多对默认仅展示触底/触顶，聚焦单对查看关键相遇'} · OU 均值回归预测当前有效配对`;
     }
     const width = Math.max(280, Math.round(body.clientWidth || 960));
     const compact = width < 560;
@@ -771,11 +1001,16 @@
       },
       tooltipRow: (sr, pt, d) => {
         const fut = String(d) > lastHistDate;
+        if (sr.role === 'forecast') {
+          return `<div class="tt-row etp-chart-tip-row etp-chart-tip-forecast"><span class="tt-dot" style="background:${esc(sr.color)}"></span><span class="etp-chart-tip-code">[预测] ${esc(sr.tipLabel)}</span><span class="etp-chart-tip-val">${esc(relValFmt(pt.val, metric, relMode))}</span></div>`;
+        }
         return `<div class="tt-row etp-chart-tip-row"><span class="tt-dot" style="background:${esc(sr.color)}"></span><span class="etp-chart-tip-code">${esc(sr.tipLabel)}${fut ? ' · 预测' : ''}</span><span class="etp-chart-tip-val">${esc(relValFmt(pt.val, metric, relMode))}</span></div>`;
       },
       endLabels: true,
       labelFontSize: compact ? 8.5 : 10.5,
       markers: chartMarkers,
+      forecastFrom: activePred && activePred.status === 'ok' && activePred.pathA && activePred.pathA.length ? lastHistDate : null,
+      forecastLabel: 'OU 均值回归预测区（非历史数据）',
     };
     const hasUIKit = window.UIKit && typeof window.UIKit.renderCompareChart === 'function';
     const projInfo = hasUIKit ? window.UIKit.renderCompareChart(body, chartSeries, projOpts) : null;
@@ -788,6 +1023,20 @@
       const move = stat ? stat.expectedText : '—';
       return `<span class="etp-project-trend" data-code="${esc(sr.code)}"><span class="etp-chart-dot" style="background:${esc(sr.color)}"></span><span class="name">${esc(sr.name)} (${esc(sr.code)})</span><span class="dir ${dir}">${esc(dirLabel)}</span><span class="move">未来 ${PROJ_HORIZON} 日推算 ${esc(move)}</span></span>`;
     }).join('');
+    if (forecastEl) {
+      if (!activePair || !activePred) {
+        forecastEl.innerHTML = '';
+      } else {
+        const predPct = (v) => (v == null || !Number.isFinite(v) ? '—' : `${Math.round(v * 100)}%`);
+        const etaText = activePred.etaDays != null && activePred.etaDays > 0
+          ? `预计 ${activePred.etaDays} 个交易日后相遇${activePred.etaDate ? `（约 ${activePred.etaDate}）` : ''} · 20日概率 ${predPct(activePred.prob20)} · 60日 ${predPct(activePred.prob60)}`
+          : activePred.label;
+        const predTone = activePred.status === 'ok'
+          ? ((activePred.prob20 || 0) >= 0.5 ? 'converge' : 'slow')
+          : (activePred.status === 'already_crossed' ? 'converge' : 'diverging');
+        forecastEl.innerHTML = `<span class="etp-project-forecast-tag">OU 均值回归预测区（非历史数据）</span><span class="etp-project-forecast-pair"><span class="etp-chart-dot" style="background:${esc(activePair.a.color)}"></span>${esc(activePair.a.name)} (${esc(activePair.a.code)}) ↔ <span class="etp-chart-dot" style="background:${esc(activePair.b.color)}"></span>${esc(activePair.b.name)} (${esc(activePair.b.code)})</span><span class="etp-project-forecast-text ${predTone}">${esc(etaText)}</span>${activePred.halfLife != null ? `<span class="etp-project-forecast-meta">半衰期 ${esc(String(activePred.halfLife))} 日</span>` : ''}`;
+      }
+    }
     if (pairNoteEl) {
       pairNoteEl.textContent = pairList.length > shownPairs.length
         ? `共 ${pairList.length} 组，按追平时间优先展示前 ${shownPairs.length} 组`
@@ -801,6 +1050,15 @@
           : '<span class="etp-project-event none">区间内暂无信号</span>';
         const catchTone = p.catchDays == null ? 'diverging' : p.catchDays <= PROJ_HORIZON ? 'converge' : 'slow';
         const probTone = p.probPct >= 60 ? 'hi' : p.probPct >= 30 ? 'mid' : 'lo';
+        const pred = p.prediction;
+        const predPct = (v) => (v == null || !Number.isFinite(v) ? '—' : `${Math.round(v * 100)}%`);
+        let predText = pred ? pred.label : '样本不足，暂不预测';
+        if (pred && pred.etaDays != null && pred.etaDays > 0) {
+          predText = `预计 ${pred.etaDays} 个交易日后${pred.etaDate ? `（${pred.etaDate}）` : ''} · 20日 ${predPct(pred.prob20)} · 60日 ${predPct(pred.prob60)}`;
+        }
+        const predTone = pred && pred.status === 'ok'
+          ? ((pred.prob20 || 0) >= 0.5 ? 'converge' : 'slow')
+          : (pred && pred.status === 'already_crossed' ? 'converge' : 'diverging');
         return `<div class="etp-project-pair" data-pair="${esc(p.a.code)}-${esc(p.b.code)}">
           <div class="etp-project-pair-head">
             <span class="etp-chart-dot" style="background:${esc(p.a.color)}"></span><span class="pair-name">${esc(p.a.name)} (${esc(p.a.code)})</span>
@@ -810,6 +1068,7 @@
           <div class="etp-project-pair-row"><span class="k">当前差距</span><span class="v">${esc(p.gapText)}</span></div>
           <div class="etp-project-pair-row"><span class="k">追平估算</span><span class="v ${catchTone}">${esc(p.catchText)}</span></div>
           <div class="etp-project-pair-row"><span class="k">未来 ${PROJ_HORIZON} 日再相遇概率</span><span class="v prob ${probTone}">${p.probPct}%</span></div>
+          <div class="etp-project-pair-row"><span class="k">下一次相遇预测（OU）</span><span class="v forecast ${predTone}">${esc(predText)}</span></div>
           <div class="etp-project-pair-row"><span class="k">相遇后趋势</span><span class="v trend ${p.postTrendTone}">${esc(p.postTrendText)}</span></div>
           <div class="etp-project-pair-row"><span class="k">最近信号</span><span class="v event-cell">${latestHtml}</span></div>
         </div>`;
@@ -1218,11 +1477,12 @@
               })}
             </div>
           </div>
+          <div class="etp-project-forecast" id="etpProjForecast"></div>
           <div class="etp-project-trends" id="etpProjectTrends"></div>
           <div class="etp-project-chart" id="etpProjectBody"></div>
           <div class="etp-project-note"><span>两两组合（追平时间最短、再相遇概率优先）</span><span id="etpProjectPairNote"></span></div>
           <div class="etp-project-pairs" id="etpProjectPairs"></div>
-          <div class="etp-project-foot">模型口径：单标的与两两相对强弱（相对区间起点）均采用区间线性回归外推，追平天数 = |当前相对差距| ÷ |收敛速度|，未来 ${PROJ_HORIZON} 个工作日再相遇概率按带漂移布朗运动首达近似计算；相遇后趋势 = 相对强弱回归方向（未来 ${PROJ_HORIZON} 日相对变化）+ 双方单标的 20 日趋势推算；触底/触顶来自两两相对强弱序列去趋势残差（x_t − 回归线）的波动率自适应 ZigZag 反转确认（过滤横盘小噪声），相遇为相对价差有效穿越死区；⬆️ 触底 / ⬇️ 触顶 锚定主体 A 曲线并标出 A/B 简称（悬停显示 A-B 竖直价差线），◆ 相遇落在两曲线交点；竖虚线标出事件日期，可用「标记聚焦」聚焦单对查看全部标记。推算为统计外推，仅供参考，不构成任何投资建议。</div>
+          <div class="etp-project-foot">模型口径：单标的趋势、追平天数与未来 ${PROJ_HORIZON} 日再相遇概率沿用区间回归与布朗运动首达近似；触底/触顶来自两两相对强弱序列去趋势回归残差的标准差 σR 驱动波动率自适应 ZigZag（反转阈值 max(1.25σR, 1.8σ, floor)、最小波段间隔 max(3, min(8, floor(n/35)))、显著度 ≥ 1.2），⬆️ 触底 / ⬇️ 触顶 锚定主体 A 曲线并标出 A/B 简称（悬停显示 A-B 竖直价差线）；◆ 相遇仅在已确认极值后的关键回归记录，落在两曲线中点（多对默认隐藏、聚焦单对最多显示最近 4 个）；下一次相遇预测用 AR(1)/OU 均值回归模型（窗口 ≤120，n &lt; 30 或价差发散/平稳时不预测），从最新点画出当前有效配对的两条同色虚线（预测区底色标注「OU 均值回归预测区（非历史数据）」），给出预计交易日与日期、20/60 日相遇概率与半衰期，预测相遇落在 ${PROJ_HORIZON} 日内时标 ◇ 预计相遇；可用「标记聚焦」聚焦单对查看全部触底/触顶与关键相遇。推算为统计外推，仅供参考，不构成任何投资建议。</div>
         </div>
       </div>`;
 

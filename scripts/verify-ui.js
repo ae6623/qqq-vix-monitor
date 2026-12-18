@@ -179,7 +179,14 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const peerProjectMarkerLineCount = peerProjectBody ? peerProjectBody.querySelectorAll('.ui-chart-marker-line').length : 0;
       const peerProjectMarkerKinds = Array.from(new Set(peerProjectMarkers.map((el) => (el.getAttribute('class') || '').replace(/.*ui-chart-marker-/, ''))));
       const peerProjectMarkerSpanCount = peerProjectBody ? peerProjectBody.querySelectorAll('.ui-chart-marker-span').length : 0;
-      const peerProjectNonCrossCount = peerProjectMarkers.filter((el) => !/ui-chart-marker-cross/.test(el.getAttribute('class') || '')).length;
+      const peerProjectNonCrossCount = peerProjectMarkers.filter((el) => /ui-chart-marker-(bottom|top)/.test(el.getAttribute('class') || '')).length;
+      const peerProjectCrossCount = peerProjectMarkers.filter((el) => /ui-chart-marker-cross/.test(el.getAttribute('class') || '')).length;
+      const peerProjectForecastMarkerCount = peerProjectMarkers.filter((el) => /ui-chart-marker-forecast/.test(el.getAttribute('class') || '')).length;
+      const peerProjectOuLines = peerProjectBody ? Array.from(peerProjectBody.querySelectorAll('.ui-chart-line')).filter((el) => /~ou$/.test(el.getAttribute('data-key') || '')) : [];
+      const peerProjectOuDashed = peerProjectOuLines.length >= 2 && peerProjectOuLines.every((el) => el.getAttribute('stroke-dasharray') === '5 4' && el.getAttribute('opacity') === '0.8');
+      const peerProjectForecastBand = peerProjectBody ? !!peerProjectBody.querySelector('.ui-chart-forecast-band') : false;
+      const peerProjectForecastLabel = peerProjectBody && peerProjectBody.querySelector('.ui-chart-forecast-label') ? (peerProjectBody.querySelector('.ui-chart-forecast-label').textContent || '').trim() : '';
+      const peerProjectForecastText = peers && peers.querySelector('#etpProjForecast') ? (peers.querySelector('#etpProjForecast').textContent || '').trim() : '';
       const peerProjectHit = peerProjectBody ? peerProjectBody.querySelector('.ui-chart-hit') : null;
       const peerProjectMarkerAboveHit = !!(peerProjectHit && peerProjectMarkers[0] && (peerProjectHit.compareDocumentPosition(peerProjectMarkers[0]) & 4));
       const peerProjectFocus = peers ? peers.querySelector('#etpProjFocus') : null;
@@ -393,6 +400,13 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         peerProjectMarkerKinds,
         peerProjectMarkerSpanCount,
         peerProjectNonCrossCount,
+        peerProjectCrossCount,
+        peerProjectForecastMarkerCount,
+        peerProjectOuLines: peerProjectOuLines.length,
+        peerProjectOuDashed,
+        peerProjectForecastBand,
+        peerProjectForecastLabel,
+        peerProjectForecastText,
         peerProjectMarkerAboveHit,
         peerProjectFocusOptions,
         peerProjectFocusValue,
@@ -424,7 +438,13 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
             texts: markers.map((el) => (el.querySelector('.ui-chart-marker-text')?.textContent || '').trim()),
             lines: body ? body.querySelectorAll('.ui-chart-marker-line').length : 0,
             spans: body ? body.querySelectorAll('.ui-chart-marker-span').length : 0,
-            nonCross: markers.filter((el) => !/ui-chart-marker-cross/.test(el.getAttribute('class') || '')).length,
+            nonCross: markers.filter((el) => /ui-chart-marker-(bottom|top)/.test(el.getAttribute('class') || '')).length,
+            pivots: markers.filter((el) => /ui-chart-marker-(bottom|top)/.test(el.getAttribute('class') || '')).length,
+            crosses: markers.filter((el) => /ui-chart-marker-cross/.test(el.getAttribute('class') || '')).length,
+            forecasts: markers.filter((el) => /ui-chart-marker-forecast/.test(el.getAttribute('class') || '')).length,
+            ou: body ? Array.from(body.querySelectorAll('.ui-chart-line')).filter((el) => /~ou$/.test(el.getAttribute('data-key') || '')).length : 0,
+            band: body ? !!body.querySelector('.ui-chart-forecast-band') : false,
+            forecast: (document.querySelector('#etpProjForecast')?.textContent || '').trim(),
             sub: (document.querySelector('#etpProjectSub')?.textContent || '').trim(),
           };
         };
@@ -560,14 +580,23 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (info.peerProjectMarkerLineCount < info.peerProjectMarkerCount) fails.push(`主题页预测图标记缺日期竖线 .ui-chart-marker-line ${info.peerProjectMarkerLineCount}/${info.peerProjectMarkerCount}`);
       if (!info.peerProjectMarkerKinds.some((k) => /^(bottom|top|cross)$/.test(k))) fails.push('主题页预测图标记类型异常: ' + info.peerProjectMarkerKinds.join(','));
       if (info.peerProjectMarkerSpanCount !== info.peerProjectNonCrossCount) fails.push(`主题页预测图 A-B 价差连线 .ui-chart-marker-span 数量异常 ${info.peerProjectMarkerSpanCount}/${info.peerProjectNonCrossCount}`);
+      if (info.peerProjectCrossCount !== 0) fails.push('主题页多对默认应隐藏关键相遇标记，实际 ' + info.peerProjectCrossCount);
+      if (info.peerProjectForecastMarkerCount > 1) fails.push('主题页预测图预计相遇标记数量异常 ' + info.peerProjectForecastMarkerCount);
       if (!info.peerProjectMarkerAboveHit) fails.push('主题页预测图标记未位于命中层之上，无法悬停显示价差连线/提示');
       if (!info.peerProjectFocusOptions || info.peerProjectFocusOptions < 2) fails.push('主题页预测区缺标记聚焦配对下拉 #etpProjFocus 或选项不足');
       if (info.peerProjectFocusValue !== '') fails.push('主题页标记聚焦默认应为全部配对: ' + info.peerProjectFocusValue);
+      if (!/OU 均值回归预测区（非历史数据）/.test(info.peerProjectForecastText || '')) fails.push('主题页预测区缺 OU 预测摘要条/非历史数据标注');
+      if (!info.peerProjectForecastBand || !/OU 均值回归预测区（非历史数据）/.test(info.peerProjectForecastLabel || '')) fails.push('主题页预测图缺 OU 预测区背景或顶部标签');
+      if (!info.peerProjectOuDashed || info.peerProjectOuLines < 2) fails.push('主题页预测图缺 OU 均值回归虚线路径（需 ≥2 条 stroke-dasharray="5 4" opacity=0.8）');
       if (!info.focusTest || !info.focusTest.ok || !info.focusTest.focused || !info.focusTest.restored
-        || info.focusTest.focused.count < 1 || info.focusTest.focused.count > 12 || info.focusTest.focused.nonCross < 1
+        || info.focusTest.focused.pivots < 1 || info.focusTest.focused.pivots > 12 || info.focusTest.focused.crosses > 4
+        || info.focusTest.focused.forecasts > 1
+        || info.focusTest.focused.nonCross < 1
         || info.focusTest.focused.lines < info.focusTest.focused.count || info.focusTest.focused.spans !== info.focusTest.focused.nonCross
         || !info.focusTest.focused.texts.every((t) => /触底|触顶|相遇/.test(t))
         || !/标记聚焦单对/.test(info.focusTest.focused.sub || '')
+        || info.focusTest.focused.ou < 2 || !info.focusTest.focused.band
+        || !/OU 均值回归预测区（非历史数据）/.test(info.focusTest.focused.forecast || '')
         || info.focusTest.restored.count !== info.focusTest.before.count || /标记聚焦单对/.test(info.focusTest.restored.sub || '')) {
         fails.push('主题页标记聚焦交互断言失败: ' + JSON.stringify(info.focusTest || null));
       }
@@ -625,14 +654,23 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (info.peerProjectMarkerLineCount < info.peerProjectMarkerCount) fails.push(`ETF 旧页预测图标记缺日期竖线 .ui-chart-marker-line ${info.peerProjectMarkerLineCount}/${info.peerProjectMarkerCount}`);
       if (!info.peerProjectMarkerKinds.some((k) => /^(bottom|top|cross)$/.test(k))) fails.push('ETF 旧页预测图标记类型异常: ' + info.peerProjectMarkerKinds.join(','));
       if (info.peerProjectMarkerSpanCount !== info.peerProjectNonCrossCount) fails.push(`ETF 旧页预测图 A-B 价差连线 .ui-chart-marker-span 数量异常 ${info.peerProjectMarkerSpanCount}/${info.peerProjectNonCrossCount}`);
+      if (info.peerProjectCrossCount !== 0) fails.push('ETF 旧页多对默认应隐藏关键相遇标记，实际 ' + info.peerProjectCrossCount);
+      if (info.peerProjectForecastMarkerCount > 1) fails.push('ETF 旧页预测图预计相遇标记数量异常 ' + info.peerProjectForecastMarkerCount);
       if (!info.peerProjectMarkerAboveHit) fails.push('ETF 旧页预测图标记未位于命中层之上，无法悬停显示价差连线/提示');
       if (!info.peerProjectFocusOptions || info.peerProjectFocusOptions < 2) fails.push('ETF 旧页预测区缺标记聚焦配对下拉 #etpProjFocus 或选项不足');
       if (info.peerProjectFocusValue !== '') fails.push('ETF 旧页标记聚焦默认应为全部配对: ' + info.peerProjectFocusValue);
+      if (!/OU 均值回归预测区（非历史数据）/.test(info.peerProjectForecastText || '')) fails.push('ETF 旧页预测区缺 OU 预测摘要条/非历史数据标注');
+      if (!info.peerProjectForecastBand || !/OU 均值回归预测区（非历史数据）/.test(info.peerProjectForecastLabel || '')) fails.push('ETF 旧页预测图缺 OU 预测区背景或顶部标签');
+      if (!info.peerProjectOuDashed || info.peerProjectOuLines < 2) fails.push('ETF 旧页预测图缺 OU 均值回归虚线路径（需 ≥2 条 stroke-dasharray="5 4" opacity=0.8）');
       if (!info.focusTest || !info.focusTest.ok || !info.focusTest.focused || !info.focusTest.restored
-        || info.focusTest.focused.count < 1 || info.focusTest.focused.count > 12 || info.focusTest.focused.nonCross < 1
+        || info.focusTest.focused.pivots < 1 || info.focusTest.focused.pivots > 12 || info.focusTest.focused.crosses > 4
+        || info.focusTest.focused.forecasts > 1
+        || info.focusTest.focused.nonCross < 1
         || info.focusTest.focused.lines < info.focusTest.focused.count || info.focusTest.focused.spans !== info.focusTest.focused.nonCross
         || !info.focusTest.focused.texts.every((t) => /触底|触顶|相遇/.test(t))
         || !/标记聚焦单对/.test(info.focusTest.focused.sub || '')
+        || info.focusTest.focused.ou < 2 || !info.focusTest.focused.band
+        || !/OU 均值回归预测区（非历史数据）/.test(info.focusTest.focused.forecast || '')
         || info.focusTest.restored.count !== info.focusTest.before.count || /标记聚焦单对/.test(info.focusTest.restored.sub || '')) {
         fails.push('ETF 旧页标记聚焦交互断言失败: ' + JSON.stringify(info.focusTest || null));
       }
