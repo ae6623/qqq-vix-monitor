@@ -799,7 +799,29 @@ html[data-pack="v3"] .etp-title {
   white-space: nowrap;
 }
 .etp-project-pair-row .v.forecast {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
   font-weight: 600;
+}
+.etp-project-pair-row .v.forecast .forecast-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.etp-project-pair-row .v.forecast .forecast-metric {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.etp-project-pair-row .v.forecast .forecast-metric b {
+  font-weight: 800;
 }
 
 .etp-project-trends {
@@ -920,6 +942,19 @@ html[data-pack="v3"] .etp-title {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+.etp-project-pair-row.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 4px 0;
+}
+.etp-project-pair-row.stacked .k {
+  white-space: normal;
+}
+.etp-project-pair-row.stacked .v {
+  width: 100%;
+  text-align: left;
+}
 .etp-project-pair-row .v.converge {
   color: var(--etp-accent);
 }
@@ -944,10 +979,46 @@ html[data-pack="v3"] .etp-title {
 .etp-project-pair-row .v.prob.lo {
   color: var(--etp-muted);
 }
-.etp-project-pair-row .v.trend.strong {
-  color: var(--etp-accent);
+.etp-project-pair-row .v.trend {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  font-weight: 600;
+  color: var(--etp-text);
 }
-.etp-project-pair-row .v.trend.flat {
+.etp-project-pair-row .v.trend .trend-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 4px;
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.etp-project-pair-row .v.trend .trend-rel {
+  color: var(--etp-muted);
+  font-weight: 500;
+}
+.etp-project-pair-row .v.trend .trend-rel-exp {
+  color: var(--etp-muted);
+  font-weight: 500;
+}
+.etp-project-pair-row .v.trend .trend-name {
+  color: var(--etp-text);
+  font-weight: 600;
+}
+.etp-project-pair-row .v.trend .tone-up {
+  color: var(--etp-up);
+  font-weight: 700;
+}
+.etp-project-pair-row .v.trend .tone-down {
+  color: var(--etp-down);
+  font-weight: 700;
+}
+.etp-project-pair-row .v.trend .tone-flat {
   color: var(--etp-muted);
   font-weight: 500;
 }

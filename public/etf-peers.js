@@ -288,6 +288,12 @@
     return out;
   }
 
+  function signTone(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n === 0) return 'flat';
+    return n > 0 ? 'up' : 'down';
+  }
+
   function fitSeriesTrend(vals, sIdx, eIdx, metric) {
     const pts = [];
     for (let i = sIdx; i <= eIdx; i++) {
@@ -330,6 +336,7 @@
       expectedText: logMode
         ? `${expectedRaw >= 0 ? '+' : ''}${expectedRaw.toFixed(2)}%`
         : metricDeltaFmt(expectedRaw, metric),
+      expectedTone: signTone(expectedRaw),
     };
   }
 
@@ -672,6 +679,26 @@
         : `${a.name} 与 ${b.name} 相对走势震荡`;
     const postTrendShort = `${relStrong}${relDir === 'flat' ? '' : `（未来 ${PROJ_HORIZON} 日相对 ${relExpText}）`}`;
     const postTrendText = `${postTrendShort}；${a.name} ${dirA} ${moveA}，${b.name} ${dirB} ${moveB}`;
+    const postTrend = {
+      relDir,
+      relText: relStrong,
+      relExpText,
+      relExpTone: signTone(relExpRaw),
+      a: {
+        name: a.name,
+        dir: statA ? statA.dir : 'flat',
+        dirLabel: dirA,
+        move: moveA,
+        moveTone: statA ? statA.expectedTone : 'flat',
+      },
+      b: {
+        name: b.name,
+        dir: statB ? statB.dir : 'flat',
+        dirLabel: dirB,
+        move: moveB,
+        moveTone: statB ? statB.expectedTone : 'flat',
+      },
+    };
     const series = pts.map((p, idx) => ({ date: p.date, t: p.t, x: xs[idx], idx }));
     const events = detectPairEvents(series, reg.intercept, beta, sigma, logMode);
     const useRel = relMode != null ? !!relMode : (metric.kind === 'price' || metric.kind === 'num');
@@ -704,6 +731,7 @@
       relExpText,
       postTrendText,
       postTrendShort,
+      postTrend,
       postTrendTone: relDir === 'flat' ? 'flat' : 'strong',
     };
   }
@@ -1066,13 +1094,20 @@
         const probTone = p.probPct >= 60 ? 'hi' : p.probPct >= 30 ? 'mid' : 'lo';
         const pred = p.prediction;
         const predPct = (v) => (v == null || !Number.isFinite(v) ? '—' : `${Math.round(v * 100)}%`);
-        let predText = pred ? pred.label : '样本不足，暂不预测';
-        if (pred && pred.etaDays != null && pred.etaDays > 0) {
-          predText = `预计 ${pred.etaDays} 个交易日后${pred.etaDate ? `（${pred.etaDate}）` : ''} · 20日 ${predPct(pred.prob20)} · 60日 ${predPct(pred.prob60)}`;
-        }
+        const predHtml = pred && pred.etaDays != null && pred.etaDays > 0
+          ? `<span class="forecast-line">预计 ${pred.etaDays} 个交易日后${pred.etaDate ? `（${esc(String(pred.etaDate))}）` : ''}</span><span class="forecast-line forecast-metrics"><span class="forecast-metric">20日 <b>${predPct(pred.prob20)}</b></span><span class="forecast-metric">60日 <b>${predPct(pred.prob60)}</b></span></span>`
+          : `<span class="forecast-line">${esc(pred ? pred.label : '样本不足，暂不预测')}</span>`;
         const predTone = pred && pred.status === 'ok'
           ? ((pred.prob20 || 0) >= 0.5 ? 'converge' : 'slow')
           : (pred && pred.status === 'already_crossed' ? 'converge' : 'diverging');
+        const pt = p.postTrend;
+        const trendLineHtml = (o) => `<span class="trend-line"><span class="trend-name">${esc(o.name)}</span><span class="trend-dir tone-${o.dir}">${esc(o.dirLabel)}</span><span class="trend-move tone-${o.moveTone}">${esc(o.move)}</span></span>`;
+        const relHtml = pt
+          ? (pt.relDir === 'flat'
+            ? `<span class="trend-line"><span class="trend-rel">${esc(pt.relText)}</span></span>`
+            : `<span class="trend-line"><span class="trend-rel">${esc(pt.relText)}</span><span class="trend-rel-exp">（未来 ${PROJ_HORIZON} 日相对 <span class="tone-${pt.relExpTone}">${esc(pt.relExpText)}</span>）</span></span>`)
+          : '';
+        const trendHtml = pt ? `${relHtml}${trendLineHtml(pt.a)}${trendLineHtml(pt.b)}` : esc(p.postTrendText || '');
         return `<div class="etp-project-pair" data-pair="${esc(p.a.code)}-${esc(p.b.code)}">
           <div class="etp-project-pair-head">
             <span class="etp-chart-dot" style="background:${esc(p.a.color)}"></span><span class="pair-name">${esc(p.a.name)} (${esc(p.a.code)})</span>
@@ -1082,8 +1117,8 @@
           <div class="etp-project-pair-row"><span class="k">当前差距</span><span class="v">${esc(p.gapText)}</span></div>
           <div class="etp-project-pair-row"><span class="k">追平估算</span><span class="v ${catchTone}">${esc(p.catchText)}</span></div>
           <div class="etp-project-pair-row"><span class="k">未来 ${PROJ_HORIZON} 日再相遇概率</span><span class="v prob ${probTone}">${p.probPct}%</span></div>
-          <div class="etp-project-pair-row"><span class="k">下一次相遇预测（OU）</span><span class="v forecast ${predTone}">${esc(predText)}</span></div>
-          <div class="etp-project-pair-row"><span class="k">相遇后趋势</span><span class="v trend ${p.postTrendTone}">${esc(p.postTrendText)}</span></div>
+          <div class="etp-project-pair-row stacked"><span class="k">下一次相遇预测（OU）</span><span class="v forecast ${predTone}">${predHtml}</span></div>
+          <div class="etp-project-pair-row stacked"><span class="k">相遇后趋势</span><span class="v trend ${p.postTrendTone}">${trendHtml}</span></div>
           <div class="etp-project-pair-row"><span class="k">最近信号</span><span class="v event-cell">${latestHtml}</span></div>
         </div>`;
       }).join('')

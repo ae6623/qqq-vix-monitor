@@ -176,6 +176,34 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const peerProjectTrends = peers ? peers.querySelectorAll('#etpProjectTrends .etp-project-trend').length : 0;
       const peerProjectPairs = peers ? peers.querySelectorAll('#etpProjectPairs .etp-project-pair').length : 0;
       const peerProjectPairText = peers ? Array.from(peers.querySelectorAll('#etpProjectPairs .etp-project-pair')).map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim()) : [];
+      const peerProjectPairLayout = peers ? Array.from(peers.querySelectorAll('#etpProjectPairs .etp-project-pair')).map((pair) => {
+        const stacked = Array.from(pair.querySelectorAll('.etp-project-pair-row.stacked'));
+        const forecastV = pair.querySelector('.etp-project-pair-row.stacked .v.forecast');
+        const trendV = pair.querySelector('.etp-project-pair-row.stacked .v.trend');
+        const tones = Array.from(pair.querySelectorAll('.v.trend .tone-up, .v.trend .tone-down, .v.trend .tone-flat'));
+        return {
+          stacked: stacked.length,
+          stackedCol: stacked.length >= 2 && stacked.every((el) => getComputedStyle(el).flexDirection === 'column'),
+          forecastLines: forecastV ? forecastV.querySelectorAll('.forecast-line').length : 0,
+          trendLines: trendV ? trendV.querySelectorAll('.trend-line').length : 0,
+          tones: tones.length,
+          toneColors: tones.map((el) => getComputedStyle(el).color),
+        };
+      }) : [];
+      let peerPairToneProbe = null;
+      const firstTrendV = peers ? peers.querySelector('#etpProjectPairs .etp-project-pair .v.trend') : null;
+      if (firstTrendV) {
+        const makeProbe = (cls) => {
+          const el = document.createElement('span');
+          el.className = cls;
+          el.style.display = 'none';
+          firstTrendV.appendChild(el);
+          const color = getComputedStyle(el).color;
+          el.remove();
+          return color;
+        };
+        peerPairToneProbe = { up: makeProbe('tone-up'), down: makeProbe('tone-down'), flat: makeProbe('tone-flat') };
+      }
       const peerProjectMarkers = peerProjectBody ? Array.from(peerProjectBody.querySelectorAll('.ui-chart-marker')) : [];
       const peerProjectMarkerCount = peerProjectMarkers.length;
       const peerProjectMarkerLineCount = peerProjectBody ? peerProjectBody.querySelectorAll('.ui-chart-marker-line').length : 0;
@@ -399,6 +427,8 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         peerProjectTrends,
         peerProjectPairs,
         peerProjectPairText,
+        peerProjectPairLayout,
+        peerPairToneProbe,
         peerProjectMarkerCount,
         peerProjectMarkerLineCount,
         peerProjectMarkerKinds,
@@ -580,6 +610,12 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (info.peerProjectPairText.some((t) => !/当前差距/.test(t) || !/追平估算/.test(t) || !/未来 20 日再相遇概率/.test(t) || !/相遇后趋势/.test(t) || !/最近信号/.test(t))) {
         fails.push('主题页两两预测卡缺当前差距/追平估算/再相遇概率/相遇后趋势/最近信号字段');
       }
+      if (!info.peerProjectPairLayout.length || info.peerProjectPairLayout.some((p) => p.stacked < 2 || !p.stackedCol || p.forecastLines < 1 || p.trendLines < 3 || p.tones < 3)) {
+        fails.push('主题页两两预测卡下一次相遇/相遇后趋势未纵向分行或趋势语义色缺失: ' + JSON.stringify(info.peerProjectPairLayout));
+      }
+      if (!info.peerPairToneProbe || info.peerPairToneProbe.up === info.peerPairToneProbe.down || info.peerPairToneProbe.up === info.peerPairToneProbe.flat || info.peerPairToneProbe.down === info.peerPairToneProbe.flat) {
+        fails.push('主题页配对卡趋势红涨绿跌语义色未区分: ' + JSON.stringify(info.peerPairToneProbe || null));
+      }
       if (info.peerProjectMarkerCount < 1) fails.push('主题页预测图缺触底/触顶/相遇标记 .ui-chart-marker');
       if (info.peerProjectMarkerLineCount < info.peerProjectMarkerCount) fails.push(`主题页预测图标记缺日期竖线 .ui-chart-marker-line ${info.peerProjectMarkerLineCount}/${info.peerProjectMarkerCount}`);
       if (!info.peerProjectMarkerKinds.some((k) => /^(bottom|top|cross)$/.test(k))) fails.push('主题页预测图标记类型异常: ' + info.peerProjectMarkerKinds.join(','));
@@ -653,6 +689,12 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (!info.peerProjectPairs) fails.push('ETF 旧页缺两两追赶预测卡 #etpProjectPairs');
       if (info.peerProjectPairText.some((t) => !/当前差距/.test(t) || !/追平估算/.test(t) || !/未来 20 日再相遇概率/.test(t) || !/相遇后趋势/.test(t) || !/最近信号/.test(t))) {
         fails.push('ETF 旧页两两预测卡缺当前差距/追平估算/再相遇概率/相遇后趋势/最近信号字段');
+      }
+      if (!info.peerProjectPairLayout.length || info.peerProjectPairLayout.some((p) => p.stacked < 2 || !p.stackedCol || p.forecastLines < 1 || p.trendLines < 3 || p.tones < 3)) {
+        fails.push('ETF 旧页两两预测卡下一次相遇/相遇后趋势未纵向分行或趋势语义色缺失: ' + JSON.stringify(info.peerProjectPairLayout));
+      }
+      if (!info.peerPairToneProbe || info.peerPairToneProbe.up === info.peerPairToneProbe.down || info.peerPairToneProbe.up === info.peerPairToneProbe.flat || info.peerPairToneProbe.down === info.peerPairToneProbe.flat) {
+        fails.push('ETF 旧页配对卡趋势红涨绿跌语义色未区分: ' + JSON.stringify(info.peerPairToneProbe || null));
       }
       if (info.peerProjectMarkerCount < 1) fails.push('ETF 旧页预测图缺触底/触顶/相遇标记 .ui-chart-marker');
       if (info.peerProjectMarkerLineCount < info.peerProjectMarkerCount) fails.push(`ETF 旧页预测图标记缺日期竖线 .ui-chart-marker-line ${info.peerProjectMarkerLineCount}/${info.peerProjectMarkerCount}`);
