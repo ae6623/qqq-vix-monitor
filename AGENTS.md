@@ -293,6 +293,7 @@ README 与本文件同步维护「更新说明（精简版）」，按日期倒�
 
 | 日期 | 核心迭代变化 |
 |---|---|
+| 2026-12-18 | 纳指 ETF 全市场对比走势图 159941 固定为黑色（`CORE_COLORS` 单一映射，折线/末端标签/图例/表格色点一致） |
 | 2026-12-18 | 纳指 ETF 全市场对比走势图升级：历史 60→250 个交易日（缓存键 `etf-nasdaq-period-v2`），走势图改由共享 `UIKit.renderCompareChart` 绘制（对齐日期原始值模式 + 内建底部时间轴滑块 `.ui-brush` + `#etpChartRange` `.liq-range` 3M/6M/1Y/全部 日期按钮 + `[data-ui-zoom]` 纵轴缩放 `+`/`−`/`重置`/`.ui-zoom-val`，纵轴按倍率收窄不改变日期范围），共享样式抽为 `public/ui-chart.css`（`.ui-chart-*`/`.ui-brush*`/`.liq-range` 单一来源，全站 16 页加载，5 主题页补 `ui-kit.js`）；新增多选标的筛选 `#etpChartPicker`（摘要 `已选 N/M`、全选/仅核心），只渲染所选标的折线/标签/tooltip/静态图例，图例点击与聚焦同步，日期区间与纵轴倍率跨指标/排序/刷新保持；`verify-ui.js` 更新共享组件/滑块/纵轴缩放断言 |
 | 2026-12-18 | 共享页脚最下方新增风险声明行 `#footerNotice`（文案唯一来源 `SITE_CONFIG.FOOTER_NOTICE`）：「⚠️本站仅作为个人风险观察专用，所有指标与信号仅供参考与记录，不构成任何投资建议。九紫离火模块为命理研究与娱乐模块，同样不构成投资建议」，全站 16 页统一渲染为灰字自动换行，`verify-ui.js` 增加文案与最下方位置断言 |
 | 2026-12-18 | 全站埋点组件 `site-analytics.js`（16 页统一）：PV/UV、主题维度、点击、曝光、复制（含复制内容）、浏览记录与页面流转路径；保存用户 IP/UA/referer/session；事件先写内存缓存并按 30 秒定时异步批量刷 SQLite（失败并回缓存），新增 `/api/analytics/collect`、`/api/analytics/summary`（日时间序列/页面/点击/曝光/复制/页面流转/主题排行/模块 CTR 排行）、`/api/analytics/count` 与 `/api/cache/stats.analytics`，保留 180 天；模块埋点采用点分命名（`主题.一级.二级.三级…`，层级无限扩展，大模块跨主题统一、主题前缀区分，`SITE_CONFIG.ANALYTICS_MODULES` 单一映射），点击归属最近模块并写入 `analytics_module_clicks`；共享页脚紧凑靠上对齐显示版本号、「访问次数（累计 PV）· 访问人数（累计去重 UV）· 当前在线（近 5 分钟去重访客，高亮）」、「最受欢迎的模块（模块内点击/曝光 CTR 最高）」与最下方「最受欢迎的主题（按主题访问次数，排除默认主题、不显示数字）」并收敛正文末尾留白，`verify-ui.js` 增加埋点与页脚统计/高亮/模块/主题断言；README 架构图（architecture / data-flow / component-interaction）与接口清单同步埋点链路 |
