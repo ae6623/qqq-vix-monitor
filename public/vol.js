@@ -277,20 +277,32 @@ function renderRules() {
 
 function drawLine(el, cfg) {
   if (!el) return;
+  const CZ = window.ChartZoom;
   const rect = el.getBoundingClientRect();
   const W = Math.max(260, rect.width);
-  const H = Math.max(110, rect.height);
+  if (!el._czBaseH) el._czBaseH = Math.max(110, rect.height || 180);
+  const baseH = el._czBaseH;
   const pad = { l: cfg.compact ? 34 : 46, r: 12, t: 14, b: cfg.xIsLabel ? 22 : 24 };
-  const plotW = W - pad.l - pad.r;
-  const plotH = H - pad.t - pad.b;
   const series = cfg.series.filter((s) => s.data && s.data.length);
   if (!series.length) {
     el.innerHTML = '<div style="height:100%;display:grid;place-items:center;color:#64748b;font-size:12px">暂无分钟数据</div>';
     return;
   }
   const n = series[0].data.length;
+  const baseKey = `vol:${cfg.id}:${n}:${series[0].data[0]?.d || ''}:${series[0].data[n - 1]?.d || ''}`;
+  const czState = CZ ? CZ.state(el) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+  if (CZ) CZ.ensureBase(el, baseKey);
+  const mp = 3;
+  const xView = CZ ? CZ.view(n, czState, mp) : { vs: 0, ve: n - 1, span: n, zoom: 1 };
+  const vs = xView.vs;
+  const ve = xView.ve;
+  const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(czState.yZoom) || 1)) : 1;
+  const H = Math.round(pad.t + pad.b + Math.max(40, baseH - pad.t - pad.b) * yZoom);
+  el.style.height = H + 'px';
+  const plotW = W - pad.l - pad.r;
+  const plotH = H - pad.t - pad.b;
   const vals = [];
-  series.forEach((s) => s.data.forEach((p) => { if (p.v != null) vals.push(p.v); }));
+  series.forEach((s) => s.data.forEach((p, i) => { if (i >= vs && i <= ve && p.v != null) vals.push(p.v); }));
   (cfg.refLines || []).forEach((r) => { if (r.y != null) vals.push(r.y); });
   let min = cfg.yMin != null ? cfg.yMin : Math.min(...vals);
   let max = cfg.yMax != null ? cfg.yMax : Math.max(...vals);
@@ -299,7 +311,7 @@ function drawLine(el, cfg) {
   if (cfg.yMin == null) min -= range * 0.08;
   if (cfg.yMax == null) max += range * 0.08;
 
-  const X = (i) => pad.l + (i / Math.max(1, n - 1)) * plotW;
+  const X = (i) => pad.l + ((i - vs) / Math.max(1, ve - vs)) * plotW;
   const Y = (v) => pad.t + (1 - (v - min) / (max - min)) * plotH;
   const parts = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`];
   parts.push(`<defs><linearGradient id="vg-${cfg.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${series[0].color}" stop-opacity="0.22"/><stop offset="100%" stop-color="${series[0].color}" stop-opacity="0"/></linearGradient></defs>`);
@@ -311,7 +323,7 @@ function drawLine(el, cfg) {
   }
   if (!cfg.compact || cfg.xIsLabel) {
     for (let i = 0; i < 5; i++) {
-      const idx = Math.round((i / 4) * (n - 1));
+      const idx = Math.round(vs + (i / 4) * (ve - vs));
       const label = series[0].data[idx]?.d;
       if (label == null) continue;
       parts.push(`<text x="${X(idx).toFixed(1)}" y="${H - 5}" fill="#65758f" font-size="9.5" text-anchor="${i === 0 ? 'start' : i === 4 ? 'end' : 'middle'}">${esc(label)}</text>`);
@@ -329,6 +341,7 @@ function drawLine(el, cfg) {
     let first = null;
     let last = null;
     s.data.forEach((p, i) => {
+      if (i < vs || i > ve) { started = false; return; }
       if (p.v == null) { started = false; return; }
       const x = X(i).toFixed(1);
       const y = Y(p.v).toFixed(1);
@@ -342,7 +355,7 @@ function drawLine(el, cfg) {
     if (d) parts.push(`<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2}" stroke-linejoin="round" stroke-linecap="round"/>`);
     if (cfg.points && cfg.xIsLabel) {
       s.data.forEach((p, i) => {
-        if (p.v == null) return;
+        if (i < vs || i > ve || p.v == null) return;
         parts.push(`<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="4" fill="#0b1220" stroke="${s.color}" stroke-width="2"/>`);
       });
     }
@@ -352,7 +365,18 @@ function drawLine(el, cfg) {
   parts.push(`<rect id="${gid}-hit" x="${pad.l}" y="${pad.t}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair"/>`);
   parts.push('</svg><div class="chart-tip"></div>');
   el.innerHTML = parts.join('');
-  attachLineHover(el, { cfg, series, X, n, W, H, pad, plotW, gid });
+  attachLineHover(el, { cfg, series, X, n, W, H, pad, plotW, gid, vs, ve });
+  if (CZ) {
+    const bar = CZ.mountBar(el, { showX: true, showY: true });
+    CZ.bind(el, {
+      controls: bar,
+      svgSelector: 'svg',
+      hitSelector: '#' + gid + '-hit',
+      getTotal: () => n,
+      minPoints: mp,
+      onChange: () => drawLine(el, cfg),
+    });
+  }
 }
 
 function attachLineHover(el, g) {
@@ -381,8 +405,8 @@ function attachLineHover(el, g) {
     rafId = 0;
     if (!rect || !rect.width) return;
     const mx = (pendingX - rect.left) * (g.W / rect.width);
-    let i = Math.round(((mx - g.pad.l) / g.plotW) * (g.n - 1));
-    i = Math.max(0, Math.min(g.n - 1, i));
+    let i = Math.round(g.vs + ((mx - g.pad.l) / g.plotW) * (g.ve - g.vs));
+    i = Math.max(g.vs, Math.min(g.ve, i));
     const sx = g.X(i);
 
     if (guide) {
@@ -583,22 +607,35 @@ function drawOverlay(el, rows) {
     el.innerHTML = '<div style="padding:24px;color:#94a3b8;font-size:12px">叠加图数据加载中…</div>';
     return;
   }
+  const CZ = window.ChartZoom;
   const w = el.clientWidth || 900;
-  const h = el.clientHeight || 300;
+  if (!el._czBaseH) el._czBaseH = Math.max(180, el.clientHeight || 300);
+  const baseH = el._czBaseH;
   const L = 46, R = 54, T = 22, B = 26;
+  const n = rows.length;
+  const baseKey = `voloverlay:${n}:${rows[0].d}:${rows[n - 1].d}`;
+  const czState = CZ ? CZ.state(el) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+  if (CZ) CZ.ensureBase(el, baseKey);
+  const mp = 6;
+  const xView = CZ ? CZ.view(n, czState, mp) : { vs: 0, ve: n - 1, span: n, zoom: 1 };
+  const vs = xView.vs;
+  const ve = xView.ve;
+  const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(czState.yZoom) || 1)) : 1;
+  const h = Math.round(T + B + Math.max(80, baseH - T - B) * yZoom);
+  el.style.height = h + 'px';
   const iw = w - L - R;
   const ih = h - T - B;
-  const n = rows.length;
-  const xs = (i) => L + (i / (n - 1)) * iw;
-  const vixVals = rows.map((r) => r.vix);
-  const qqqVals = rows.map((r) => r.qqq);
+  const xs = (i) => L + ((i - vs) / Math.max(1, ve - vs)) * iw;
+  const visRows = rows.slice(vs, ve + 1);
+  const vixVals = visRows.map((r) => r.vix);
+  const qqqVals = visRows.map((r) => r.qqq);
   const pad = (a, b) => [a - (b - a) * 0.08, b + (b - a) * 0.08];
   const [v0, v1] = pad(Math.min(...vixVals), Math.max(...vixVals));
   const [q0, q1] = pad(Math.min(...qqqVals), Math.max(...qqqVals));
   const yv = (v) => T + ih - ((v - v0) / (v1 - v0)) * ih;
   const yq = (v) => T + ih - ((v - q0) / (q1 - q0)) * ih;
-  const line = (vals, yf) => vals.map((v, i) => (i ? 'L' : 'M') + xs(i).toFixed(1) + ' ' + yf(v).toFixed(1)).join(' ');
-  const parts = [`<svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" preserveAspectRatio="none">`];
+  const line = (vals, yf) => vals.map((v, i) => (i ? 'L' : 'M') + xs(vs + i).toFixed(1) + ' ' + yf(v).toFixed(1)).join(' ');
+  const parts = [`<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" preserveAspectRatio="none">`];
 
   for (let g = 0; g <= 4; g++) {
     const y = T + (ih * g) / 4;
@@ -609,22 +646,24 @@ function drawOverlay(el, rows) {
     parts.push(`<text x="${L + iw + 8}" y="${(y + 3.5).toFixed(1)}" fill="#38bdf8" font-size="10">${qv.toFixed(0)}</text>`);
   }
 
-  const step = Math.max(1, Math.ceil(n / 6));
-  for (let i = 0; i < n; i += step) {
+  const visN = visRows.length;
+  const step = Math.max(1, Math.ceil(visN / 6));
+  for (let j = 0; j < visN; j += step) {
+    const i = vs + j;
     parts.push(`<text x="${xs(i).toFixed(1)}" y="${h - 8}" text-anchor="middle" fill="#64748b" font-size="10">${rows[i].d.slice(5)}</text>`);
   }
 
   const qPath = line(qqqVals, yq);
-  parts.push(`<path d="${qPath} L${xs(n - 1).toFixed(1)} ${T + ih} L${L} ${T + ih} Z" fill="rgba(56,189,248,0.06)" stroke="none"/>`);
+  parts.push(`<path d="${qPath} L${xs(ve).toFixed(1)} ${T + ih} L${xs(vs).toFixed(1)} ${T + ih} Z" fill="rgba(56,189,248,0.06)" stroke="none"/>`);
   parts.push(`<path d="${qPath}" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linejoin="round"/>`);
   parts.push(`<path d="${line(vixVals, yv)}" fill="none" stroke="#f87171" stroke-width="2" stroke-linejoin="round"/>`);
 
   parts.push(`<circle cx="${L + 6}" cy="${T - 10}" r="4" fill="#f87171"/><text x="${L + 15}" y="${T - 6}" fill="#cbd5e1" font-size="11">VIX（左轴）</text>`);
   parts.push(`<circle cx="${L + 92}" cy="${T - 10}" r="4" fill="#38bdf8"/><text x="${L + 101}" y="${T - 6}" fill="#cbd5e1" font-size="11">QQQ（右轴）</text>`);
 
-  const last = rows[n - 1];
-  parts.push(`<circle cx="${xs(n - 1).toFixed(1)}" cy="${yv(last.vix).toFixed(1)}" r="3" fill="#f87171"/>`);
-  parts.push(`<circle cx="${xs(n - 1).toFixed(1)}" cy="${yq(last.qqq).toFixed(1)}" r="3" fill="#38bdf8"/>`);
+  const last = visRows[visN - 1];
+  parts.push(`<circle cx="${xs(ve).toFixed(1)}" cy="${yv(last.vix).toFixed(1)}" r="3" fill="#f87171"/>`);
+  parts.push(`<circle cx="${xs(ve).toFixed(1)}" cy="${yq(last.qqq).toFixed(1)}" r="3" fill="#38bdf8"/>`);
 
   parts.push(`<g class="ov-cursor" style="display:none">
     <line class="ov-guide" y1="${T}" y2="${T + ih}" stroke="rgba(226,232,240,0.35)" stroke-dasharray="3 3" stroke-width="1"/>
@@ -633,7 +672,18 @@ function drawOverlay(el, rows) {
   </g>`);
   parts.push('</svg><div class="ov-tip"></div>');
   el.innerHTML = parts.join('');
-  attachOverlayHover(el, { rows, xs, yv, yq, L, iw, T, ih, n, w, h });
+  attachOverlayHover(el, { rows: visRows, xs: (j) => xs(vs + j), yv, yq, L, iw, T, ih, n: visN, w, h, vs });
+  if (CZ) {
+    const bar = CZ.mountBar(el, { showX: true, showY: true });
+    CZ.bind(el, {
+      controls: bar,
+      svgSelector: 'svg',
+      hitSelector: 'svg',
+      getTotal: () => n,
+      minPoints: mp,
+      onChange: () => drawOverlay(el, rows),
+    });
+  }
 }
 
 function attachOverlayHover(el, g) {

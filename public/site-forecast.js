@@ -34,17 +34,16 @@
     return fmtS(lo != null ? lo : hi);
   }
 
-  function buildHistoryChart(ascHours, byHour, order, histDate, containerW, closeByCode, prevCloseByCode) {
-    if (!ascHours.length || !order.length) return { html: '', bind: null };
+  function buildHistoryChart(ascHours, byHour, order, histDate, containerW, closeByCode, prevCloseByCode, czHost) {
+    if (!ascHours.length || !order.length) return { html: '', bind: null, totalSlots: 0 };
     const W = Math.max(280, Math.round((containerW || 760) - 28));
     const compact = W < 560;
-    const H = compact ? 236 : 320;
     const mL = 46;
     const mR = compact ? 16 : 150;
     const mT = 16;
     const mB = 40;
     const plotW = W - mL - mR;
-    const plotH = H - mT - mB;
+    const baseH = compact ? 236 : 320;
     const dateTxt = histDate || '';
     const dateMD = dateTxt.length >= 10 ? dateTxt.slice(5) : dateTxt;
     const closeOf = (code) => {
@@ -68,24 +67,60 @@
     };
     const hasClose = order.some((it) => closeOf(it.code) != null);
     const slots = hasClose ? ascHours.concat(['收盘']) : ascHours;
-    const xOfIdx = (idx) => (slots.length === 1 ? mL + plotW / 2 : mL + (plotW * idx) / (slots.length - 1));
+    const totalSlots = slots.length;
+    const hourIdx = new Map(ascHours.map((h, i) => [h, i]));
+    const CZ = window.ChartZoom;
+    const baseKey = `sfc:${histDate}:${ascHours.join(',')}:${hasClose ? 1 : 0}:${order.map((o) => o.code).join(',')}`;
+    if (CZ && czHost) CZ.ensureBase(czHost, baseKey);
+    const czState = CZ && czHost ? CZ.state(czHost) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+    let vr = CZ ? CZ.view(totalSlots, czState, 3) : { vs: 0, ve: Math.max(0, totalSlots - 1), zoom: 1 };
+    if (CZ && czHost) {
+      const dataSlots = [];
+      ascHours.forEach((hh, idx) => {
+        const x = byHour.get(hh);
+        if (!x) return;
+        const rows = x.items || [];
+        if (order.some((it) => { const r = rows.find((row) => row.code === it.code); return r && histMidOf(r) != null; })) dataSlots.push(idx);
+      });
+      if (hasClose) dataSlots.push(totalSlots - 1);
+      if (dataSlots.length && !dataSlots.some((i) => i >= vr.vs && i <= vr.ve)) {
+        CZ.resetX(czState);
+        vr = CZ.view(totalSlots, czState, 3);
+      }
+    }
+    const vs = vr.vs;
+    const ve = vr.ve;
+    const span = Math.max(1, ve - vs);
+    const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(czState.yZoom) || 1)) : 1;
+    const H = Math.round(mT + mB + Math.max(48, baseH - mT - mB) * yZoom);
+    const plotH = H - mT - mB;
+    const xOfIdx = (idx) => (totalSlots <= 1 ? mL + plotW / 2 : mL + ((idx - vs) / span) * plotW);
+    const visibleIdxList = [];
+    for (let i = vs; i <= ve; i++) visibleIdxList.push(i);
+    const closeVisible = hasClose && ve >= totalSlots - 1;
     const rawSeries = order.map((it, idx) => {
       const color = HIST_COLORS[it.code] || HIST_PALETTE[idx % HIST_PALETTE.length];
       const pts = [];
-      ascHours.forEach((hh, idxH) => {
+      ascHours.forEach((hh) => {
         const x = byHour.get(hh);
         if (!x) return;
         const v = (x.items || []).find((row) => row.code === it.code);
         const mid = histMidOf(v);
         if (mid == null) return;
-        pts.push({ hh, mid, price: priceOf(it.code, mid), range: histRange(v), x: xOfIdx(idxH) });
+        pts.push({ hh, mid, price: priceOf(it.code, mid), range: histRange(v) });
       });
       const close = closeOf(it.code);
       return { it, color, pts, close, closePrice: close != null ? priceOf(it.code, close) : null };
     });
-    const allVals = rawSeries.flatMap((s) => s.pts.map((p) => p.mid));
-    for (const s of rawSeries) if (s.close != null) allVals.push(s.close);
-    if (!allVals.length) return { html: '', bind: null };
+    const allVals = [];
+    for (const s of rawSeries) {
+      for (const p of s.pts) {
+        const hi = hourIdx.get(p.hh);
+        if (hi != null && hi >= vs && hi <= ve) allVals.push(p.mid);
+      }
+    }
+    if (closeVisible) for (const s of rawSeries) if (s.close != null) allVals.push(s.close);
+    if (!allVals.length) return { html: '', bind: null, totalSlots };
     let lo = Math.min(...allVals);
     let hi = Math.max(...allVals);
     if (hi - lo < 0.4) {
@@ -106,7 +141,8 @@
     const zeroSvg = lo < 0 && hi > 0
       ? `<line class="sfc-chart-zero" x1="${mL}" y1="${yOf(0).toFixed(1)}" x2="${W - mR}" y2="${yOf(0).toFixed(1)}"/>`
       : '';
-    const xTicksSvg = slots.map((slot, idx) => {
+    const xTicksSvg = visibleIdxList.map((idx) => {
+      const slot = slots[idx];
       const x = xOfIdx(idx).toFixed(1);
       const isClose = slot === '收盘';
       const timeTxt = isClose ? '收盘' : `${slot}:00`;
@@ -116,7 +152,7 @@
         + `<text class="sfc-chart-xtick${isClose ? ' sfc-chart-xtick-close' : ''}" x="${x}" y="${H - 22}" text-anchor="middle">${dateLine}${timeLine}</text>`;
     }).join('');
     const closeLabelY = new Map();
-    {
+    if (closeVisible) {
       const group = rawSeries.filter((s) => s.closePrice != null)
         .map((s) => ({ s, y: yOf(s.close) })).sort((a, b) => a.y - b.y);
       let lastY = -Infinity;
@@ -128,13 +164,15 @@
         lastY = ly;
       }
     }
-    const closeSvg = rawSeries.map((s) => {
+    const closeSvg = !closeVisible ? '' : rawSeries.map((s) => {
       if (s.close == null) return '';
       const y = yOf(s.close);
       const cx = xOfIdx(slots.length - 1);
       const lastPt = s.pts.length ? s.pts[s.pts.length - 1] : null;
-      const line = lastPt
-        ? `<line class="sfc-chart-close-line" x1="${lastPt.x.toFixed(1)}" y1="${yOf(lastPt.mid).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${s.color}" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>`
+      const lastPtH = lastPt ? hourIdx.get(lastPt.hh) : null;
+      const lastPtVisible = lastPt && lastPtH != null && lastPtH >= vs && lastPtH <= ve;
+      const line = lastPt && lastPtVisible
+        ? `<line class="sfc-chart-close-line" x1="${xOfIdx(lastPtH).toFixed(1)}" y1="${yOf(lastPt.mid).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${s.color}" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round"/>`
         : '';
       const labelPos = closeLabelY.get(s.it.code);
       const label = !compact && labelPos && s.closePrice != null
@@ -160,7 +198,10 @@
     }
     const seriesSvg = rawSeries.map((s) => {
       if (!s.pts.length) return '';
-      const coords = s.pts.map((p) => ({ ...p, y: yOf(p.mid) }));
+      const coords = s.pts
+        .filter((p) => { const hi = hourIdx.get(p.hh); return hi != null && hi >= vs && hi <= ve; })
+        .map((p) => ({ ...p, x: xOfIdx(hourIdx.get(p.hh)), y: yOf(p.mid) }));
+      if (!coords.length) return '';
       const line = coords.length >= 2
         ? `<polyline class="sfc-chart-line" points="${coords.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
         : '';
@@ -172,12 +213,12 @@
           : ` · 误差 ${errPx != null ? `${errPx >= 0 ? '+' : ''}${fmtP(errPx)} ` : ''}(${errPp != null ? `${errPp >= 0 ? '+' : ''}${errPp.toFixed(2)}pp` : '—'})`;
         return `<circle class="sfc-chart-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${s.color}" stroke-width="1.4"><title>${esc(`${dateTxt} ${p.hh}:00 ${s.it.shortName} 预测 ${fmtPx(p.price)}${fmtS(p.mid)}（${p.range}）${errTxt}`)}</title></circle>`;
       }).join('');
-      const firstHour = ascHours[0];
+      const firstVisibleHour = vs < ascHours.length ? ascHours[vs] : '';
       const labels = coords.map((p) => {
         if (compact || p.price == null) return '';
         const ly = pointLabelY.get(`${s.it.code}|${p.hh}`);
         if (ly == null) return '';
-        const atEdge = p.hh === firstHour;
+        const atEdge = p.hh === firstVisibleHour;
         const lx = atEdge ? p.x + 3 : p.x;
         const anchor = atEdge ? 'start' : 'middle';
         return `<text class="sfc-chart-pt-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" fill="${s.color}">${esc(fmtP(p.price))}${pctLabel(p.mid)}</text>`;
@@ -244,7 +285,8 @@
       }).join('');
       return `<div class="sfc-tip-title">${esc(title)}</div>${rows}`;
     };
-    const xs = slots.map((_, idx) => xOfIdx(idx));
+    const xs = visibleIdxList.map((idx) => xOfIdx(idx));
+    const visibleSlotIdx = visibleIdxList.slice();
     const bind = (root) => {
       const box = root && root.querySelector('.sfc-chart-box');
       if (!box) return;
@@ -271,7 +313,7 @@
         guide.setAttribute('x1', gx.toFixed(1));
         guide.setAttribute('x2', gx.toFixed(1));
         guide.setAttribute('opacity', '1');
-        tip.innerHTML = tipForIndex(idx);
+        tip.innerHTML = tipForIndex(visibleSlotIdx[idx]);
         tip.classList.add('on');
         const boxRect = box.getBoundingClientRect();
         const px = gx / scale;
@@ -305,12 +347,17 @@
       box.addEventListener('touchmove', (ev) => {
         if (ev.touches && ev.touches[0]) schedule(ev.touches[0].clientX);
       }, { passive: true });
-      window.addEventListener('resize', () => { if (rect) updateRect(); }, { passive: true });
+      if (root._sfcResizeAbort) { try { root._sfcResizeAbort.abort(); } catch (e) {} }
+      const rac = new AbortController();
+      root._sfcResizeAbort = rac;
+      window.addEventListener('resize', () => { if (rect) updateRect(); }, { passive: true, signal: rac.signal });
     };
+    const toolbarHtml = CZ ? CZ.toolbar({ toolsClass: 'ui-chart-tools sfc-zoom-tools', showX: true, showY: true }) : '';
     const html = `
       <div class="sfc-chart">
         <div class="sfc-legend">${legend}</div>
         ${keyHtml}
+        ${toolbarHtml}
         <div class="sfc-chart-box">
           <svg class="sfc-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="实时预判预测价与实际收盘价折线图${dateTxt ? `（${dateTxt}）` : ''}，实线为预测价、虚线为实际收盘价，10:00 至 15:00 正序">
             ${gridSvg}${zeroSvg}${xTicksSvg}${closeSvg}${seriesSvg}
@@ -321,7 +368,7 @@
         </div>
         <div class="sfc-note">${esc(note)}</div>
       </div>`;
-    return { html, bind };
+    return { html, bind, totalSlots };
   }
 
   function buildTableHtml(fc) {
@@ -444,9 +491,10 @@
         if (prev == null && Number.isFinite(e.price) && Number.isFinite(e.chgPct)) prev = e.price / (1 + e.chgPct / 100);
         if (prev != null && Number.isFinite(prev)) prevCloseByCode.set(e.code, prev);
       }
-      const chart = buildHistoryChart(ascHours, byHour, order, histDate, width, closeByCode, prevCloseByCode);
+      const chart = buildHistoryChart(ascHours, byHour, order, histDate, width, closeByCode, prevCloseByCode, container);
       if (chart.html) {
         bindChart = chart.bind;
+        container._sfcSlots = chart.totalSlots || 0;
         const countTxt = `已记录 ${histItems.length}/${ascHours.length}`;
         historyHtml = `
           <details class="sfc-history" open>
@@ -481,6 +529,15 @@
       container.dataset.sfcSig = sig;
       container.innerHTML = html;
       if (bindChart) bindChart(container);
+    }
+    if (bindChart && window.ChartZoom) {
+      window.ChartZoom.bind(container, {
+        svgSelector: 'svg.sfc-chart-svg',
+        hitSelector: '.sfc-chart-hit',
+        getTotal: () => container._sfcSlots || 0,
+        minPoints: 3,
+        onChange: () => render(container, data, opts),
+      });
     }
   }
 

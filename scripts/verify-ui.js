@@ -565,6 +565,133 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         return { ok: true, before, focused, restored };
       }).catch(() => null);
     }
+
+    if (info) {
+      info.sharedZoom = await page.evaluate(async (route) => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const issues = [];
+        const tested = [];
+        const getBars = () => Array.from(document.querySelectorAll('[data-cz-tools]'));
+        const scopeOf = (bar) => {
+          if (!bar) return null;
+          if (bar.nextElementSibling && bar.nextElementSibling.querySelector && bar.nextElementSibling.querySelector('svg')) return bar.nextElementSibling;
+          const parent = bar.parentElement;
+          if (parent && parent.querySelector('svg')) return parent;
+          if (parent && parent.parentElement && parent.parentElement.querySelector('svg')) return parent.parentElement;
+          return parent;
+        };
+        const testBar = async (ti, label) => {
+          const rec = { id: '', fails: [] };
+          const bar0 = getBars()[ti];
+          if (!bar0) return;
+          rec.id = (bar0.closest('[id]') || {}).id || '';
+          if (bar0.querySelectorAll('[data-cz-x]').length < 3 || bar0.querySelectorAll('[data-cz-y]').length < 3) {
+            rec.fails.push('缺横/纵轴缩放按钮');
+          }
+          const read = () => {
+            const bar = getBars()[ti];
+            const scope = bar ? scopeOf(bar) : null;
+            const svg = scope ? scope.querySelector('svg') : null;
+            if (!bar || !svg) return { missing: true, xval: '', yval: '', h: 0, d: '', labels: '' };
+            const r = svg.getBoundingClientRect();
+            return {
+              xval: (bar.querySelector('[data-cz-val="x"]')?.textContent || '').trim(),
+              yval: (bar.querySelector('[data-cz-val="y"]')?.textContent || '').trim(),
+              h: Math.round(r.height),
+              vb: svg.getAttribute('viewBox') || '',
+              d: Array.from(svg.querySelectorAll('path, polyline')).map((el) => (el.getAttribute('d') || el.getAttribute('points') || '').slice(0, 220)).join('|'),
+              labels: Array.from(svg.querySelectorAll('text')).map((el) => el.textContent.trim()).join(','),
+            };
+          };
+          const s0 = read();
+          if (s0.missing) { issues.push(`${label} 工具栏#${ti} 未找到图表 SVG`); return; }
+          getBars()[ti].querySelector('[data-cz-x="in"]').click(); await sleep(140);
+          const s1 = read();
+          if (s1.xval === '×1' || (s1.d === s0.d && s1.labels === s0.labels)) rec.fails.push('横轴 + 未缩放');
+          getBars()[ti].querySelector('[data-cz-x="reset"]').click(); await sleep(140);
+          const s2 = read();
+          if (s2.xval !== '×1' || s2.d !== s0.d || s2.labels !== s0.labels) rec.fails.push('横轴重置未恢复');
+          getBars()[ti].querySelector('[data-cz-y="in"]').click(); await sleep(140);
+          const s3 = read();
+          if (s3.yval === '×1' || !(s3.h > s0.h + 5)) rec.fails.push(`纵轴 + 未加高 h=${s0.h}->${s3.h}`);
+          getBars()[ti].querySelector('[data-cz-y="reset"]').click(); await sleep(140);
+          const s4 = read();
+          if (s4.yval !== '×1' || Math.abs(s4.h - s0.h) > 2) rec.fails.push(`纵轴重置未恢复 h=${s0.h}->${s4.h}`);
+          const svgW = scopeOf(getBars()[ti]).querySelector('svg');
+          const rw = svgW.getBoundingClientRect();
+          svgW.dispatchEvent(new WheelEvent('wheel', { deltaY: -240, clientX: rw.left + rw.width / 2, clientY: rw.top + rw.height / 2, bubbles: true, cancelable: true }));
+          await sleep(170);
+          const s5 = read();
+          if (s5.xval === '×1' || (s5.d === s0.d && s5.labels === s0.labels)) rec.fails.push('滚轮横轴缩放未生效');
+          const svgD = scopeOf(getBars()[ti]).querySelector('svg');
+          const rd = svgD.getBoundingClientRect();
+          const cx = rd.left + rd.width * 0.65, cy = rd.top + rd.height * 0.5;
+          const tx = rd.left + rd.width * 0.25;
+          svgD.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerId: 7, pointerType: 'mouse', clientX: cx, clientY: cy }));
+          window.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, button: 0, pointerId: 7, pointerType: 'mouse', clientX: tx, clientY: cy }));
+          window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0, pointerId: 7, pointerType: 'mouse', clientX: tx, clientY: cy }));
+          await sleep(170);
+          const s6 = read();
+          if (s6.d === s5.d && s6.labels === s5.labels) rec.fails.push('放大后拖动平移未生效');
+          const svgR = scopeOf(getBars()[ti]).querySelector('svg');
+          const rr = svgR.getBoundingClientRect();
+          svgR.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: rr.left + rr.width / 2, clientY: rr.top + rr.height / 2 }));
+          await sleep(170);
+          const s7 = read();
+          if (s7.xval !== '×1' || s7.d !== s0.d || s7.labels !== s0.labels) rec.fails.push('双击未重置横轴');
+          const svgY = scopeOf(getBars()[ti]).querySelector('svg');
+          const ry = svgY.getBoundingClientRect();
+          svgY.dispatchEvent(new WheelEvent('wheel', { deltaY: -240, shiftKey: true, clientX: ry.left + ry.width / 2, clientY: ry.top + ry.height / 2, bubbles: true, cancelable: true }));
+          await sleep(170);
+          const s8 = read();
+          if (s8.yval === '×1' || !(s8.h > s0.h + 5)) rec.fails.push('Shift+滚轮纵轴缩放未生效');
+          const yr = getBars()[ti].querySelector('[data-cz-y="reset"]');
+          if (yr) yr.click(); await sleep(120);
+          if (rec.fails.length) issues.push(`${label} 工具栏#${ti}(${rec.id}): ${rec.fails.join('; ')}`);
+          tested.push(rec);
+        };
+        let filter = null;
+        let maxCount = route.startsWith('/etf') ? 3 : 2;
+        if (route === '/liquidity' || route === '/cta') {
+          const row = document.querySelector('tr.liq-row');
+          if (row) { row.click(); await sleep(450); }
+          filter = '.liq-detail-row';
+          maxCount = 1;
+        }
+        if (route === '/buybacks') {
+          const card = document.querySelector('.bb-kpi-card[data-kpi="2"]');
+          if (card) { card.click(); await sleep(450); }
+          filter = '#periodicChartWrap';
+          maxCount = 1;
+        }
+        const picked = getBars().map((b, i) => ({ b, i }))
+          .filter(({ b }) => b.offsetParent !== null && (!filter || b.closest(filter)))
+          .slice(0, maxCount);
+        if (!picked.length && route !== '/institutional') issues.push(`未找到可缩放折线图工具栏 ${route}`);
+        for (const { i } of picked) await testBar(i, route);
+        if (route === '/buybacks') {
+          const k1 = document.querySelector('.bb-kpi-card[data-kpi="1"]');
+          if (k1) { k1.click(); await sleep(350); }
+          if (document.querySelector('#periodicChartWrap [data-cz-tools]')) issues.push('buybacks 柱状图模式不应保留折线缩放工具栏');
+          const k2 = document.querySelector('.bb-kpi-card[data-kpi="2"]');
+          if (k2) { k2.click(); await sleep(350); }
+          if (!document.querySelector('#periodicChartWrap [data-cz-tools]')) issues.push('buybacks 柱状图切回折线图后缺缩放工具栏');
+          const closeBtn = document.querySelector('#periodicClose');
+          if (closeBtn) closeBtn.click();
+        }
+        if (route === '/liquidity' || route === '/cta') {
+          const rangeBtn = document.querySelector('.liq-detail-row .liq-range button');
+          if (rangeBtn) {
+            rangeBtn.click(); await sleep(400);
+            const bar = document.querySelector('.liq-detail-row [data-cz-tools]');
+            if (!bar || bar.querySelectorAll('[data-cz-x]').length < 3 || bar.querySelectorAll('[data-cz-y]').length < 3) {
+              issues.push(`${route} 切换区间后详情折线图缺缩放工具栏`);
+            }
+          }
+        }
+        return { count: tested.length, tested, issues };
+      }, route).catch((e) => ({ count: 0, issues: ['sharedZoom evaluate: ' + (e && e.message ? e.message : String(e))] }));
+    }
   } catch (e) {
     loadErr = 'load: ' + (e && e.message ? e.message : String(e));
   }
@@ -602,6 +729,12 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
     if (!info.footerNoticeLast) fails.push('页脚免责声明未位于最下方');
     if (!info.onlineColor || info.onlineColor === info.visitColor || Number(info.onlineWeight) < 600) {
       fails.push('页脚当前在线未高亮: color=' + (info.onlineColor || '') + ' weight=' + (info.onlineWeight || ''));
+    }
+    if (info.sharedZoom) {
+      if (info.sharedZoom.issues && info.sharedZoom.issues.length) fails.push(...info.sharedZoom.issues);
+      if (route !== '/institutional' && info.sharedZoom.count < 1) fails.push(`共享折线缩放断言未覆盖任何图表: ${route}`);
+    } else {
+      fails.push('共享折线缩放断言未执行');
     }
     if (!info.siteHeaderReady) fails.push('未加载共享 SiteHeader 顶部组件');
     if (!info.analyticsReady) fails.push('未加载共享 SiteAnalytics 埋点组件');

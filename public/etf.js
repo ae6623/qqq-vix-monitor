@@ -817,13 +817,48 @@
     const winList = valid.map((s) => ({ ...s, win: s.pts.filter((p) => p.d >= startD && p.d <= endD) })).filter((s) => s.win.length >= 2);
     if (!winList.length) return;
 
+    const CZ = window.ChartZoom;
+    const baseWin = winList[0].win;
+    const baseKey = `etfmulti:${refHist.length}:${startD}:${endD}:${valid.map((s) => s.code || s.label).join(',')}`;
+    const czState = CZ ? CZ.state(wrap) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+    if (CZ) CZ.ensureBase(wrap, baseKey);
+    const baseCount = baseWin.length;
+    const xView = CZ ? CZ.view(baseCount, czState, 6) : { vs: 0, ve: baseCount - 1, span: baseCount, zoom: 1 };
+    const viewStartD = baseWin[xView.vs]?.d || startD;
+    const viewEndD = baseWin[xView.ve]?.d || endD;
+    const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(czState.yZoom) || 1)) : 1;
+    const clipPts = (pts) => {
+      let a = pts.findIndex((p) => p.d >= viewStartD);
+      if (a < 0) a = Math.max(0, pts.length - 1);
+      else if (a > 0) a -= 1;
+      let b = pts.length - 1;
+      for (let k = pts.length - 1; k >= 0; k--) {
+        if (pts[k].d <= viewEndD) { b = k; break; }
+      }
+      if (b < pts.length - 1) b += 1;
+      return pts.slice(a, b + 1);
+    };
+    const visList = winList.map((s) => ({ ...s, vis: clipPts(s.win) }));
+
     const qWin = showQqq && Array.isArray(state.qqqHist) ? state.qqqHist.filter((p) => p.d >= startD && p.d <= endD) : [];
     const hasQ = qWin.length >= 2;
     const W = Math.max(640, Math.round(wrap.clientWidth || 1000));
-    const H = 250, L = 56, R = hasQ ? 58 : 18, T = 16, B = 28;
-    const refPts = winList[0].win;
+    let stage = wrap.querySelector(':scope > .ui-chart-stage');
+    if (!stage) {
+      wrap.innerHTML = '<div class="ui-chart-stage"></div>';
+      stage = wrap.querySelector(':scope > .ui-chart-stage');
+    }
+    const H = Math.round(16 + 28 + Math.max(40, 250 - 16 - 28) * yZoom);
+    const L = 56, R = hasQ ? 58 : 18, T = 16, B = 28;
+    const refBase = baseWin;
+    const refPts = refBase.slice(xView.vs, xView.ve + 1);
     const t0 = Date.parse(refPts[0].d + 'T00:00:00Z'), t1 = Date.parse(refPts[refPts.length - 1].d + 'T00:00:00Z');
-    const allV = winList.flatMap((s) => s.win.map((p) => p.v));
+    const allV = [];
+    for (const s of winList) {
+      for (const p of s.win) {
+        if (p.d >= viewStartD && p.d <= viewEndD) allV.push(p.v);
+      }
+    }
     let min = Math.min(...allV), max = Math.max(...allV);
     if (max === min) { max += 1; min -= 1; }
     const pad = (max - min) * 0.08; min -= pad; max += pad;
@@ -835,20 +870,19 @@
     if (hasQ) {
       const base = qWin[0].v;
       qp = qWin.map((p) => ({ d: p.d, close: p.v, cum: base ? (p.v / base - 1) * 100 : 0 }));
-      let cmin = Math.min(...qp.map((x) => x.cum)), cmax = Math.max(...qp.map((x) => x.cum));
+      const qVis = clipPts(qp);
+      const qStrict = qp.filter((p) => p.d >= viewStartD && p.d <= viewEndD);
+      const qRange = qStrict.length ? qStrict : qVis;
+      let cmin = Math.min(...qRange.map((x) => x.cum)), cmax = Math.max(...qRange.map((x) => x.cum));
       if (cmax === cmin) { cmax += 1; cmin -= 1; }
       const cp = (cmax - cmin) * 0.08; cmin -= cp; cmax += cp;
       const CY = (v) => T + (1 - (v - cmin) / (cmax - cmin)) * (H - T - B);
-      qLine = qp.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${CY(p.cum).toFixed(1)}`).join(' ');
+      qLine = qVis.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${CY(p.cum).toFixed(1)}`).join(' ');
       qTicks = [cmax, cmin].map((v) => `<text x="${W - 4}" y="${(CY(v) + 3.5).toFixed(1)}" text-anchor="end" class="liq-chart-cytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`).join('');
     }
 
-    let stage = wrap.querySelector(':scope > .ui-chart-stage');
-    if (!stage || !customRange) {
-      wrap.innerHTML = '<div class="ui-chart-stage"></div>';
-      stage = wrap.querySelector(':scope > .ui-chart-stage');
-    }
-    stage.innerHTML = `<div class="liq-chart-box">
+    const toolbarHtml = CZ ? CZ.toolbar({ showX: true, showY: true }) : '';
+    stage.innerHTML = toolbarHtml + `<div class="liq-chart-box">
       <div class="liq-chart-legend">
         ${winList.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.label)}</span>`).join('')}
         ${hasQ ? '<span><i class="cum"></i>QQQ 累计涨跌（右轴）</span>' : ''}
@@ -860,7 +894,7 @@
             <text x="${L - 8}" y="${Number(y) + 3.5}" text-anchor="end" class="liq-chart-ytick">${v.toFixed(1)}${esc(unit)}</text>`;
         }).join('')}
         ${qLine ? `<path d="${qLine}" class="liq-chart-qqq-cum"/>` : ''}
-        ${winList.map((s) => `<path d="${pathOf(s.win)}" fill="none" stroke="${s.color}" stroke-width="1.9" opacity="0.95"/>`).join('')}
+        ${visList.map((s) => `<path d="${pathOf(s.vis)}" fill="none" stroke="${s.color}" stroke-width="1.9" opacity="0.95"/>`).join('')}
         <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${refPts[0].d.slice(0, 7)}</text>
         <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${refPts[refPts.length - 1].d.slice(0, 7)}</text>
         ${qTicks}
@@ -889,7 +923,18 @@
         },
       });
     }
+    if (CZ) {
+      CZ.bind(wrap, {
+        svgSelector: 'svg.liq-chart',
+        hitSelector: '.liq-hit',
+        getTotal: () => baseCount,
+        minPoints: 6,
+        onChange: () => renderMultiLineChart({ wrap, seriesList, months, unit, customRange, onBrush }),
+      });
+    }
     if (!customRange && refHist.length > 4 && window.UIKit && UIKit.mountTimeBrush) {
+      const oldBrush = wrap.querySelector(':scope > .ui-brush');
+      if (oldBrush) oldBrush.remove();
       UIKit.mountTimeBrush(wrap, {
         dates: refHist.map((p) => p.d),
         startIdx: sIdx,

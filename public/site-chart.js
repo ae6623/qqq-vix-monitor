@@ -107,6 +107,7 @@
 
   function line(container, opts) {
     if (!container) return;
+    const CZ = window.ChartZoom;
     const cfg = config();
     const th = opts.theme || theme();
     const {
@@ -119,8 +120,27 @@
       height = cfg.mainHeight,
     } = opts;
 
+    const n = Array.isArray(dates) ? dates.length : 0;
+    if (!(n > 1) || !Array.isArray(seriesList) || !seriesList.length) {
+      container.innerHTML = '<div class="chart-empty">暂无足够历史数据</div>';
+      return;
+    }
+    const czState = CZ ? CZ.state(container) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+    const baseKey = `sitechart:${n}:${dates[0]}:${dates[n - 1]}:${ySuffix}:${showPlus ? 1 : 0}:${zeroLine ? 1 : 0}`;
+    if (CZ) CZ.ensureBase(container, baseKey);
+    const vr = CZ ? CZ.view(n, czState, 6) : { vs: 0, ve: n - 1, span: n, zoom: 1 };
+    const vs = vr.vs;
+    const ve = vr.ve;
+    const span = Math.max(1, ve - vs);
+    const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(czState.yZoom) || 1)) : 1;
+
     const allVals = [];
-    seriesList.forEach((s) => s.values.forEach((v) => { if (typeof v === 'number') allVals.push(v); }));
+    seriesList.forEach((s) => {
+      for (let i = vs; i <= ve; i++) {
+        const v = s.values ? s.values[i] : undefined;
+        if (typeof v === 'number' && Number.isFinite(v)) allVals.push(v);
+      }
+    });
     if (!allVals.length) {
       container.innerHTML = '<div class="chart-empty">暂无足够历史数据</div>';
       return;
@@ -133,12 +153,14 @@
     const maxY = rawMax + pad;
 
     const W = Math.max(1, Math.round(container.clientWidth || 680));
-    const H = Math.max(Math.round(height), 160);
     const M = { top: 16, right: 16, bottom: 28, left: 48 };
+    const baseH = Math.max(Math.round(height), 160);
+    const basePlotH = Math.max(40, baseH - M.top - M.bottom);
+    const H = Math.round(M.top + M.bottom + basePlotH * yZoom);
     const iw = W - M.left - M.right;
     const ih = H - M.top - M.bottom;
 
-    const xOf = (i) => M.left + (dates.length <= 1 ? iw / 2 : (i / (dates.length - 1)) * iw);
+    const xOf = (i) => M.left + (span <= 0 ? iw / 2 : ((i - vs) / span) * iw);
     const yOf = (v) => M.top + ((maxY - v) / (maxY - minY)) * ih;
 
     const yTicks = [];
@@ -146,7 +168,7 @@
 
     const xTickCount = W < 440 ? 4 : 6;
     const xTickIndices = [];
-    for (let k = 0; k < xTickCount; k++) xTickIndices.push(Math.round((k / (xTickCount - 1)) * (dates.length - 1)));
+    for (let k = 0; k < xTickCount; k++) xTickIndices.push(Math.round(vs + (k / (xTickCount - 1)) * span));
 
     let svg = `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="折线趋势图">`;
     yTicks.forEach((val) => {
@@ -164,18 +186,28 @@
       svg += `<text x="${x}" y="${H - 8}" text-anchor="middle" fill="${th.axis}" font-size="${cfg.axisFont}" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${dates[idx]}</text>`;
     });
     seriesList.forEach((s) => {
-      const pts = s.values.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
-      svg += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.dashed ? 1.6 : 2.1}" stroke-linejoin="round" stroke-linecap="round" ${s.dashed ? 'stroke-dasharray="5 4" opacity="0.82"' : ''} points="${pts}" />`;
-      const lastIdx = s.values.length - 1;
-      svg += `<circle cx="${xOf(lastIdx).toFixed(1)}" cy="${yOf(s.values[lastIdx]).toFixed(1)}" r="3.5" fill="${s.color}" />`;
+      const pts = [];
+      let lastIdx = -1;
+      for (let i = vs; i <= ve; i++) {
+        const v = s.values ? s.values[i] : undefined;
+        if (typeof v !== 'number' || !Number.isFinite(v)) continue;
+        pts.push(`${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`);
+        lastIdx = i;
+      }
+      if (!pts.length) return;
+      svg += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.dashed ? 1.6 : 2.1}" stroke-linejoin="round" stroke-linecap="round" ${s.dashed ? 'stroke-dasharray="5 4" opacity="0.82"' : ''} points="${pts.join(' ')}" />`;
+      if (lastIdx >= 0) {
+        svg += `<circle cx="${xOf(lastIdx).toFixed(1)}" cy="${yOf(s.values[lastIdx]).toFixed(1)}" r="3.5" fill="${s.color}" />`;
+      }
     });
     svg += `<line class="chart-crosshair" x1="0" y1="${M.top}" x2="0" y2="${H - M.bottom}" stroke="${th.crosshair}" stroke-width="1" stroke-dasharray="3 3" style="display:none" />`;
     svg += `<g class="chart-hover-dots" style="display:none"></g>`;
     svg += `<rect class="chart-hit" x="${M.left}" y="${M.top}" width="${iw}" height="${ih}" fill="transparent" style="cursor:crosshair" />`;
     svg += '</svg>';
 
+    const toolbarHtml = CZ ? CZ.toolbar({ showX: true, showY: true }) : '';
     container.style.position = 'relative';
-    container.innerHTML = svg + '<div class="chart-tooltip"></div>';
+    container.innerHTML = toolbarHtml + svg + '<div class="chart-tooltip"></div>';
 
     const hit = container.querySelector('.chart-hit');
     const crosshair = container.querySelector('.chart-crosshair');
@@ -184,18 +216,19 @@
 
     function updateHover(clientX) {
       const rect = hit.getBoundingClientRect();
-      const rel = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const idx = Math.round(rel * (dates.length - 1));
-      const cx = xOf(idx);
+      const rel = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      const gi = Math.round(vs + rel * span);
+      const cx = xOf(gi);
       crosshair.setAttribute('x1', cx.toFixed(1));
       crosshair.setAttribute('x2', cx.toFixed(1));
       crosshair.style.display = '';
 
       let dotsHtml = '';
-      const dateLabel = (fullDates && fullDates[idx]) ? fullDates[idx] : dates[idx];
+      const dateLabel = (fullDates && fullDates[gi]) ? fullDates[gi] : dates[gi];
       let tipHtml = `<div style="font-weight:600;margin-bottom:4px;opacity:0.78">${esc(dateLabel)}</div>`;
       seriesList.forEach((s) => {
-        const val = s.values[idx];
+        const val = s.values ? s.values[gi] : null;
+        if (typeof val !== 'number' || !Number.isFinite(val)) return;
         const cy = yOf(val);
         dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${s.color}" stroke="${th.tooltipBg}" stroke-width="1.5" />`;
         tipHtml += `<div style="display:flex;justify-content:space-between;gap:12px;align-items:center">
@@ -222,6 +255,15 @@
       dotsG.style.display = 'none';
       tipEl.style.display = 'none';
     });
+    if (CZ) {
+      CZ.bind(container, {
+        svgSelector: 'svg.chart-svg',
+        hitSelector: '.chart-hit',
+        getTotal: () => n,
+        minPoints: 6,
+        onChange: () => line(container, opts),
+      });
+    }
     autoRelayout(container, () => line(container, opts), W);
   }
 

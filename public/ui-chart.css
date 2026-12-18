@@ -311,3 +311,47 @@
   border-radius: 50%;
   flex: 0 0 auto;
 }
+
+/* 共享折线图横/纵轴缩放（ChartZoom）：工具栏、手势提示与拖动光标 */
+.ui-chart-tools,
+.chart-zoom-bar,
+.sfc-zoom-tools {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.chart-zoom-bar {
+  margin-bottom: 4px;
+}
+.ui-chart-hint {
+  margin-right: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--ui-chart-tools-muted);
+  opacity: 0.85;
+}
+.cz-can-pan .ui-chart-hit,
+.cz-can-pan .liq-hit,
+.cz-can-pan .etp-proj-hit,
+.cz-can-pan .chart-hit,
+.cz-can-pan .sfc-chart-hit,
+svg.cz-can-pan {
+  cursor: grab;
+}
+.is-cz-panning .ui-chart-hit,
+.is-cz-panning .liq-hit,
+.is-cz-panning .etp-proj-hit,
+.is-cz-panning .chart-hit,
+.is-cz-panning .sfc-chart-hit,
+svg.is-panning,
+.ui-chart-svg.is-panning,
+.liq-chart.is-panning {
+  cursor: grabbing;
+}
+@media (max-width: 640px) {
+  .ui-chart-hint {
+    display: none;
+  }
+}

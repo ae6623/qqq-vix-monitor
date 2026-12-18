@@ -293,6 +293,7 @@ README 与本文件同步维护「更新说明（精简版）」，按日期倒�
 
 | 日期 | 核心迭代变化 |
 |---|---|
+| 2026-12-18 | 全站折线图复用横竖缩放与鼠标/手势：新增共享组件 `public/chart-zoom.js` + `ui-chart.css` 工具栏/光标样式并全 16 页按序加载，统一状态/视窗、工具栏横纵 `−/+ /重置 ×N`、滚轮与 ctrl/双指捏合横轴、Shift+滚轮纵轴、拖动平移、双击重置（AbortController 持久绑定、baseKey 切换自动重置、纵轴画布自适应加高）；接入 UIKit detail/compare、SiteChart.line、site-forecast、etf 多线、vol/app/liquidity/fed/buybacks 折线、etf-peers 预测图并删除 cta 死图表代码；修正拖动 span 偏移与稀疏时段回退；verify-ui.js 新增全站 sharedZoom 审计 32/32 通过 |
 | 2026-12-18 | 纳指 ETF 预测图聚焦收敛与横轴缩放：去掉预测标记/配对卡「最近信号」冗余文案；删除「全部配对」模式（`#etpProjFocus` 仅列具体配对并默认首个，标记单对上限触底/触顶 ≤12、相遇 ≤4、最新点位 1）；预测图新增横轴缩放（`projXZoom/projXCenter` 最小 12 点、工具栏横轴 −/+/重置/×N、滚轮/ctrl+滚轮捏合、鼠标拖动平移、触屏双指捏合/单指平移、双击重置，`AbortController` 清理重绘监听，缩放只重绘图表不重算配对卡）；`verify-ui.js` 更新聚焦/无冗余文案/横轴缩放断言 |
 | 2026-12-18 | 纳指 ETF 配对卡「下一次相遇预测（OU）」「相遇后趋势」改为上下分行（`stacked`，预测拆 ETA/概率行、趋势拆相对/A/B 三行），趋势方向与幅度按红涨绿跌语义色（`.tone-up`/`.tone-down`/`.tone-flat` 复用 `--etp-*` token）着色；`verify-ui.js` 增加分行与 tone 色断言 |
 | 2026-12-18 | 纳指 ETF 全市场对比主走势图与追赶预测图默认仅展示核心标的折线（首次加载将非核心非 LOF 代码写入独立 `chartHidden`/`projHidden`，摘要 `已选 3/13`，两图筛选/全选互不影响）；`verify-ui.js` 默认核心筛选、折线数、趋势卡数断言同步更新 |

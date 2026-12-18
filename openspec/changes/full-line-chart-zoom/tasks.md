@@ -1,0 +1,21 @@
+# Tasks：全站折线图复用横竖缩放 + 鼠标/手势缩放
+
+- [x] 编写 `docs/REQ-2026-12-18-全站折线图缩放复用.md`
+- [x] 新增 `public/chart-zoom.js`（状态/视窗/工具栏/滚轮/拖动/捏合/双击/按钮/rAF/AbortController）
+- [x] `public/ui-chart.css` 增加工具栏、提示、平移光标、手机适配共享样式
+- [x] 全部 16 页按加载顺序引入 `/chart-zoom.js`
+- [x] `UIKit.renderDetailChart` 接入横竖缩放与手势
+- [x] `UIKit.renderCompareChart` 接入横竖缩放与手势，保留 brush/标记/预测区/末端标签
+- [x] `SiteChart.line` 接入横竖缩放与手势并保持 `.chart-svg` 比例断言
+- [x] `site-forecast.js` 历史图接入缩放并保持 details 展开与悬停
+- [x] `etf.js renderMultiLineChart` 接入缩放并保留 customRange/brush
+- [x] `vol.js` `drawLine` 与 `drawOverlay` 接入缩放
+- [x] `app.js` `drawChart` 接入缩放并修正 tooltip 几何
+- [x] `liquidity.js` 详情图接入缩放
+- [x] `fed.js` 曲线/对比图接入缩放并处理 range 重置
+- [x] 清理 `cta.js` 死图表代码（确认无引用）
+- [x] `etf-peers.js` 预测图改用共享 ChartZoom 状态/手势并保留既有断言
+- [x] 更新 `scripts/verify-ui.js` 全站缩放断言并跑通 `node --check` + 32/32 矩阵
+- [x] Playwright 桌面/手机实测并写入 REQ
+- [x] 更新 specs、README、AGENTS 更新说明
+- [x] 提交并推送

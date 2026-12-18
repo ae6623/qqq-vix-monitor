@@ -827,216 +827,27 @@
   let projPending = null;
   let projInput = null;
   let projFocusPair = null;
-  let projYZoom = 1;
-  let projXZoom = 1;
-  let projXCenter = 0.5;
-  let projChartState = null;
-  let projRedrawRaf = 0;
 
-  const PROJ_ZOOM_LEVELS = [1, 1.5, 2, 3, 4, 6, 8];
   const PROJ_X_MIN_POINTS = 12;
-
-  function projViewRange(total) {
-    if (!(total > 1)) return { vs: 0, ve: Math.max(0, total - 1) };
-    const minSpan = Math.min(total, PROJ_X_MIN_POINTS);
-    const span = Math.max(minSpan, Math.min(total, Math.round(total / Math.max(1, projXZoom))));
-    const centerIdx = Math.max(0, Math.min(total - 1, projXCenter * (total - 1)));
-    let s = Math.round(centerIdx - (span - 1) / 2);
-    s = Math.max(0, Math.min(total - span, s));
-    return { vs: s, ve: s + span - 1 };
-  }
-
-  function projApplyXZoom(nextZoom, anchorFrac, total) {
-    if (!(total > 1)) return;
-    const cur = projViewRange(total);
-    const f = Math.max(0, Math.min(1, anchorFrac == null ? 0.5 : anchorFrac));
-    const ci = cur.vs + f * (cur.ve - cur.vs);
-    const zoom = Math.max(1, Math.min(PROJ_ZOOM_LEVELS[PROJ_ZOOM_LEVELS.length - 1], Number(nextZoom) || 1));
-    const minSpan = Math.min(total, PROJ_X_MIN_POINTS);
-    const span = Math.max(minSpan, Math.min(total, Math.round(total / zoom)));
-    let s = Math.round(ci - f * (span - 1));
-    s = Math.max(0, Math.min(total - span, s));
-    projXZoom = total / span;
-    projXCenter = (s + (span - 1) / 2) / (total - 1);
-  }
-
-  function fmtProjZoom(z) {
-    const num = Number(z) || 1;
-    return `×${Math.abs(num - Math.round(num)) < 0.05 ? String(Math.round(num)) : num.toFixed(1)}`;
-  }
-
-  function projGeom() {
-    if (!projChartState) return null;
-    const svg = projChartState.body ? projChartState.body.querySelector('.etp-proj-svg') : null;
-    if (!svg) return null;
-    const rect = svg.getBoundingClientRect();
-    if (!rect.width) return null;
-    const { W, L, R } = projChartState.geom || {};
-    if (!(W > L + R)) return null;
-    return { svg, rect, W, L, R };
-  }
-
-  function projFracFromClientX(clientX, g) {
-    const mx = (clientX - g.rect.left) * (g.W / g.rect.width);
-    return Math.max(0, Math.min(1, (mx - g.L) / (g.W - g.L - g.R)));
-  }
-
-  function redrawProjectionChart() {
-    if (!projChartState) return;
-    const { body, series, opts } = projChartState;
-    const total = opts.dates ? opts.dates.length : 0;
-    if (!(total > 1)) return;
-    const vr = projViewRange(total);
-    opts.view = { s: vr.vs, e: vr.ve };
-    opts.xZoom = projXZoom;
-    const info = renderProjectionChart(body, series, opts);
-    if (info) projChartState.geom = info;
-  }
-
-  function scheduleProjChartRedraw() {
-    if (projRedrawRaf) return;
-    projRedrawRaf = requestAnimationFrame(() => {
-      projRedrawRaf = 0;
-      redrawProjectionChart();
-    });
-  }
-
-  function bindProjectionInteractions(body) {
-    if (!body || body._projBound) return;
-    body._projBound = true;
-    const totalOf = () => (projChartState && projChartState.opts && projChartState.opts.dates ? projChartState.opts.dates.length : 0);
-    body.addEventListener('wheel', (ev) => {
-      if (!projChartState) return;
-      const g = projGeom();
-      if (!g) return;
-      if (ev.target && ev.target.closest && !ev.target.closest('.etp-proj-svg')) return;
-      if (ev.deltaY > 0 && projXZoom <= 1.001) return;
-      ev.preventDefault();
-      const f = projFracFromClientX(ev.clientX, g);
-      const factor = Math.exp(-Math.max(-240, Math.min(240, ev.deltaY)) * (ev.ctrlKey ? 0.008 : 0.0018));
-      projApplyXZoom(projXZoom * factor, f, totalOf());
-      scheduleProjChartRedraw();
-    }, { passive: false });
-    body.addEventListener('dblclick', (ev) => {
-      if (!ev.target || !ev.target.closest || !ev.target.closest('.etp-proj-svg')) return;
-      if (!projChartState) return;
-      projXZoom = 1;
-      projXCenter = 0.5;
-      scheduleProjChartRedraw();
-    });
-    let drag = null;
-    body.addEventListener('pointerdown', (ev) => {
-      if (ev.pointerType === 'touch') return;
-      if (ev.button !== 0 || !projChartState) return;
-      if (!ev.target || !ev.target.closest || !ev.target.closest('.etp-proj-hit')) return;
-      const g = projGeom();
-      if (!g) return;
-      const total = totalOf();
-      const vr = projViewRange(total);
-      drag = { id: ev.pointerId, startX: ev.clientX, vs: vr.vs, span: Math.max(1, vr.ve - vr.vs), plotPx: Math.max(1, g.rect.width * (g.W - g.L - g.R) / g.W), moved: false };
-      ev.preventDefault();
-    });
-    window.addEventListener('pointermove', (ev) => {
-      if (!drag || ev.pointerId !== drag.id) return;
-      const dx = ev.clientX - drag.startX;
-      if (!drag.moved && Math.abs(dx) < 5) return;
-      drag.moved = true;
-      const total = totalOf();
-      if (!(total > 1) || projXZoom <= 1) return;
-      const span = drag.span;
-      const maxStart = Math.max(0, total - 1 - span);
-      let s = Math.round(drag.vs - (dx / drag.plotPx) * span);
-      s = Math.max(0, Math.min(maxStart, s));
-      projXCenter = (s + span / 2) / (total - 1);
-      const g = projGeom();
-      if (g) g.svg.classList.add('is-panning');
-      scheduleProjChartRedraw();
-    });
-    const endDrag = (ev) => {
-      if (drag && ev.pointerId === drag.id) {
-        const g = projGeom();
-        if (g) g.svg.classList.remove('is-panning');
-        drag = null;
-      }
-    };
-    window.addEventListener('pointerup', endDrag);
-    window.addEventListener('pointercancel', endDrag);
-    let pinch = null;
-    let touchStart = null;
-    const touchDist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-    const touchMidX = (t) => (t[0].clientX + t[1].clientX) / 2;
-    body.addEventListener('touchstart', (ev) => {
-      if (!projChartState) return;
-      if (ev.touches.length === 2) {
-        const g = projGeom();
-        if (!g) return;
-        pinch = { dist: Math.max(1, touchDist(ev.touches)), f: projFracFromClientX(touchMidX(ev.touches), g), zoom: projXZoom };
-        touchStart = null;
-        ev.preventDefault();
-      } else if (ev.touches.length === 1 && ev.target && ev.target.closest && ev.target.closest('.etp-proj-hit')) {
-        const t = ev.touches[0];
-        const g = projGeom();
-        const total = totalOf();
-        const vr = projViewRange(total);
-        touchStart = { x: t.clientX, y: t.clientY, decided: false, pan: false, vs: vr.vs, span: Math.max(1, vr.ve - vr.vs), total, plotPx: g ? Math.max(1, g.rect.width * (g.W - g.L - g.R) / g.W) : 1 };
-      }
-    }, { passive: false });
-    body.addEventListener('touchmove', (ev) => {
-      if (!projChartState) return;
-      const total = totalOf();
-      if (ev.touches.length === 2 && pinch) {
-        ev.preventDefault();
-        const g = projGeom();
-        if (!g) return;
-        const dist = Math.max(1, touchDist(ev.touches));
-        projApplyXZoom(pinch.zoom * (dist / pinch.dist), pinch.f, total);
-        scheduleProjChartRedraw();
-        return;
-      }
-      if (ev.touches.length === 1 && touchStart) {
-        const t = ev.touches[0];
-        const dx = t.clientX - touchStart.x;
-        const dy = t.clientY - touchStart.y;
-        if (!touchStart.decided && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) {
-          touchStart.decided = true;
-          touchStart.pan = Math.abs(dx) > Math.abs(dy) && projXZoom > 1;
-        }
-        if (touchStart.pan) {
-          ev.preventDefault();
-          const tTotal = touchStart.total;
-          const span = touchStart.span;
-          if (!(tTotal > 1) || span >= tTotal - 1 || projXZoom <= 1) return;
-          const maxStart = Math.max(0, tTotal - 1 - span);
-          const s = Math.max(0, Math.min(maxStart, Math.round(touchStart.vs - (dx / touchStart.plotPx) * span)));
-          projXCenter = (s + span / 2) / (tTotal - 1);
-          scheduleProjChartRedraw();
-        }
-      }
-    }, { passive: false });
-    const endTouch = (ev) => {
-      if (ev.touches && ev.touches.length < 2) pinch = null;
-      if (!ev.touches || !ev.touches.length) touchStart = null;
-    };
-    body.addEventListener('touchend', endTouch, { passive: true });
-    body.addEventListener('touchcancel', endTouch, { passive: true });
-  }
 
   function renderProjectionChart(container, seriesList, opts = {}) {
     if (!container) return null;
     const dates = Array.isArray(opts.dates) ? opts.dates.map(String) : [];
     if (dates.length < 2 || !Array.isArray(seriesList) || !seriesList.length) return null;
     const total = dates.length;
-    let vs = 0;
-    let ve = total - 1;
-    if (opts.view && Number.isFinite(Number(opts.view.s)) && Number.isFinite(Number(opts.view.e))) {
-      vs = Math.max(0, Math.min(total - 2, Math.round(Number(opts.view.s))));
-      ve = Math.max(vs + 1, Math.min(total - 1, Math.round(Number(opts.view.e))));
-    }
+    const CZ = window.ChartZoom;
+    const zoomState = CZ ? CZ.state(container) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+    if (CZ) CZ.ensureBase(container, `proj:${total}:${dates[0]}:${dates[total - 1]}`);
+    const xView = CZ
+      ? CZ.view(total, zoomState, PROJ_X_MIN_POINTS)
+      : { vs: 0, ve: total - 1, span: total, zoom: 1 };
+    const vs = xView.vs;
+    const ve = xView.ve;
     const viewDates = dates.slice(vs, ve + 1);
     if (container._projListeners) container._projListeners.abort();
     const ac = new AbortController();
     container._projListeners = ac;
-    const xZoom = Math.max(1, Number(opts.xZoom) || 1);
+    const xZoom = Math.max(1, Number(xView.zoom) || 1);
     const showEndLabels = ve >= total - 1;
     const W = Math.max(280, Math.round(opts.W || container.clientWidth || 960));
     const compact = W < 560;
@@ -1044,7 +855,9 @@
     const L = 54;
     const T = 16;
     const B = 28;
-    const yZoom = Math.max(1, Number(opts.yZoom) || 1);
+    const yZoom = CZ
+      ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(zoomState.yZoom) || 1))
+      : Math.max(1, Number(opts.yZoom) || 1);
     const plotH = Math.max(60, baseH - T - B);
     const H = Math.round(T + B + plotH * yZoom);
     const values = [];
@@ -1214,10 +1027,21 @@
       return `<g class="etp-proj-marker${kind ? ` etp-proj-marker-${kind}` : ''}" data-date="${esc(it.md)}"${spanHtml ? ' data-span="1"' : ''}${colorStyle}><title>${esc(String(tip))}</title><line class="etp-proj-marker-line" x1="${it.cx.toFixed(1)}" y1="${T}" x2="${it.cx.toFixed(1)}" y2="${(H - B).toFixed(1)}"/>${spanHtml}<circle class="etp-proj-marker-dot" cx="${it.cx.toFixed(1)}" cy="${it.cy.toFixed(1)}" r="3"/><text class="etp-proj-marker-text" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" font-size="${markerFont}">${esc(it.text)}</text></g>`;
     }).join('');
 
-    const zoomVal = `×${yZoom}`;
-    const xZoomVal = fmtProjZoom(xZoom);
-    const xMaxZoom = PROJ_ZOOM_LEVELS[PROJ_ZOOM_LEVELS.length - 1];
-    const toolbarHtml = `<div class="etp-proj-tools"><span class="etp-proj-hint" title="滚轮或双指捏合缩放横轴，按住拖动平移，双击恢复">滚轮/捏合缩放横轴 · 拖动平移</span><span class="etp-proj-zoom-label">横轴缩放</span><div class="etp-proj-zoom" role="group" aria-label="折线图横轴缩放"><button type="button" class="etp-proj-zoom-btn" data-etp-proj-xzoom="in" title="放大横轴（聚焦更短时间窗口）"${xZoom >= xMaxZoom - 0.01 ? ' disabled' : ''}>+</button><button type="button" class="etp-proj-zoom-btn" data-etp-proj-xzoom="out" title="缩小横轴（查看更长日期范围）"${xZoom <= 1.001 ? ' disabled' : ''}>−</button><button type="button" class="etp-proj-zoom-btn etp-proj-zoom-reset" data-etp-proj-xzoom="reset" title="恢复默认横轴">重置</button><span class="etp-proj-zoom-val" aria-live="polite">${xZoomVal}</span></div><span class="etp-proj-zoom-label">纵轴缩放</span><div class="etp-proj-zoom" role="group" aria-label="折线图纵轴缩放"><button type="button" class="etp-proj-zoom-btn" data-etp-proj-zoom="in" title="放大纵轴（自适应加高画布，拉开密集折线）"${yZoom >= PROJ_ZOOM_LEVELS[PROJ_ZOOM_LEVELS.length - 1] ? ' disabled' : ''}>+</button><button type="button" class="etp-proj-zoom-btn" data-etp-proj-zoom="out" title="缩小纵轴（自适应降低画布）"${yZoom <= 1 ? ' disabled' : ''}>−</button><button type="button" class="etp-proj-zoom-btn etp-proj-zoom-reset" data-etp-proj-zoom="reset" title="恢复默认纵轴">重置</button><span class="etp-proj-zoom-val" aria-live="polite">${zoomVal}</span></div></div>`;
+    const toolbarHtml = CZ
+      ? CZ.toolbar({
+          toolsClass: 'etp-proj-tools',
+          hintClass: 'etp-proj-hint',
+          labelClass: 'etp-proj-zoom-label',
+          groupClass: 'etp-proj-zoom',
+          btnClass: 'etp-proj-zoom-btn',
+          resetClass: 'etp-proj-zoom-btn etp-proj-zoom-reset',
+          xValClass: 'etp-proj-zoom-val',
+          yValClass: 'ui-zoom-val cz-zoom-val etp-proj-zoom-val',
+          xExtraAttr: 'data-etp-proj-xzoom',
+          yExtraAttr: 'data-etp-proj-zoom',
+          hint: '滚轮/捏合缩放横轴 · 拖动平移',
+        })
+      : '';
     const startMonth = dates[vs] ? dates[vs].slice(0, 7) : '';
     const endMonth = dates[ve] ? dates[ve].slice(0, 7) : '';
     container.innerHTML = `<div class="etp-proj-stage">${toolbarHtml}<div class="etp-proj-box"><svg class="etp-proj-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.ariaLabel || '追赶与交叉预测图')}"><defs><clipPath id="${clipId}"><rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}"/></clipPath></defs>${forecastBandHtml}${grids}<g clip-path="url(#${clipId})">${paths}</g>${endLabelsHtml}${forecastLabelHtml}<text x="${L}" y="${H - 8}" class="etp-proj-xtick">${esc(startMonth)}</text><text x="${W - R}" y="${H - 8}" text-anchor="end" class="etp-proj-xtick">${esc(endMonth)}</text><line class="etp-proj-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/><rect class="etp-proj-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:crosshair"/>${markersHtml}</svg><div class="chart-tip"></div></div></div>`;
@@ -1283,35 +1107,15 @@
       }, { signal: ac.signal });
       hit.addEventListener('touchstart', () => { rectCache = svg.getBoundingClientRect(); }, { passive: true, signal: ac.signal });
     }
-    container.querySelectorAll('[data-etp-proj-zoom]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const act = btn.getAttribute('data-etp-proj-zoom');
-        let idx = PROJ_ZOOM_LEVELS.findIndex((v) => v >= yZoom - 1e-6);
-        if (idx < 0) idx = PROJ_ZOOM_LEVELS.length - 1;
-        if (act === 'in') idx = Math.min(PROJ_ZOOM_LEVELS.length - 1, idx + 1);
-        else if (act === 'out') idx = Math.max(0, idx - 1);
-        else if (act === 'reset') idx = 0;
-        projYZoom = PROJ_ZOOM_LEVELS[idx];
-        if (projInput) scheduleProjection(projInput.metric, projInput.rawSeries, projInput.dates, projInput.sIdx, projInput.eIdx);
+    if (CZ) {
+      CZ.bind(container, {
+        svgSelector: 'svg.etp-proj-svg',
+        hitSelector: '.etp-proj-hit',
+        getTotal: () => dates.length,
+        minPoints: PROJ_X_MIN_POINTS,
+        onChange: () => { renderProjectionChart(container, seriesList, opts); },
       });
-    });
-    container.querySelectorAll('[data-etp-proj-xzoom]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const act = btn.getAttribute('data-etp-proj-xzoom');
-        if (act === 'reset') {
-          projXZoom = 1;
-          projXCenter = 0.5;
-        } else if (act === 'in') {
-          const next = PROJ_ZOOM_LEVELS.find((v) => v > projXZoom + 0.04) || PROJ_ZOOM_LEVELS[PROJ_ZOOM_LEVELS.length - 1];
-          projApplyXZoom(next, 0.5, total);
-        } else if (act === 'out') {
-          let prev = 1;
-          PROJ_ZOOM_LEVELS.forEach((v) => { if (v < projXZoom - 0.04) prev = v; });
-          projApplyXZoom(prev, 0.5, total);
-        }
-        scheduleProjChartRedraw();
-      });
-    });
+    }
     return { W, H, L, R, zoom: yZoom, xZoom, startIdx: vs, endIdx: ve };
   }
 
@@ -1320,13 +1124,8 @@
       cancelAnimationFrame(projRaf);
       projRaf = 0;
     }
-    if (projRedrawRaf) {
-      cancelAnimationFrame(projRedrawRaf);
-      projRedrawRaf = 0;
-    }
     projPending = null;
     projInput = null;
-    projChartState = null;
     const wrap = $('etpProject');
     if (wrap) wrap.hidden = true;
   }
@@ -1641,15 +1440,8 @@
       markers: chartMarkers,
       forecastFrom: activePred && activePred.status === 'ok' && activePred.pathA && activePred.pathA.length ? lastHistDate : null,
       forecastLabel: 'OU 均值回归预测区（非历史数据）',
-      yZoom: projYZoom,
-      xZoom: projXZoom,
     };
-    const vr = projViewRange(chartDates.length);
-    projOpts.view = { s: vr.vs, e: vr.ve };
-    projChartState = { body, series: chartSeries, opts: projOpts, geom: null };
-    bindProjectionInteractions(body);
-    const projInfo = renderProjectionChart(body, chartSeries, projOpts);
-    if (projInfo) projChartState.geom = projInfo;
+    renderProjectionChart(body, chartSeries, projOpts);
     trendsEl.innerHTML = trendStats.map(({ sr, stat }) => {
       const dir = stat ? stat.dir : 'flat';
       const dirLabel = stat ? stat.dirLabel : '数据不足';

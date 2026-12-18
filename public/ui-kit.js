@@ -257,6 +257,7 @@
   /* -------- 公共单序列历史 K 线 + 均线 + 可选右轴 QQQ 叠加 -------- */
   function renderDetailChart(container, item, opts = {}) {
     if (!container) return;
+    const CZ = global.ChartZoom;
     const {
       rangeMonths = 12,
       overlayQQQ = true,
@@ -290,12 +291,30 @@
       const found = hist.findIndex((p) => Date.parse(p.d + 'T00:00:00Z') >= fromMs);
       sIdx = found >= 0 ? Math.min(found, hist.length - 2) : 0;
     }
-    let pts = hist.slice(sIdx, eIdx + 1);
-    if (pts.length < 2) pts = hist.slice(-2);
+    let basePts = hist.slice(sIdx, eIdx + 1);
+    if (basePts.length < 2) {
+      sIdx = Math.max(0, hist.length - 2);
+      eIdx = hist.length - 1;
+      basePts = hist.slice(sIdx, eIdx + 1);
+    }
 
-    const W = Math.max(640, Math.round(width || container.clientWidth || 640)), H = Math.max(160, Math.round(height)), L = 60, T = 14, B = 28;
-    const t0 = Date.parse(pts[0].d + 'T00:00:00Z');
-    const t1 = Date.parse(pts[pts.length - 1].d + 'T00:00:00Z');
+    const czState = CZ ? CZ.state(container) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+    const baseKey = `detail:${hist.length}:${basePts[0].d}:${basePts[basePts.length - 1].d}:${sIdx}:${eIdx}`;
+    if (CZ) CZ.ensureBase(container, baseKey);
+    const baseCount = basePts.length;
+    const xView = CZ ? CZ.view(baseCount, czState, 6) : { vs: 0, ve: baseCount - 1, span: baseCount, zoom: 1 };
+    const pts = basePts.slice(xView.vs, xView.ve + 1);
+    const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(czState.yZoom) || 1)) : 1;
+
+    const W = Math.max(640, Math.round(width || container.clientWidth || 640));
+    const baseH = Math.max(160, Math.round(height));
+    const L = 60, T = 14, B = 28;
+    const plotBaseH = Math.max(40, baseH - T - B);
+    const H = Math.round(T + B + plotBaseH * yZoom);
+    const t0 = Date.parse(basePts[0].d + 'T00:00:00Z');
+    const t1 = Date.parse(basePts[basePts.length - 1].d + 'T00:00:00Z');
+    const tv0 = Date.parse(pts[0].d + 'T00:00:00Z');
+    const tv1 = Date.parse(pts[pts.length - 1].d + 'T00:00:00Z');
 
     const qIn = overlayQQQ && Array.isArray(qqq)
       ? qqq.filter((p) => {
@@ -321,12 +340,16 @@
     const maKeys = ['v', ...maDefs.map((d) => d.key)];
     const vals = [];
     for (const p of pts) for (const k of maKeys) if (Number.isFinite(p[k])) vals.push(p[k]);
+    if (!vals.length) {
+      container.innerHTML = '<div class="liq-chart-empty">暂无足够历史数据</div>';
+      return;
+    }
     let min = Math.min(...vals), max = Math.max(...vals);
     if (max === min) { max += 0.5; min -= 0.5; }
     const pad = (max - min) * 0.08;
     min -= pad; max += pad;
 
-    const X = (t) => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R);
+    const X = (t) => L + (tv1 === tv0 ? 0 : (t - tv0) / (tv1 - tv0)) * (W - L - R);
     const Y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
     const lineOf = (key) => {
       let d = '', pen = false;
@@ -343,12 +366,19 @@
     if (hasQ) {
       const base = qIn[0].v;
       qp = qIn.map((p) => ({ d: p.d, close: p.v, cum: base ? (p.v / base - 1) * 100 : 0 }));
-      let cmin = Math.min(...qp.map((x) => x.cum)), cmax = Math.max(...qp.map((x) => x.cum));
-      if (cmax === cmin) { cmax += 1; cmin -= 1; }
-      const cp = (cmax - cmin) * 0.08; cmin -= cp; cmax += cp;
-      const CY = (v) => T + (1 - (v - cmin) / (cmax - cmin)) * (H - T - B);
-      qLine = qp.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${CY(p.cum).toFixed(1)}`).join(' ');
-      qTicks = [cmax, cmin].map((v) => `<text x="${W - 4}" y="${(CY(v) + 3.5).toFixed(1)}" text-anchor="end" class="liq-chart-cytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`).join('');
+      const vStart = pts[0].d, vEnd = pts[pts.length - 1].d;
+      const vq = qp.filter((p) => p.d >= vStart && p.d <= vEnd);
+      if (vq.length >= 2) {
+        let cmin = Math.min(...vq.map((x) => x.cum)), cmax = Math.max(...vq.map((x) => x.cum));
+        if (cmax === cmin) { cmax += 1; cmin -= 1; }
+        const cp = (cmax - cmin) * 0.08; cmin -= cp; cmax += cp;
+        const CY = (v) => T + (1 - (v - cmin) / (cmax - cmin)) * (H - T - B);
+        const qFrom = Math.max(0, qp.findIndex((p) => p.d >= vStart) - 1);
+        const qEndIdx = qp.findIndex((p) => p.d > vEnd);
+        const qTo = qEndIdx < 0 ? qp.length - 1 : Math.min(qp.length - 1, qEndIdx);
+        qLine = qp.slice(qFrom, qTo + 1).map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${CY(p.cum).toFixed(1)}`).join(' ');
+        qTicks = [cmax, cmin].map((v) => `<text x="${W - 4}" y="${(CY(v) + 3.5).toFixed(1)}" text-anchor="end" class="liq-chart-cytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`).join('');
+      }
     }
 
     let stage = container.querySelector(':scope > .ui-chart-stage');
@@ -356,8 +386,9 @@
       container.innerHTML = '<div class="ui-chart-stage"></div>';
       stage = container.querySelector(':scope > .ui-chart-stage');
     }
+    const toolbarHtml = CZ ? CZ.toolbar({ showX: true, showY: true }) : '';
 
-    stage.innerHTML = `<div class="liq-chart-box">
+    stage.innerHTML = `${toolbarHtml}<div class="liq-chart-box">
       <div class="liq-chart-legend">
         <span><i></i>${esc(item.label || item.name)}</span>
         ${maDefs.map((d) => `<span><i style="background:${d.color}"></i>${esc(d.label)}</span>`).join('')}
@@ -392,8 +423,9 @@
       onIndex: (i) => {
         const p = pts[i];
         let chgHtml = '';
-        if (showDailyChg && i > 0 && pts[i - 1].v) {
-          const chg = (p.v / pts[i - 1].v - 1) * 100;
+        const gi = sIdx + xView.vs + i;
+        if (showDailyChg && gi > 0 && hist[gi - 1] && hist[gi - 1].v) {
+          const chg = (p.v / hist[gi - 1].v - 1) * 100;
           const col = chg >= 0 ? '#f87171' : '#34d399';
           chgHtml = ` <span style="color:${col};margin-left:4px">${pctStr(chg, 2)}</span>`;
         }
@@ -411,6 +443,18 @@
       onHoverIndex: typeof opts.onHoverDate === 'function' ? (i) => opts.onHoverDate(pts[i]?.d) : undefined,
       onLeave: opts.onLeave,
     });
+
+    if (CZ) {
+      CZ.bind(container, {
+        svgSelector: 'svg.liq-chart',
+        hitSelector: '.liq-hit',
+        getTotal: () => baseCount,
+        minPoints: 6,
+        onChange: () => {
+          renderDetailChart(container, item, { ...opts, startIdx: sIdx, endIdx: eIdx, showBrush: false });
+        },
+      });
+    }
 
     if (showBrush && hist.length > 4) {
       const oldBrush = container.querySelector(':scope > .ui-brush');
@@ -449,6 +493,7 @@
 
   function renderCompareChart(container, rawSeries, opts = {}) {
     if (!container) return null;
+    const CZ = global.ChartZoom;
     const {
       rangeMonths = 6,
       W: optW = null,
@@ -466,7 +511,7 @@
       valueFormat = null,
       tooltipTitle = null,
       tooltipRow = null,
-      zoomable = false,
+      zoomable = true,
       endLabels = false,
       endLabelOf = null,
       labelFontSize = null,
@@ -477,7 +522,6 @@
       onZoomChange = null,
     } = opts;
 
-    const zoomLevels = [1, 1.5, 2, 3, 4, 6, 8];
     const aligned = Array.isArray(alignedDates) && alignedDates.length >= 2;
     const isValidSeries = (s) => {
       if (!s) return false;
@@ -517,9 +561,12 @@
       }));
     }
 
-    let state = container._uiCompareState;
+    let state = CZ ? CZ.state(container) : container._uiCompareState;
     if (!state) {
-      state = { yZoom: initYZoom != null ? Math.max(1, Number(initYZoom) || 1) : 1 };
+      state = { xZoom: 1, xCenter: 0.5, yZoom: initYZoom != null ? Math.max(1, Number(initYZoom) || 1) : 1, baseKey: null };
+      if (CZ) container._czState = state;
+      container._uiCompareState = state;
+    } else {
       container._uiCompareState = state;
     }
     const total = refDates.length;
@@ -531,6 +578,13 @@
     const startDate = refDates[sIdx] || '';
     const endDate = refDates[eIdx] || '9999-12-31';
     const winDates = refDates.slice(sIdx, eIdx + 1);
+    const baseKey = `compare:${total}:${refDates[0] || ''}:${refDates[total - 1] || ''}:${sIdx}:${eIdx}`;
+    if (CZ) CZ.ensureBase(container, baseKey);
+    const baseCount = winDates.length;
+    const xView = CZ ? CZ.view(baseCount, state, 6) : { vs: 0, ve: baseCount - 1, span: baseCount, zoom: 1 };
+    const viewDates = winDates.slice(xView.vs, xView.ve + 1);
+    const viewStartDate = viewDates[0] || '';
+    const viewEndDate = viewDates[viewDates.length - 1] || '9999-12-31';
 
     const seriesList = seriesRaw.map((sr) => {
       const win = sr.rawPts.filter((p) => p.d >= startDate && p.d <= endDate);
@@ -559,6 +613,7 @@
 
     const allVals = [];
     seriesList.forEach((sr) => sr.pts.forEach((p) => {
+      if (p.d < viewStartDate || p.d > viewEndDate) return;
       if (p.val != null && Number.isFinite(p.val)) allVals.push(p.val);
     }));
     if (!allVals.length) {
@@ -581,6 +636,7 @@
     max += pad;
 
     const gap = (labelFontSize != null ? labelFontSize : (W < 560 ? 8.5 : 10.5)) + 8;
+    const atBaseEnd = xView.ve >= baseCount - 1;
     const lastPts = endLabels ? seriesList.filter((sr) => !sr.noEndLabel).map((sr) => {
       for (let i = sr.pts.length - 1; i >= 0; i--) {
         const p = sr.pts[i];
@@ -601,14 +657,14 @@
       if (W - L - R < 120) R = Math.max(18, W - L - 120);
     }
 
-    const yZoom = zoomable ? Math.max(1, Number(state.yZoom) || 1) : 1;
+    const yZoom = zoomable ? Math.max(1, Math.min(CZ ? CZ.MAX_ZOOM : 8, Number(state.yZoom) || 1)) : 1;
     const plotH = Math.max(60, baseH - T - B);
     const H = Math.round(T + B + plotH * yZoom);
     const yMin = min;
     const yMax = max;
 
-    const t0 = Date.parse(winDates[0] + 'T00:00:00Z');
-    const t1 = Date.parse(winDates[winDates.length - 1] + 'T00:00:00Z');
+    const t0 = Date.parse(viewDates[0] + 'T00:00:00Z');
+    const t1 = Date.parse(viewDates[viewDates.length - 1] + 'T00:00:00Z');
     const X = (d) => L + (t1 === t0 ? 0 : (Date.parse(d + 'T00:00:00Z') - t0) / (t1 - t0)) * (W - L - R);
     const Y = (v) => T + (1 - (v - yMin) / (yMax - yMin)) * (H - T - B);
     const fmtY = yFormat || ((v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}%`);
@@ -653,7 +709,15 @@
     const paths = seriesList.map((sr) => {
       let d = '';
       let pen = false;
-      for (const p of sr.pts) {
+      let i0 = sr.pts.findIndex((p) => p.d >= viewStartDate);
+      if (i0 < 0) i0 = 0; else if (i0 > 0) i0 -= 1;
+      let i1 = sr.pts.length - 1;
+      for (let k = sr.pts.length - 1; k >= 0; k--) {
+        if (sr.pts[k].d <= viewEndDate) { i1 = k; break; }
+      }
+      if (i1 < sr.pts.length - 1) i1 += 1;
+      for (let pi = i0; pi <= i1; pi++) {
+        const p = sr.pts[pi];
         if (p.val == null || !Number.isFinite(p.val)) {
           pen = false;
           continue;
@@ -676,7 +740,7 @@
       markers.forEach((m) => {
         if (!m || m.date == null) return;
         const md = String(m.date);
-        if (md < startDate || md > endDate) return;
+        if (md < startDate || md > endDate || md < viewStartDate || md > viewEndDate) return;
         let val = m.value != null && Number.isFinite(Number(m.value)) ? Number(m.value) : null;
         if (val == null && m.seriesKey != null) {
           const sr = seriesList.find((s) => String(s.key) === String(m.seriesKey));
@@ -746,7 +810,7 @@
     }
 
     let endLabelsHtml = '';
-    if (endLabels && lastPts.length) {
+    if (endLabels && lastPts.length && atBaseEnd) {
       const labels = lastPts.map(({ sr, pt }) => {
         const txt = endLabelOf ? endLabelOf(sr, pt) : (sr.endLabel || sr.shortLabel || sr.label || sr.key || '');
         const px = X(pt.d);
@@ -777,19 +841,10 @@
     const legendHtml = showLegend
       ? `<div class="liq-chart-legend">${seriesList.map((sr) => `<span><i style="background:${esc(sr.color)}"></i>${esc(sr.label || sr.key || '')}</span>`).join('')}</div>`
       : '';
-    const zoomVal = `×${yZoom}`;
-    const toolbarHtml = zoomable ? `<div class="ui-chart-tools">
-        <span class="ui-chart-zoom-label">纵轴缩放</span>
-        <div class="ui-zoom" role="group" aria-label="折线图纵轴缩放">
-          <button type="button" class="ui-zoom-btn" data-ui-zoom="in" title="放大纵轴（自适应加高画布，拉开密集折线）"${yZoom >= zoomLevels[zoomLevels.length - 1] ? ' disabled' : ''}>+</button>
-          <button type="button" class="ui-zoom-btn" data-ui-zoom="out" title="缩小纵轴（自适应降低画布）"${yZoom <= 1 ? ' disabled' : ''}>−</button>
-          <button type="button" class="ui-zoom-btn ui-zoom-reset" data-ui-zoom="reset" title="恢复默认纵轴">重置</button>
-          <span class="ui-zoom-val" aria-live="polite">${zoomVal}</span>
-        </div>
-      </div>` : '';
+    const toolbarHtml = zoomable && CZ ? CZ.toolbar({ showX: true, showY: true }) : '';
 
-    const startMonth = winDates[0] ? String(winDates[0]).slice(0, 7) : '';
-    const endMonth = winDates[winDates.length - 1] ? String(winDates[winDates.length - 1]).slice(0, 7) : '';
+    const startMonth = viewDates[0] ? String(viewDates[0]).slice(0, 7) : '';
+    const endMonth = viewDates[viewDates.length - 1] ? String(viewDates[viewDates.length - 1]).slice(0, 7) : '';
 
     let stage = container.querySelector(':scope > .ui-chart-stage');
     if (!stage) {
@@ -815,15 +870,15 @@
     </div>`;
 
     const box = stage.querySelector('.ui-chart-box');
-    const xs = winDates.map((d) => X(d));
+    const xs = viewDates.map((d) => X(d));
     const maps = seriesList.map((sr) => ({ sr, byDate: sr.byDate }));
 
     bindCrosshair(box, {
       W,
       xs,
       onIndex: (i) => {
-        const d = winDates[i];
-        const head = tooltipTitle ? tooltipTitle(d, i) : `<div class="tt-date">${esc(d)}</div>`;
+        const d = viewDates[i];
+        const head = tooltipTitle ? tooltipTitle(d, xView.vs + i) : `<div class="tt-date">${esc(d)}</div>`;
         const rowsHtml = maps.map(({ sr, byDate }) => {
           const pt = byDate.get(d);
           if (!pt) return '';
@@ -837,25 +892,21 @@
       },
     });
 
-    if (zoomable) {
-      stage.querySelectorAll('[data-ui-zoom]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const act = btn.getAttribute('data-ui-zoom');
-          const cur = Math.max(1, Number(state.yZoom) || 1);
-          let idx = zoomLevels.findIndex((v) => v >= cur - 1e-6);
-          if (idx < 0) idx = zoomLevels.length - 1;
-          if (act === 'in') idx = Math.min(zoomLevels.length - 1, idx + 1);
-          else if (act === 'out') idx = Math.max(0, idx - 1);
-          else if (act === 'reset') idx = 0;
-          state.yZoom = zoomLevels[idx];
-          if (typeof onZoomChange === 'function') onZoomChange(state.yZoom);
+    if (zoomable && CZ) {
+      CZ.bind(container, {
+        svgSelector: 'svg.ui-chart-svg',
+        hitSelector: '.ui-chart-hit',
+        getTotal: () => baseCount,
+        minPoints: 6,
+        onChange: (axis) => {
+          if (typeof onZoomChange === 'function' && (axis === 'y' || axis === 'all')) onZoomChange(state.yZoom);
           renderCompareChart(container, rawSeries, {
             ...opts,
             startIdx: sIdx,
             endIdx: eIdx,
             showBrush: false,
           });
-        });
+        },
       });
     }
 
@@ -889,6 +940,9 @@
       count: eIdx - sIdx + 1,
       total,
       zoom: yZoom,
+      xZoom: xView.zoom,
+      viewStartIdx: sIdx + xView.vs,
+      viewEndIdx: sIdx + xView.ve,
       height: H,
     };
   }

@@ -220,23 +220,35 @@
     const list = fullList.slice(sIdx, eIdx + 1);
 
     let stage = wrap.querySelector(':scope > .ui-chart-stage');
-    if (!stage || !customRange) {
+    if (!stage) {
       wrap.innerHTML = '<div class="ui-chart-stage"></div>';
       stage = wrap.querySelector(':scope > .ui-chart-stage');
     }
 
     const W = Math.max(640, Math.round(wrap.clientWidth || 1000));
-    const H = 228, L = 54, R = 18, T = 24, B = 28;
-    const plotW = W - L - R;
-    const plotH = H - T - B;
-    const baseY = T + plotH;
+    const L = 54, R = 18, T = 24, B = 28;
     const latest = list[list.length - 1];
 
     // 卡 2（长端占比）→ 面积折线图；卡 3（Offer/Max）→ 抛压折线图；卡 0/1 → 堆叠柱状图
     const isLongLine = activeKpiIdx === 2;
     const isOtmLine = activeKpiIdx === 3;
+    const CZ = window.ChartZoom;
+    const baseKey = `buybacks:${activeKpiIdx}:${periodicMode}:${fullList.length}:${fullList[0]?.key || ''}:${fullList[fullList.length - 1]?.key || ''}:${sIdx}:${eIdx}`;
+    const czState = CZ ? CZ.state(wrap) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+    if (CZ) CZ.ensureBase(wrap, baseKey);
+    const baseList = list;
 
     if (isLongLine || isOtmLine) {
+      const mp = 3;
+      const xView = CZ ? CZ.view(baseList.length, czState, mp) : { vs: 0, ve: baseList.length - 1, span: baseList.length, zoom: 1 };
+      const vs = xView.vs;
+      const ve = xView.ve;
+      const list = baseList.slice(vs, ve + 1);
+      const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(czState.yZoom) || 1)) : 1;
+      const H = Math.round(T + B + Math.max(60, 228 - T - B) * yZoom);
+      const plotW = W - L - R;
+      const plotH = H - T - B;
+      const baseY = T + plotH;
       const vals = list.map((d) => (isLongLine ? (d.longPct ?? 0) : (d.avgOtm ?? 0)));
       const maxV = isLongLine ? 100 : Math.max(5, Math.ceil(Math.max(...vals, 4) * 1.15));
       const Y = (v) => T + (1 - v / maxV) * plotH;
@@ -288,7 +300,8 @@
         return `<text x="${xs[i].toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#64748b" font-size="11">${esc(txt)}</text>`;
       }).join('');
 
-      stage.innerHTML = `<div class="liq-chart-box">
+      const toolbarHtml = CZ ? CZ.toolbar({ showX: true, showY: true }) : '';
+      stage.innerHTML = `${toolbarHtml}<div class="liq-chart-box">
         <div class="liq-chart-legend">
           <span><i style="background:${strokeColor}"></i>${isLongLine ? '长端 10Y–30Y 占比 (%)' : '一级交易商报价倍数 Offer/Max (×)'}</span>
         </div>
@@ -325,7 +338,18 @@
           },
         });
       }
+      if (CZ) {
+        CZ.bind(wrap, {
+          svgSelector: 'svg',
+          hitSelector: '.liq-hit',
+          getTotal: () => baseList.length,
+          minPoints: mp,
+          onChange: () => renderPeriodicChart(customRange),
+        });
+      }
       if (!customRange && fullList.length > 3 && window.UIKit && UIKit.mountTimeBrush) {
+        const oldBrush = wrap.querySelector(':scope > .ui-brush');
+        if (oldBrush) oldBrush.remove();
         UIKit.mountTimeBrush(wrap, {
           dates: fullList.map((d) => d.key),
           startIdx: sIdx,
@@ -336,6 +360,12 @@
       }
       return;
     }
+
+    if (CZ) CZ.destroy(wrap);
+    const H = 228;
+    const plotW = W - L - R;
+    const plotH = H - T - B;
+    const baseY = T + plotH;
 
     // 卡 0 / 卡 1：周期买回规模堆叠柱状图（每根柱子都标数字）
     if (titleSpan) {
@@ -436,6 +466,8 @@
       });
     }
     if (!customRange && fullList.length > 3 && window.UIKit && UIKit.mountTimeBrush) {
+      const oldBrush = wrap.querySelector(':scope > .ui-brush');
+      if (oldBrush) oldBrush.remove();
       UIKit.mountTimeBrush(wrap, {
         dates: fullList.map((d) => d.key),
         startIdx: sIdx,

@@ -381,7 +381,7 @@ function renderTiers(s) {
   }).join('');
 }
 
-function chartTooltip(el, cfg, index) {
+function chartTooltip(el, cfg, index, geom) {
   const tip = el.querySelector('.chart-tip');
   if (!tip) return;
   const first = cfg.series[0];
@@ -396,7 +396,9 @@ function chartTooltip(el, cfg, index) {
   tip.innerHTML = `<div class="tt-date">${date}</div>${rowsHtml}`;
   tip.classList.add('show');
   const rect = el.getBoundingClientRect();
-  const x = ((i / Math.max(1, n - 1)) * (rect.width - 56 - 14) + 56);
+  const g = geom || el._chartGeom || {};
+  const frac = g.vs != null ? (i - g.vs) / Math.max(1, g.ve - g.vs) : i / Math.max(1, n - 1);
+  const x = frac * (rect.width - 56 - 14) + 56;
   const vals = cfg.series.map((se) => (se.data[i] && se.data[i].v != null ? se.data[i].v : null)).filter((v) => v != null);
   const y = vals.length ? Math.max(40, Math.min(rect.height - 20, rect.height * 0.35)) : rect.height * 0.35;
   tip.style.left = x + 'px';
@@ -404,12 +406,12 @@ function chartTooltip(el, cfg, index) {
 }
 
 function drawChart(el, cfg) {
+  const CZ = window.ChartZoom;
   const rect = el.getBoundingClientRect();
   const W = Math.max(260, rect.width);
-  const H = Math.max(120, rect.height);
+  if (!el._czBaseH) el._czBaseH = Math.max(120, rect.height || 180);
+  const baseH = el._czBaseH;
   const pad = { l: 56, r: 14, t: 16, b: 26 };
-  const plotW = W - pad.l - pad.r;
-  const plotH = H - pad.t - pad.b;
 
   const allSeries = cfg.series.filter((s) => s.data && s.data.length);
   if (!allSeries.length) {
@@ -417,8 +419,21 @@ function drawChart(el, cfg) {
     return;
   }
   const n = allSeries[0].data.length;
+  const baseKey = `app:${cfg.id}:${n}:${allSeries[0].data[0]?.d || ''}:${allSeries[0].data[n - 1]?.d || ''}`;
+  const czState = CZ ? CZ.state(el) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+  if (CZ) CZ.ensureBase(el, baseKey);
+  const mp = 6;
+  const xView = CZ ? CZ.view(n, czState, mp) : { vs: 0, ve: n - 1, span: n, zoom: 1 };
+  const vs = xView.vs;
+  const ve = xView.ve;
+  const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(czState.yZoom) || 1)) : 1;
+  const H = Math.round(pad.t + pad.b + Math.max(40, baseH - pad.t - pad.b) * yZoom);
+  el.style.height = H + 'px';
+  const plotW = W - pad.l - pad.r;
+  const plotH = H - pad.t - pad.b;
+
   const values = [];
-  allSeries.forEach((s) => s.data.forEach((p) => { if (p.v != null) values.push(p.v); }));
+  allSeries.forEach((s) => s.data.forEach((p, i) => { if (i >= vs && i <= ve && p.v != null) values.push(p.v); }));
   (cfg.refLines || []).forEach((r) => values.push(r.y));
   let min = Math.min(...values);
   let max = Math.max(...values);
@@ -427,7 +442,7 @@ function drawChart(el, cfg) {
   min -= range * 0.08;
   max += range * 0.08;
 
-  const X = (i) => pad.l + (i / Math.max(1, n - 1)) * plotW;
+  const X = (i) => pad.l + ((i - vs) / Math.max(1, ve - vs)) * plotW;
   const Y = (v) => pad.t + (1 - (v - min) / (max - min)) * plotH;
 
   const parts = [];
@@ -449,7 +464,7 @@ function drawChart(el, cfg) {
 
   const xTicks = 5;
   for (let i = 0; i < xTicks; i++) {
-    const idx = Math.round((i / (xTicks - 1)) * (n - 1));
+    const idx = Math.round(vs + (i / (xTicks - 1)) * (ve - vs));
     const d = allSeries[0].data[idx] && allSeries[0].data[idx].d;
     if (!d) continue;
     parts.push(`<text class="axis-label" x="${X(idx).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === xTicks - 1 ? 'end' : 'middle'}">${d.slice(5)}</text>`);
@@ -468,6 +483,7 @@ function drawChart(el, cfg) {
     let firstX = null;
     let lastX = null;
     se.data.forEach((p, i) => {
+      if (i < vs || i > ve) { started = false; return; }
       if (p.v == null) { started = false; return; }
       const x = X(i).toFixed(1);
       const y = Y(p.v).toFixed(1);
@@ -492,7 +508,8 @@ function drawChart(el, cfg) {
 
   el.innerHTML = parts.join('');
   el._chartCfg = cfg;
-  el._chartGeom = { pad, W, H, n, plotW };
+  const geom = { pad, W, H, n, plotW, vs, ve, X };
+  el._chartGeom = geom;
 
   const hit = el.querySelector(`#hit-${cfg.id}`);
   const xh = el.querySelector(`#xh-${cfg.id}`);
@@ -501,19 +518,30 @@ function drawChart(el, cfg) {
     hit.addEventListener('mousemove', (e) => {
       const r = el.getBoundingClientRect();
       const x = e.clientX - r.left;
-      const i = Math.round(((x - pad.l) / plotW) * (n - 1));
-      const idx = Math.max(0, Math.min(n - 1, i));
+      const visIdx = Math.round(((x - pad.l) / plotW) * (ve - vs));
+      const idx = Math.max(vs, Math.min(ve, vs + visIdx));
       const sx = X(idx);
       if (xh) {
         xh.setAttribute('x1', sx.toFixed(1));
         xh.setAttribute('x2', sx.toFixed(1));
         xh.setAttribute('opacity', '0.4');
       }
-      chartTooltip(el, cfg, idx);
+      chartTooltip(el, cfg, idx, geom);
     });
     hit.addEventListener('mouseleave', () => {
       if (xh) xh.setAttribute('opacity', '0');
       if (tip) tip.classList.remove('show');
+    });
+  }
+  if (CZ) {
+    const bar = CZ.mountBar(el, { showX: true, showY: true });
+    CZ.bind(el, {
+      controls: bar,
+      svgSelector: 'svg',
+      hitSelector: `#hit-${cfg.id}`,
+      getTotal: () => n,
+      minPoints: mp,
+      onChange: () => drawChart(el, cfg),
     });
   }
 }

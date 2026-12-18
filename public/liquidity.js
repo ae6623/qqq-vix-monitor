@@ -677,19 +677,31 @@ function chartWidth() {
   return Math.max(640, Math.round((host && host.clientWidth) || 0 || 640));
 }
 
-function chartGeom(row) {
+function chartGeom(row, host) {
   const hist = (row.hist || []).filter((p) => p && p.d != null && Number.isFinite(p.v));
   if (hist.length < 2) return null;
   const last = Date.parse(hist[hist.length - 1].d + 'T00:00:00Z');
   const from = rangeMonths ? last - rangeMonths * 30.44 * 86400000 : -Infinity;
-  let pts = hist.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= from);
-  if (pts.length < 2) pts = hist.slice(-2);
+  let basePts = hist.filter((p) => Date.parse(p.d + 'T00:00:00Z') >= from);
+  if (basePts.length < 2) basePts = hist.slice(-2);
 
-  const W = chartWidth(), H = 220, L = 64, T = 14, B = 28;
+  const CZ = window.ChartZoom;
+  const baseKey = `liq:${row.key}:${rangeMonths}:${hist.length}:${basePts[0].d}:${basePts[basePts.length - 1].d}`;
+  const st = CZ ? CZ.state(host) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+  if (CZ && host) CZ.ensureBase(host, baseKey);
+  const xView = CZ ? CZ.view(basePts.length, st, 6) : { vs: 0, ve: basePts.length - 1, span: basePts.length, zoom: 1 };
+  const pts = basePts.slice(xView.vs, xView.ve + 1);
+  const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(st.yZoom) || 1)) : 1;
+
+  const baseT0 = Date.parse(basePts[0].d + 'T00:00:00Z');
+  const baseT1 = Date.parse(basePts[basePts.length - 1].d + 'T00:00:00Z');
+  const W = chartWidth(), L = 64, T = 14, B = 28;
+  const H = Math.round(T + B + Math.max(60, 220 - T - B) * yZoom);
   const t0 = Date.parse(pts[0].d + 'T00:00:00Z');
   const t1 = Date.parse(pts[pts.length - 1].d + 'T00:00:00Z');
+  const visStartD = pts[0].d, visEndD = pts[pts.length - 1].d;
 
-  // 右轴叠加：QQQ 与对应个股都用「窗口首日归一化」的累计涨跌（%）
+  // 右轴叠加：QQQ 与对应个股都用「基准窗口首日归一化」的累计涨跌（%），随横轴缩放裁到可见窗口
   const qSrc = overlayQQQ && snapshot && Array.isArray(snapshot.qqq) ? snapshot.qqq : null;
   const qPrevClose = new Map();
   if (qSrc) {
@@ -704,7 +716,7 @@ function chartGeom(row) {
   const qIn = qSrc
     ? qSrc.filter((p) => {
         const t = Date.parse(p.d + 'T00:00:00Z');
-        return Number.isFinite(p.v) && t >= t0 && t <= t1;
+        return Number.isFinite(p.v) && t >= baseT0 && t <= baseT1;
       })
     : null;
   const hasQ = !!(qIn && qIn.length >= 2);
@@ -724,7 +736,7 @@ function chartGeom(row) {
   const stIn = stAll
     ? stAll.filter((p) => {
         const t = Date.parse(p.d + 'T00:00:00Z');
-        return Number.isFinite(p.v) && t >= t0 && t <= t1;
+        return Number.isFinite(p.v) && t >= baseT0 && t <= baseT1;
       })
     : null;
   const hasS = !!(stIn && stIn.length >= 2);
@@ -739,6 +751,18 @@ function chartGeom(row) {
   const X = (t) => L + (t1 === t0 ? 0 : (t - t0) / (t1 - t0)) * (W - L - R);
   const Y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
 
+  const clipDates = (list) => {
+    let a = list.findIndex((p) => p.d >= visStartD);
+    if (a < 0) a = Math.max(0, list.length - 1);
+    else if (a > 0) a -= 1;
+    let b = list.length - 1;
+    for (let k = list.length - 1; k >= 0; k--) {
+      if (list[k].d <= visEndD) { b = k; break; }
+    }
+    if (b < list.length - 1) b += 1;
+    return list.slice(a, b + 1);
+  };
+
   const cumVals = [];
   let qqq = null;
   if (hasQ) {
@@ -749,8 +773,11 @@ function chartGeom(row) {
       const cum = base ? (p.v / base - 1) * 100 : 0;
       return { d: p.d, close: p.v, pct, cum };
     });
-    cumVals.push(...qpts.map((p) => p.cum));
-    qqq = { pts: qpts };
+    const qVis = clipDates(qpts);
+    const qStrict = qpts.filter((p) => p.d >= visStartD && p.d <= visEndD);
+    const qRange = qStrict.length ? qStrict : qVis;
+    cumVals.push(...qRange.map((p) => p.cum));
+    qqq = { pts: qVis };
   }
   let stock = null;
   if (hasS) {
@@ -761,8 +788,11 @@ function chartGeom(row) {
       const cum = base ? (p.v / base - 1) * 100 : 0;
       return { d: p.d, close: p.v, pct, cum };
     });
-    cumVals.push(...spts.map((p) => p.cum));
-    stock = { label: stSrc.label || row.stockKey.toUpperCase(), pts: spts };
+    const sVis = clipDates(spts);
+    const sStrict = spts.filter((p) => p.d >= visStartD && p.d <= visEndD);
+    const sRange = sStrict.length ? sStrict : sVis;
+    cumVals.push(...sRange.map((p) => p.cum));
+    stock = { label: stSrc.label || row.stockKey.toUpperCase(), pts: sVis };
   }
   let axis = null;
   if (cumVals.length) {
@@ -784,11 +814,11 @@ function chartGeom(row) {
     }
     axis = { cmin, cmax, CUMY };
   }
-  return { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y, qqq, stock, axis };
+  return { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y, qqq, stock, axis, total: basePts.length };
 }
 
-function chartSvg(row) {
-  const g = chartGeom(row);
+function chartSvg(row, host, geomArg) {
+  const g = geomArg || chartGeom(row, host);
   if (!g) return '<div class="liq-chart-empty">暂无足够历史数据</div>';
   const { pts, W, H, L, R, T, B, t0, t1, min, max, X, Y, qqq, stock, axis } = g;
 
@@ -820,7 +850,9 @@ function chartSvg(row) {
   const xl = pts[0].d.slice(0, 7), xr = pts[pts.length - 1].d.slice(0, 7);
   const lp = pts[pts.length - 1];
   const tone = row.change == null ? '#38bdf8' : (row.change > 0 ? '#f87171' : '#34d399');
-  return `<div class="liq-chart-box">
+  const CZ = window.ChartZoom;
+  const toolbarHtml = CZ ? CZ.toolbar({ showX: true, showY: true }) : '';
+  return `${toolbarHtml}<div class="liq-chart-box">
   ${legend}
   <svg class="liq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${row.name} 历史曲线">
     <defs><linearGradient id="lg-${row.key}" x1="0" y1="0" x2="0" y2="1">
@@ -845,12 +877,12 @@ function chartSvg(row) {
 }
 
 /* 悬浮/拖动读数：与其他页图表同一套十字线 + 浮层 */
-function attachChartHover(box, row) {
+function attachChartHover(box, row, host, geomArg) {
   const svg = box.querySelector('svg');
   const hit = box.querySelector('.liq-hit');
   const guide = box.querySelector('.liq-chart-guide');
   const tip = box.querySelector('.chart-tip');
-  const g = chartGeom(row);
+  const g = geomArg || chartGeom(row, host);
   if (!svg || !hit || !guide || !tip || !g) return;
 
   let rect = null;
@@ -1009,7 +1041,7 @@ function detailHtml(row) {
       .map(([r, label]) => `<button type="button" data-r="${r}" class="${rangeMonths === r ? 'on' : ''}">${label}</button>`).join('')
     : '';
   const chart = hasHist
-    ? chartSvg(row)
+    ? '<div class="liq-detail-chart" data-liq-chart-host></div>'
     : '<div class="liq-chart-empty">该指标暂无免维护的公开日度序列，暂以 ❓ 占位，等后续接入稳定数据源再补。</div>';
   const noteP = row.note ? `<p><b>数据口径</b>${row.note}</p>` : '';
   return `<tr class="liq-detail-row"><td colspan="${cols}">
@@ -1048,8 +1080,26 @@ function insertDetail() {
   const tr = document.querySelector(`tr.liq-row[data-key="${selectedKey}"]`);
   if (!tr) return;
   tr.insertAdjacentHTML('afterend', detailHtml(row));
-  const box = tr.nextElementSibling?.querySelector('.liq-chart-box');
-  if (box) attachChartHover(box, row);
+  const host = tr.nextElementSibling?.querySelector('[data-liq-chart-host]');
+  if (host) renderChartInto(host, row);
+}
+
+function renderChartInto(host, row) {
+  const CZ = window.ChartZoom;
+  const g = chartGeom(row, host);
+  host._liqTotal = g ? g.total : 0;
+  host.innerHTML = chartSvg(row, host, g);
+  const box = host.querySelector('.liq-chart-box');
+  if (box) attachChartHover(box, row, host, g);
+  if (CZ) {
+    CZ.bind(host, {
+      svgSelector: 'svg.liq-chart',
+      hitSelector: '.liq-hit',
+      getTotal: () => host._liqTotal || 0,
+      minPoints: 6,
+      onChange: () => renderChartInto(host, row),
+    });
+  }
 }
 
 function selectRow(key) {

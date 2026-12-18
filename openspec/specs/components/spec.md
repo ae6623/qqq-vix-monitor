@@ -18,6 +18,7 @@
 | ETF 实时预判 | `public/site-forecast.js` + `site-forecast.css` | 旧默认页（`#etfForecastMain`）与 5 主题页（`#etfForecastModule`） | 全站唯一预判实现，暴露 `window.SiteForecast = { render, mountTheme }`；数据 `/api/etf`；三行预判（场景/带日期依据/方向/三只 ETF）+ 10:00–15:00 历史折线（`details.sfc-history[open]` 始终渲染，9 点前服务端回退上一交易日）+ 主题页统一每日复盘；主题差异只走 `--sfc-*` 变量；旧实现 `etf-themed/etf-forecast.*` 已删除。 |
 | ETF 全市场对比 | `public/etf-peers.js` + `.css` + 共享 `UIKit.renderCompareChart` / `ui-chart.css` | 旧页与 5 主题页 | 唯一 `#etfPeersModule`；数据 `/api/etf.nasdaqEtfs`；250 日走势图复用共享 `UIKit.renderCompareChart`（对齐原始值模式 + 内建 `.ui-brush` 时间轴滑块 + `#etpChartRange` `.liq-range` 3M/6M/1Y/全部 日期按钮 + `[data-ui-zoom]` 纵轴缩放 `+`/`−`/`重置`/`.ui-zoom-val`，纵轴缩放按倍率自适应加高画布、始终全量 y 范围不裁切折线、不改变日期范围）+ 主走势图独立筛选 `#etpChartPicker`（状态 `chartHidden`，首次加载默认仅勾选 `core` 标的，其余非核心隐藏）+ 图例下方 `#etpProject` 多标的追赶与交叉预测（≥2 只可见且有历史时显示，复用同一 `UIKit.renderCompareChart` 绘制历史相对起点变化 + 未来 20 个工作日推算 + `markers` 触底/触顶/关键相遇/预计相遇标记及日期竖线/A-B 价差连线，OU 均值回归预测区 `forecastFrom/forecastLabel`、预测虚线系列（`role:'forecast'`、`noEndLabel`、`dash:'5 4'`、`opacity:0.8`），`#etpProjFocus` 聚焦单对，`#etpProjForecast` 预测摘要条，趋势芯片 + 两两预测卡含「下一次相遇预测（OU）/相遇后趋势」（两行 `stacked` 分行，趋势方向与幅度按 `.tone-up/.tone-down/.tone-flat` 复用 `--etp-*` token 红涨绿跌）；预测图独立筛选 `#etpProjPicker`，状态 `projHidden`，首次加载同样默认仅核心标的，与主图互不影响；两套筛选器均提供「全选」「仅核心 N 只」展开其他标的）+ 汇总 + 可排序对比表；LOF 置灰不进走势图与筛选器。 |
 | 主题页数据缓存 | `public/etf-pack-cache.js` | 5 主题页 + 旧页预热 | `window.EtfPackCache.fetchApi/peekApi/onApi/warmAll`；sessionStorage 5 分钟、in-flight 去重；强制刷新必须绕过缓存。 |
+| 全站折线缩放 | `public/chart-zoom.js` + `public/ui-chart.css` | 全部 16 页折线图 | `window.ChartZoom` 是横/纵轴缩放唯一实现：`state/ensureBase/view/applyX/stepX/stepY/applyYFactor/resetX/resetY/resetAll/fmt/toolbar/mountBar/bind/sync/destroy`；宿主 `_czState = {xZoom,xCenter,yZoom,baseKey}`；档位 `[1,1.5,2,3,4,6,8]`；输入：滚轮/ctrl+滚轮横轴、Shift+滚轮纵轴、鼠标拖动平移、双击重置横轴、触屏双指捏合/单指平移、工具栏 `[data-cz-x="in|out|reset"]`/`[data-cz-y="in|out|reset"]` 与 `[data-cz-val="x|y"]`（纵轴兼容 `data-ui-zoom`/`.ui-zoom-val`），事件用 `AbortController` 持久绑定；`baseKey` 变化重置横轴，纵轴保留；纵轴画布按 `H = T + B + max(minPlot, baseH−T−B)×yZoom` 自适应加高，全量 y 值域不裁切；横轴按可见区间重算 y 范围/刻度/标记/tooltip；`public/ui-chart.css` 提供工具栏换行、提示省略、平移光标与 ≤640px 隐藏提示；禁止各图/各页复制手势或按钮逻辑，样式不新增第二套工具栏类。 |
 | 通用 UI 工具与共享图表样式 | `public/ui-kit.js` + `public/ui-chart.css` | 全部 16 页 | `UIKit.$ / esc / fmtNum / pctStr / toneCls` 等；跑马灯实现已迁到 `SitePinBanner.mountMarquee`，`UIKit.mountPinMarquee` 仅保留兼容委托；`renderDetailChart(container, item, opts)` 支持 `opts.maLines = [{key,label,color,strokeColor?,width?,opacity?,tipColor?}]` 自定义均线（图例/路径/tooltip 统一按 `maDefs` 渲染，未传时保持默认 MA20/MA60）；Mag7 展开图使用 `m5/m20/m200` 均线；`renderCompareChart(container, rawSeries, opts)` 支持 hist 归一化模式与对齐原始值模式（`dates` + series `values`、`normalize:false`、`includeZero:false`、`yFormat/valueFormat/tooltipTitle/tooltipRow`）、末端标签（`endLabels/endLabelOf/labelFontSize`）、内建底部时间轴滑块（`mountTimeBrush`，`onBrushChange(d0,d1,s,e,total)`）、纵轴缩放（`zoomable` 生成 `.ui-chart-tools`/`[data-ui-zoom="in|out|reset"]`/`.ui-zoom-val` `×N`，状态存容器 `_uiCompareState.yZoom`，支持 `opts.yZoom`/`onZoomChange`；始终使用可见区间全量 y 范围（含 `includeZero` 与 padding），画布高度按 `H = round(T + B + (baseH − T − B) × yZoom)` 自适应增高，SVG viewBox 与渲染高度同步变化，折线纵向拉开且不被裁切，不改日期范围；返回对象含 `height`）与通用标记（`opts.markers = [{date, value|seriesKey, text|label|icon, kind?, tip?, color?, spanTo?}]`：绘制 `.ui-chart-marker` 圆点/文本/`<title>`、贯穿绘图区的日期竖线 `.ui-chart-marker-line`（`x = 标记点 x`，`y1 = 绘图区顶`、`y2 = 绘图区底`）以及可选 `spanTo` 对应 `.ui-chart-marker-span` 竖直价差连线（从 `value` 连到 `spanTo`，夹紧在绘图区内；默认 `opacity:0`，悬停标记时显示；`spanTo` 有效即渲染连线，不因像素距离小省略）；标记层必须位于 `.ui-chart-hit` 命中层之后以支持悬停提示与连线，按已放置矩形做防重叠上下错位并钳制在绘图区内，颜色走 `--ui-chart-marker-color` 变量，kind 生成 `.ui-chart-marker-{kind}` 供模块用 token 映射）、预测区与预测系列（`opts.forecastFrom` + `opts.forecastLabel` 在绘图区绘制 `.ui-chart-forecast-band` 浅灰背景与顶部 `.ui-chart-forecast-label` 标签；系列 `noEndLabel:true` 跳过末端标签，`role:'forecast'` 供模块 tooltip 输出 `[预测]` 行，`dash/width/opacity` 原样渲染虚线），并导出 `resolveCompareWindow(dates, { rangeMonths, startIdx, endIdx })` 供模块复用日期窗口计算；`public/ui-chart.css` 是 `.ui-chart-*`/`.ui-zoom*`/`.ui-brush*`/`.liq-range`/`.ui-chart-marker*`/`.ui-chart-forecast-*` 唯一来源（`components.css` 与 `liquidity.css` 不再重复定义），模块只映射 `--ui-chart-*` token。 |
 
 ## 2. 加载顺序（强制）
@@ -34,6 +35,7 @@
 <link rel="stylesheet" href="/site-footer.css">
 ...
 <script src="/ui-kit.js"></script>
+<script src="/chart-zoom.js"></script>
 <script src="/site-config.js"></script>
 <script src="/site-header.js"></script>
 <script src="/site-settings.js"></script>
@@ -68,6 +70,7 @@
 <script src="/etf-themed/theme-chrome.js"></script>
 <script src="/site-forecast.js"></script>
 <script src="/ui-kit.js"></script>
+<script src="/chart-zoom.js"></script>
 <script src="/etf-peers.js"></script>
 ```
 
@@ -77,6 +80,7 @@
 - `site-config.js` 必须先于 `site-header.js` 加载，`site-header.js` 必须先于 `nav.js` / `theme-chrome.js` 加载（顶部栏 DOM 统一由 `SiteHeader.topbarHtml` 生成）；`pin-banner.js` / `page-rail.js` 必须先于 `nav.js` / `theme-chrome.js` 执行；旧页 `page-rail.css` 在 `pin-banner.css` 之后加载，主题页在 `theme-chrome.css` 之后加载以覆盖主容器左侧安全区。
 - 新增公共脚本/样式必须同步更新全部相关 HTML（11 旧页 + 5 主题页），不得只改单页。
 - `ui-chart.css` 全部 16 页必载（旧页放在 `components.css` 之后，主题页放在 `site-chart.css` 之后、`etf-peers.css` 之前）；5 个主题页必须加载 `/ui-kit.js` 且位于 `/etf-peers.js` 之前，否则共享图表组件不可用。
+- `chart-zoom.js` 全部 16 页必载（旧页在 `/ui-kit.js` 之前，主题页在 `/site-chart.js` 之前；实际与 `ui-kit.js` 相邻加载），必须早于所有折线图渲染与 `SiteChart.line` 调用；主题页不得依赖 UIKit 才获得缩放能力。
 
 ## 3. 组件行为约定
 

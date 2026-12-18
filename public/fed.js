@@ -63,20 +63,30 @@ function drawCurveChart(s) {
     wrap.innerHTML = '<div class="liq-chart-empty">暂无曲线数据</div>';
     return;
   }
+  const CZ = window.ChartZoom;
   const effr = s.policy?.effr;
-  const W = Math.max(520, Math.round(wrap.clientWidth || 520)), H = 210, L = 48, R = 18, T = 16, B = 28;
-  const vals = pts.map((p) => p.v);
+  const baseKey = `fedcurve:${pts.length}:${pts.map((p) => p.label).join(',')}`;
+  const st = CZ ? CZ.state(wrap) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+  if (CZ) CZ.ensureBase(wrap, baseKey);
+  const mp = 3;
+  const xView = CZ ? CZ.view(pts.length, st, mp) : { vs: 0, ve: pts.length - 1, span: pts.length, zoom: 1 };
+  const vis = pts.slice(xView.vs, xView.ve + 1);
+  const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(st.yZoom) || 1)) : 1;
+  const W = Math.max(520, Math.round(wrap.clientWidth || 520)), L = 48, R = 18, T = 16, B = 28;
+  const H = Math.round(T + B + Math.max(60, 210 - T - B) * yZoom);
+  const vals = vis.map((p) => p.v);
   if (effr != null) vals.push(effr);
   let min = Math.min(...vals), max = Math.max(...vals);
   if (max === min) { max += 0.5; min -= 0.5; }
   const pad = (max - min) * 0.15;
   min -= pad; max += pad;
 
-  const X = (i) => L + (i / (pts.length - 1)) * (W - L - R);
+  const X = (i) => L + ((i - xView.vs) / Math.max(1, xView.ve - xView.vs)) * (W - L - R);
   const Y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
-  const path = pts.map((p, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
+  const path = vis.map((p, j) => `${j ? 'L' : 'M'}${X(xView.vs + j).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
+  const toolbarHtml = CZ ? CZ.toolbar({ showX: true, showY: true }) : '';
 
-  wrap.innerHTML = `<div class="liq-chart-box">
+  wrap.innerHTML = `${toolbarHtml}<div class="liq-chart-box">
     <svg class="liq-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="短端政策预期曲线">
       ${[max, (max + min) / 2, min].map((v) => {
         const y = Y(v).toFixed(1);
@@ -85,11 +95,20 @@ function drawCurveChart(s) {
       }).join('')}
       ${effr != null ? `<line x1="${L}" y1="${Y(effr).toFixed(1)}" x2="${W - R}" y2="${Y(effr).toFixed(1)}" stroke="#f5b942" stroke-width="1.2" stroke-dasharray="4 3"/>` : ''}
       <path d="${path}" fill="none" stroke="#38bdf8" stroke-width="2.2"/>
-      ${pts.map((p, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.5" fill="#38bdf8"/>
-        <text x="${X(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="liq-chart-xtick">${p.label}</text>
-        <text x="${X(i).toFixed(1)}" y="${Math.max(12, Y(p.v) - 8).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="10">${p.v.toFixed(2)}</text>`).join('')}
+      ${vis.map((p, j) => `<circle cx="${X(xView.vs + j).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3.5" fill="#38bdf8"/>
+        <text x="${X(xView.vs + j).toFixed(1)}" y="${H - 8}" text-anchor="middle" class="liq-chart-xtick">${p.label}</text>
+        <text x="${X(xView.vs + j).toFixed(1)}" y="${Math.max(12, Y(p.v) - 8).toFixed(1)}" text-anchor="middle" fill="#cbd5e1" font-size="10">${p.v.toFixed(2)}</text>`).join('')}
     </svg>
   </div>`;
+  if (CZ) {
+    CZ.bind(wrap, {
+      svgSelector: 'svg.liq-chart',
+      hitSelector: 'svg.liq-chart',
+      getTotal: () => pts.length,
+      minPoints: mp,
+      onChange: () => drawCurveChart(s),
+    });
+  }
 }
 
 function drawCompareChart(s) {
@@ -109,10 +128,39 @@ function drawCompareChart(s) {
   const dWin = f(dgs2), eWin = f(effr), qWin = f(qqq);
   if (dWin.length < 2) return;
 
-  const W = Math.max(540, Math.round(wrap.clientWidth || 540)), H = 210, L = 48, R = qWin.length >= 2 ? 52 : 18, T = 16, B = 28;
-  const t0 = Date.parse(dWin[0].d + 'T00:00:00Z');
-  const t1 = Date.parse(dWin[dWin.length - 1].d + 'T00:00:00Z');
-  const vals = [...dWin.map((p) => p.v), ...eWin.map((p) => p.v)];
+  const CZ = window.ChartZoom;
+  const baseKey = `fedcompare:${compareRangeMonths}:${dgs2.length}:${dWin[0].d}:${dWin[dWin.length - 1].d}`;
+  const st = CZ ? CZ.state(wrap) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+  if (CZ) CZ.ensureBase(wrap, baseKey);
+  const mp = 6;
+  const xView = CZ ? CZ.view(dWin.length, st, mp) : { vs: 0, ve: dWin.length - 1, span: dWin.length, zoom: 1 };
+  const vs = xView.vs;
+  const ve = xView.ve;
+  const dVis = dWin.slice(vs, ve + 1);
+  const visStartD = dVis[0].d, visEndD = dVis[dVis.length - 1].d;
+  const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(st.yZoom) || 1)) : 1;
+  const clipDates = (list) => {
+    let a = list.findIndex((p) => p.d >= visStartD);
+    if (a < 0) a = Math.max(0, list.length - 1);
+    else if (a > 0) a -= 1;
+    let b = list.length - 1;
+    for (let k = list.length - 1; k >= 0; k--) {
+      if (list[k].d <= visEndD) { b = k; break; }
+    }
+    if (b < list.length - 1) b += 1;
+    return list.slice(a, b + 1);
+  };
+  const eVis = clipDates(eWin);
+  const hasQ = qWin.length >= 2;
+
+  const W = Math.max(540, Math.round(wrap.clientWidth || 540)), L = 48, R = hasQ ? 52 : 18, T = 16, B = 28;
+  const H = Math.round(T + B + Math.max(60, 210 - T - B) * yZoom);
+  const t0 = Date.parse(dVis[0].d + 'T00:00:00Z');
+  const t1 = Date.parse(dVis[dVis.length - 1].d + 'T00:00:00Z');
+  const vals = [...dVis.map((p) => p.v)];
+  for (const p of eWin) {
+    if (p.d >= visStartD && p.d <= visEndD) vals.push(p.v);
+  }
   let min = Math.min(...vals), max = Math.max(...vals);
   if (max === min) { max += 0.5; min -= 0.5; }
   const pad = (max - min) * 0.1; min -= pad; max += pad;
@@ -121,19 +169,23 @@ function drawCompareChart(s) {
   const Y = (v) => T + (1 - (v - min) / (max - min)) * (H - T - B);
   const lineOf = (arr) => arr.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
 
-  let qLine = '', qTicks = '', qp = [];
-  if (qWin.length >= 2) {
+  let qLine = '', qTicks = '', qp = [], qVis = [];
+  if (hasQ) {
     const base = qWin[0].v;
     qp = qWin.map((p) => ({ d: p.d, close: p.v, cum: base ? (p.v / base - 1) * 100 : 0 }));
-    let cmin = Math.min(...qp.map((x) => x.cum)), cmax = Math.max(...qp.map((x) => x.cum));
+    qVis = clipDates(qp);
+    const qStrict = qp.filter((p) => p.d >= visStartD && p.d <= visEndD);
+    const qRange = qStrict.length ? qStrict : qVis;
+    let cmin = Math.min(...qRange.map((x) => x.cum)), cmax = Math.max(...qRange.map((x) => x.cum));
     if (cmax === cmin) { cmax += 1; cmin -= 1; }
     const cp = (cmax - cmin) * 0.08; cmin -= cp; cmax += cp;
     const CY = (v) => T + (1 - (v - cmin) / (cmax - cmin)) * (H - T - B);
-    qLine = qp.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${CY(p.cum).toFixed(1)}`).join(' ');
+    qLine = qVis.map((p, i) => `${i ? 'L' : 'M'}${X(Date.parse(p.d + 'T00:00:00Z')).toFixed(1)},${CY(p.cum).toFixed(1)}`).join(' ');
     qTicks = [cmax, cmin].map((v) => `<text x="${W - 4}" y="${(CY(v) + 3.5).toFixed(1)}" text-anchor="end" class="liq-chart-cytick">${v > 0 ? '+' : ''}${v.toFixed(1)}%</text>`).join('');
   }
 
-  wrap.innerHTML = `<div class="liq-chart-box">
+  const toolbarHtml = CZ ? CZ.toolbar({ showX: true, showY: true }) : '';
+  wrap.innerHTML = `${toolbarHtml}<div class="liq-chart-box">
     <div class="liq-chart-legend">
       <span><i style="background:#38bdf8"></i>2Y 美债</span>
       <span><i style="background:#f5b942"></i>EFFR</span>
@@ -146,10 +198,10 @@ function drawCompareChart(s) {
           <text x="${L - 8}" y="${Number(y) + 3.5}" text-anchor="end" class="liq-chart-ytick">${v.toFixed(2)}%</text>`;
       }).join('')}
       ${qLine ? `<path d="${qLine}" class="liq-chart-qqq-cum"/>` : ''}
-      ${eWin.length >= 2 ? `<path d="${lineOf(eWin)}" fill="none" stroke="#f5b942" stroke-width="1.5" stroke-dasharray="4 2"/>` : ''}
-      <path d="${lineOf(dWin)}" fill="none" stroke="#38bdf8" stroke-width="2"/>
-      <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${dWin[0].d.slice(0, 7)}</text>
-      <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${dWin[dWin.length - 1].d.slice(0, 7)}</text>
+      ${eVis.length >= 2 ? `<path d="${lineOf(eVis)}" fill="none" stroke="#f5b942" stroke-width="1.5" stroke-dasharray="4 2"/>` : ''}
+      <path d="${lineOf(dVis)}" fill="none" stroke="#38bdf8" stroke-width="2"/>
+      <text x="${L}" y="${H - 8}" class="liq-chart-xtick">${dVis[0].d.slice(0, 7)}</text>
+      <text x="${W - R}" y="${H - 8}" text-anchor="end" class="liq-chart-xtick">${dVis[dVis.length - 1].d.slice(0, 7)}</text>
       ${qTicks}
       <line class="liq-chart-guide" x1="0" y1="${T}" x2="0" y2="${H - B}" opacity="0"/>
       <rect class="liq-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:crosshair"/>
@@ -157,14 +209,14 @@ function drawCompareChart(s) {
     <div class="chart-tip"></div>
   </div>`;
 
-  const xs = dWin.map((p) => X(Date.parse(p.d + 'T00:00:00Z')));
+  const xs = dVis.map((p) => X(Date.parse(p.d + 'T00:00:00Z')));
   const eMap = new Map(eWin.map((p) => [p.d, p.v]));
   const qMap = new Map(qp.map((p) => [p.d, p]));
   bindCrosshair(wrap.querySelector('.liq-chart-box'), {
     W,
     xs,
     onIndex: (i) => {
-      const p = dWin[i];
+      const p = dVis[i];
       const ev = eMap.get(p.d);
       const qpt = qMap.get(p.d);
       return `<div class="tt-date">${p.d}</div>
@@ -173,6 +225,15 @@ function drawCompareChart(s) {
         ${qpt ? `<div class="tt-row"><span class="tt-dot" style="background:#f87171"></span>QQQ：$${fmtNum(qpt.close, 2)}（${pctStr(qpt.cum, 1)}）</div>` : ''}`;
     },
   });
+  if (CZ) {
+    CZ.bind(wrap, {
+      svgSelector: 'svg.liq-chart',
+      hitSelector: '.liq-hit',
+      getTotal: () => dWin.length,
+      minPoints: mp,
+      onChange: () => drawCompareChart(s),
+    });
+  }
 }
 
 function renderTable(s) {
