@@ -177,9 +177,9 @@
 }
 .ui-chart-marker-line {
   stroke: var(--ui-chart-marker-color, var(--ui-chart-tools-accent));
-  stroke-width: 1;
-  stroke-dasharray: 2 3;
-  opacity: 0.45;
+  stroke-width: 1.6;
+  stroke-dasharray: 5 4;
+  opacity: 0.85;
   pointer-events: none;
 }
 .ui-chart-marker-span {
@@ -191,7 +191,7 @@
   transition: opacity 0.12s ease;
 }
 .ui-chart-marker:hover .ui-chart-marker-line {
-  opacity: 0.8;
+  opacity: 1;
 }
 .ui-chart-marker:hover .ui-chart-marker-span {
   opacity: 0.9;
