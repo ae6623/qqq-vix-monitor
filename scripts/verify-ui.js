@@ -171,8 +171,8 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const peerProjectBody = peers ? peers.querySelector('#etpProjectBody') : null;
       const peerProjectSub = peers ? peers.querySelector('#etpProjectSub') : null;
       const peerProjectSubText = peerProjectSub ? (peerProjectSub.textContent || '').trim() : '';
-      const peerProjectSvg = peerProjectBody ? peerProjectBody.querySelector('.ui-chart-svg') : null;
-      const peerProjectLines = peerProjectBody ? peerProjectBody.querySelectorAll('.ui-chart-line').length : 0;
+      const peerProjectSvg = peerProjectBody ? peerProjectBody.querySelector('.etp-proj-svg') : null;
+      const peerProjectLines = peerProjectBody ? peerProjectBody.querySelectorAll('.etp-proj-line').length : 0;
       const peerProjectTrends = peers ? peers.querySelectorAll('#etpProjectTrends .etp-project-trend').length : 0;
       const peerProjectPairs = peers ? peers.querySelectorAll('#etpProjectPairs .etp-project-pair').length : 0;
       const peerProjectPairText = peers ? Array.from(peers.querySelectorAll('#etpProjectPairs .etp-project-pair')).map((el) => (el.textContent || '').replace(/\s+/g, ' ').trim()) : [];
@@ -204,24 +204,43 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         };
         peerPairToneProbe = { up: makeProbe('tone-up'), down: makeProbe('tone-down'), flat: makeProbe('tone-flat') };
       }
-      const peerProjectMarkers = peerProjectBody ? Array.from(peerProjectBody.querySelectorAll('.ui-chart-marker')) : [];
+      const peerProjectMarkers = peerProjectBody ? Array.from(peerProjectBody.querySelectorAll('.etp-proj-marker')) : [];
       const peerProjectMarkerCount = peerProjectMarkers.length;
-      const peerProjectMarkerLineCount = peerProjectBody ? peerProjectBody.querySelectorAll('.ui-chart-marker-line').length : 0;
-      const peerProjectMarkerKinds = Array.from(new Set(peerProjectMarkers.map((el) => (el.getAttribute('class') || '').replace(/.*ui-chart-marker-/, ''))));
-      const peerProjectMarkerSpanCount = peerProjectBody ? peerProjectBody.querySelectorAll('.ui-chart-marker-span').length : 0;
-      const peerProjectNonCrossCount = peerProjectMarkers.filter((el) => /ui-chart-marker-(bottom|top)/.test(el.getAttribute('class') || '')).length;
-      const peerProjectCrossCount = peerProjectMarkers.filter((el) => /ui-chart-marker-cross/.test(el.getAttribute('class') || '')).length;
-      const peerProjectForecastMarkerCount = peerProjectMarkers.filter((el) => /ui-chart-marker-forecast/.test(el.getAttribute('class') || '')).length;
-      const peerProjectOuLines = peerProjectBody ? Array.from(peerProjectBody.querySelectorAll('.ui-chart-line')).filter((el) => /~ou$/.test(el.getAttribute('data-key') || '')) : [];
+      const peerProjectMarkerLineCount = peerProjectBody ? peerProjectBody.querySelectorAll('.etp-proj-marker-line').length : 0;
+      const peerProjectMarkerTexts = peerProjectMarkers.map((el) => (el.querySelector('.etp-proj-marker-text')?.textContent || '').trim());
+      const peerProjectPivotInlineBad = peerProjectMarkers.filter((el) => /etp-proj-marker-(bottom|top)/.test(el.getAttribute('class') || '')).map((el) => (el.querySelector('.etp-proj-marker-text')?.textContent || '').trim()).filter((t) => !/[（(]/.test(t) || /σ/.test(t) || /后续震荡/.test(t));
+      const peerProjectCrossInlineBad = peerProjectMarkers.filter((el) => /etp-proj-marker-cross/.test(el.getAttribute('class') || '')).map((el) => (el.querySelector('.etp-proj-marker-text')?.textContent || '').trim()).filter((t) => !/[（(].*[）)]/.test(t) || /后续震荡/.test(t));
+      const peerProjectForecastInlineBad = peerProjectMarkers.filter((el) => /etp-proj-marker-forecast/.test(el.getAttribute('class') || '')).map((el) => (el.querySelector('.etp-proj-marker-text')?.textContent || '').trim()).filter((t) => !/[（(].*\d+个?交易?日.*\d+%/.test(t));
+      const peerProjectLatestMarkerCount = peerProjectMarkers.filter((el) => /etp-proj-marker-signal/.test(el.getAttribute('class') || '')).length;
+      const peerProjectSignalTexts = peerProjectMarkers.filter((el) => /etp-proj-marker-signal/.test(el.getAttribute('class') || '')).map((el) => (el.querySelector('.etp-proj-marker-text')?.textContent || '').trim());
+      const peerProjectDedicated = !!peerProjectBody && !!peerProjectBody.querySelector('.etp-proj-svg') && !peerProjectBody.querySelector('.ui-chart-svg');
+      const peerProjectHighlightRows = peers ? Array.from(peers.querySelectorAll('#etpProjectPairs .etp-project-pair-row.is-highlight')) : [];
+      const peerProjectHighlightSty = peerProjectHighlightRows.length ? getComputedStyle(peerProjectHighlightRows[0]) : null;
+      const peerProjectHighlightOk = peerProjectHighlightRows.length >= 2 * Math.max(1, peerProjectPairLayout.length) && !!peerProjectHighlightSty && peerProjectHighlightSty.borderLeftWidth !== '0px' && peerProjectHighlightSty.backgroundColor !== 'rgba(0, 0, 0, 0)';
+      const peerProjectMarkerLineEl = peerProjectBody && peerProjectBody.querySelector('.etp-proj-marker-line') ? peerProjectBody.querySelector('.etp-proj-marker-line') : null;
+      const peerProjectMarkerLineStyle = peerProjectMarkerLineEl ? {
+        width: getComputedStyle(peerProjectMarkerLineEl).strokeWidth,
+        dash: getComputedStyle(peerProjectMarkerLineEl).strokeDasharray,
+        opacity: Number(getComputedStyle(peerProjectMarkerLineEl).opacity),
+      } : null;
+      const peerMetricActive = peers && peers.querySelector('.etp-chart-tab.on') ? (peers.querySelector('.etp-chart-tab.on').textContent || '').trim() : '';
+      const peerProjectMarkerKinds = Array.from(new Set(peerProjectMarkers.map((el) => (el.getAttribute('class') || '').replace(/.*etp-proj-marker-/, ''))));
+      const peerProjectMarkerSpanCount = peerProjectBody ? peerProjectBody.querySelectorAll('.etp-proj-marker[data-span="1"]').length : 0;
+      const peerProjectNonCrossCount = peerProjectMarkers.filter((el) => /etp-proj-marker-(bottom|top)/.test(el.getAttribute('class') || '')).length;
+      const peerProjectCrossCount = peerProjectMarkers.filter((el) => /etp-proj-marker-cross/.test(el.getAttribute('class') || '')).length;
+      const peerProjectForecastMarkerCount = peerProjectMarkers.filter((el) => /etp-proj-marker-forecast/.test(el.getAttribute('class') || '')).length;
+      const peerProjectOuLines = peerProjectBody ? Array.from(peerProjectBody.querySelectorAll('.etp-proj-line')).filter((el) => /~ou$/.test(el.getAttribute('data-key') || '')) : [];
       const peerProjectOuDashed = peerProjectOuLines.length >= 2 && peerProjectOuLines.every((el) => el.getAttribute('stroke-dasharray') === '5 4' && el.getAttribute('opacity') === '0.8');
-      const peerProjectForecastBand = peerProjectBody ? !!peerProjectBody.querySelector('.ui-chart-forecast-band') : false;
-      const peerProjectForecastLabel = peerProjectBody && peerProjectBody.querySelector('.ui-chart-forecast-label') ? (peerProjectBody.querySelector('.ui-chart-forecast-label').textContent || '').trim() : '';
+      const peerProjectForecastBand = peerProjectBody ? !!peerProjectBody.querySelector('.etp-proj-forecast-band') : false;
+      const peerProjectForecastLabel = peerProjectBody && peerProjectBody.querySelector('.etp-proj-forecast-label') ? (peerProjectBody.querySelector('.etp-proj-forecast-label').textContent || '').trim() : '';
       const peerProjectForecastText = peers && peers.querySelector('#etpProjForecast') ? (peers.querySelector('#etpProjForecast').textContent || '').trim() : '';
-      const peerProjectHit = peerProjectBody ? peerProjectBody.querySelector('.ui-chart-hit') : null;
+      const peerProjectHit = peerProjectBody ? peerProjectBody.querySelector('.etp-proj-hit') : null;
       const peerProjectMarkerAboveHit = !!(peerProjectHit && peerProjectMarkers[0] && (peerProjectHit.compareDocumentPosition(peerProjectMarkers[0]) & 4));
       const peerProjectFocus = peers ? peers.querySelector('#etpProjFocus') : null;
       const peerProjectFocusOptions = peerProjectFocus ? peerProjectFocus.options.length : 0;
       const peerProjectFocusValue = peerProjectFocus ? peerProjectFocus.value : null;
+      const peerProjectFocusHasAll = peerProjectFocus ? Array.from(peerProjectFocus.options).some((o) => /全部配对/.test(o.textContent || '')) : false;
+      const peerProjectHasRecentSignalText = peers ? /最近信号/.test(peers.textContent || '') : false;
       const peerProjectFootText = peers && peers.querySelector('#etpProject .etp-project-foot') ? (peers.querySelector('#etpProject .etp-project-foot').textContent || '').trim() : '';
       const peerProjectOverflow = [peerProject, peerProjectBody].filter(Boolean).reduce((mx, el) => Math.max(mx, el.scrollWidth - el.clientWidth), 0);
       const tcTop = document.querySelector('#tcTopbar');
@@ -429,8 +448,19 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         peerProjectPairText,
         peerProjectPairLayout,
         peerPairToneProbe,
+        peerMetricActive,
         peerProjectMarkerCount,
         peerProjectMarkerLineCount,
+        peerProjectMarkerTexts,
+        peerProjectPivotInlineBad,
+        peerProjectCrossInlineBad,
+        peerProjectForecastInlineBad,
+        peerProjectMarkerLineStyle,
+        peerProjectLatestMarkerCount,
+        peerProjectSignalTexts,
+        peerProjectDedicated,
+        peerProjectHighlightCount: peerProjectHighlightRows.length,
+        peerProjectHighlightOk,
         peerProjectMarkerKinds,
         peerProjectMarkerSpanCount,
         peerProjectNonCrossCount,
@@ -444,6 +474,8 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         peerProjectMarkerAboveHit,
         peerProjectFocusOptions,
         peerProjectFocusValue,
+        peerProjectFocusHasAll,
+        peerProjectHasRecentSignalText,
         peerProjectFootText,
         peerProjectOverflow,
         hasTcTopbar: !!tcTop,
@@ -461,23 +493,61 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         isThemePage: kind === 'theme',
       };
     }, { kind });
+    if (route.startsWith('/etf') && info && info.peerProjectSvg) {
+      info.xZoomTest = await page.evaluate(async () => {
+        const body = document.querySelector('#etpProjectBody');
+        if (!body) return null;
+        const read = () => {
+          const svg = body.querySelector('.etp-proj-svg');
+          const ticks = svg ? Array.from(svg.querySelectorAll('.etp-proj-xtick')).map((el) => (el.textContent || '').trim()) : [];
+          const resetBtn = body.querySelector('[data-etp-proj-xzoom="reset"]');
+          const val = resetBtn && resetBtn.nextElementSibling ? (resetBtn.nextElementSibling.textContent || '').trim() : '';
+          const paths = svg ? Array.from(svg.querySelectorAll('.etp-proj-line')).map((el) => el.getAttribute('d') || '') : [];
+          return { ticks, val, btns: body.querySelectorAll('[data-etp-proj-xzoom]').length, path: paths[0] || '' };
+        };
+        const before = read();
+        const btnIn = body.querySelector('[data-etp-proj-xzoom="in"]');
+        if (!btnIn) return { ok: false, before };
+        btnIn.click();
+        await new Promise((r) => setTimeout(r, 120));
+        const zoomed = read();
+        const btnReset = body.querySelector('[data-etp-proj-xzoom="reset"]');
+        if (btnReset) btnReset.click();
+        await new Promise((r) => setTimeout(r, 120));
+        const reset = read();
+        let wheelOk = false;
+        const svg = body.querySelector('.etp-proj-svg');
+        if (svg) {
+          const r = svg.getBoundingClientRect();
+          const ev = new WheelEvent('wheel', { deltaY: -240, clientX: r.left + r.width * 0.5, clientY: r.top + r.height * 0.5, bubbles: true, cancelable: true });
+          svg.dispatchEvent(ev);
+          await new Promise((res) => setTimeout(res, 120));
+          const afterWheel = read();
+          wheelOk = afterWheel.val !== '×1' && afterWheel.path !== reset.path;
+          const rb = body.querySelector('[data-etp-proj-xzoom="reset"]');
+          if (rb) rb.click();
+          await new Promise((res) => setTimeout(res, 120));
+        }
+        return { ok: true, before, zoomed, reset, wheelOk };
+      }).catch(() => null);
+    }
     if (route.startsWith('/etf') && info && info.peerProjectFocusOptions > 1) {
       info.focusTest = await page.evaluate(async () => {
         const sel = document.querySelector('#etpProjFocus');
         const read = () => {
           const body = document.querySelector('#etpProjectBody');
-          const markers = body ? Array.from(body.querySelectorAll('.ui-chart-marker')) : [];
+          const markers = body ? Array.from(body.querySelectorAll('.etp-proj-marker')) : [];
           return {
             count: markers.length,
-            texts: markers.map((el) => (el.querySelector('.ui-chart-marker-text')?.textContent || '').trim()),
-            lines: body ? body.querySelectorAll('.ui-chart-marker-line').length : 0,
-            spans: body ? body.querySelectorAll('.ui-chart-marker-span').length : 0,
-            nonCross: markers.filter((el) => /ui-chart-marker-(bottom|top)/.test(el.getAttribute('class') || '')).length,
-            pivots: markers.filter((el) => /ui-chart-marker-(bottom|top)/.test(el.getAttribute('class') || '')).length,
-            crosses: markers.filter((el) => /ui-chart-marker-cross/.test(el.getAttribute('class') || '')).length,
-            forecasts: markers.filter((el) => /ui-chart-marker-forecast/.test(el.getAttribute('class') || '')).length,
-            ou: body ? Array.from(body.querySelectorAll('.ui-chart-line')).filter((el) => /~ou$/.test(el.getAttribute('data-key') || '')).length : 0,
-            band: body ? !!body.querySelector('.ui-chart-forecast-band') : false,
+            texts: markers.map((el) => (el.querySelector('.etp-proj-marker-text')?.textContent || '').trim()),
+            lines: body ? body.querySelectorAll('.etp-proj-marker-line').length : 0,
+            spans: markers.filter((el) => el.getAttribute('data-span') === '1').length,
+            nonCross: markers.filter((el) => /etp-proj-marker-(bottom|top)/.test(el.getAttribute('class') || '')).length,
+            pivots: markers.filter((el) => /etp-proj-marker-(bottom|top)/.test(el.getAttribute('class') || '')).length,
+            crosses: markers.filter((el) => /etp-proj-marker-cross/.test(el.getAttribute('class') || '')).length,
+            forecasts: markers.filter((el) => /etp-proj-marker-forecast/.test(el.getAttribute('class') || '')).length,
+            ou: body ? Array.from(body.querySelectorAll('.etp-proj-line')).filter((el) => /~ou$/.test(el.getAttribute('data-key') || '')).length : 0,
+            band: body ? !!body.querySelector('.etp-proj-forecast-band') : false,
             forecast: (document.querySelector('#etpProjForecast')?.textContent || '').trim(),
             sub: (document.querySelector('#etpProjectSub')?.textContent || '').trim(),
           };
@@ -488,7 +558,7 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         sel.dispatchEvent(new Event('change', { bubbles: true }));
         await new Promise((r) => setTimeout(r, 120));
         const focused = read();
-        sel.value = '';
+        sel.value = sel.options[0].value;
         sel.dispatchEvent(new Event('change', { bubbles: true }));
         await new Promise((r) => setTimeout(r, 120));
         const restored = read();
@@ -603,12 +673,12 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         fails.push('主题页纵轴缩放画布自适应/折线不裁切断言失败: ' + JSON.stringify(info.zoomTest || null));
       }
       if (!info.hasPeerProject) fails.push('主题页缺多标的追赶与交叉预测区 #etpProject');
-      if (!info.peerProjectSvg) fails.push('主题页预测图未复用共享 UIKit 对比图组件 .ui-chart-svg');
+      if (!info.peerProjectSvg || !info.peerProjectDedicated) fails.push('主题页预测图未使用专用组件 .etp-proj-svg（不得复用共享 UIKit 对比图）');
       if (info.peerProjectLines < 2) fails.push('主题页预测图折线数量异常 ' + info.peerProjectLines);
       if (info.peerProjectTrends !== info.projPickChecked) fails.push(`主题页预测趋势卡数量应等于预测图已选核心数 ${info.peerProjectTrends}/${info.projPickChecked}`);
       if (!info.peerProjectPairs) fails.push('主题页缺两两追赶预测卡 #etpProjectPairs');
-      if (info.peerProjectPairText.some((t) => !/当前差距/.test(t) || !/追平估算/.test(t) || !/未来 20 日再相遇概率/.test(t) || !/相遇后趋势/.test(t) || !/最近信号/.test(t))) {
-        fails.push('主题页两两预测卡缺当前差距/追平估算/再相遇概率/相遇后趋势/最近信号字段');
+      if (info.peerProjectPairText.some((t) => !/当前差距/.test(t) || !/追平估算/.test(t) || !/未来 20 日再相遇概率/.test(t) || !/相遇后趋势/.test(t) || !/(触底|触顶|相遇|区间内暂无信号)/.test(t))) {
+        fails.push('主题页两两预测卡缺当前差距/追平估算/再相遇概率/相遇后趋势/事件字段');
       }
       if (!info.peerProjectPairLayout.length || info.peerProjectPairLayout.some((p) => p.stacked < 2 || !p.stackedCol || p.forecastLines < 1 || p.trendLines < 3 || p.tones < 3)) {
         fails.push('主题页两两预测卡下一次相遇/相遇后趋势未纵向分行或趋势语义色缺失: ' + JSON.stringify(info.peerProjectPairLayout));
@@ -616,28 +686,44 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (!info.peerPairToneProbe || info.peerPairToneProbe.up === info.peerPairToneProbe.down || info.peerPairToneProbe.up === info.peerPairToneProbe.flat || info.peerPairToneProbe.down === info.peerPairToneProbe.flat) {
         fails.push('主题页配对卡趋势红涨绿跌语义色未区分: ' + JSON.stringify(info.peerPairToneProbe || null));
       }
-      if (info.peerProjectMarkerCount < 1) fails.push('主题页预测图缺触底/触顶/相遇标记 .ui-chart-marker');
-      if (info.peerProjectMarkerLineCount < info.peerProjectMarkerCount) fails.push(`主题页预测图标记缺日期竖线 .ui-chart-marker-line ${info.peerProjectMarkerLineCount}/${info.peerProjectMarkerCount}`);
+      if (info.peerMetricActive !== '日内涨幅') fails.push('主题页走势图默认指标应为日内涨幅，实际: ' + (info.peerMetricActive || '空'));
+      if (info.peerProjectMarkerCount < 1) fails.push('主题页预测图缺触底/触顶/相遇/最新点位标记 .etp-proj-marker');
+      if (info.peerProjectMarkerLineCount < info.peerProjectMarkerCount) fails.push(`主题页预测图标记缺日期虚线 .etp-proj-marker-line ${info.peerProjectMarkerLineCount}/${info.peerProjectMarkerCount}`);
+      if (info.peerProjectPivotInlineBad.length) fails.push('主题页触底/触顶点位文案未直接内联价差或仍含σ/后续震荡: ' + info.peerProjectPivotInlineBad.join(' | '));
+      if (info.peerProjectCrossInlineBad.length) fails.push('主题页相遇点位文案未直接内联价差或仍含后续震荡: ' + info.peerProjectCrossInlineBad.join(' | '));
+      if (info.peerProjectForecastInlineBad.length) fails.push('主题页预计相遇点位文案未直接内联周期/概率: ' + info.peerProjectForecastInlineBad.join(' | '));
+      if (!info.peerProjectMarkerLineStyle || Math.abs(info.peerProjectMarkerLineStyle.width - 1.6) > 0.2 || !/^5(?:px)?[,\s]+4(?:px)?$/.test(info.peerProjectMarkerLineStyle.dash || '') || info.peerProjectMarkerLineStyle.opacity < 0.8) fails.push('主题页预测图竖线应为更明显的虚线(5 4, 1.6, ≥0.8): ' + JSON.stringify(info.peerProjectMarkerLineStyle || null));
       if (!info.peerProjectMarkerKinds.some((k) => /^(bottom|top|cross)$/.test(k))) fails.push('主题页预测图标记类型异常: ' + info.peerProjectMarkerKinds.join(','));
-      if (info.peerProjectMarkerSpanCount !== info.peerProjectNonCrossCount) fails.push(`主题页预测图 A-B 价差连线 .ui-chart-marker-span 数量异常 ${info.peerProjectMarkerSpanCount}/${info.peerProjectNonCrossCount}`);
-      if (info.peerProjectCrossCount !== 0) fails.push('主题页多对默认应隐藏关键相遇标记，实际 ' + info.peerProjectCrossCount);
+      if (!info.peerProjectMarkerKinds.includes('signal') || info.peerProjectLatestMarkerCount < 1) fails.push('主题页预测图缺最新点位标记(.etp-proj-marker-signal): ' + info.peerProjectMarkerKinds.join(','));
+      if (!info.peerProjectSignalTexts.every((t) => /[（(].*[）)]/.test(t) && !/最近信号/.test(t))) fails.push('主题页最新点位标记文案异常: ' + JSON.stringify(info.peerProjectSignalTexts));
+      if (!info.peerProjectHighlightOk) fails.push(`主题页配对卡下一次相遇预测(OU)/相遇后趋势未高亮: ${JSON.stringify({count: info.peerProjectHighlightCount, ok: info.peerProjectHighlightOk})}`);
+      if (info.peerProjectMarkerSpanCount < info.peerProjectNonCrossCount) fails.push(`主题页预测图 A-B 价差连线 .etp-proj-marker-span 数量异常 ${info.peerProjectMarkerSpanCount}/${info.peerProjectNonCrossCount}`);
+      if (info.peerProjectCrossCount > 4) fails.push('主题页聚焦配对关键相遇标记应 ≤4，实际 ' + info.peerProjectCrossCount);
       if (info.peerProjectForecastMarkerCount > 1) fails.push('主题页预测图预计相遇标记数量异常 ' + info.peerProjectForecastMarkerCount);
       if (!info.peerProjectMarkerAboveHit) fails.push('主题页预测图标记未位于命中层之上，无法悬停显示价差连线/提示');
-      if (!info.peerProjectFocusOptions || info.peerProjectFocusOptions < 2) fails.push('主题页预测区缺标记聚焦配对下拉 #etpProjFocus 或选项不足');
-      if (info.peerProjectFocusValue !== '') fails.push('主题页标记聚焦默认应为全部配对: ' + info.peerProjectFocusValue);
+      if (!info.peerProjectFocusOptions || info.peerProjectFocusOptions < 1) fails.push('主题页预测区缺标记聚焦配对下拉 #etpProjFocus 或无配对选项');
+      if (!info.peerProjectFocusValue || info.peerProjectFocusHasAll) fails.push('主题页标记聚焦默认应为首个配对且不应含全部配对选项: ' + JSON.stringify({ value: info.peerProjectFocusValue, hasAll: info.peerProjectFocusHasAll }));
+      if (info.peerProjectHasRecentSignalText) fails.push('主题页预测区仍含多余文案「最近信号」');
       if (!/OU 均值回归预测区（非历史数据）/.test(info.peerProjectForecastText || '')) fails.push('主题页预测区缺 OU 预测摘要条/非历史数据标注');
       if (!info.peerProjectForecastBand || !/OU 均值回归预测区（非历史数据）/.test(info.peerProjectForecastLabel || '')) fails.push('主题页预测图缺 OU 预测区背景或顶部标签');
       if (!info.peerProjectOuDashed || info.peerProjectOuLines < 2) fails.push('主题页预测图缺 OU 均值回归虚线路径（需 ≥2 条 stroke-dasharray="5 4" opacity=0.8）');
+      if (!info.xZoomTest || !info.xZoomTest.ok || info.xZoomTest.before.val !== '×1' || info.xZoomTest.before.btns < 3
+        || info.xZoomTest.zoomed.val === '×1' || info.xZoomTest.zoomed.path === info.xZoomTest.before.path
+        || info.xZoomTest.reset.val !== '×1' || info.xZoomTest.reset.path !== info.xZoomTest.before.path
+        || !info.xZoomTest.wheelOk) {
+        fails.push('预测图横轴缩放手势/按钮断言失败: ' + JSON.stringify(info.xZoomTest || null));
+      }
       if (!info.focusTest || !info.focusTest.ok || !info.focusTest.focused || !info.focusTest.restored
         || info.focusTest.focused.pivots < 1 || info.focusTest.focused.pivots > 12 || info.focusTest.focused.crosses > 4
         || info.focusTest.focused.forecasts > 1
         || info.focusTest.focused.nonCross < 1
-        || info.focusTest.focused.lines < info.focusTest.focused.count || info.focusTest.focused.spans !== info.focusTest.focused.nonCross
+        || info.focusTest.focused.lines < info.focusTest.focused.count || info.focusTest.focused.spans < info.focusTest.focused.nonCross
         || !info.focusTest.focused.texts.every((t) => /触底|触顶|相遇/.test(t))
         || !/标记聚焦单对/.test(info.focusTest.focused.sub || '')
-        || info.focusTest.focused.ou < 2 || !info.focusTest.focused.band
+        || info.focusTest.before.ou < 2 || !info.focusTest.before.band
+        || info.focusTest.restored.ou < 2 || !info.focusTest.restored.band
         || !/OU 均值回归预测区（非历史数据）/.test(info.focusTest.focused.forecast || '')
-        || info.focusTest.restored.count !== info.focusTest.before.count || /标记聚焦单对/.test(info.focusTest.restored.sub || '')) {
+        || info.focusTest.restored.count !== info.focusTest.before.count || !/标记聚焦单对/.test(info.focusTest.before.sub || '') || !/标记聚焦单对/.test(info.focusTest.restored.sub || '')) {
         fails.push('主题页标记聚焦交互断言失败: ' + JSON.stringify(info.focusTest || null));
       }
       if (!/触底/.test(info.peerProjectFootText || '') || !/触顶/.test(info.peerProjectFootText || '') || !/不构成任何投资建议/.test(info.peerProjectFootText || '')) fails.push('主题页预测区口径说明缺触底/触顶/免责声明');
@@ -683,12 +769,12 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         fails.push('ETF 旧页纵轴缩放画布自适应/折线不裁切断言失败: ' + JSON.stringify(info.zoomTest || null));
       }
       if (!info.hasPeerProject) fails.push('ETF 旧页缺多标的追赶与交叉预测区 #etpProject');
-      if (!info.peerProjectSvg) fails.push('ETF 旧页预测图未复用共享 UIKit 对比图组件 .ui-chart-svg');
+      if (!info.peerProjectSvg || !info.peerProjectDedicated) fails.push('ETF 旧页预测图未使用专用组件 .etp-proj-svg（不得复用共享 UIKit 对比图）');
       if (info.peerProjectLines < 2) fails.push('ETF 旧页预测图折线数量异常 ' + info.peerProjectLines);
       if (info.peerProjectTrends !== info.projPickChecked) fails.push(`ETF 旧页预测趋势卡数量应等于预测图已选核心数 ${info.peerProjectTrends}/${info.projPickChecked}`);
       if (!info.peerProjectPairs) fails.push('ETF 旧页缺两两追赶预测卡 #etpProjectPairs');
-      if (info.peerProjectPairText.some((t) => !/当前差距/.test(t) || !/追平估算/.test(t) || !/未来 20 日再相遇概率/.test(t) || !/相遇后趋势/.test(t) || !/最近信号/.test(t))) {
-        fails.push('ETF 旧页两两预测卡缺当前差距/追平估算/再相遇概率/相遇后趋势/最近信号字段');
+      if (info.peerProjectPairText.some((t) => !/当前差距/.test(t) || !/追平估算/.test(t) || !/未来 20 日再相遇概率/.test(t) || !/相遇后趋势/.test(t) || !/(触底|触顶|相遇|区间内暂无信号)/.test(t))) {
+        fails.push('ETF 旧页两两预测卡缺当前差距/追平估算/再相遇概率/相遇后趋势/事件字段');
       }
       if (!info.peerProjectPairLayout.length || info.peerProjectPairLayout.some((p) => p.stacked < 2 || !p.stackedCol || p.forecastLines < 1 || p.trendLines < 3 || p.tones < 3)) {
         fails.push('ETF 旧页两两预测卡下一次相遇/相遇后趋势未纵向分行或趋势语义色缺失: ' + JSON.stringify(info.peerProjectPairLayout));
@@ -696,28 +782,44 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (!info.peerPairToneProbe || info.peerPairToneProbe.up === info.peerPairToneProbe.down || info.peerPairToneProbe.up === info.peerPairToneProbe.flat || info.peerPairToneProbe.down === info.peerPairToneProbe.flat) {
         fails.push('ETF 旧页配对卡趋势红涨绿跌语义色未区分: ' + JSON.stringify(info.peerPairToneProbe || null));
       }
-      if (info.peerProjectMarkerCount < 1) fails.push('ETF 旧页预测图缺触底/触顶/相遇标记 .ui-chart-marker');
-      if (info.peerProjectMarkerLineCount < info.peerProjectMarkerCount) fails.push(`ETF 旧页预测图标记缺日期竖线 .ui-chart-marker-line ${info.peerProjectMarkerLineCount}/${info.peerProjectMarkerCount}`);
+      if (info.peerMetricActive !== '日内涨幅') fails.push('ETF 旧页走势图默认指标应为日内涨幅，实际: ' + (info.peerMetricActive || '空'));
+      if (info.peerProjectMarkerCount < 1) fails.push('ETF 旧页预测图缺触底/触顶/相遇/最新点位标记 .etp-proj-marker');
+      if (info.peerProjectMarkerLineCount < info.peerProjectMarkerCount) fails.push(`ETF 旧页预测图标记缺日期虚线 .etp-proj-marker-line ${info.peerProjectMarkerLineCount}/${info.peerProjectMarkerCount}`);
+      if (info.peerProjectPivotInlineBad.length) fails.push('ETF 旧页触底/触顶点位文案未直接内联价差或仍含σ/后续震荡: ' + info.peerProjectPivotInlineBad.join(' | '));
+      if (info.peerProjectCrossInlineBad.length) fails.push('ETF 旧页相遇点位文案未直接内联价差或仍含后续震荡: ' + info.peerProjectCrossInlineBad.join(' | '));
+      if (info.peerProjectForecastInlineBad.length) fails.push('ETF 旧页预计相遇点位文案未直接内联周期/概率: ' + info.peerProjectForecastInlineBad.join(' | '));
+      if (!info.peerProjectMarkerLineStyle || Math.abs(info.peerProjectMarkerLineStyle.width - 1.6) > 0.2 || !/^5(?:px)?[,\s]+4(?:px)?$/.test(info.peerProjectMarkerLineStyle.dash || '') || info.peerProjectMarkerLineStyle.opacity < 0.8) fails.push('ETF 旧页预测图竖线应为更明显的虚线(5 4, 1.6, ≥0.8): ' + JSON.stringify(info.peerProjectMarkerLineStyle || null));
       if (!info.peerProjectMarkerKinds.some((k) => /^(bottom|top|cross)$/.test(k))) fails.push('ETF 旧页预测图标记类型异常: ' + info.peerProjectMarkerKinds.join(','));
-      if (info.peerProjectMarkerSpanCount !== info.peerProjectNonCrossCount) fails.push(`ETF 旧页预测图 A-B 价差连线 .ui-chart-marker-span 数量异常 ${info.peerProjectMarkerSpanCount}/${info.peerProjectNonCrossCount}`);
-      if (info.peerProjectCrossCount !== 0) fails.push('ETF 旧页多对默认应隐藏关键相遇标记，实际 ' + info.peerProjectCrossCount);
+      if (!info.peerProjectMarkerKinds.includes('signal') || info.peerProjectLatestMarkerCount < 1) fails.push('ETF 旧页预测图缺最新点位标记(.etp-proj-marker-signal): ' + info.peerProjectMarkerKinds.join(','));
+      if (!info.peerProjectSignalTexts.every((t) => /[（(].*[）)]/.test(t) && !/最近信号/.test(t))) fails.push('ETF 旧页最新点位标记文案异常: ' + JSON.stringify(info.peerProjectSignalTexts));
+      if (!info.peerProjectHighlightOk) fails.push(`ETF 旧页配对卡下一次相遇预测(OU)/相遇后趋势未高亮: ${JSON.stringify({count: info.peerProjectHighlightCount, ok: info.peerProjectHighlightOk})}`);
+      if (info.peerProjectMarkerSpanCount < info.peerProjectNonCrossCount) fails.push(`ETF 旧页预测图 A-B 价差连线 .etp-proj-marker-span 数量异常 ${info.peerProjectMarkerSpanCount}/${info.peerProjectNonCrossCount}`);
+      if (info.peerProjectCrossCount > 4) fails.push('ETF 旧页聚焦配对关键相遇标记应 ≤4，实际 ' + info.peerProjectCrossCount);
       if (info.peerProjectForecastMarkerCount > 1) fails.push('ETF 旧页预测图预计相遇标记数量异常 ' + info.peerProjectForecastMarkerCount);
       if (!info.peerProjectMarkerAboveHit) fails.push('ETF 旧页预测图标记未位于命中层之上，无法悬停显示价差连线/提示');
-      if (!info.peerProjectFocusOptions || info.peerProjectFocusOptions < 2) fails.push('ETF 旧页预测区缺标记聚焦配对下拉 #etpProjFocus 或选项不足');
-      if (info.peerProjectFocusValue !== '') fails.push('ETF 旧页标记聚焦默认应为全部配对: ' + info.peerProjectFocusValue);
+      if (!info.peerProjectFocusOptions || info.peerProjectFocusOptions < 1) fails.push('ETF 旧页预测区缺标记聚焦配对下拉 #etpProjFocus 或无配对选项');
+      if (!info.peerProjectFocusValue || info.peerProjectFocusHasAll) fails.push('ETF 旧页标记聚焦默认应为首个配对且不应含全部配对选项: ' + JSON.stringify({ value: info.peerProjectFocusValue, hasAll: info.peerProjectFocusHasAll }));
+      if (info.peerProjectHasRecentSignalText) fails.push('ETF 旧页预测区仍含多余文案「最近信号」');
       if (!/OU 均值回归预测区（非历史数据）/.test(info.peerProjectForecastText || '')) fails.push('ETF 旧页预测区缺 OU 预测摘要条/非历史数据标注');
       if (!info.peerProjectForecastBand || !/OU 均值回归预测区（非历史数据）/.test(info.peerProjectForecastLabel || '')) fails.push('ETF 旧页预测图缺 OU 预测区背景或顶部标签');
       if (!info.peerProjectOuDashed || info.peerProjectOuLines < 2) fails.push('ETF 旧页预测图缺 OU 均值回归虚线路径（需 ≥2 条 stroke-dasharray="5 4" opacity=0.8）');
+      if (!info.xZoomTest || !info.xZoomTest.ok || info.xZoomTest.before.val !== '×1' || info.xZoomTest.before.btns < 3
+        || info.xZoomTest.zoomed.val === '×1' || info.xZoomTest.zoomed.path === info.xZoomTest.before.path
+        || info.xZoomTest.reset.val !== '×1' || info.xZoomTest.reset.path !== info.xZoomTest.before.path
+        || !info.xZoomTest.wheelOk) {
+        fails.push('预测图横轴缩放手势/按钮断言失败: ' + JSON.stringify(info.xZoomTest || null));
+      }
       if (!info.focusTest || !info.focusTest.ok || !info.focusTest.focused || !info.focusTest.restored
         || info.focusTest.focused.pivots < 1 || info.focusTest.focused.pivots > 12 || info.focusTest.focused.crosses > 4
         || info.focusTest.focused.forecasts > 1
         || info.focusTest.focused.nonCross < 1
-        || info.focusTest.focused.lines < info.focusTest.focused.count || info.focusTest.focused.spans !== info.focusTest.focused.nonCross
+        || info.focusTest.focused.lines < info.focusTest.focused.count || info.focusTest.focused.spans < info.focusTest.focused.nonCross
         || !info.focusTest.focused.texts.every((t) => /触底|触顶|相遇/.test(t))
         || !/标记聚焦单对/.test(info.focusTest.focused.sub || '')
-        || info.focusTest.focused.ou < 2 || !info.focusTest.focused.band
+        || info.focusTest.before.ou < 2 || !info.focusTest.before.band
+        || info.focusTest.restored.ou < 2 || !info.focusTest.restored.band
         || !/OU 均值回归预测区（非历史数据）/.test(info.focusTest.focused.forecast || '')
-        || info.focusTest.restored.count !== info.focusTest.before.count || /标记聚焦单对/.test(info.focusTest.restored.sub || '')) {
+        || info.focusTest.restored.count !== info.focusTest.before.count || !/标记聚焦单对/.test(info.focusTest.before.sub || '') || !/标记聚焦单对/.test(info.focusTest.restored.sub || '')) {
         fails.push('ETF 旧页标记聚焦交互断言失败: ' + JSON.stringify(info.focusTest || null));
       }
       if (!/触底/.test(info.peerProjectFootText || '') || !/触顶/.test(info.peerProjectFootText || '') || !/不构成任何投资建议/.test(info.peerProjectFootText || '')) fails.push('ETF 旧页预测区口径说明缺触底/触顶/免责声明');
