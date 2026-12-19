@@ -34,8 +34,9 @@
     return fmtS(lo != null ? lo : hi);
   }
 
-  function buildHistoryChart(ascHours, byHour, order, histDate, containerW, closeByCode, prevCloseByCode, czHost) {
+  function buildHistoryChart(ascHours, byHour, order, histDate, containerW, closeByCode, prevCloseByCode, czHost, verTag) {
     if (!ascHours.length || !order.length) return { html: '', bind: null, totalSlots: 0 };
+    const ver = verTag || 'v1';
     const W = Math.max(280, Math.round((containerW || 760) - 28));
     const compact = W < 560;
     const mL = 46;
@@ -70,7 +71,7 @@
     const totalSlots = slots.length;
     const hourIdx = new Map(ascHours.map((h, i) => [h, i]));
     const CZ = window.ChartZoom;
-    const baseKey = `sfc:${histDate}:${ascHours.join(',')}:${hasClose ? 1 : 0}:${order.map((o) => o.code).join(',')}`;
+    const baseKey = `sfc:${ver}:${histDate}:${ascHours.join(',')}:${hasClose ? 1 : 0}:${order.map((o) => o.code).join(',')}`;
     if (CZ && czHost) CZ.ensureBase(czHost, baseKey);
     const czState = CZ && czHost ? CZ.state(czHost) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
     let vr = CZ ? CZ.view(totalSlots, czState, 3) : { vs: 0, ve: Math.max(0, totalSlots - 1), zoom: 1 };
@@ -107,7 +108,13 @@
         const v = (x.items || []).find((row) => row.code === it.code);
         const mid = histMidOf(v);
         if (mid == null) return;
-        pts.push({ hh, mid, price: priceOf(it.code, mid), range: histRange(v) });
+        pts.push({
+          hh,
+          mid,
+          price: priceOf(it.code, mid),
+          range: histRange(v),
+          halted: !!(v && (v.halted || v.anchor === 'halted')),
+        });
       });
       const close = closeOf(it.code);
       return { it, color, pts, close, closePrice: close != null ? priceOf(it.code, close) : null };
@@ -211,7 +218,8 @@
         const errTxt = errPp == null && errPx == null
           ? ''
           : ` · 误差 ${errPx != null ? `${errPx >= 0 ? '+' : ''}${fmtP(errPx)} ` : ''}(${errPp != null ? `${errPp >= 0 ? '+' : ''}${errPp.toFixed(2)}pp` : '—'})`;
-        return `<circle class="sfc-chart-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${s.color}" stroke-width="1.4"><title>${esc(`${dateTxt} ${p.hh}:00 ${s.it.shortName} 预测 ${fmtPx(p.price)}${fmtS(p.mid)}（${p.range}）${errTxt}`)}</title></circle>`;
+        const haltNote = p.halted ? ' · 停牌锁定' : '';
+        return `<circle class="sfc-chart-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${s.color}" stroke-width="1.4"><title>${esc(`${dateTxt} ${p.hh}:00 ${s.it.shortName} 预测 ${fmtPx(p.price)}${fmtS(p.mid)}（${p.range}）${haltNote}${errTxt}`)}</title></circle>`;
       }).join('');
       const firstVisibleHour = vs < ascHours.length ? ascHours[vs] : '';
       const labels = coords.map((p) => {
@@ -269,7 +277,9 @@
           return `<div class="sfc-tip-row"><i class="sfc-tip-dot" style="background:${s.color}"></i><span class="sfc-tip-name">${esc(s.it.shortName)}</span><span class="sfc-tip-body">收盘 <b class="${s.close >= 0 ? 'up' : 'down'}">${esc(`${fmtPx(s.closePrice)}${fmtS(s.close)}`)}</b>${offHtml}</span></div>`;
         }
         const pt = s.pts.find((p) => p.hh === slot);
-        const predHtml = pt ? `预测 <b class="${toneCls(pt.mid)}">${esc(`${fmtPx(pt.price)}${fmtS(pt.mid)}`)}</b>` : '<span class="sfc-tip-missing">未采集</span>';
+        const predHtml = pt
+          ? `预测 <b class="${pt.halted ? '' : toneCls(pt.mid)}">${esc(`${fmtPx(pt.price)}${fmtS(pt.mid)}${pt.halted ? ' [停牌锁定]' : ''}`)}</b>`
+          : '<span class="sfc-tip-missing">未采集</span>';
         const closeHtml = s.close != null ? ` · 收盘 <b class="${s.close >= 0 ? 'up' : 'down'}">${esc(`${fmtPx(s.closePrice)}${fmtS(s.close)}`)}</b>` : '';
         let errHtml = '';
         if (pt && s.close != null) {
@@ -371,7 +381,55 @@
     return { html, bind, totalSlots };
   }
 
-  function buildTableHtml(fc) {
+  function buildVerHeadHtml(fc, ver) {
+    if (ver === 'v2') {
+      const src = fc.sources || {};
+      const qExt = src.qqqExtended || {};
+      const nq = src.nq00y || {};
+      const chips = [];
+      if (qExt.available && qExt.extPrice != null) {
+        chips.push(`<span class="sfc-ver-chip">QQQ${esc(qExt.sessionLabel || '夜盘')} <b>$${Number(qExt.extPrice).toFixed(2)}</b> <em class="${toneCls(qExt.extDeltaPct)}">${esc(fmtS(qExt.extDeltaPct))}</em></span>`);
+      } else {
+        chips.push('<span class="sfc-ver-chip muted">QQQ夜盘 <em>暂缺/休市</em></span>');
+      }
+      if (nq.available && nq.price != null) {
+        const postTxt = nq.postUsCloseDeltaPct != null ? ` <em>(盘后${fmtS(nq.postUsCloseDeltaPct)})</em>` : '';
+        chips.push(`<span class="sfc-ver-chip">NQ00Y <b>${esc(Number(nq.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</b> <em class="${toneCls(nq.chgPct)}">${esc(fmtS(nq.chgPct))}</em>${postTxt}</span>`);
+      } else {
+        chips.push('<span class="sfc-ver-chip muted">NQ00Y <em>数据暂缺</em></span>');
+      }
+      const haltedCodes = Array.isArray(fc.haltedCodes) ? fc.haltedCodes : [];
+      if (haltedCodes.length) {
+        chips.push(`<span class="sfc-ver-chip halt">停牌锁定 ${esc(haltedCodes.join('/'))}</span>`);
+      } else {
+        chips.push('<span class="sfc-ver-chip ok">停牌监控 正常</span>');
+      }
+      return `<div class="sfc-ver-bar">`
+        + `<span class="sfc-ver-badge v2">V2</span>`
+        + `<strong class="sfc-ver-title">夜盘双擎升级版</strong>`
+        + `<span class="sfc-ver-desc">叠加 QQQ 夜盘 + NQ00Y 当月连续 + 停牌自动锁定</span>`
+        + `<span class="sfc-ver-chips">${chips.join('')}</span>`
+        + `</div>`;
+    }
+    return `<div class="sfc-ver-bar">`
+      + `<span class="sfc-ver-badge v1">V1</span>`
+      + `<strong class="sfc-ver-title">经典预判模型</strong>`
+      + `<span class="sfc-ver-desc">隔夜 QQQ 常规收盘 + NQ=F 日线增量（原版保留对照）</span>`
+      + `</div>`;
+  }
+
+  function renderHaltCell(pctVal, haltLabel, haltPrice, shadowPct) {
+    const pxTxt = haltPrice != null && Number.isFinite(Number(haltPrice)) ? ` ¥${fmtP(Number(haltPrice))}` : '';
+    const shadowHtml = shadowPct != null && Number.isFinite(shadowPct)
+      ? `<em class="sfc-delta sfc-muted">理论 ${esc(fmtS(shadowPct))}</em>`
+      : '';
+    return `<span class="sfc-num halted">${esc(fmtS(pctVal != null ? pctVal : 0))}</span>`
+      + `<span class="sfc-halt-pill">${esc(`${haltLabel || '停牌锁定'}${pxTxt}`)}</span>`
+      + shadowHtml;
+  }
+
+  function buildTableHtml(fc, ver) {
+    const isV2 = ver === 'v2';
     const rangeTxt = (lo, hi) => (lo != null && hi != null
       ? (Math.abs(hi - lo) < 0.02 ? fmtS(lo) : `${fmtS(lo)}~${fmtS(hi)}`)
       : fmtS(lo));
@@ -390,7 +448,26 @@
         ${(fc.items || []).map((it) => `<span>${esc(it.shortName || it.code)} <em>${esc(it.code || '')}</em></span>`).join('')}
       </div>`;
     const fcTradeDate = (fc.snapshot && fc.snapshot.tradeDate) || '';
-    const qqqBasis = `${fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 预判 · ` : ''}隔夜参考 <b>${esc(fc.qqqDate || '--')}</b> QQQ <span class="sfc-num ${toneCls(fc.qqq1dPct)}">${esc(fmtS(fc.qqq1dPct))}</span>`;
+    let qqqBasis = `${fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 预判 · ` : ''}隔夜参考 <b>${esc(fc.qqqDate || '--')}</b> QQQ <span class="sfc-num ${toneCls(fc.qqq1dPct)}">${esc(fmtS(fc.qqq1dPct))}</span>`;
+    if (isV2) {
+      const src = fc.sources || {};
+      const qExt = src.qqqExtended || {};
+      const nq = src.nq00y || {};
+      const parts = [
+        `${fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 预判 · ` : ''}隔夜 <b>${esc(fc.qqqDate || '--')}</b> QQQ <span class="sfc-num ${toneCls(fc.qqq1dPct)}">${esc(fmtS(fc.qqq1dPct))}</span>`,
+      ];
+      if (qExt.available && qExt.extDeltaPct != null) {
+        parts.push(`QQQ${esc(qExt.sessionLabel || '夜盘')} <span class="sfc-num ${toneCls(qExt.extDeltaPct)}">${esc(fmtS(qExt.extDeltaPct))}</span>`);
+      }
+      if (nq.available && nq.postUsCloseDeltaPct != null) {
+        parts.push(`NQ00Y盘后 <span class="sfc-num ${toneCls(nq.postUsCloseDeltaPct)}">${esc(fmtS(nq.postUsCloseDeltaPct))}</span>`);
+      }
+      if (fc.driverPrePct != null) {
+        parts.push(`融合驱动 <span class="sfc-num ${toneCls(fc.driverPrePct)}">${esc(fmtS(fc.driverPrePct))}</span>`);
+      }
+      qqqBasis = parts.join(' + ').replace(' + 融合驱动', ' → 融合驱动');
+    }
+
     let rows = mkRow({
       tagCls: 'open',
       scene: '开盘预判',
@@ -398,7 +475,9 @@
       dir: fc.direction,
       dirCls: toneDirCls(fc.tone),
       items: fc.items || [],
-      cell: (it) => `<span class="sfc-num ${toneCls(it.adjEstPct)}">${esc(rangeTxt(it.estLowPct, it.estHighPct))}</span>`,
+      cell: (it) => (isV2 && it.halted && it.haltType !== 'intraday_halt'
+        ? renderHaltCell(it.adjEstPct, it.haltLabel, it.haltPrice, it.shadowEstPct)
+        : `<span class="sfc-num ${toneCls(it.adjEstPct)}">${esc(rangeTxt(it.estLowPct, it.estHighPct))}</span>`),
     });
     rows += mkRow({
       tagCls: 'close',
@@ -407,19 +486,41 @@
       dir: fc.closeDirection || '震荡',
       dirCls: 'warn',
       items: fc.items || [],
-      cell: (it) => `<span class="sfc-num ${toneCls(it.adjClosePct)}">${esc(rangeTxt(it.closeLowPct, it.closeHighPct))}</span>`
-        + deltaTxt(it.adjClosePct != null && it.adjEstPct != null ? it.adjClosePct - it.adjEstPct : null, '较开盘'),
+      cell: (it) => (isV2 && it.halted
+        ? renderHaltCell(it.adjClosePct, it.haltLabel, it.haltPrice, it.shadowClosePct)
+        : `<span class="sfc-num ${toneCls(it.adjClosePct)}">${esc(rangeTxt(it.closeLowPct, it.closeHighPct))}</span>`
+          + deltaTxt(it.adjClosePct != null && it.adjEstPct != null ? it.adjClosePct - it.adjEstPct : null, '较开盘')),
     });
     const live = fc.live;
     if (live && Array.isArray(live.items)) {
-      const nqTxt = live.nqPrice != null ? `NQ=F $${live.nqPrice.toLocaleString('en-US')}` : 'NQ=F';
-      const liveBasis = (fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 实时 · ` : '')
-        + (live.nqPrice != null
-          ? `${esc(nqTxt)} <span class="sfc-num ${toneCls(live.nqChgPct)}">${esc(fmtS(live.nqChgPct))}</span>` + deltaTxt(live.nqDeltaPct, '较隔夜预期')
-          : '<span class="sfc-num">NQ=F 数据暂缺</span>')
-        + (live.spotAvgChgPct != null
-          ? ` · 场内${esc(live.phaseLabel || '实时')} <span class="sfc-num ${toneCls(live.spotAvgChgPct)}">${esc(fmtS(live.spotAvgChgPct))}</span>`
-          : '');
+      let liveBasis;
+      if (isV2) {
+        const segs = [];
+        if (live.qqqExtAvailable && live.qqqExtPrice != null) {
+          segs.push(`QQQ${esc(live.qqqExtSessionLabel || '夜盘')} $${Number(live.qqqExtPrice).toFixed(2)} <span class="sfc-num ${toneCls(live.qqqExtDeltaPct)}">${esc(fmtS(live.qqqExtDeltaPct))}</span>`);
+        } else {
+          segs.push('<span class="sfc-num">QQQ夜盘暂缺</span>');
+        }
+        if (live.nqPrice != null) {
+          const nqNumTxt = Number(live.nqPrice).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          segs.push(`NQ00Y ${esc(nqNumTxt)} <span class="sfc-num ${toneCls(live.nqChgPct)}">${esc(fmtS(live.nqChgPct))}</span>` + deltaTxt(live.nqDeltaPct, '盘后'));
+        } else {
+          segs.push('<span class="sfc-num">NQ00Y 数据暂缺</span>');
+        }
+        if (live.spotAvgChgPct != null) {
+          segs.push(`场内${esc(live.phaseLabel || '实时')} <span class="sfc-num ${toneCls(live.spotAvgChgPct)}">${esc(fmtS(live.spotAvgChgPct))}</span>`);
+        }
+        liveBasis = (fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 实时 · ` : '') + segs.join(' · ');
+      } else {
+        const nqTxt = live.nqPrice != null ? `NQ=F $${live.nqPrice.toLocaleString('en-US')}` : 'NQ=F';
+        liveBasis = (fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 实时 · ` : '')
+          + (live.nqPrice != null
+            ? `${esc(nqTxt)} <span class="sfc-num ${toneCls(live.nqChgPct)}">${esc(fmtS(live.nqChgPct))}</span>` + deltaTxt(live.nqDeltaPct, '较隔夜预期')
+            : '<span class="sfc-num">NQ=F 数据暂缺</span>')
+          + (live.spotAvgChgPct != null
+            ? ` · 场内${esc(live.phaseLabel || '实时')} <span class="sfc-num ${toneCls(live.spotAvgChgPct)}">${esc(fmtS(live.spotAvgChgPct))}</span>`
+            : '');
+      }
       rows += mkRow({
         tagCls: 'live',
         scene: '实时预判',
@@ -427,30 +528,27 @@
         dir: live.direction,
         dirCls: live.tone === 'up' ? 'up' : live.tone === 'down' ? 'down' : 'sky',
         items: live.items,
-        cell: (it) => `<span class="sfc-num ${toneCls(it.adjLivePct)}">${esc(rangeTxt(it.liveLowPct, it.liveHighPct))}</span>`
-          + (it.anchor === 'spot' && it.etfChgPct != null
-            ? `<em class="sfc-delta sfc-muted">现 ${esc(fmtS(it.etfChgPct))}</em>` : '')
-          + deltaTxt(it.deltaVsClose, live.phase === 'post' ? '预判误差' : '较收盘'),
+        cell: (it) => (isV2 && (it.halted || it.anchor === 'halted')
+          ? renderHaltCell(it.adjLivePct, it.haltLabel, it.haltPrice, it.shadowLivePct)
+          : `<span class="sfc-num ${toneCls(it.adjLivePct)}">${esc(rangeTxt(it.liveLowPct, it.liveHighPct))}</span>`
+            + (it.anchor === 'spot' && it.etfChgPct != null
+              ? `<em class="sfc-delta sfc-muted">现 ${esc(fmtS(it.etfChgPct))}</em>` : '')
+            + (isV2 && it.resumedFromHalt ? '<em class="sfc-delta sfc-muted">已复牌</em>' : '')
+            + deltaTxt(it.deltaVsClose, live.phase === 'post' ? '预判误差' : '较收盘')),
       });
     }
     return `<div class="sfc-strip"><div class="sfc-table">${head}${rows}</div></div>`;
   }
 
-  function render(container, data, opts) {
-    if (!container || !data) return;
-    const fc = data.forecast;
-    const etfs = Array.isArray(data.etfs) ? data.etfs : [];
-    if (!fc || !Array.isArray(fc.items)) {
-      container.innerHTML = '<div class="sfc-empty">实时预判数据暂不可用，请稍后刷新。</div>';
-      return;
-    }
-    container.classList.add('sfc-root');
-    const width = container.clientWidth || (opts && opts.width) || 760;
+  function renderPanel(panelEl, fc, etfs, ver, width) {
+    if (!panelEl || !fc || !Array.isArray(fc.items)) return;
+    const isV2 = ver === 'v2';
+    const verLabel = isV2 ? 'V2' : 'V1';
     const hist = fc.liveHistory || {};
     const ascHours = (Array.isArray(hist.hours) && hist.hours.length ? hist.hours : DEFAULT_HOURS)
       .slice().sort((a, b) => Number(a) - Number(b)).filter((h) => h !== '09');
     const histItems = Array.isArray(hist.items) ? hist.items : [];
-    const histDate = hist.tradeDate || '';
+    const histDate = hist.tradeDate || (fc.snapshot && fc.snapshot.tradeDate) || '';
     const histPrev = !!(hist.isPreviousDay || hist.fallback);
     const byHour = new Map(histItems.map((x) => [x.hour, x]));
     const order = (fc.items || []).map((x) => ({ code: x.code, shortName: x.shortName }));
@@ -458,7 +556,10 @@
       const first = histItems.find((x) => Array.isArray(x.items) && x.items.length);
       for (const it of (first && first.items) || []) order.push({ code: it.code, shortName: it.shortName });
     }
-    const tableHtml = buildTableHtml(fc);
+    const prevDetails = panelEl.querySelector('details.sfc-history');
+    const openAttr = (!prevDetails || prevDetails.open) ? ' open' : '';
+    const headHtml = buildVerHeadHtml(fc, ver);
+    const tableHtml = buildTableHtml(fc, ver);
 
     let historyHtml = '';
     let bindChart = null;
@@ -491,16 +592,16 @@
         if (prev == null && Number.isFinite(e.price) && Number.isFinite(e.chgPct)) prev = e.price / (1 + e.chgPct / 100);
         if (prev != null && Number.isFinite(prev)) prevCloseByCode.set(e.code, prev);
       }
-      const chart = buildHistoryChart(ascHours, byHour, order, histDate, width, closeByCode, prevCloseByCode, container);
+      const chart = buildHistoryChart(ascHours, byHour, order, histDate, width, closeByCode, prevCloseByCode, panelEl, ver);
       if (chart.html) {
         bindChart = chart.bind;
-        container._sfcSlots = chart.totalSlots || 0;
+        panelEl._sfcSlots = chart.totalSlots || 0;
         const countTxt = `已记录 ${histItems.length}/${ascHours.length}`;
         historyHtml = `
-          <details class="sfc-history" open>
+          <details class="sfc-history"${openAttr}>
             <summary class="sfc-hist-summary">
               <span class="sfc-hist-arrow" aria-hidden="true"></span>
-              <span class="sfc-hist-title">实时预判历史</span>
+              <span class="sfc-hist-title">实时预判历史（${verLabel}）</span>
               <span class="sfc-hist-date">${esc(histDate || '--')}${histPrev ? '（上一交易日）' : ''}</span>
               <span class="sfc-hist-range">10点–15点</span>
               <span class="sfc-hist-count">${esc(countTxt)} · <span class="sfc-hist-when-closed">点击展开</span><span class="sfc-hist-when-open">点击收起</span></span>
@@ -511,33 +612,72 @@
     }
     if (!historyHtml) {
       historyHtml = `
-        <details class="sfc-history" open>
+        <details class="sfc-history"${openAttr}>
           <summary class="sfc-hist-summary">
             <span class="sfc-hist-arrow" aria-hidden="true"></span>
-            <span class="sfc-hist-title">实时预判历史</span>
+            <span class="sfc-hist-title">实时预判历史（${verLabel}）</span>
             <span class="sfc-hist-date">${esc(histDate || '--')}</span>
             <span class="sfc-hist-range">10点–15点</span>
             <span class="sfc-hist-count">已记录 0/${ascHours.length} · 暂无历史</span>
           </summary>
-          <div class="sfc-hist-empty">暂无历史记录，开盘后 10:00 起自动记录。</div>
+          <div class="sfc-hist-empty">暂无 ${verLabel} 盘中历史记录，A 股交易日开盘后 10:00 起自动记录。</div>
         </details>`;
     }
-    const metaTxt = `当前时段：${fc.windowLabel || '--'} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
-    const html = `${tableHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
+
+    const metaTxt = isV2
+      ? `V2 口径：${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 60日收缩 Beta + 汇率 + OU 溢价回归；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
+      : `当前时段：${fc.windowLabel || '--'} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
+    const html = `${headHtml}${tableHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
     const sig = `${width}|${html}`;
-    if (container.dataset.sfcSig !== sig) {
-      container.dataset.sfcSig = sig;
-      container.innerHTML = html;
-      if (bindChart) bindChart(container);
+    if (panelEl.dataset.sfcSig !== sig) {
+      panelEl.dataset.sfcSig = sig;
+      panelEl.innerHTML = html;
+      if (bindChart) bindChart(panelEl);
     }
     if (bindChart && window.ChartZoom) {
-      window.ChartZoom.bind(container, {
+      window.ChartZoom.bind(panelEl, {
         svgSelector: 'svg.sfc-chart-svg',
         hitSelector: '.sfc-chart-hit',
-        getTotal: () => container._sfcSlots || 0,
+        getTotal: () => panelEl._sfcSlots || 0,
         minPoints: 3,
-        onChange: () => render(container, data, opts),
+        onChange: () => renderPanel(panelEl, fc, etfs, ver, panelEl.clientWidth || width),
       });
+    }
+  }
+
+  function ensurePanelEl(container, ver) {
+    let el = container.querySelector(`:scope > .sfc-panel[data-sfc-ver="${ver}"]`);
+    if (!el) {
+      el = document.createElement('div');
+      el.className = `sfc-panel sfc-panel-${ver}`;
+      el.dataset.sfcVer = ver;
+      container.appendChild(el);
+    }
+    return el;
+  }
+
+  function render(container, data, opts) {
+    if (!container || !data) return;
+    const fc = data.forecast;
+    const fcV2 = data.forecastV2;
+    const etfs = Array.isArray(data.etfs) ? data.etfs : [];
+    if (!fc || !Array.isArray(fc.items)) {
+      container.innerHTML = '<div class="sfc-empty">实时预判数据暂不可用，请稍后刷新。</div>';
+      return;
+    }
+    container.classList.add('sfc-root');
+    if (container.querySelector(':scope > .sfc-loading, :scope > .sfc-empty, :scope > .sfc-strip')) {
+      container.innerHTML = '';
+    }
+    const width = container.clientWidth || (opts && opts.width) || 760;
+    const p1 = ensurePanelEl(container, 'v1');
+    renderPanel(p1, fc, etfs, 'v1', width);
+    if (fcV2 && Array.isArray(fcV2.items) && fcV2.items.length) {
+      const p2 = ensurePanelEl(container, 'v2');
+      renderPanel(p2, fcV2, etfs, 'v2', width);
+    } else {
+      const staleP2 = container.querySelector(':scope > .sfc-panel[data-sfc-ver="v2"]');
+      if (staleP2) staleP2.remove();
     }
   }
 
@@ -597,6 +737,7 @@
       const sig = JSON.stringify([
         data.updatedAt,
         data.forecast,
+        data.forecastV2,
         (data.etfs || []).map((e) => [e.code, e.price, e.chgPct, (e.hist || []).slice(-2)]),
       ]);
       if (!force && sig === lastSig) return;

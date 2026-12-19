@@ -54,7 +54,7 @@
 
 ## 实时预判模块（共享组件 `site-forecast.css` / `site-forecast.js`）
 
-- 旧默认页 `/etf?theme=default` 与 5 个主题页共用唯一实现 `public/site-forecast.{js,css}`（禁止恢复 `etf-themed/etf-forecast.{js,css}` 或 `efc-` 前缀第二套实现）：旧页渲染进 `#etfForecastMain.sfc-root`（保留 `#etfReviewBox`/`#etfFcGrid`），主题页自动在 `main` 首位插入 `section#etfForecastModule.sfc-module.sfc-root`（位于主内容首个模块位），数据来自 `/api/etf` 的 `forecast` / `review` / `etfs`；交付包原有不完整预判区（V1/V5 `#sec-forecast`）隐藏。
+- 旧默认页 `/etf?theme=default` 与 5 个主题页共用唯一实现 `public/site-forecast.{js,css}`（禁止恢复 `etf-themed/etf-forecast.{js,css}` 或另建 V2 副本文件）：旧页渲染进 `#etfForecastMain.sfc-root`（保留 `#etfReviewBox`/`#etfFcGrid`，分标的卡同步对照 V1/V2），主题页自动在 `main` 首位插入 `section#etfForecastModule.sfc-module.sfc-root`（位于主内容首个模块位），数据来自 `/api/etf` 的 `forecast`（V1）/ `forecastV2`（V2）/ `review` / `etfs`，在同一宿主内上下同构渲染 `V1` 经典版与 `V2` 夜盘双擎版（标注 `V1`/`V2` 徽标，停牌标的显示中性 `停牌锁定` 胶囊，各自独立绑定 `ChartZoom`）；交付包原有不完整预判区（V1/V5 `#sec-forecast`）隐藏。
 - 结构沿用旧默认页并精简字段：三行预判（场景 `.sfc-scene` / 带日期依据 `.sfc-basis` / 方向档位 `.sfc-dir` / 三只 ETF 数值 `.sfc-val`），桌面 6 列、`≤880px` 隐藏表头降为两行分组列表（`data-fund` 显示基金简称）；不设 `min-width`、不使用 `overflow-x:auto`，任何视口都不出现横向滚动条。
 - 实时预判历史（`.sfc-history`）必须**始终**输出原生 `<details open>`：有数据时展示手写 SVG 折线图，无数据时保留折叠区并显示空态提示（「暂无历史记录，开盘后 10:00 起自动记录。」）；自动刷新重绘不隐藏。
 - 历史折线图口径（自包含 SVG，不依赖交付包脚本）：10:00→15:00（服务端 `LIVE_HOURLY_HOURS` 与前端均不含 `09`，有收盘数据时追加「收盘」槽），三只 ETF 各色实线预测价 + 最后一段虚线实际收盘价（菱形收盘点 + 标签），缺失小时不补点；误差正橙负蓝（`--sfc-err-up/--sfc-err-down`），线色区分 ETF、涨跌数值红涨绿跌。x 轴刻度两行：上行日期 `MM-DD`、下行 `HH:00` 或 `收盘`；图例 `<em>`、圆点/收盘点 `<title>` 均含完整日期（如 `2026-12-17 收盘 国泰纳指 实际收盘 2.108 +1.20%`）。SVG `viewBox` 宽度跟随容器实际宽度（`W=Math.max(280, round(containerW-28))`，不得设 1400 等上限），桌面高约 320px、手机（容器 <560）约 236px，严禁宽屏下高度被等比放大；悬停/触摸自包含（缓存 `getBoundingClientRect`、`requestAnimationFrame` 合并、`.sfc-tip`）。

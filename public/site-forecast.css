@@ -43,6 +43,15 @@
   --sfc-tip-bg: #0f1728;
   --sfc-tip-text: #e2e8f0;
   --sfc-tip-border: rgba(148, 163, 184, 0.28);
+  --sfc-v1-fg: #bae6fd;
+  --sfc-v1-bg: rgba(56, 189, 248, 0.16);
+  --sfc-v1-bd: rgba(56, 189, 248, 0.45);
+  --sfc-v2-fg: #fde68a;
+  --sfc-v2-bg: rgba(245, 185, 66, 0.18);
+  --sfc-v2-bd: rgba(245, 185, 66, 0.5);
+  --sfc-halt-fg: #e2e8f0;
+  --sfc-halt-bg: rgba(148, 163, 184, 0.18);
+  --sfc-halt-bd: rgba(148, 163, 184, 0.46);
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
@@ -93,6 +102,15 @@ html[data-theme="editorial"] .sfc-root {
   --sfc-panel: #fafafa;
   --sfc-panel-border: #c2c7d0;
   --sfc-history-border: rgba(56, 189, 248, 0.35);
+  --sfc-v1-fg: #1d4ed8;
+  --sfc-v1-bg: #eff6ff;
+  --sfc-v1-bd: rgba(29, 78, 216, 0.38);
+  --sfc-v2-fg: #7c2d12;
+  --sfc-v2-bg: #fff7ed;
+  --sfc-v2-bd: rgba(154, 52, 18, 0.42);
+  --sfc-halt-fg: #334155;
+  --sfc-halt-bg: #e2e8f0;
+  --sfc-halt-bd: #94a3b8;
 }
 
 html[data-theme="briefing"] .sfc-root {
@@ -130,6 +148,15 @@ html[data-theme="briefing"] .sfc-root {
   --sfc-panel: #faf8f4;
   --sfc-panel-border: #e2ddd2;
   --sfc-history-border: rgba(35, 70, 140, 0.3);
+  --sfc-v1-fg: #1e3a8a;
+  --sfc-v1-bg: #eef2ff;
+  --sfc-v1-bd: rgba(30, 58, 138, 0.36);
+  --sfc-v2-fg: #7c2d12;
+  --sfc-v2-bg: #fef3c7;
+  --sfc-v2-bd: rgba(146, 64, 14, 0.42);
+  --sfc-halt-fg: #334155;
+  --sfc-halt-bg: #e7e5e4;
+  --sfc-halt-bd: #a8a29e;
 }
 
 html[data-theme="tqqq"] .sfc-root {
@@ -169,6 +196,15 @@ html[data-theme="tqqq"] .sfc-root {
   --sfc-panel: #f8faf6;
   --sfc-panel-border: #d5dbd1;
   --sfc-history-border: #111510;
+  --sfc-v1-fg: #111510;
+  --sfc-v1-bg: #edf0ea;
+  --sfc-v1-bd: #111510;
+  --sfc-v2-fg: #ffffff;
+  --sfc-v2-bg: #111510;
+  --sfc-v2-bd: #111510;
+  --sfc-halt-fg: #111510;
+  --sfc-halt-bg: #e5e9e2;
+  --sfc-halt-bd: #111510;
 }
 
 /* ===== 五风格主题页（html[data-pack]）外壳与配色 ===== */
@@ -228,6 +264,15 @@ html[data-pack="v1"] .sfc-module {
   --sfc-tip-bg: #ffffff;
   --sfc-tip-text: #1a1a1a;
   --sfc-tip-border: var(--v1-border, #8b92a0);
+  --sfc-v1-fg: #1d4ed8;
+  --sfc-v1-bg: #eff6ff;
+  --sfc-v1-bd: rgba(29, 78, 216, 0.38);
+  --sfc-v2-fg: #7c2d12;
+  --sfc-v2-bg: #fff7ed;
+  --sfc-v2-bd: rgba(154, 52, 18, 0.42);
+  --sfc-halt-fg: #334155;
+  --sfc-halt-bg: #e2e8f0;
+  --sfc-halt-bd: #94a3b8;
   background: #ffffff;
   border: 1px solid var(--v1-border, #8b92a0);
   border-radius: 6px;
@@ -304,6 +349,15 @@ html[data-pack="v3"] .sfc-module {
   --sfc-tip-bg: #ffffff;
   --sfc-tip-text: #14213d;
   --sfc-tip-border: #c9c1b2;
+  --sfc-v1-fg: #1e3a8a;
+  --sfc-v1-bg: #eef2ff;
+  --sfc-v1-bd: rgba(30, 58, 138, 0.36);
+  --sfc-v2-fg: #7c2d12;
+  --sfc-v2-bg: #fef3c7;
+  --sfc-v2-bd: rgba(146, 64, 14, 0.42);
+  --sfc-halt-fg: #334155;
+  --sfc-halt-bg: #e7e5e4;
+  --sfc-halt-bd: #a8a29e;
   background: #ffffff;
   border: 1px solid #e2ddd2;
   border-radius: 3px;
@@ -350,6 +404,15 @@ html[data-pack="v4"] .sfc-module {
   --sfc-tip-bg: #ffffff;
   --sfc-tip-text: #111510;
   --sfc-tip-border: #111510;
+  --sfc-v1-fg: #111510;
+  --sfc-v1-bg: #edf0ea;
+  --sfc-v1-bd: #111510;
+  --sfc-v2-fg: #ffffff;
+  --sfc-v2-bg: #111510;
+  --sfc-v2-bd: #111510;
+  --sfc-halt-fg: #111510;
+  --sfc-halt-bg: #e5e9e2;
+  --sfc-halt-bd: #111510;
   background: #ffffff;
   border: 2px solid #111510;
   border-radius: 6px;
@@ -410,6 +473,113 @@ html[data-pack="v5"] .sfc-module {
   font-size: 12.5px;
   color: var(--sfc-muted);
   text-align: center;
+}
+
+/* ===== V1 / V2 双面板分隔与版本标注头部 ===== */
+.sfc-panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sfc-panel + .sfc-panel {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--sfc-panel-border);
+}
+
+.sfc-ver-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+
+.sfc-ver-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--sfc-v1-bd);
+  background: var(--sfc-v1-bg);
+  color: var(--sfc-v1-fg);
+  white-space: nowrap;
+}
+
+.sfc-ver-badge.v2 {
+  border-color: var(--sfc-v2-bd);
+  background: var(--sfc-v2-bg);
+  color: var(--sfc-v2-fg);
+}
+
+.sfc-ver-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sfc-text);
+  white-space: nowrap;
+}
+
+.sfc-ver-desc {
+  font-size: 11.5px;
+  color: var(--sfc-muted);
+  min-width: 0;
+}
+
+.sfc-ver-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-left: auto;
+  max-width: 100%;
+}
+
+.sfc-ver-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--sfc-num-bg);
+  border: 1px solid var(--sfc-panel-border);
+  color: var(--sfc-text);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+
+.sfc-ver-chip b {
+  font-weight: 700;
+  color: var(--sfc-text);
+}
+
+.sfc-ver-chip em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--sfc-muted);
+}
+
+.sfc-ver-chip em.up { color: var(--sfc-up); }
+.sfc-ver-chip em.down { color: var(--sfc-down); }
+.sfc-ver-chip.muted { color: var(--sfc-muted); }
+
+.sfc-ver-chip.ok {
+  color: var(--sfc-sky);
+  background: var(--sfc-sky-bg);
+  border-color: var(--sfc-sky-bd);
+  font-weight: 600;
+}
+
+.sfc-ver-chip.halt {
+  color: var(--sfc-halt-fg);
+  background: var(--sfc-halt-bg);
+  border-color: var(--sfc-halt-bd);
+  font-weight: 700;
 }
 
 /* ===== 预判表（无横向滚动） ===== */
@@ -528,6 +698,23 @@ html[data-pack="v5"] .sfc-module {
 
 .sfc-num.up { color: var(--sfc-up); background: var(--sfc-up-bg); }
 .sfc-num.down { color: var(--sfc-down); background: var(--sfc-down-bg); }
+.sfc-num.halted {
+  color: var(--sfc-halt-fg);
+  background: var(--sfc-halt-bg);
+  border: 1px dashed var(--sfc-halt-bd);
+}
+
+.sfc-halt-pill {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  color: var(--sfc-halt-fg);
+  background: var(--sfc-halt-bg);
+  border: 1px solid var(--sfc-halt-bd);
+  white-space: nowrap;
+}
 
 .sfc-delta {
   font-style: normal;
@@ -777,6 +964,10 @@ html[data-pack="v5"] .sfc-module {
 
 /* 窄屏：表格降为分组列表（场景 + 方向一行，依据一行，三只标的各占一行），无横向滚动 */
 @media (max-width: 880px) {
+  .sfc-ver-chips {
+    margin-left: 0;
+    width: 100%;
+  }
   .sfc-head { display: none; }
   .sfc-row {
     grid-template-columns: auto 1fr;

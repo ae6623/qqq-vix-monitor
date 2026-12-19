@@ -68,36 +68,50 @@
     });
   }
 
-  function renderForecast(fc, rv, etfs) {
+  function renderForecast(fc, rv, etfs, fcV2) {
     const main = $('etfForecastMain');
     const rvBox = $('etfReviewBox');
     if (!fc) return;
 
     const fmtS = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
-    if (main && window.SiteForecast) window.SiteForecast.render(main, { forecast: fc, etfs: etfs || [] });
+    if (main && window.SiteForecast) window.SiteForecast.render(main, { forecast: fc, forecastV2: fcV2, etfs: etfs || [] });
+    const v2ByCode = new Map(((fcV2 && fcV2.items) || []).map((x) => [x.code, x]));
     const subCardsHtml = `<div class="etf-sub-block etf-sub-cards etf-rv-subcards">
-      <div class="etf-sub-label">分标的开盘 / 收盘区间预判</div>
+      <div class="etf-sub-label">分标的开盘 / 收盘区间预判（V1 / V2 对照）</div>
       <div class="etf-fc-grid" id="etfFcGrid">${(fc.items || []).map((it) => {
       const openTxt = it.estLowPct != null && it.estHighPct != null ? `${fmtS(it.estLowPct)} ~ ${fmtS(it.estHighPct)}` : fmtS(it.adjEstPct);
       const closeTxt = it.closeLowPct != null && it.closeHighPct != null ? `${fmtS(it.closeLowPct)} ~ ${fmtS(it.closeHighPct)}` : fmtS(it.adjClosePct);
+      const v2 = v2ByCode.get(it.code);
+      let v2Line = '';
+      if (v2) {
+        if (v2.halted) {
+          const pxTxt = v2.haltPrice != null ? ` ¥${Number(v2.haltPrice).toFixed(3)}` : '';
+          v2Line = `<p class="etf-fc-note"><b>V2 夜盘双擎：</b>${esc(`${v2.haltLabel || '停牌锁定'}${pxTxt}`)}（${fmtS(v2.adjClosePct)}，理论参考 ${fmtS(v2.shadowClosePct)}）</p>`;
+        } else {
+          const v2Open = v2.estLowPct != null && v2.estHighPct != null ? `${fmtS(v2.estLowPct)}~${fmtS(v2.estHighPct)}` : fmtS(v2.adjEstPct);
+          const v2Close = v2.closeLowPct != null && v2.closeHighPct != null ? `${fmtS(v2.closeLowPct)}~${fmtS(v2.closeHighPct)}` : fmtS(v2.adjClosePct);
+          v2Line = `<p class="etf-fc-note"><b>V2 夜盘双擎：</b>开 <span class="${toneCls(v2.adjEstPct)}">${esc(v2Open)}</span> · 收 <span class="${toneCls(v2.adjClosePct)}">${esc(v2Close)}</span>（β=${esc(v2.beta)}）</p>`;
+        }
+      }
       return `
       <div class="etf-fc-item">
         <div class="etf-fc-top">
           <strong>${esc(it.code)} ${esc(it.shortName)}</strong>
-          <span class="etf-fc-act-pill">${esc(it.action)}</span>
+          <span class="etf-fc-act-pill">${esc(v2 && v2.halted ? v2.action : it.action)}</span>
         </div>
         <div class="etf-fc-dual">
           <div class="etf-fc-box">
-            <span class="k">开盘预判 (09:30)</span>
+            <span class="k">V1 开盘预判 (09:30)</span>
             <span class="v ${toneCls(it.adjEstPct)}">${openTxt}</span>
             <span class="k">预计开盘溢价 ${it.estOpenPremPct != null ? fmtS(it.estOpenPremPct) : '—'}</span>
           </div>
           <div class="etf-fc-box">
-            <span class="k">收盘预判 (15:00)</span>
+            <span class="k">V1 收盘预判 (15:00)</span>
             <span class="v ${toneCls(it.adjClosePct)}">${closeTxt}${it.adjClosePct != null && it.adjEstPct != null ? ` <em class="${toneCls(it.adjClosePct - it.adjEstPct)}" style="font-style:normal;font-size:11px">(${fmtS(it.adjClosePct - it.adjEstPct)})</em>` : ''}</span>
             <span class="k">预计收盘溢价 ${it.estClosePremPct != null ? fmtS(it.estClosePremPct) : '—'}</span>
           </div>
         </div>
+        ${v2Line}
         <p class="etf-fc-note">${esc(it.note)}</p>
       </div>
     `;
@@ -1158,7 +1172,7 @@
     }
     renderTicker(data.etfs || [], data.forecast?.live);
     renderVerdict(data.verdict);
-    renderForecast(data.forecast, data.review, data.etfs || []);
+    renderForecast(data.forecast, data.review, data.etfs || [], data.forecastV2);
     renderKill5d(data.analytics);
     renderAnalytics(data.analytics);
     renderResearch(data.research);
