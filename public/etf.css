@@ -287,6 +287,14 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
+.etf-rv-subcards {
+  margin-top: 14px;
+  padding: 12px 0 0;
+  background: none;
+  border: 0;
+  border-top: 1px dashed rgba(148, 163, 184, 0.22);
+  border-radius: 0;
+}
 .etf-rv-card {
   min-width: 0;
   padding: 10px 12px;

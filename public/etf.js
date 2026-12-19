@@ -70,13 +70,14 @@
 
   function renderForecast(fc, rv, etfs) {
     const main = $('etfForecastMain');
-    const grid = $('etfFcGrid');
     const rvBox = $('etfReviewBox');
-    if (!fc || !grid) return;
+    if (!fc) return;
 
     const fmtS = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
     if (main && window.SiteForecast) window.SiteForecast.render(main, { forecast: fc, etfs: etfs || [] });
-    grid.innerHTML = (fc.items || []).map((it) => {
+    const subCardsHtml = `<div class="etf-sub-block etf-sub-cards etf-rv-subcards">
+      <div class="etf-sub-label">分标的开盘 / 收盘区间预判</div>
+      <div class="etf-fc-grid" id="etfFcGrid">${(fc.items || []).map((it) => {
       const openTxt = it.estLowPct != null && it.estHighPct != null ? `${fmtS(it.estLowPct)} ~ ${fmtS(it.estHighPct)}` : fmtS(it.adjEstPct);
       const closeTxt = it.closeLowPct != null && it.closeHighPct != null ? `${fmtS(it.closeLowPct)} ~ ${fmtS(it.closeHighPct)}` : fmtS(it.adjClosePct);
       return `
@@ -100,7 +101,8 @@
         <p class="etf-fc-note">${esc(it.note)}</p>
       </div>
     `;
-    }).join('');
+    }).join('')}</div>
+    </div>`;
 
     if (rvBox && rv && Array.isArray(rv.items) && rv.items.length) {
       const allDir = rv.totalCount > 0 && rv.hitCount === rv.totalCount;
@@ -175,7 +177,27 @@
             </span>
             <span class="etf-rv-kpis">${kpis.join('')}</span>
           </summary>
-          <div class="etf-rv-grid">${cards}</div>
+          <div class="etf-rv-body">
+            <div class="etf-rv-grid">${cards}</div>
+            ${subCardsHtml}
+          </div>
+        </details>
+      `;
+    } else if (rvBox) {
+      const wasOpen = !!rvBox.querySelector('.etf-rv-collapse[open]');
+      rvBox.innerHTML = `
+        <details class="etf-rv-collapse"${wasOpen ? ' open' : ''}>
+          <summary class="etf-rv-head etf-rv-summary">
+            <span class="etf-rv-arrow" aria-hidden="true"></span>
+            <span class="etf-rv-title">
+              <span class="pin-tag rv-tag">每日复盘</span>
+              <b class="etf-rv-date">--</b>
+              <span class="etf-rv-desc">暂无复盘数据</span>
+              <span class="etf-rv-hint"><span class="etf-rv-when-closed">点击展开</span><span class="etf-rv-when-open">点击收起</span></span>
+            </span>
+            <span class="etf-rv-kpis"></span>
+          </summary>
+          <div class="etf-rv-body">${subCardsHtml}</div>
         </details>
       `;
     }
