@@ -56,6 +56,7 @@
       && !el.classList.contains('global-glossary'));
     if (!sections.length) return;
     document.documentElement.dataset.siteFoldReady = '1';
+    let firstDet = null;
     sections.forEach((sec, idx) => {
       if (sec.hasAttribute('data-no-fold')) return;
       const n = idx + 1;
@@ -75,7 +76,20 @@
       body.appendChild(sec);
       det.appendChild(sum);
       det.appendChild(body);
+      if (!firstDet) {
+        firstDet = det;
+        det.open = true;
+      }
     });
+    // Tab 首次打开：首个模块默认展开，并按展开联动规则自动展开第二个模块。
+    if (firstDet) {
+      const kick = () => {
+        if (firstDet.open && EN.expandRelated) EN.expandRelated(firstDet);
+      };
+      const schedule = () => window.setTimeout(kick, 80);
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
+      else schedule();
+    }
   }
 
   // 展开前同步触发页面重绘，保证动画目标高度按展开后的真实图表/布局测量。

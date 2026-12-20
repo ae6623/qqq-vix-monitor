@@ -120,15 +120,27 @@
     if (sibling && sibling !== child) autoOpenFold(sibling);
   }
 
+  // 用户收起一个模块后：自动展开同层下个兄弟模块（不级联）。
+  function autoExpandNext(det) {
+    const sibling = nextSiblingFold(det);
+    if (sibling) autoOpenFold(sibling);
+  }
+
   // 所有 .etp-fold 节点的统一折叠/展开动效：基于实时高度动画 body，结束后清理内联样式恢复自适应。
   function animateFold(det, opening, duration, done, userInitiated) {
     if (!det) { if (done) done(); return; }
     const body = det.querySelector(':scope > .etp-fold-body');
     if (!body || prefersReducedMotion() || typeof body.animate !== 'function') {
       det.open = opening;
-      if (opening) {
+      if (userInitiated) {
+        if (opening) {
+          notifyFoldOpen(det);
+          autoExpandRelated(det);
+        } else {
+          autoExpandNext(det);
+        }
+      } else if (opening) {
         notifyFoldOpen(det);
-        if (userInitiated) autoExpandRelated(det);
       }
       if (done) done();
       return;
@@ -147,7 +159,10 @@
       body.style.opacity = '';
       if (anim) anim.cancel();
       if (done) done();
-      if (opening && userInitiated) autoExpandRelated(det);
+      if (userInitiated) {
+        if (opening) autoExpandRelated(det);
+        else autoExpandNext(det);
+      }
     };
     if (!opening) {
       const h = body.getBoundingClientRect().height;
@@ -191,7 +206,7 @@
     animateFold(det, !det.open, 620, () => { det._foldAnimRunning = false; }, true);
   }, true);
 
-  window.EtfNode = { formatIdx, summaryHtml, headHtml, mountSummaries, animateFold };
+  window.EtfNode = { formatIdx, summaryHtml, headHtml, mountSummaries, animateFold, expandRelated: autoExpandRelated };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mountSummaries());
   else mountSummaries();

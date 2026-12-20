@@ -397,5 +397,5 @@ await page.$$eval('.light', els => els.map(e => ({
 
 ## 其他旧页 Top 模块编号折叠
 
-- 10 个非 ETF 旧页（`/m5`、`/vol`、`/institutional`、`/liquidity`、`/cta`、`/commodities`、`/fed`、`/buybacks`、`/leading`、`/lihuo`）的 `main.wrap > section` 由共享 `public/site-module-fold.js` 自动包装为 `.etp-fold.etp-node-fold.site-fold-node` 编号折叠节点，默认全部收起，页面顶部不再平铺大段内容；折叠/展开统一使用 `EtfNode.animateFold` 默认动效，展开后用 `site:moduleexpand` 同步重绘隐藏图表；用户展开某模块后，下个兄弟模块默认自动展开，父模块展开后其第一个子模块也自动展开（自动目标不再级联）。
+- 10 个非 ETF 旧页（`/m5`、`/vol`、`/institutional`、`/liquidity`、`/cta`、`/commodities`、`/fed`、`/buybacks`、`/leading`、`/lihuo`）的 `main.wrap > section` 由共享 `public/site-module-fold.js` 自动包装为 `.etp-fold.etp-node-fold.site-fold-node` 编号折叠节点；Tab 首次打开时首个模块默认展开并自动展开第二个模块，其余默认收起；折叠/展开统一使用 `EtfNode.animateFold` 默认动效，展开后用 `site:moduleexpand` 同步重绘隐藏图表；用户展开某模块后，下个兄弟模块默认自动展开，父模块展开后其第一个子模块也自动展开；用户收起模块后，同层下个兄弟模块自动展开（自动目标不再级联）。
 - 模块编号按 DOM 顺序 `①…` 生成，标题优先读取 `data-fold-title` 否则取 section 首个 `h2`；单卡 section 隐藏 body 内重复原副标题/标题块并保留右侧控件，容器型 section 保留子卡片标题；`#globalGlossary` 词典不参与模块折叠；页面 hash 锚点指向折叠内模块时自动展开并滚动。
