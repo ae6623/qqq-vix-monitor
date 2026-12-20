@@ -434,11 +434,11 @@ html[data-pack="v3"] .etp-title {
 
 /* ===== 顶部走势图 ===== */
 .etp-chart-card {
-  margin: 0 0 12px;
-  padding: 12px 13px 10px;
-  border: 1px solid var(--etp-border-soft);
-  border-radius: calc(var(--etp-radius) - 2px);
-  background: var(--etp-bg-2);
+  margin: 0 0 10px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   min-width: 0;
 }
 
@@ -1800,7 +1800,13 @@ html[data-pack="v3"] .etp-title {
     font-size: 16px;
   }
   .etp-chart-card {
-    padding: 10px 9px 8px;
+    padding: 0;
+  }
+  .etp-chart-fold-body {
+    padding: 8px 9px;
+  }
+  .etp-table-fold-body {
+    padding: 9px 9px 6px;
   }
   .etp-chart-head {
     flex-direction: column;
@@ -1889,10 +1895,10 @@ html[data-pack="v3"] .etp-title {
 /* ===== 未来一周（5 个交易日）点位区间与交叉概率预测 (#etpWeekForecast) ===== */
 .etp-week {
   margin-top: 12px;
-  padding: 12px;
-  border: 1px solid var(--etp-border);
-  border-radius: var(--etp-radius);
-  background: var(--etp-bg-2);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   min-width: 0;
   max-width: 100%;
 }
@@ -1903,14 +1909,7 @@ html[data-pack="v3"] .etp-title {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  margin-bottom: 10px;
-  min-width: 0;
-}
-.etp-week-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
+  margin-bottom: 8px;
   min-width: 0;
 }
 .etp-week-title {
@@ -1959,6 +1958,9 @@ html[data-pack="v3"] .etp-title {
 }
 .etp-week-outlook-card {
   margin-bottom: 10px;
+}
+.etp-week-outlook-card.etp-fold {
+  padding: 0;
 }
 .etp-week-table-card {
   margin-bottom: 10px;
@@ -2329,6 +2331,118 @@ html[data-pack="v3"] .etp-title {
   padding: 8px 10px;
   min-width: 0;
 }
+/* 编号模块节点：收起 = 虚线中性卡，展开 = 强调色实线 + 左强调条 + 浅强调标题栏 */
+.etp-node-fold {
+  border-style: dashed;
+  background: var(--etp-bg-2);
+}
+.etp-node-fold[open] {
+  border-style: solid;
+  border-color: var(--etp-accent);
+  background: var(--etp-bg);
+  box-shadow: inset 3px 0 0 var(--etp-accent);
+}
+.etp-node-fold > summary {
+  align-items: center;
+  gap: 5px 8px;
+  padding: 9px 12px;
+  line-height: 1.4;
+}
+.etp-node-fold > summary:hover {
+  background: var(--etp-accent-bg);
+}
+.etp-node-fold > summary:hover .etp-node-title {
+  color: var(--etp-accent);
+}
+.etp-node-fold[open] > summary {
+  border-bottom: 1px solid var(--etp-accent);
+  border-radius: var(--etp-radius) var(--etp-radius) 0 0;
+  background: var(--etp-accent-bg);
+}
+.etp-node-idx {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--etp-border);
+  border-radius: 999px;
+  background: var(--etp-bg);
+  color: var(--etp-muted);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.etp-node-fold[open] > summary .etp-node-idx {
+  border-color: var(--etp-accent);
+  background: var(--etp-accent);
+  color: var(--etp-bg);
+}
+.etp-node-kind {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border: 1px solid var(--etp-border);
+  border-radius: 4px;
+  color: var(--etp-muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.etp-node-fold[open] > summary .etp-node-kind {
+  border-color: var(--etp-accent);
+  color: var(--etp-accent);
+}
+.etp-node-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--etp-text);
+  letter-spacing: 0.01em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.etp-node-sub {
+  flex: 1 0 100%;
+  order: 9;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--etp-muted);
+  overflow-wrap: anywhere;
+}
+.etp-node-fold > summary .etp-fold-hint {
+  background: var(--etp-bg);
+  border-color: var(--etp-border);
+  color: var(--etp-muted);
+}
+.etp-node-fold[open] > summary .etp-fold-hint {
+  background: var(--etp-bg);
+  border-color: var(--etp-accent);
+  color: var(--etp-accent);
+}
+.etp-node-fold > summary .etp-fold-caret {
+  color: var(--etp-muted);
+}
+.etp-node-fold[open] > summary .etp-fold-caret {
+  color: var(--etp-accent);
+}
+.etp-chart-fold-body {
+  padding: 10px 12px;
+}
+.etp-chart-fold-body .etp-chart-head {
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+.etp-week-module-body {
+  padding: 10px 10px 2px;
+}
+.etp-week-outlook-body {
+  padding: 10px;
+}
 .etp-week-more {
   margin: 0;
 }
@@ -2578,8 +2692,14 @@ html[data-pack="v3"] .etp-title {
 .etp-week-chart-fold {
   margin: 0 0 8px;
 }
+.etp-table-fold {
+  margin: 0 0 10px;
+}
+.etp-table-fold-body {
+  padding: 10px 12px 8px;
+}
 .etp-week-chart-fold > summary {
-  padding: 6px 8px;
+  padding: 7px 10px;
   font-size: 11px;
 }
 .etp-week-chart-fold > .etp-fold-body {
@@ -2979,7 +3099,7 @@ html[data-pack="v3"] .etp-title {
 
 @media (max-width: 720px) {
   .etp-week {
-    padding: 9px;
+    padding: 0;
   }
   .etp-week-fans,
   .etp-week-diag-grid {

@@ -386,3 +386,9 @@ await page.$$eval('.light', els => els.map(e => ({
 // 期望 5 项，每项 badge / value 非空、details 至少 1 条；
 // 技术灯 1 的 details 必须含「明晚线」，宏观灯的 details 必须含「观测」
 ```
+
+## 全市场对比模块编号节点
+
+- `#etfPeersModule` 预测与对比区域全部主节点统一为 `.etp-fold.etp-node-fold` 可折叠卡：① 近 250 日走势 `#etpChartFold`（默认展开）、② 多标的追赶 `#etpProjectFold`（默认收起）、③ 未来一周 `#etpWeekModuleFold`（默认展开）内含 ③-1 预测结论 `#etpWeekOutlook`（默认展开）、③-2 逐日列表 `#etpWeekTableCard`（默认收起，内含 ③-2-1 区间图 `#etpWeekChartFold` 默认收起）、③-3 更多统计 `#etpWeekMore`（默认收起）、④ 汇总对比表 `#etpTableFold`（默认展开）。
+- 每个 summary 必须含编号徽标 `.etp-node-idx`、类型标签 `.etp-node-kind`、标题 `.etp-node-title`、状态提示 `.etp-fold-hint` 与箭头 `.etp-fold-caret`；收起态使用虚线边框 + 中性灰徽标/提示，展开态使用 `--etp-accent` 实线边框 + 左 3px 强调条 + 强调浅底 summary + 实心强调徽标；颜色只读 `--etp-*` token，五风格与旧页浅色主题对比度 ≥ 4.5。
+- 所有节点展开状态由模块级状态变量保存（模块根节点捕获 `toggle`），排序/定时刷新/重绘后保持；`#etpChartFold` 重新展开时重绘图表按真实容器宽度排版。

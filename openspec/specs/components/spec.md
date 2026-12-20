@@ -172,3 +172,7 @@
 ### 全站外壳对齐（强制）
 - 共享 `public/page-rail.css` 定义外壳 token：`--shell-pad-x`（桌面 14px / ≤720px 12px）、`--shell-left`（有竖条导航时 = pad + 56px rail + 12px gap = 82px）、`--shell-right` = pad；外层左右对称居中，`.page-rail` 固定贴 `--shell-pad-x` 最左。
 - 顶部栏/行情条（`site-header.css`）、置顶条（`components.css` / `theme-chrome.css`）、主题页 `.tc-subnav`、桌面 `.asof` 右侧、旧页 `.wrap` 与五主题页主容器（`.main-wrap/.desk/.page/.wrap/.shell`）必须统一引用 `--shell-left/--shell-right`，禁止各主题写独立左右内边距；V1 内部 `.panel-inner/.hero-inner/.cat-bar-inner` 与 V4 外层 margin/width 需贴齐内容列。
+
+### 全市场对比编号折叠节点（`public/etf-peers.js` / `public/etf-peers.css`）
+- `nodeSummaryHtml(idx, kind, title, opts)` 是 `#etfPeersModule` 内全部折叠卡 summary 的单一生成入口：输出 `.etp-node-idx`（①/②/③/③-1…）+ `.etp-node-kind`（模块/子模块）+ `.etp-node-title` + 可选 pill/sub + `.etp-fold-hint`（`.etp-fold-when-closed/.etp-fold-when-open` 文案）+ `.etp-fold-caret`；禁止在页面或各卡再手写一套折叠标题/提示/箭头结构。
+- 节点卡统一复用 `.etp-fold.etp-node-fold`：收起态虚线边框 + `--etp-bg-2` 底 + 中性徽标/提示，展开态 `--etp-accent` 实线 + `inset 3px 0 0` 左强调条 + 强调浅底 summary + 实心强调徽标；新增状态类/颜色只走 `--etp-*` token，所有主题（默认暗色、旧页浅色、V1–V5）对比度 ≥ 4.5。

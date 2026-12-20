@@ -110,6 +110,11 @@
   let chartRangeMonths = 0;
   let chartBrush = null;
   let chartYZoom = 1;
+  let chartFoldOpen = true;
+  let weekModuleOpen = true;
+  let outlookOpen = true;
+  let tableBlockOpen = true;
+  let weekMoreOpen = false;
   let weekChartOpen = false;
   let weekTableOpen = false;
   let projectFoldOpen = false;
@@ -2086,6 +2091,12 @@
     });
   }
 
+  function nodeSummaryHtml(idx, kind, title, opts) {
+    const o = opts || {};
+    const titleCls = o.titleClass ? `etp-node-title ${o.titleClass}` : 'etp-node-title';
+    return `<span class="etp-node-idx" aria-hidden="true">${esc(idx)}</span><span class="etp-node-kind">${esc(kind)}</span><span class="${titleCls}">${esc(title)}</span>${o.pillHtml || ''}<span class="etp-fold-hint" aria-hidden="true"><span class="etp-fold-when-closed">${esc(o.closedHint || '已收起 · 点击展开')}</span><span class="etp-fold-when-open">${esc(o.openHint || '已展开 · 点击收起')}</span></span><span class="etp-fold-caret" aria-hidden="true">▾</span>${o.subHtml || ''}`;
+  }
+
   function renderWeekOutlookHtml(wf, colorOf, outlookModel) {
     const horizons = buildWeekOutlook(wf);
     const summaryHtml = horizons.map((h) => {
@@ -2147,21 +2158,24 @@
         ${cellsHtml}
       </tr>`;
     }).join('');
-    return `<div class="etp-week-outlook-card" id="etpWeekOutlook">
-      <div class="etp-week-card-head">
-        <span class="wk-card-title">预测结论：今日 / 明日 / 未来一周方向一览</span>
-        <span class="wk-card-meta">方向规则：上涨概率 &gt;50.5% 看涨（红） / &lt;49.5% 看跌（绿） / 其间震荡 · 上涨概率为校准概率（非涨跌幅）· 红涨绿跌</span>
+    const outlookSummary = nodeSummaryHtml('③-1', '子模块', '预测结论：今日 / 明日 / 未来一周方向一览', {
+      titleClass: 'wk-card-title',
+      subHtml: '<span class="wk-card-meta etp-node-sub">方向规则：上涨概率 &gt;50.5% 看涨（红） / &lt;49.5% 看跌（绿） / 其间震荡 · 上涨概率为校准概率（非涨跌幅）· 红涨绿跌</span>',
+    });
+    return `<details class="etp-fold etp-node-fold etp-week-outlook-card" id="etpWeekOutlook"${outlookOpen ? ' open' : ''}>
+      <summary class="etp-fold-summary">${outlookSummary}</summary>
+      <div class="etp-fold-body etp-week-outlook-body">
+        ${outlookModel ? renderOutlookPointSvg(outlookModel) : ''}
+        <div class="wk-outlook-summary" id="etpWeekOutlookSummary">${summaryHtml}</div>
+        <div class="etp-week-outlook-wrap">
+          <table class="etp-week-outlook-table" id="etpWeekOutlookTable" aria-label="今日、明日与未来一周核心 ETF 方向预测表">
+            <thead><tr><th scope="col">预测周期</th>${headCells}</tr></thead>
+            <tbody>${bodyRows}</tbody>
+          </table>
+        </div>
+        <div class="wk-outlook-note">口径：T+1 为锚点 ${esc(wf ? wf.baseDate : '')} 收盘后的下一交易日，T+2 为次一交易日；「未来一周」为 T+5 相对锚点 T 日收盘的涨跌（较锚点）。方向仅由校准概率与预测中位涨跌给出，概率接近 50% 时请结合 80% 区间判断，不构成投资建议。</div>
       </div>
-      ${outlookModel ? renderOutlookPointSvg(outlookModel) : ''}
-      <div class="wk-outlook-summary" id="etpWeekOutlookSummary">${summaryHtml}</div>
-      <div class="etp-week-outlook-wrap">
-        <table class="etp-week-outlook-table" id="etpWeekOutlookTable" aria-label="今日、明日与未来一周核心 ETF 方向预测表">
-          <thead><tr><th scope="col">预测周期</th>${headCells}</tr></thead>
-          <tbody>${bodyRows}</tbody>
-        </table>
-      </div>
-      <div class="wk-outlook-note">口径：T+1 为锚点 ${esc(wf ? wf.baseDate : '')} 收盘后的下一交易日，T+2 为次一交易日；「未来一周」为 T+5 相对锚点 T 日收盘的涨跌（较锚点）。方向仅由校准概率与预测中位涨跌给出，概率接近 50% 时请结合 80% 区间判断，不构成投资建议。</div>
-    </div>`;
+    </details>`;
   }
 
   function renderFanCardSvg(seriesObj, color, cardW) {
@@ -3555,79 +3569,87 @@
     outlookModel.width = Math.max(280, Math.round(hostW - 30));
     const outlookHtml = renderWeekOutlookHtml(wf, colorOf, outlookModel);
     host.innerHTML = `
-      <div class="etp-week-head">
-        <div class="etp-week-title-row">
-          <span class="etp-week-title">未来一周（5 个交易日）点位与涨跌预测</span>
-          <span class="etp-week-pill">Split-Conformal 80% 区间校准</span>
-        </div>
-        <div class="etp-week-sub" id="etpWeekSub">预测窗口 ${esc(wf.dates[0])} → ${esc(wf.dates[wf.dates.length - 1])}（锚点 ${esc(wf.baseDate)} 收盘 · A 股交易日历跳过周末与法定节假日）· ${esc(btSummary)} · 涨概率/上涨概率为校准概率（0–100%，非涨跌幅）· 红涨绿跌</div>
-      </div>
-      ${outlookHtml}
-      <details class="etp-fold etp-week-table-card" id="etpWeekTableCard"${weekTableOpen ? ' open' : ''}>
+      <details class="etp-fold etp-node-fold etp-week-module-fold" id="etpWeekModuleFold"${weekModuleOpen ? ' open' : ''}>
         <summary class="etp-fold-summary">
-          <span class="wk-card-title">未来一周核心 ETF 逐日预测列表（513100 国泰 / 513300 华夏 / 159509 纳指科技）</span>
-          <span class="etp-fold-hint" aria-hidden="true"><span class="etp-fold-when-closed">点击展开逐日预测与预测区间图</span><span class="etp-fold-when-open">点击收起</span></span>
-          <span class="etp-fold-caret" aria-hidden="true">▾</span>
+          ${nodeSummaryHtml('③', '模块', '未来一周（5 个交易日）点位与涨跌预测', {
+            titleClass: 'etp-week-title',
+            pillHtml: '<span class="etp-week-pill">Split-Conformal 80% 区间校准</span>',
+          })}
         </summary>
-        <div class="etp-fold-body">
-          <div class="etp-week-card-head">
-            <span class="wk-card-meta">预测点位 = q50 中位 · 预测涨跌 = q50 相对前一日基准（首日相对 ${esc(wf.baseDate)} 收盘，汇总行相对锚点）· 当日区间 = q10–q90 (80% 覆盖率) · 上涨概率 = 校准概率（非涨跌幅）· 红涨绿跌 · 点击任意日期行（展开区间图并固定当天读数）或标的格（同时聚焦该 ETF）</span>
+        <div class="etp-fold-body etp-week-module-body">
+          <div class="etp-week-head">
+            <div class="etp-week-sub" id="etpWeekSub">预测窗口 ${esc(wf.dates[0])} → ${esc(wf.dates[wf.dates.length - 1])}（锚点 ${esc(wf.baseDate)} 收盘 · A 股交易日历跳过周末与法定节假日）· ${esc(btSummary)} · 涨概率/上涨概率为校准概率（0–100%，非涨跌幅）· 红涨绿跌</div>
           </div>
-          <details class="etp-fold etp-week-chart-fold" id="etpWeekChartFold"${weekChartOpen ? ' open' : ''}>
-            <summary class="etp-fold-summary etp-week-chart-toggle" id="etpWeekChartToggle" aria-expanded="${weekChartOpen}" aria-controls="etpWeekChartPanel" title="点击展开/收起未来一周核心 ETF 预测区间图">
-              <span class="wk-card-title">未来一周核心 ETF 预测区间图（横轴：日期 · 纵轴：各标的价格）</span>
-              <span class="etp-fold-hint" aria-hidden="true"><span class="etp-fold-when-closed">点击展开</span><span class="etp-fold-when-open">点击收起</span></span>
-              <span class="etp-fold-caret" aria-hidden="true">▾</span>
+          ${outlookHtml}
+          <details class="etp-fold etp-node-fold etp-week-table-card" id="etpWeekTableCard"${weekTableOpen ? ' open' : ''}>
+            <summary class="etp-fold-summary">
+              ${nodeSummaryHtml('③-2', '子模块', '未来一周核心 ETF 逐日预测列表（513100 国泰 / 513300 华夏 / 159509 纳指科技）', { titleClass: 'wk-card-title' })}
             </summary>
-            <div class="etp-week-chart-panel" id="etpWeekChartPanel" hidden></div>
+            <div class="etp-fold-body">
+              <div class="etp-week-card-head">
+                <span class="wk-card-meta">预测点位 = q50 中位 · 预测涨跌 = q50 相对前一日基准（首日相对 ${esc(wf.baseDate)} 收盘，汇总行相对锚点）· 当日区间 = q10–q90 (80% 覆盖率) · 上涨概率 = 校准概率（非涨跌幅）· 红涨绿跌 · 点击任意日期行（展开区间图并固定当天读数）或标的格（同时聚焦该 ETF）</span>
+              </div>
+              <details class="etp-fold etp-node-fold etp-week-chart-fold" id="etpWeekChartFold"${weekChartOpen ? ' open' : ''}>
+                <summary class="etp-fold-summary etp-week-chart-toggle" id="etpWeekChartToggle" aria-expanded="${weekChartOpen}" aria-controls="etpWeekChartPanel" title="点击展开/收起未来一周核心 ETF 预测区间图">
+                  ${nodeSummaryHtml('③-2-1', '子模块', '未来一周核心 ETF 预测区间图（横轴：日期 · 纵轴：各标的价格）', {
+                    titleClass: 'wk-card-title',
+                    closedHint: '已收起 · 点击展开区间图',
+                    openHint: '已展开 · 点击收起区间图',
+                  })}
+                </summary>
+                <div class="etp-week-chart-panel" id="etpWeekChartPanel" hidden></div>
+              </details>
+              <div class="etp-week-table-wrap">
+                <table class="etp-week-table" id="etpWeekTable" aria-label="未来一周核心纳指ETF逐日点位与区间预测列表">
+                  <thead>
+                    <tr>
+                      <th title="点击查看核心 3 只未来一周预测折线图">预测交易日</th>
+                      ${coreSeriesList.map((sObj, idx) => {
+                        const code = WEEK_CORE_CODES[idx];
+                        const nm = sObj ? sObj.name : code;
+                        const anc = sObj && sObj.anchor && sObj.anchor.price != null ? `锚点 ¥${fmtPrice(sObj.anchor.price)}` : '锚点 —';
+                        return `<th data-code="${esc(code)}" title="点击查看 ${esc(nm)} (${esc(code)}) 未来一周预测折线图"><span class="etp-chart-dot" style="background:${esc(colorOf[code] || CORE_COLORS[code] || '#38bdf8')}"></span>${esc(nm)} (${esc(code)}) <small>${esc(anc)}</small></th>`;
+                      }).join('')}
+                    </tr>
+                  </thead>
+                  <tbody>${tableBodyHtml}${summaryRowHtml}</tbody>
+                </table>
+              </div>
+              <div class="etp-week-disclaimer">${esc(wf.disclaimer)}</div>
+            </div>
           </details>
-          <div class="etp-week-table-wrap">
-            <table class="etp-week-table" id="etpWeekTable" aria-label="未来一周核心纳指ETF逐日点位与区间预测列表">
-              <thead>
-                <tr>
-                  <th title="点击查看核心 3 只未来一周预测折线图">预测交易日</th>
-                  ${coreSeriesList.map((sObj, idx) => {
-                    const code = WEEK_CORE_CODES[idx];
-                    const nm = sObj ? sObj.name : code;
-                    const anc = sObj && sObj.anchor && sObj.anchor.price != null ? `锚点 ¥${fmtPrice(sObj.anchor.price)}` : '锚点 —';
-                    return `<th data-code="${esc(code)}" title="点击查看 ${esc(nm)} (${esc(code)}) 未来一周预测折线图"><span class="etp-chart-dot" style="background:${esc(colorOf[code] || CORE_COLORS[code] || '#38bdf8')}"></span>${esc(nm)} (${esc(code)}) <small>${esc(anc)}</small></th>`;
-                  }).join('')}
-                </tr>
-              </thead>
-              <tbody>${tableBodyHtml}${summaryRowHtml}</tbody>
-            </table>
-          </div>
-          <div class="etp-week-disclaimer">${esc(wf.disclaimer)}</div>
-        </div>
-      </details>
-      <details class="etp-fold etp-week-more" id="etpWeekMore">
-        <summary>更多预测统计：区间扇形图 · 配对交叉概率 · 今日顶底概率<span class="etp-fold-caret" aria-hidden="true">▾</span></summary>
-        <div class="etp-fold-body etp-week-more-body">
-          <div class="etp-week-fans" id="etpWeekFans">${fanCardsHtml}</div>
-          <div class="etp-week-mid">
-            <div class="etp-week-cross-card">
-              <div class="etp-week-card-head">
-                <span class="wk-card-title">聚焦配对 5 日首次交叉概率（${esc(pairTitle)}）</span>
-                <span class="wk-card-meta">${esc(crossEndMeta)}</span>
+          <details class="etp-fold etp-node-fold etp-week-more" id="etpWeekMore"${weekMoreOpen ? ' open' : ''}>
+            <summary class="etp-fold-summary">
+              ${nodeSummaryHtml('③-3', '子模块', '更多预测统计：区间扇形图 · 配对交叉概率 · 今日顶底概率')}
+            </summary>
+            <div class="etp-fold-body etp-week-more-body">
+              <div class="etp-week-fans" id="etpWeekFans">${fanCardsHtml}</div>
+              <div class="etp-week-mid">
+                <div class="etp-week-cross-card">
+                  <div class="etp-week-card-head">
+                    <span class="wk-card-title">聚焦配对 5 日首次交叉概率（${esc(pairTitle)}）</span>
+                    <span class="wk-card-meta">${esc(crossEndMeta)}</span>
+                  </div>
+                  ${renderCrossProbSvg(fwp, activePair, estMidW)}
+                </div>
+                <div class="etp-week-diag-card">
+                  <div class="etp-week-card-head">
+                    <span class="wk-card-title">今日阶段顶底 / 交叉实时条件概率与周五目标点位</span>
+                    <span class="wk-card-meta">3 日 Embargo 无前视校准</span>
+                  </div>
+                  <div class="etp-week-diag-grid">
+                    <div class="wk-diag-item"><span class="k">今日阶段触顶概率</span><span class="v">${esc(fmtProbPct(todayObj.topProb, 1))}</span></div>
+                    <div class="wk-diag-item"><span class="k">今日阶段触底概率</span><span class="v">${esc(fmtProbPct(todayObj.bottomProb, 1))}</span></div>
+                    <div class="wk-diag-item"><span class="k">次日收盘交叉概率</span><span class="v">${esc(fmtProbPct(todayObj.crossCloseProb, 1))}</span></div>
+                    <div class="wk-diag-item"><span class="k">次日盘中触及交叉(BB)</span><span class="v">${esc(fmtProbPct(todayObj.crossIntradayProb != null ? todayObj.crossIntradayProb : (fwp && fwp.points && fwp.points[0] ? fwp.points[0].crossProbDaily : null), 1))}</span></div>
+                    <div class="wk-diag-item"><span class="k">日内高低波幅 ≥1.2%</span><span class="v">${esc(fmtProbPct(todayObj.highLowProb, 0))}</span></div>
+                    <div class="wk-diag-item is-wide"><span class="k">两两溢价差波动预测</span><span class="v">${esc(premDiagTxt)}</span></div>
+                  </div>
+                  <div class="etp-week-targets">${targetRowsHtml}</div>
+                </div>
               </div>
-              ${renderCrossProbSvg(fwp, activePair, estMidW)}
             </div>
-            <div class="etp-week-diag-card">
-              <div class="etp-week-card-head">
-                <span class="wk-card-title">今日阶段顶底 / 交叉实时条件概率与周五目标点位</span>
-                <span class="wk-card-meta">3 日 Embargo 无前视校准</span>
-              </div>
-              <div class="etp-week-diag-grid">
-                <div class="wk-diag-item"><span class="k">今日阶段触顶概率</span><span class="v">${esc(fmtProbPct(todayObj.topProb, 1))}</span></div>
-                <div class="wk-diag-item"><span class="k">今日阶段触底概率</span><span class="v">${esc(fmtProbPct(todayObj.bottomProb, 1))}</span></div>
-                <div class="wk-diag-item"><span class="k">次日收盘交叉概率</span><span class="v">${esc(fmtProbPct(todayObj.crossCloseProb, 1))}</span></div>
-                <div class="wk-diag-item"><span class="k">次日盘中触及交叉(BB)</span><span class="v">${esc(fmtProbPct(todayObj.crossIntradayProb != null ? todayObj.crossIntradayProb : (fwp && fwp.points && fwp.points[0] ? fwp.points[0].crossProbDaily : null), 1))}</span></div>
-                <div class="wk-diag-item"><span class="k">日内高低波幅 ≥1.2%</span><span class="v">${esc(fmtProbPct(todayObj.highLowProb, 0))}</span></div>
-                <div class="wk-diag-item is-wide"><span class="k">两两溢价差波动预测</span><span class="v">${esc(premDiagTxt)}</span></div>
-              </div>
-              <div class="etp-week-targets">${targetRowsHtml}</div>
-            </div>
-          </div>
+          </details>
         </div>
       </details>`;
 
@@ -3982,72 +4004,78 @@
     const histDays = peers.hist && peers.hist.days ? peers.hist.days : 250;
     const chartHtml = `
       <div class="etp-chart-card" id="etpChartCard">
-        <div class="etp-chart-head">
-          <div class="etp-chart-title">
-            <span class="etp-chart-name">近 ${esc(fmtNum(histDays, 0))} 个交易日走势对比</span>
-            <span class="etp-chart-sub" id="etpChartSub"></span>
-          </div>
-          <div class="etp-chart-controls">
-            <div class="etp-chart-tabs" role="tablist" aria-label="切换对比指标">
-              ${METRICS.map((m) => `<button type="button" role="tab" class="etp-chart-tab${chartMetric === m.key ? ' on' : ''}" data-metric="${m.key}" aria-selected="${chartMetric === m.key}">${esc(m.label)}</button>`).join('')}
-            </div>
-            <div class="etp-chart-tools">
-              <div class="etp-chart-range liq-range" id="etpChartRange" role="group" aria-label="走势图日期范围">
-                <button type="button" data-etp-range="3" title="最近 3 个月">3M</button>
-                <button type="button" data-etp-range="6" title="最近 6 个月">6M</button>
-                <button type="button" data-etp-range="12" title="最近 1 年">1Y</button>
-                <button type="button" data-etp-range="0" class="on active" aria-pressed="true" title="全部 250 个交易日">全部</button>
+        <details class="etp-fold etp-node-fold etp-chart-fold" id="etpChartFold"${chartFoldOpen ? ' open' : ''}>
+          <summary class="etp-fold-summary etp-chart-summary">
+            ${nodeSummaryHtml('①', '模块', `近 ${fmtNum(histDays, 0)} 个交易日走势对比`, {
+              titleClass: 'etp-chart-name',
+              subHtml: '<span class="etp-chart-sub etp-node-sub" id="etpChartSub"></span>',
+            })}
+          </summary>
+          <div class="etp-fold-body etp-chart-fold-body">
+            <div class="etp-chart-head">
+              <div class="etp-chart-controls">
+                <div class="etp-chart-tabs" role="tablist" aria-label="切换对比指标">
+                  ${METRICS.map((m) => `<button type="button" role="tab" class="etp-chart-tab${chartMetric === m.key ? ' on' : ''}" data-metric="${m.key}" aria-selected="${chartMetric === m.key}">${esc(m.label)}</button>`).join('')}
+                </div>
+                <div class="etp-chart-tools">
+                  <div class="etp-chart-range liq-range" id="etpChartRange" role="group" aria-label="走势图日期范围">
+                    <button type="button" data-etp-range="3" title="最近 3 个月">3M</button>
+                    <button type="button" data-etp-range="6" title="最近 6 个月">6M</button>
+                    <button type="button" data-etp-range="12" title="最近 1 年">1Y</button>
+                    <button type="button" data-etp-range="0" class="on active" aria-pressed="true" title="全部 250 个交易日">全部</button>
+                  </div>
+                  ${pickerHtml({
+                    id: 'etpChartPicker',
+                    summaryId: 'etpPickSummary',
+                    pickerKey: 'main',
+                    title: '多选要显示在走势图中的标的',
+                    hiddenSet: chartHidden,
+                    chartItems,
+                    colorOf: chartColorOf,
+                    shortNameOf,
+                  })}
+                </div>
               </div>
-              ${pickerHtml({
-                id: 'etpChartPicker',
-                summaryId: 'etpPickSummary',
-                pickerKey: 'main',
-                title: '多选要显示在走势图中的标的',
-                hiddenSet: chartHidden,
-                chartItems,
-                colorOf: chartColorOf,
-                shortNameOf,
-              })}
+            </div>
+            <div class="etp-chart-body" id="etpChartBody"></div>
+            <div class="etp-chart-legend" id="etpChartLegend"></div>
+            <div class="etp-project" id="etpProject" hidden>
+              <details class="etp-fold etp-node-fold etp-project-fold" id="etpProjectFold"${projectFoldOpen ? ' open' : ''}>
+                <summary class="etp-fold-summary">
+                  ${nodeSummaryHtml('②', '模块', '多标的追赶与交叉预测', {
+                    titleClass: 'etp-project-name',
+                    subHtml: '<span class="etp-project-sub etp-node-sub" id="etpProjectSub"></span>',
+                  })}
+                </summary>
+                <div class="etp-fold-body">
+                  <div class="etp-project-controls">
+                    <label class="etp-project-focus-wrap" for="etpProjFocus" title="选择要聚焦查看触底/触顶/相遇标记的配对">
+                      <span>标记聚焦</span>
+                      <select id="etpProjFocus" class="etp-project-focus" aria-label="标记聚焦配对"></select>
+                    </label>
+                    ${pickerHtml({
+                      id: 'etpProjPicker',
+                      summaryId: 'etpProjPickSummary',
+                      pickerKey: 'project',
+                      title: '多选要显示在追赶预测图中的标的',
+                      hiddenSet: projHidden,
+                      chartItems,
+                      colorOf: chartColorOf,
+                      shortNameOf,
+                    })}
+                  </div>
+                  <div class="etp-project-forecast" id="etpProjForecast"></div>
+                  <div class="etp-project-trends" id="etpProjectTrends"></div>
+                  <div class="etp-project-chart" id="etpProjectBody"></div>
+                  <div class="etp-project-note"><span>两两组合（追平时间最短、再相遇概率优先）</span><span id="etpProjectPairNote"></span></div>
+                  <div class="etp-project-pairs" id="etpProjectPairs"></div>
+                  <div class="etp-project-foot">模型口径：未来交易日严格按中国 A 股交易所日历跳过周末及法定节假日；历史触底/触顶直接基于两两相对价差序列去趋势回归残差 r_t = x_t − (α + βt) 的标准差 σR 运行对称波动率自适应 ZigZag（交换 A/B 拐点日期不变，反转阈值 max(1.15σR, min(1.8σΔr, 1.45σR), floor)、最小波段间隔 max(3, min(8, floor(n/35)))、显著度 ≥ 1.2，均为历史事后确认拐点），⬆️ 触底 / ⬇️ 触顶 锚定主体 A 曲线并附悬停 A-B 价差连线，◆ 相遇记录极值后关键回归；追平估算、未来 ${PROJ_HORIZON} 日再相遇概率与下一次相遇预测统一采用分层经验贝叶斯收缩 AR(1)/OU（同指数向 0.90 收缩、跨指数向 0.965 收缩，−0.40 ≤ φ &lt; 0.985 走均值回归、φ ≥ 0.985 走漂移随机游走）+ 800 对偶路径 Rao-Blackwellized Brownian Bridge 连续触及首达分布（预测区标注「OU 均值回归预测区（非历史数据）」）；未来一周（5 个交易日）价格点位 q50、80% 区间 q10–q90 与上涨概率由 640 日 Garman-Klass OHLC + 隔夜跳空 EWMA(λ=0.94) 波动率与 Walk-Forward Split-Conformal 样本外分位数校准生成，今日阶段顶/底条件概率采用 3 日 Embargo 无前视正则逻辑回归，非核心标的溢价波动在真实收盘 IOPV 快照不足 20 日时诚实降级。所有推算均为统计概率分布而非确定性目标价，仅供参考，不构成任何投资建议。</div>
+                </div>
+              </details>
+              <div class="etp-week" id="etpWeekForecast"></div>
             </div>
           </div>
-        </div>
-        <div class="etp-chart-body" id="etpChartBody"></div>
-        <div class="etp-chart-legend" id="etpChartLegend"></div>
-        <div class="etp-project" id="etpProject" hidden>
-          <details class="etp-fold etp-project-fold" id="etpProjectFold"${projectFoldOpen ? ' open' : ''}>
-            <summary class="etp-fold-summary">
-              <span class="etp-project-name">多标的追赶与交叉预测</span>
-              <span class="etp-project-sub" id="etpProjectSub"></span>
-              <span class="etp-fold-hint" aria-hidden="true"><span class="etp-fold-when-closed">点击展开</span><span class="etp-fold-when-open">点击收起</span></span>
-              <span class="etp-fold-caret" aria-hidden="true">▾</span>
-            </summary>
-            <div class="etp-fold-body">
-              <div class="etp-project-controls">
-                <label class="etp-project-focus-wrap" for="etpProjFocus" title="选择要聚焦查看触底/触顶/相遇标记的配对">
-                  <span>标记聚焦</span>
-                  <select id="etpProjFocus" class="etp-project-focus" aria-label="标记聚焦配对"></select>
-                </label>
-                ${pickerHtml({
-                  id: 'etpProjPicker',
-                  summaryId: 'etpProjPickSummary',
-                  pickerKey: 'project',
-                  title: '多选要显示在追赶预测图中的标的',
-                  hiddenSet: projHidden,
-                  chartItems,
-                  colorOf: chartColorOf,
-                  shortNameOf,
-                })}
-              </div>
-              <div class="etp-project-forecast" id="etpProjForecast"></div>
-              <div class="etp-project-trends" id="etpProjectTrends"></div>
-              <div class="etp-project-chart" id="etpProjectBody"></div>
-              <div class="etp-project-note"><span>两两组合（追平时间最短、再相遇概率优先）</span><span id="etpProjectPairNote"></span></div>
-              <div class="etp-project-pairs" id="etpProjectPairs"></div>
-              <div class="etp-project-foot">模型口径：未来交易日严格按中国 A 股交易所日历跳过周末及法定节假日；历史触底/触顶直接基于两两相对价差序列去趋势回归残差 r_t = x_t − (α + βt) 的标准差 σR 运行对称波动率自适应 ZigZag（交换 A/B 拐点日期不变，反转阈值 max(1.15σR, min(1.8σΔr, 1.45σR), floor)、最小波段间隔 max(3, min(8, floor(n/35)))、显著度 ≥ 1.2，均为历史事后确认拐点），⬆️ 触底 / ⬇️ 触顶 锚定主体 A 曲线并附悬停 A-B 价差连线，◆ 相遇记录极值后关键回归；追平估算、未来 ${PROJ_HORIZON} 日再相遇概率与下一次相遇预测统一采用分层经验贝叶斯收缩 AR(1)/OU（同指数向 0.90 收缩、跨指数向 0.965 收缩，−0.40 ≤ φ &lt; 0.985 走均值回归、φ ≥ 0.985 走漂移随机游走）+ 800 对偶路径 Rao-Blackwellized Brownian Bridge 连续触及首达分布（预测区标注「OU 均值回归预测区（非历史数据）」）；未来一周（5 个交易日）价格点位 q50、80% 区间 q10–q90 与上涨概率由 640 日 Garman-Klass OHLC + 隔夜跳空 EWMA(λ=0.94) 波动率与 Walk-Forward Split-Conformal 样本外分位数校准生成，今日阶段顶/底条件概率采用 3 日 Embargo 无前视正则逻辑回归，非核心标的溢价波动在真实收盘 IOPV 快照不足 20 日时诚实降级。所有推算均为统计概率分布而非确定性目标价，仅供参考，不构成任何投资建议。</div>
-            </div>
-          </details>
-          <div class="etp-week" id="etpWeekForecast"></div>
-        </div>
+        </details>
       </div>`;
 
     root.innerHTML = `
@@ -4060,18 +4088,27 @@
         <div class="etp-head-badges">${badges.join('')}</div>
       </div>
       ${chartHtml}
-      ${summaryHtml}
-      ${sortHtml}
-      <div class="etp-table-wrap">
-        <table class="etp-table" aria-label="A股全市场纳指ETF对比表">
-          <thead>
-            <tr>
-              ${COLUMNS.map((c) => `<th class="${c.left ? 'etp-th-left' : ''}" aria-sort="${ariaSort(c.key)}"><button type="button" class="etp-th-btn" data-sort="${c.key}" title="点击排序，再次点击切换升降序">${esc(c.label)}${sortInd(c.key)}</button></th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-      </div>
+      <details class="etp-fold etp-node-fold etp-table-fold" id="etpTableFold"${tableBlockOpen ? ' open' : ''}>
+        <summary class="etp-fold-summary">
+          ${nodeSummaryHtml('④', '模块', '全市场汇总与对比表', {
+            subHtml: '<span class="etp-node-sub">汇总 KPI · 快捷排序 · 12 列可排序对比表</span>',
+          })}
+        </summary>
+        <div class="etp-fold-body etp-table-fold-body">
+          ${summaryHtml}
+          ${sortHtml}
+          <div class="etp-table-wrap">
+            <table class="etp-table" aria-label="A股全市场纳指ETF对比表">
+              <thead>
+                <tr>
+                  ${COLUMNS.map((c) => `<th class="${c.left ? 'etp-th-left' : ''}" aria-sort="${ariaSort(c.key)}"><button type="button" class="etp-th-btn" data-sort="${c.key}" title="点击排序，再次点击切换升降序">${esc(c.label)}${sortInd(c.key)}</button></th>`).join('')}
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      </details>
       <div class="etp-foot">
         <span>口径：日内涨幅 = 现价相对上一交易日收盘；周内涨幅 = 现价相对上周最后一个交易日收盘；月内涨幅 = 现价相对上月最后一个交易日收盘；今年涨幅 = 现价相对上年最后一个交易日收盘（自然周期，基准缺失显示 —，悬停单元格可看基准日）；实时溢价 =（现价 ÷ IOPV − 1）× 100%；份额由总份额或流通市值 ÷ 现价换算；成交量原始单位为手（1 手 = 100 份），表中折算为万手；成交额单位为亿元；涨红跌绿为 A 股习惯；点击表头或顶部快捷按钮可切换升/降序，缺失值始终置底。</span>
         <span>走势图取近 250 个交易日腾讯日 K：可切换指标与对比表表头一一对应（最新价、日内/周内/月内/今年涨幅、份额、成交量、成交额、换手率），涨跌口径按自然周期基准日收盘计算；核心跟踪标的（513100 / 513300 / 159509）以加粗虚线绘制，其余非核心标的以实线绘制；IOPV 仅提供实时快照，图区给出按最新值降序的图例；实时溢价按最新快照溢价锚定每日收盘价估算（今日无收盘价则落到上一交易日），末点即实时快照值；图例直接显示当前指标最新值并按降序排列，点击可显隐标的；主走势图与追赶预测图默认仅显示核心跟踪标的（其余非核心标的默认隐藏，可在各自独立的「选择显示标的」多选器中勾选展开或点「全选」，两图筛选互不影响）；日期范围复用共享图表组件底部时间轴滑块与 3M / 6M / 1Y / 全部 快捷按钮，+/− 为纵轴缩放（拉开贴近的折线并自适应加高画布，不裁切折线、不改变日期范围），悬停图表读取逐日数值。</span>
@@ -4122,8 +4159,19 @@
   root.addEventListener('toggle', (ev) => {
     const t = ev.target;
     if (!t || !t.id) return;
-    if (t.id === 'etpProjectFold') {
+    if (t.id === 'etpChartFold') {
+      chartFoldOpen = !!t.open;
+      if (chartFoldOpen) requestAnimationFrame(() => { if ($('etpChartCard')) paintChart(); });
+    } else if (t.id === 'etpProjectFold') {
       projectFoldOpen = !!t.open;
+    } else if (t.id === 'etpWeekModuleFold') {
+      weekModuleOpen = !!t.open;
+    } else if (t.id === 'etpWeekOutlook') {
+      outlookOpen = !!t.open;
+    } else if (t.id === 'etpWeekMore') {
+      weekMoreOpen = !!t.open;
+    } else if (t.id === 'etpTableFold') {
+      tableBlockOpen = !!t.open;
     } else if (t.id === 'etpWeekTableCard') {
       weekTableOpen = !!t.open;
     } else if (t.id === 'etpWeekChartFold') {
