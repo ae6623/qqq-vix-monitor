@@ -699,12 +699,30 @@
 
   let introPlayed = false;
 
+  function scrollToPanel(el, behavior) {
+    if (!el || typeof window.scrollTo !== 'function') return;
+    const rect = el.getBoundingClientRect();
+    const topbar = document.querySelector('.topbar.site-header');
+    let offset = 0;
+    if (topbar) {
+      const pos = getComputedStyle(topbar).position;
+      if (pos === 'sticky' || pos === 'fixed') offset = topbar.offsetHeight || 0;
+    }
+    const top = Math.max(0, Math.round(window.scrollY + rect.top - offset));
+    try {
+      window.scrollTo({ top, behavior: behavior || 'smooth' });
+    } catch (_) {
+      try { window.scrollTo(0, top); } catch (_) { /* 忽略 */ }
+    }
+  }
+
   function playNodeIntro(container, p1, p2) {
     const d1 = p1.querySelector(':scope > details.sfc-node-fold');
     const d2 = p2 && p2.querySelector(':scope > details.sfc-node-fold');
     if (!d1 || !d2) {
       if (p1) p1._sfcOpen = false;
       if (p2) p2._sfcOpen = true;
+      scrollToPanel(p2, 'auto');
       return;
     }
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -714,6 +732,7 @@
       p1._sfcOpen = false;
       p2._sfcOpen = true;
       if (window.EtfNode && window.EtfNode.expandRelated) window.EtfNode.expandRelated(d2);
+      scrollToPanel(p2, 'auto');
       return;
     }
     container._sfcIntroRunning = true;
@@ -724,6 +743,7 @@
           window.EtfNode.animateFold(d2, true, 1000, () => {
             p2._sfcOpen = true;
             container._sfcIntroRunning = false;
+            scrollToPanel(p2, 'smooth');
           }, true);
         }, 180);
       });
