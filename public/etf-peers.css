@@ -201,8 +201,8 @@ html[data-theme="editorial"] .etp-module {
   --etp-radius: 6px;
   --etp-up: #cf1322;
   --etp-up-bg: rgba(207, 19, 34, 0.09);
-  --etp-down: #188a5b;
-  --etp-down-bg: rgba(24, 138, 91, 0.1);
+  --etp-down: #147a50;
+  --etp-down-bg: rgba(20, 122, 80, 0.1);
   --etp-warn: #a15c07;
   --etp-warn-bg: rgba(212, 136, 6, 0.11);
   --etp-danger: #cf1322;
@@ -1921,6 +1921,7 @@ html[data-pack="v3"] .etp-title {
 .etp-week-fan-card,
 .etp-week-cross-card,
 .etp-week-diag-card,
+.etp-week-outlook-card,
 .etp-week-table-card {
   min-width: 0;
   max-width: 100%;
@@ -1928,6 +1929,116 @@ html[data-pack="v3"] .etp-title {
   border: 1px solid var(--etp-border-soft);
   border-radius: var(--etp-radius);
   background: var(--etp-bg);
+}
+.etp-week-outlook-card {
+  margin-bottom: 10px;
+}
+.etp-week-outlook-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.wk-outlook-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--etp-border-soft);
+  border-radius: 6px;
+  background: var(--etp-bg-2);
+  color: var(--etp-text);
+  font-size: 11px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wk-outlook-line-h {
+  font-weight: 700;
+  color: var(--etp-text);
+}
+.wk-outlook-dir {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--etp-border-soft);
+  border-radius: 4px;
+  background: var(--etp-bg);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.wk-outlook-prob {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border: 1px solid var(--etp-border-soft);
+  border-radius: 4px;
+  background: var(--etp-bg);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.wk-outlook-weak {
+  color: var(--etp-muted);
+  font-weight: 600;
+}
+.etp-week-outlook-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.etp-week-outlook-table th,
+.etp-week-outlook-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--etp-border-soft);
+  text-align: left;
+  vertical-align: top;
+}
+.etp-week-outlook-table th {
+  background: var(--etp-th-bg);
+  color: var(--etp-text);
+  font-weight: 800;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.etp-week-outlook-table td.wk-outlook-horizon {
+  white-space: nowrap;
+}
+.wk-outlook-cell-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-bottom: 2px;
+}
+.wk-outlook-sub {
+  font-size: 10.2px;
+  line-height: 1.45;
+  color: var(--etp-muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wk-outlook-sub b {
+  color: var(--etp-text);
+  font-weight: 800;
+}
+.wk-outlook-sub em {
+  font-style: normal;
+  font-weight: 700;
+}
+.wk-outlook-cell.is-degraded .wk-outlook-sub {
+  color: var(--etp-muted);
+}
+.wk-outlook-note {
+  margin-top: 6px;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--etp-muted);
+  overflow-wrap: anywhere;
 }
 .etp-week-fan-head,
 .etp-week-card-head {
@@ -2011,7 +2122,7 @@ html[data-pack="v3"] .etp-title {
 }
 .etp-week-pt-prob,
 .etp-week-bar-sub {
-  font-size: 8.8px;
+  font-size: 8.3px;
   font-weight: 700;
   fill: var(--etp-muted);
   font-variant-numeric: tabular-nums;
@@ -2264,19 +2375,46 @@ html[data-pack="v3"] .etp-title {
   background: var(--etp-bg);
 }
 .wk-prob.tone-up,
+.wk-chg-mid.tone-up,
 .wk-t-vals em.tone-up,
-.wk-chg em.tone-up {
+.wk-chg em.tone-up,
+.wk-outlook-dir.tone-up,
+.wk-outlook-prob.tone-up,
+.wk-outlook-sub em.tone-up,
+.wk-lg-chg.tone-up,
+.wk-lc-tip-chg.tone-up,
+.wk-lc-tip-sub em.tone-up {
   color: var(--etp-up);
 }
 .wk-prob.tone-down,
+.wk-chg-mid.tone-down,
 .wk-t-vals em.tone-down,
-.wk-chg em.tone-down {
+.wk-chg em.tone-down,
+.wk-outlook-dir.tone-down,
+.wk-outlook-prob.tone-down,
+.wk-outlook-sub em.tone-down,
+.wk-lg-chg.tone-down,
+.wk-lc-tip-chg.tone-down,
+.wk-lc-tip-sub em.tone-down {
   color: var(--etp-down);
 }
 .wk-prob.tone-flat,
+.wk-chg-mid.tone-flat,
 .wk-t-vals em.tone-flat,
-.wk-chg em.tone-flat {
+.wk-chg em.tone-flat,
+.wk-outlook-dir.tone-flat,
+.wk-outlook-prob.tone-flat,
+.wk-outlook-sub em.tone-flat,
+.wk-lg-chg.tone-flat,
+.wk-lc-tip-chg.tone-flat,
+.wk-lc-tip-sub em.tone-flat {
   color: var(--etp-muted);
+}
+.wk-chg-mid {
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .wk-cell-sub {
   display: flex;
@@ -2409,6 +2547,19 @@ html[data-pack="v3"] .etp-title {
 .etp-week-chart-lg .wk-lg-val {
   color: var(--etp-muted);
   font-variant-numeric: tabular-nums;
+}
+.etp-week-chart-lg .wk-lg-chg {
+  font-style: normal;
+  font-weight: 800;
+}
+.wk-lc-tip-chg {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  margin-left: 1px;
+}
+.wk-lc-tip-sub em {
+  font-style: normal;
+  font-weight: 700;
 }
 .etp-week-chart-svg-box {
   position: relative;
@@ -2548,6 +2699,48 @@ html[data-pack="v3"] .etp-title {
     padding: 6px 9px;
   }
   .etp-week-table td.etp-week-cell::before {
+    content: attr(data-etf-label);
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--etp-muted);
+    margin-bottom: 2px;
+  }
+  .etp-week-outlook-wrap {
+    overflow-x: visible;
+  }
+  .etp-week-outlook-table,
+  .etp-week-outlook-table tbody,
+  .etp-week-outlook-table tr,
+  .etp-week-outlook-table td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .etp-week-outlook-table thead {
+    display: none;
+  }
+  .etp-week-outlook-table tr {
+    margin-bottom: 8px;
+    border: 1px solid var(--etp-border-soft);
+    border-radius: 6px;
+    background: var(--etp-bg-2);
+    overflow: hidden;
+  }
+  .etp-week-outlook-table td.wk-outlook-horizon {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 9px;
+    background: var(--etp-th-bg);
+    border-bottom: 1px solid var(--etp-border-soft);
+    white-space: normal;
+  }
+  .etp-week-outlook-table td.wk-outlook-cell {
+    padding: 6px 9px;
+  }
+  .etp-week-outlook-table td.wk-outlook-cell::before {
     content: attr(data-etf-label);
     display: block;
     font-size: 10px;

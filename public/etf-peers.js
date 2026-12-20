@@ -1773,9 +1773,9 @@
         sampleN: clean.length,
         anchor: { date: clean.length ? clean[clean.length - 1].d : baseDate, price: clean.length ? Math.round(clean[clean.length - 1].c * 1000) / 1000 : spot },
         points: weekDates.map((d) => ({
-          date: d, price: null, q10: null, q50: null, q90: null, low: null, high: null, chgLowPct: null, chgHighPct: null, upProb: null, status: 'insufficient',
+          date: d, price: null, q10: null, q50: null, q90: null, low: null, high: null, chgLowPct: null, chgHighPct: null, chgPct: null, cumChgPct: null, upProb: null, status: 'insufficient',
         })),
-        weekEnd: { upProb: null, q10: null, q50: null, q90: null, chgLowPct: null, chgHighPct: null, cumChgLowPct: null, cumChgHighPct: null },
+        weekEnd: { upProb: null, q10: null, q50: null, q90: null, chgLowPct: null, chgHighPct: null, cumChgLowPct: null, cumChgHighPct: null, cumChgPct: null },
       };
     }
     // 客户端同源 GK + EWMA(0.94) + 经验残差分位兜底
@@ -1808,10 +1808,12 @@
       const q90 = Math.round(anchorC * Math.exp(center + 1.2816 * sc) * 1000) / 1000;
       const chgLowPct = Math.round(((q10 / prevRef) - 1) * 10000) / 100;
       const chgHighPct = Math.round(((q90 / prevRef) - 1) * 10000) / 100;
+      const chgPct = Math.round(((q50 / prevRef) - 1) * 10000) / 100;
+      const cumChgPct = Math.round(((q50 / anchorP) - 1) * 10000) / 100;
       const thresh = (Math.log(prevRef / anchorC) - center) / Math.max(1e-6, sc);
       const upProb = Math.round(Math.max(0.05, Math.min(0.95, 1 - normCdf(thresh))) * 1000) / 1000;
       pts.push({
-        date: weekDates[h - 1], price: q50, q10, q50, q90, low: q10, high: q90, chgLowPct, chgHighPct, upProb, status: st,
+        date: weekDates[h - 1], price: q50, q10, q50, q90, low: q10, high: q90, chgLowPct, chgHighPct, chgPct, cumChgPct, upProb, status: st,
       });
       prevRef = q50;
     }
@@ -1835,6 +1837,7 @@
         chgHighPct: last.chgHighPct,
         cumChgLowPct: Math.round(((last.q10 / anchorP) - 1) * 10000) / 100,
         cumChgHighPct: Math.round(((last.q90 / anchorP) - 1) * 10000) / 100,
+        cumChgPct: Math.round(((last.q50 / anchorP) - 1) * 10000) / 100,
       },
     };
   }
@@ -1961,6 +1964,169 @@
     return 'tone-flat';
   }
 
+  function pctToneCls(v) {
+    if (v == null || !Number.isFinite(Number(v))) return 'tone-flat';
+    if (Number(v) > 0) return 'tone-up';
+    if (Number(v) < 0) return 'tone-down';
+    return 'tone-flat';
+  }
+
+  function pointChgPct(sObj, ptIdx) {
+    if (!sObj || !Array.isArray(sObj.points)) return null;
+    const pt = sObj.points[ptIdx];
+    if (!pt) return null;
+    if (pt.chgPct != null && Number.isFinite(Number(pt.chgPct))) return Number(pt.chgPct);
+    const q50 = Number(pt.q50);
+    if (!Number.isFinite(q50) || q50 <= 0) return null;
+    const prev = ptIdx > 0
+      ? Number((sObj.points[ptIdx - 1] || {}).q50)
+      : Number(sObj.anchor && sObj.anchor.price);
+    if (!Number.isFinite(prev) || prev <= 0) return null;
+    return Math.round(((q50 / prev) - 1) * 10000) / 100;
+  }
+
+  function pointCumChgPct(sObj, ptIdx) {
+    if (!sObj || !Array.isArray(sObj.points)) return null;
+    const pt = sObj.points[ptIdx];
+    if (!pt) return null;
+    if (pt.cumChgPct != null && Number.isFinite(Number(pt.cumChgPct))) return Number(pt.cumChgPct);
+    const q50 = Number(pt.q50);
+    const anchor = Number(sObj.anchor && sObj.anchor.price);
+    if (!Number.isFinite(q50) || q50 <= 0 || !Number.isFinite(anchor) || anchor <= 0) return null;
+    return Math.round(((q50 / anchor) - 1) * 10000) / 100;
+  }
+
+  function weekCumChgPct(sObj) {
+    const we = (sObj && sObj.weekEnd) || {};
+    if (we.cumChgPct != null && Number.isFinite(Number(we.cumChgPct))) return Number(we.cumChgPct);
+    const q50 = Number(we.q50);
+    const anchor = Number(sObj && sObj.anchor && sObj.anchor.price);
+    if (!Number.isFinite(q50) || q50 <= 0 || !Number.isFinite(anchor) || anchor <= 0) return null;
+    return Math.round(((q50 / anchor) - 1) * 10000) / 100;
+  }
+
+  function directionOf(upProb, chgPct) {
+    const p = Number(upProb);
+    if (upProb != null && Number.isFinite(p)) {
+      if (p > 0.505) return { key: 'up', label: '看涨', tone: 'tone-up' };
+      if (p < 0.495) return { key: 'down', label: '看跌', tone: 'tone-down' };
+      return { key: 'flat', label: '震荡', tone: 'tone-flat' };
+    }
+    const c = Number(chgPct);
+    if (chgPct != null && Number.isFinite(c)) {
+      if (c > 0) return { key: 'up', label: '看涨', tone: 'tone-up' };
+      if (c < 0) return { key: 'down', label: '看跌', tone: 'tone-down' };
+    }
+    return { key: 'flat', label: '震荡', tone: 'tone-flat' };
+  }
+
+  function buildWeekOutlook(wf) {
+    const dates = (wf && Array.isArray(wf.dates)) ? wf.dates : [];
+    const horizons = [
+      { key: 'today', title: '今日 / 下一交易日', sub: dates[0] ? `T+1 · ${dates[0]} ${weekdayLabelOf(dates[0])}` : 'T+1', ptIdx: 0, cumulative: false },
+      { key: 'tomorrow', title: '明日 / 次一交易日', sub: dates[1] ? `T+2 · ${dates[1]} ${weekdayLabelOf(dates[1])}` : 'T+2', ptIdx: 1, cumulative: false },
+      { key: 'week', title: '未来一周', sub: dates.length ? `T+${dates.length} · ${dates[dates.length - 1]} ${weekdayLabelOf(dates[dates.length - 1])}` : 'T+5', ptIdx: Math.max(0, dates.length - 1), cumulative: true },
+    ];
+    return horizons.map((h) => {
+      const cells = WEEK_CORE_CODES.map((code) => {
+        const sObj = wf && wf.seriesMap ? wf.seriesMap.get(code) : null;
+        if (!sObj || sObj.status === 'insufficient') return { code, name: sObj ? sObj.name : code, ok: false };
+        const name = sObj.name || code;
+        if (h.cumulative) {
+          const we = sObj.weekEnd || {};
+          const price = Number(we.q50);
+          const chgPct = weekCumChgPct(sObj);
+          if (!Number.isFinite(price) || price <= 0) return { code, name, ok: false };
+          return { code, name, ok: true, price, upProb: we.upProb, chgPct, cumChgPct: chgPct, dir: directionOf(we.upProb, chgPct) };
+        }
+        const pt = Array.isArray(sObj.points) ? sObj.points[h.ptIdx] : null;
+        const price = pt ? Number(pt.q50) : NaN;
+        if (!pt || !Number.isFinite(price) || price <= 0) return { code, name, ok: false };
+        const chgPct = pointChgPct(sObj, h.ptIdx);
+        const cumChgPct = pointCumChgPct(sObj, h.ptIdx);
+        return { code, name, ok: true, price, upProb: pt.upProb, chgPct, cumChgPct, dir: directionOf(pt.upProb, chgPct) };
+      });
+      return { ...h, cells };
+    });
+  }
+
+  function renderWeekOutlookHtml(wf, colorOf) {
+    const horizons = buildWeekOutlook(wf);
+    const summaryHtml = horizons.map((h) => {
+      const okCells = h.cells.filter((c) => c.ok);
+      if (!okCells.length) {
+        return `<div class="wk-outlook-line"><span class="wk-outlook-line-h">${esc(h.title)}（${esc(h.sub)}）</span>：<span class="wk-outlook-weak">样本不足·降级</span></div>`;
+      }
+      const ups = okCells.filter((c) => c.dir.key === 'up').length;
+      const downs = okCells.filter((c) => c.dir.key === 'down').length;
+      const flats = okCells.filter((c) => c.dir.key === 'flat').length;
+      const probs = okCells.map((c) => Number(c.upProb)).filter((v) => Number.isFinite(v));
+      const pMin = probs.length ? Math.min(...probs) : null;
+      const pMax = probs.length ? Math.max(...probs) : null;
+      let verdictHtml = '';
+      if (ups === okCells.length) {
+        verdictHtml = `<b class="wk-outlook-dir tone-up">${okCells.length > 1 ? `核心 ${okCells.length} 只整体看涨` : '看涨'}</b>`;
+      } else if (downs === okCells.length) {
+        verdictHtml = `<b class="wk-outlook-dir tone-down">${okCells.length > 1 ? `核心 ${okCells.length} 只整体看跌` : '看跌'}</b>`;
+      } else if (flats === okCells.length) {
+        verdictHtml = '<b class="wk-outlook-dir tone-flat">整体震荡</b>';
+      } else {
+        verdictHtml = okCells.map((c) => {
+          const shortName = String(c.name || c.code).replace(/ETF/gi, '').trim() || c.code;
+          return `<b class="wk-outlook-dir ${c.dir.tone}">${esc(shortName)}${esc(c.dir.label)}</b>`;
+        }).join('、');
+      }
+      const pTxt = pMin != null ? `${fmtProbPct(pMin, 0)}${pMax != null && pMax !== pMin ? `–${fmtProbPct(pMax, 0)}` : ''}` : '—';
+      const weak = probs.length && probs.every((p) => p >= 0.45 && p <= 0.55);
+      const missing = h.cells.length - okCells.length;
+      return `<div class="wk-outlook-line"><span class="wk-outlook-line-h">${esc(h.title)}（${esc(h.sub)}）</span>：${verdictHtml} · 上涨概率 ${esc(pTxt)}${h.cumulative ? '（累计）' : ''}${weak ? '<span class="wk-outlook-weak"> · 概率接近五五开，信号偏弱</span>' : ''}${missing > 0 ? `<span class="wk-outlook-weak"> · ${missing} 只样本不足</span>` : ''}</div>`;
+    }).join('');
+    const headCells = WEEK_CORE_CODES.map((code) => {
+      const sObj = wf && wf.seriesMap ? wf.seriesMap.get(code) : null;
+      const nm = sObj ? sObj.name : code;
+      const color = colorOf[code] || CORE_COLORS[code] || '#38bdf8';
+      return `<th scope="col"><span class="etp-chart-dot" style="background:${esc(color)}"></span>${esc(nm)} (${esc(code)})</th>`;
+    }).join('');
+    const bodyRows = horizons.map((h) => {
+      const cellsHtml = h.cells.map((c) => {
+        const label = `${c.name} (${c.code})`;
+        if (!c.ok) {
+          return `<td class="wk-outlook-cell is-degraded" data-code="${esc(c.code)}" data-etf-label="${esc(label)}"><span class="wk-outlook-dir tone-flat">—</span><span class="wk-outlook-sub">样本不足·降级</span></td>`;
+        }
+        const chgTone = pctToneCls(c.chgPct);
+        const probTone = probToneCls(c.upProb);
+        const cumTxt = !h.cumulative && c.cumChgPct != null
+          ? ` · 累计 <em class="${pctToneCls(c.cumChgPct)}">${esc(fmtPct(c.cumChgPct, 2))}</em>`
+          : '';
+        return `<td class="wk-outlook-cell" data-code="${esc(c.code)}" data-etf-label="${esc(label)}">
+          <div class="wk-outlook-cell-top">
+            <span class="wk-outlook-dir ${c.dir.tone}">${esc(c.dir.label)}</span>
+            <span class="wk-outlook-prob ${probTone}">上涨概率 ${esc(fmtProbPct(c.upProb, 0))}</span>
+          </div>
+          <div class="wk-outlook-sub"><b>¥${esc(fmtPrice(c.price))}</b> · ${h.cumulative ? '5 日累计' : '预测涨跌'} <em class="${chgTone}">${esc(fmtPct(c.chgPct, 2))}</em>${cumTxt}</div>
+        </td>`;
+      }).join('');
+      return `<tr data-outlook-horizon="${esc(h.key)}">
+        <td class="wk-outlook-horizon"><div class="wk-d-main">${esc(h.title)}</div><div class="wk-d-sub">${esc(h.sub)}</div></td>
+        ${cellsHtml}
+      </tr>`;
+    }).join('');
+    return `<div class="etp-week-outlook-card" id="etpWeekOutlook">
+      <div class="etp-week-card-head">
+        <span class="wk-card-title">预测结论：今日 / 明日 / 未来一周方向一览</span>
+        <span class="wk-card-meta">方向规则：上涨概率 &gt;50.5% 看涨（红） / &lt;49.5% 看跌（绿） / 其间震荡 · 上涨概率为校准概率（非涨跌幅）· 红涨绿跌</span>
+      </div>
+      <div class="wk-outlook-summary" id="etpWeekOutlookSummary">${summaryHtml}</div>
+      <div class="etp-week-outlook-wrap">
+        <table class="etp-week-outlook-table" id="etpWeekOutlookTable" aria-label="今日、明日与未来一周核心 ETF 方向预测表">
+          <thead><tr><th scope="col">预测周期</th>${headCells}</tr></thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      </div>
+      <div class="wk-outlook-note">口径：T+1 为锚点 ${esc(wf ? wf.baseDate : '')} 收盘后的下一交易日，T+2 为次一交易日；「未来一周」为 T+5 累计相对锚点收盘。方向仅由校准概率与预测中位涨跌给出，概率接近 50% 时请结合 80% 区间判断，不构成投资建议。</div>
+    </div>`;
+  }
+
   function renderFanCardSvg(seriesObj, color, cardW) {
     const pts = Array.isArray(seriesObj.points) ? seriesObj.points : [];
     const validPts = pts.filter((p) => p && Number.isFinite(Number(p.q50)) && Number.isFinite(Number(p.low)) && Number.isFinite(Number(p.high)));
@@ -2030,7 +2196,7 @@
         <line x1="${cx.toFixed(1)}" y1="${hiY.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${loY.toFixed(1)}" stroke="${esc(color)}" stroke-width="1.3" stroke-opacity="0.48" class="etp-week-range-bar"/>
         <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.1" fill="${esc(color)}" class="etp-week-fan-pt" data-code="${esc(seriesObj.code)}" data-date="${esc(p.date)}"/>
         <text x="${cx.toFixed(1)}" y="${Math.max(T + 9, hiY - 4).toFixed(1)}" text-anchor="middle" class="etp-week-pt-val">${Number(p.q50).toFixed(3)}</text>
-        <text x="${cx.toFixed(1)}" y="${(H - 18).toFixed(1)}" text-anchor="middle" class="etp-week-pt-prob ${pCls}">涨${upPct}%</text>
+        <text x="${cx.toFixed(1)}" y="${(H - 18).toFixed(1)}" text-anchor="middle" class="etp-week-pt-prob ${pCls}">涨概率${upPct}%</text>
         <text x="${cx.toFixed(1)}" y="${(H - 5).toFixed(1)}" text-anchor="middle" class="etp-week-xtick">${esc(String(p.date).slice(5))}</text>
         <rect x="${hitX.toFixed(1)}" y="${T}" width="${colW.toFixed(1)}" height="${plotH}" fill="transparent" class="etp-week-hit-col" data-code="${esc(seriesObj.code)}" data-idx="${idx}"/>
       </g>`;
@@ -2137,19 +2303,20 @@
       if (!e.ok) {
         return `<span class="etp-week-chart-lg is-degraded"><span class="etp-chart-dot" style="background:${esc(e.color)}"></span><span class="wk-lg-name">${esc(e.shortName)} (${esc(e.code)})</span><span class="wk-badge is-degraded">样本不足·降级</span></span>`;
       }
+      const fridayChg = weekCumChgPct(e.sObj);
       const fridayTxt = e.we.q50 != null
-        ? `周五 ¥${fmtPrice(e.we.q50)}${e.we.upProb != null ? ` · 涨${fmtProbPct(e.we.upProb, 0)}` : ''}`
-        : `锚点 ¥${fmtPrice(e.anchorP)}`;
+        ? `周五 ¥${esc(fmtPrice(e.we.q50))} <em class="wk-lg-chg ${pctToneCls(fridayChg)}" title="周五中位相对锚点收盘的 5 日累计涨跌">${esc(fmtPct(fridayChg, 2))}</em>${e.we.upProb != null ? ` · 上涨概率 ${esc(fmtProbPct(e.we.upProb, 0))}` : ''}`
+        : `锚点 ¥${esc(fmtPrice(e.anchorP))}`;
       const cls = focusCode ? (focusCode === e.code ? ' is-focus' : ' is-dim') : '';
       return `<button type="button" class="etp-week-chart-lg${cls}" data-code="${esc(e.code)}" aria-pressed="${focusCode === e.code}" title="点击聚焦/取消聚焦 ${esc(e.name)} (${esc(e.code)}) 预测折线">
         <span class="etp-chart-dot" style="background:${esc(e.color)}"></span>
         <span class="wk-lg-name">${esc(e.shortName)} (${esc(e.code)})</span>
-        <span class="wk-lg-val">${esc(fridayTxt)}</span>
+        <span class="wk-lg-val">${fridayTxt}</span>
       </button>`;
     }).join('');
     const headHtml = `<div class="etp-week-chart-head">
       <span class="wk-card-title">未来一周核心 ETF 预测折线图（T 锚点 → 未来 5 个交易日）</span>
-      <span class="wk-card-meta">纵轴：价格（元）· 实线 = 预测中位 q50（虚线接 T 日收盘锚点）· 阴影带 = q10–q90 80% 预测区间 · 点击标的图例聚焦/取消</span>
+      <span class="wk-card-meta">纵轴：价格（元）· 实线 = 预测中位 q50（虚线接 T 日收盘锚点）· 阴影带 = q10–q90 80% 预测区间 · 悬停/点击日期列查看逐日价格、预测涨跌与上涨概率 · 点击图例聚焦/取消</span>
     </div>`;
     const drawable = entries.filter((e) => e.ok);
     if (!drawable.length) {
@@ -2292,6 +2459,7 @@
     let rectCache = null;
     let rafId = 0;
     let activeIdx = -1;
+    let pinnedIdx = -1;
     let clientX = 0;
     const refreshRect = () => { rectCache = box.getBoundingClientRect(); };
     window.addEventListener('scroll', refreshRect, { passive: true, signal: ac.signal });
@@ -2325,13 +2493,17 @@
           const p = e.pts[ptIdx];
           const low = p.low != null ? p.low : p.q10;
           const high = p.high != null ? p.high : p.q90;
-          const chgStr = (p.chgLowPct != null && p.chgHighPct != null)
-            ? `${Number(p.chgLowPct) >= 0 ? '+' : ''}${Number(p.chgLowPct).toFixed(2)}% ~ ${Number(p.chgHighPct) >= 0 ? '+' : ''}${Number(p.chgHighPct).toFixed(2)}%`
-            : '—';
+          const chgPct = pointChgPct(e.sObj, ptIdx);
+          const cumChg = pointCumChgPct(e.sObj, ptIdx);
+          const lowTone = pctToneCls(p.chgLowPct);
+          const highTone = pctToneCls(p.chgHighPct);
+          const lowTxt = p.chgLowPct != null ? `${Number(p.chgLowPct) >= 0 ? '+' : ''}${Number(p.chgLowPct).toFixed(2)}%` : '—';
+          const highTxt = p.chgHighPct != null ? `${Number(p.chgHighPct) >= 0 ? '+' : ''}${Number(p.chgHighPct).toFixed(2)}%` : '—';
           const upPct = p.upProb != null ? `${Math.round(Number(p.upProb) * 100)}%` : '—';
           return `<div class="wk-lc-tip-row">
-            <div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(e.color)}"></span>${esc(e.shortName)} (${esc(e.code)}) <b>¥${esc(fmtPrice(p.q50))}</b></div>
-            <div class="wk-lc-tip-sub">区间 ¥${esc(fmtPrice(low))}–¥${esc(fmtPrice(high))} · 范围 ${esc(chgStr)} · 涨${esc(upPct)}</div>
+            <div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(e.color)}"></span>${esc(e.shortName)} (${esc(e.code)}) <b>¥${esc(fmtPrice(p.q50))}</b><span class="wk-lc-tip-chg ${pctToneCls(chgPct)}" title="当日预测涨跌（相对前一日基准，首日相对 T 收盘）">${esc(fmtPct(chgPct, 2))}</span></div>
+            <div class="wk-lc-tip-sub">区间 ¥${esc(fmtPrice(low))}–¥${esc(fmtPrice(high))} · 区间涨跌 <em class="${lowTone}">${esc(lowTxt)}</em> ~ <em class="${highTone}">${esc(highTxt)}</em></div>
+            <div class="wk-lc-tip-sub">累计 <em class="${pctToneCls(cumChg)}">${esc(fmtPct(cumChg, 2))}</em> · 上涨概率 ${esc(upPct)}</div>
           </div>`;
         }).join('');
       }
@@ -2346,6 +2518,7 @@
       tip.style.left = `${Math.round(left)}px`;
     };
     box.addEventListener('mousemove', (e) => {
+      if (pinnedIdx >= 0) return;
       const col = e.target && e.target.closest ? e.target.closest('.etp-week-lc-hit') : null;
       if (col) {
         activeIdx = Number(col.getAttribute('data-lc-idx'));
@@ -2357,7 +2530,27 @@
       }
       if (!rafId) rafId = requestAnimationFrame(paintTip);
     }, { passive: true, signal: ac.signal });
+    box.addEventListener('click', (e) => {
+      const col = e.target && e.target.closest ? e.target.closest('.etp-week-lc-hit') : null;
+      if (!col) return;
+      const idx = Number(col.getAttribute('data-lc-idx'));
+      if (pinnedIdx === idx) {
+        pinnedIdx = -1;
+        activeIdx = -1;
+        setGuide(null);
+        tip.hidden = true;
+        return;
+      }
+      pinnedIdx = idx;
+      activeIdx = idx;
+      const cr = col.getBoundingClientRect();
+      clientX = cr.left + cr.width / 2;
+      setGuide(col.getAttribute('data-gx'));
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(paintTip);
+    }, { signal: ac.signal });
     box.addEventListener('mouseleave', () => {
+      if (pinnedIdx >= 0) return;
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       activeIdx = -1;
       setGuide(null);
@@ -2520,7 +2713,7 @@
         : `<span class="wk-badge is-degraded">${sObj.status === 'insufficient' ? '样本不足' : '先验降级'}</span>`;
       const endSummary = sObj.status === 'insufficient' || we.q50 == null
         ? '周五目标 —'
-        : `周五中位 ¥${fmtPrice(we.q50)}（上涨 ${fmtProbPct(we.upProb, 0)}）`;
+        : `周五中位 ¥${fmtPrice(we.q50)}（累计 ${fmtPct(weekCumChgPct(sObj), 2)} · 上涨概率 ${fmtProbPct(we.upProb, 0)}）`;
       return `<div class="etp-week-fan-card" data-fan-card="${esc(code)}">
         <div class="etp-week-fan-head">
           <div class="etp-week-fan-title">
@@ -2559,9 +2752,10 @@
       if (sObj.status === 'insufficient' || we.q50 == null) {
         return `<div class="etp-week-target-row"><span>${esc(shortName)} (${esc(code)})</span><span class="wk-badge is-degraded">样本不足 · —</span></div>`;
       }
+      const cumChg = weekCumChgPct(sObj);
       return `<div class="etp-week-target-row">
         <span class="wk-t-name"><span class="etp-chart-dot" style="background:${esc(colorOf[code] || CORE_COLORS[code] || '#38bdf8')}"></span>${esc(shortName)} (${esc(code)})</span>
-        <span class="wk-t-vals">锚 ¥${esc(fmtPrice(sObj.anchor && sObj.anchor.price))} → 周五 <b>¥${esc(fmtPrice(we.q50))}</b> <small>[${esc(fmtPrice(we.q10))}–${esc(fmtPrice(we.q90))}]</small> <em class="${probToneCls(we.upProb)}">涨${esc(fmtProbPct(we.upProb, 0))}</em></span>
+        <span class="wk-t-vals">锚 ¥${esc(fmtPrice(sObj.anchor && sObj.anchor.price))} → 周五 <b>¥${esc(fmtPrice(we.q50))}</b> <small>[${esc(fmtPrice(we.q10))}–${esc(fmtPrice(we.q90))}]</small> <em class="${pctToneCls(cumChg)}" title="周五中位相对锚点收盘的 5 日累计涨跌">${esc(fmtPct(cumChg, 2))}</em> <em class="${probToneCls(we.upProb)}" title="周五相对锚点收盘的校准上涨概率（非涨跌幅）">上涨概率 ${esc(fmtProbPct(we.upProb, 0))}</em></span>
       </div>`;
     }).join('');
 
@@ -2589,10 +2783,12 @@
       const highCls = cumHigh != null && cumHigh > 0 ? 'tone-up' : (cumHigh != null && cumHigh < 0 ? 'tone-down' : 'tone-flat');
       const lowTxt = cumLow != null ? `${cumLow >= 0 ? '+' : ''}${cumLow.toFixed(2)}%` : '—';
       const highTxt = cumHigh != null ? `${cumHigh >= 0 ? '+' : ''}${cumHigh.toFixed(2)}%` : '—';
+      const cumChg = weekCumChgPct(sObj);
       return `<td class="etp-week-cell etp-week-summary-cell" data-date="${esc(lastWeekDate || '')}" data-code="${esc(code)}" data-etf-label="${esc(labelForMobile)}" data-week-summary="1" title="点击查看 ${esc(labelForMobile)} 未来一周预测折线图">
         <div class="wk-cell-top">
           <span class="wk-mid" title="周五（T+5）预测中位点位 q50">¥${esc(fmtPrice(we.q50))}</span>
-          <span class="wk-prob ${probToneCls(we.upProb)}" title="周五（T+5）相对锚点 T 日收盘的上涨概率">涨 ${esc(fmtProbPct(we.upProb, 0))}</span>
+          <span class="wk-chg-mid ${pctToneCls(cumChg)}" title="周五中位相对锚点 T 日收盘的 5 日累计预测涨跌（红涨绿跌）">${esc(fmtPct(cumChg, 2))}</span>
+          <span class="wk-prob ${probToneCls(we.upProb)}" title="上涨概率：周五（T+5）相对锚点 T 日收盘的校准上涨概率（非涨跌幅）">上涨概率 ${esc(fmtProbPct(we.upProb, 0))}</span>
         </div>
         <div class="wk-cell-sub">
           <span class="wk-range" title="周五 80% 校准预测区间 q10–q90">区间 ${esc(fmtPrice(we.q10))} – ${esc(fmtPrice(we.q90))}</span>
@@ -2626,10 +2822,12 @@
         const highChgCls = pt.chgHighPct > 0 ? 'tone-up' : (pt.chgHighPct < 0 ? 'tone-down' : 'tone-flat');
         const lowChgTxt = `${pt.chgLowPct >= 0 ? '+' : ''}${pt.chgLowPct.toFixed(2)}%`;
         const highChgTxt = `${pt.chgHighPct >= 0 ? '+' : ''}${pt.chgHighPct.toFixed(2)}%`;
+        const ptChg = pointChgPct(sObj, dIdx);
         return `<td class="etp-week-cell" data-date="${esc(d)}" data-code="${esc(code)}" data-etf-label="${esc(labelForMobile)}" title="点击查看 ${esc(labelForMobile)} 未来一周预测折线图">
           <div class="wk-cell-top">
             <span class="wk-mid" title="预测中位点位 q50">¥${esc(fmtPrice(pt.q50))}</span>
-            <span class="wk-prob ${pCls}" title="当日相对前一日中位（首日相对 T 收盘）的校准上涨概率">上涨 ${esc(fmtProbPct(pt.upProb, 0))}</span>
+            <span class="wk-chg-mid ${pctToneCls(ptChg)}" title="当日预测中位相对前一日基准的涨跌（首日相对 T 收盘，红涨绿跌）">${esc(fmtPct(ptChg, 2))}</span>
+            <span class="wk-prob ${pCls}" title="上涨概率：当日预测中位高于前一日基准的校准概率（非涨跌幅）">上涨概率 ${esc(fmtProbPct(pt.upProb, 0))}</span>
             ${pt.status === 'degraded' ? '<span class="wk-badge is-degraded">降级</span>' : ''}
           </div>
           <div class="wk-cell-sub">
@@ -2647,14 +2845,16 @@
       </tr>`;
     }).join('');
 
+    const outlookHtml = renderWeekOutlookHtml(wf, colorOf);
     host.innerHTML = `
       <div class="etp-week-head">
         <div class="etp-week-title-row">
           <span class="etp-week-title">未来一周（5 个交易日）点位区间与交叉概率预测</span>
           <span class="etp-week-pill">Split-Conformal 80% 区间校准</span>
         </div>
-        <div class="etp-week-sub" id="etpWeekSub">预测窗口 ${esc(wf.dates[0])} → ${esc(wf.dates[wf.dates.length - 1])}（锚点 ${esc(wf.baseDate)} 收盘 · A 股交易日历跳过周末与法定节假日）· ${esc(btSummary)}</div>
+        <div class="etp-week-sub" id="etpWeekSub">预测窗口 ${esc(wf.dates[0])} → ${esc(wf.dates[wf.dates.length - 1])}（锚点 ${esc(wf.baseDate)} 收盘 · A 股交易日历跳过周末与法定节假日）· ${esc(btSummary)} · 涨概率/上涨概率为校准概率（0–100%，非涨跌幅）· 红涨绿跌</div>
       </div>
+      ${outlookHtml}
       <div class="etp-week-fans" id="etpWeekFans">${fanCardsHtml}</div>
       <div class="etp-week-mid">
         <div class="etp-week-cross-card">
@@ -2687,7 +2887,7 @@
             <span class="etp-week-chart-toggle-label">点击查看折线图</span>
             <span class="etp-week-chart-caret" aria-hidden="true">▾</span>
           </button>
-          <span class="wk-card-meta">预测点位 = q50 中位 · 当日区间 = q10–q90 (80% 覆盖率) · 涨跌范围相对前一日中位（首日相对 ${esc(wf.baseDate)} 收盘）· 点击标题或任意日期/标的格查看预测折线图</span>
+          <span class="wk-card-meta">预测点位 = q50 中位 · 预测涨跌 = q50 相对前一日基准（首日相对 ${esc(wf.baseDate)} 收盘，汇总行相对锚点）· 当日区间 = q10–q90 (80% 覆盖率) · 上涨概率 = 校准概率（非涨跌幅）· 红涨绿跌 · 点击标题或任意日期/标的格查看预测折线图</span>
         </div>
         <div class="etp-week-chart-panel" id="etpWeekChartPanel" hidden></div>
         <div class="etp-week-table-wrap">
