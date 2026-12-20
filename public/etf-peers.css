@@ -900,29 +900,21 @@ html[data-pack="v3"] .etp-title {
 .etp-project[hidden] {
   display: none;
 }
-.etp-project-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 10px;
-  margin-bottom: 8px;
-}
 .etp-project-controls {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
   max-width: 100%;
+  margin-bottom: 8px;
 }
-.etp-project-title {
-  display: flex;
-  flex-wrap: wrap;
+.etp-project-fold > summary {
   align-items: baseline;
-  gap: 4px 10px;
-  min-width: 0;
+}
+.etp-project-fold .etp-project-sub {
+  font-weight: 500;
 }
 .etp-project-focus-wrap {
   display: inline-flex;
@@ -933,6 +925,10 @@ html[data-pack="v3"] .etp-title {
   min-width: 0;
   max-width: 100%;
 }
+.etp-project-focus-wrap > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
 .etp-project-focus {
   appearance: none;
   border: 1px solid var(--etp-border);
@@ -940,6 +936,7 @@ html[data-pack="v3"] .etp-title {
   color: var(--etp-text);
   font-family: inherit;
   font-size: 11px;
+  min-width: 0;
   line-height: 1.2;
   padding: 4px 6px;
   border-radius: 5px;
@@ -1804,9 +1801,6 @@ html[data-pack="v3"] .etp-title {
     width: 100%;
     max-width: none;
   }
-  .etp-project-head {
-    align-items: stretch;
-  }
   .etp-project-controls {
     justify-content: flex-start;
     width: 100%;
@@ -1935,6 +1929,9 @@ html[data-pack="v3"] .etp-title {
 }
 .etp-week-table-card {
   margin-bottom: 10px;
+}
+.etp-week-table-card.etp-fold {
+  padding: 0;
 }
 .etp-week-outlook-wrap {
   width: 100%;
@@ -2224,14 +2221,20 @@ html[data-pack="v3"] .etp-title {
   margin-bottom: 10px;
   min-width: 0;
 }
-.etp-week-more {
+/* 共享折叠区：原生 <details class="etp-fold">（多标的追赶+两两组合、逐日预测列表/区间图、更多预测统计） */
+.etp-fold {
   margin: 0 0 10px;
   border: 1px solid var(--etp-border-soft);
   border-radius: var(--etp-radius);
   background: var(--etp-bg);
   min-width: 0;
+  max-width: 100%;
 }
-.etp-week-more > summary {
+.etp-fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
   cursor: pointer;
   padding: 8px 10px;
   font-size: 11.5px;
@@ -2239,23 +2242,64 @@ html[data-pack="v3"] .etp-title {
   line-height: 1.45;
   color: var(--etp-text);
   overflow-wrap: anywhere;
+  list-style: none;
 }
-.etp-week-more > summary:hover {
+.etp-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.etp-fold > summary:hover {
   color: var(--etp-accent);
 }
-.etp-week-more > summary:focus-visible {
+.etp-fold > summary:hover .wk-card-title {
+  color: var(--etp-accent);
+}
+.etp-fold > summary:focus-visible {
   outline: 2px solid var(--etp-accent);
   outline-offset: -2px;
   border-radius: var(--etp-radius);
 }
-.etp-week-more > summary::marker {
-  color: var(--etp-accent);
-}
-.etp-week-more[open] > summary {
+.etp-fold[open] > summary {
   border-bottom: 1px solid var(--etp-border-soft);
 }
-.etp-week-more-body {
+.etp-fold-hint {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--etp-border-soft);
+  border-radius: 999px;
+  background: var(--etp-accent-bg);
+  color: var(--etp-accent);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.etp-fold-caret {
+  display: inline-block;
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--etp-accent);
+  transition: transform 0.15s ease;
+}
+.etp-fold[open] > summary .etp-fold-caret {
+  transform: rotate(180deg);
+}
+.etp-fold-when-open {
+  display: none;
+}
+.etp-fold[open] > summary .etp-fold-when-closed {
+  display: none;
+}
+.etp-fold[open] > summary .etp-fold-when-open {
+  display: inline;
+}
+.etp-fold-body {
   padding: 8px 10px;
+  min-width: 0;
+}
+.etp-week-more {
+  margin: 0;
+}
+.etp-week-more-body {
   min-width: 0;
 }
 .etp-week-more-body > .etp-week-fans:last-child,
@@ -2497,56 +2541,21 @@ html[data-pack="v3"] .etp-title {
   color: var(--etp-muted);
 }
 
-/* 未来一周核心 ETF 逐日预测列表 → 点击展开预测折线图 */
-.etp-week-chart-toggle {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-width: 0;
-  max-width: 100%;
+/* 未来一周核心 ETF 逐日预测列表 → 预测区间图嵌套折叠 */
+.etp-week-chart-fold {
+  margin: 0 0 8px;
+}
+.etp-week-chart-fold > summary {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+.etp-week-chart-fold > .etp-fold-body {
   padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.etp-week-chart-toggle:hover .wk-card-title {
-  color: var(--etp-accent);
-}
-.etp-week-chart-toggle:focus-visible {
-  outline: 2px solid var(--etp-accent);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-.etp-week-chart-toggle-label {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 7px;
-  border: 1px solid var(--etp-border-soft);
-  border-radius: 999px;
-  background: var(--etp-accent-bg);
-  color: var(--etp-accent);
-  font-size: 10px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.etp-week-chart-caret {
-  display: inline-block;
-  font-size: 10px;
-  color: var(--etp-accent);
-  transition: transform 0.15s ease;
-}
-.etp-week-chart-toggle[aria-expanded="true"] .etp-week-chart-caret {
-  transform: rotate(180deg);
 }
 .etp-week-chart-panel {
-  margin: 0 0 8px;
-  padding: 8px 0 4px;
+  margin: 0;
+  padding: 8px 8px 4px;
   border-top: 1px dashed var(--etp-border-soft);
-  border-bottom: 1px dashed var(--etp-border-soft);
   min-width: 0;
 }
 .etp-week-chart-panel[hidden] {
