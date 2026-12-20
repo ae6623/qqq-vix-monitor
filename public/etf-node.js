@@ -76,13 +76,60 @@
     document.dispatchEvent(new CustomEvent('site:foldopen', { detail: { details: det } }));
   }
 
+  // 折叠节点的兄弟/父子层级关系：同层容器内按 DOM 顺序找下个兄弟，父节点 body 内找首个子节点。
+  function foldLane(det) {
+    let cur = det;
+    while (cur && cur.parentElement) {
+      const parent = cur.parentElement;
+      if (parent.querySelectorAll('details.etp-fold').length > 1) return parent;
+      cur = parent;
+    }
+    return det.parentElement;
+  }
+
+  function nextSiblingFold(det) {
+    const lane = foldLane(det);
+    if (!lane) return null;
+    const list = Array.from(lane.querySelectorAll('details.etp-fold'));
+    const idx = list.indexOf(det);
+    if (idx < 0) return null;
+    for (let i = idx + 1; i < list.length; i++) {
+      const cand = list[i];
+      if (det.contains(cand)) continue;
+      return cand;
+    }
+    return null;
+  }
+
+  function firstChildFold(det) {
+    const body = det.querySelector(':scope > .etp-fold-body');
+    return body ? body.querySelector('details.etp-fold') : null;
+  }
+
+  function autoOpenFold(target) {
+    if (!target || target.open || target._foldAnimRunning) return;
+    target._foldAnimRunning = true;
+    animateFold(target, true, 620, () => { target._foldAnimRunning = false; });
+  }
+
+  // 用户展开一个模块后：自动展开同层下个兄弟模块，父模块同时自动展开其第一个子模块（自动展开不继续级联）。
+  function autoExpandRelated(det) {
+    const child = firstChildFold(det);
+    const sibling = nextSiblingFold(det);
+    if (child) autoOpenFold(child);
+    if (sibling && sibling !== child) autoOpenFold(sibling);
+  }
+
   // 所有 .etp-fold 节点的统一折叠/展开动效：基于实时高度动画 body，结束后清理内联样式恢复自适应。
-  function animateFold(det, opening, duration, done) {
+  function animateFold(det, opening, duration, done, userInitiated) {
     if (!det) { if (done) done(); return; }
     const body = det.querySelector(':scope > .etp-fold-body');
     if (!body || prefersReducedMotion() || typeof body.animate !== 'function') {
       det.open = opening;
-      if (opening) notifyFoldOpen(det);
+      if (opening) {
+        notifyFoldOpen(det);
+        if (userInitiated) autoExpandRelated(det);
+      }
       if (done) done();
       return;
     }
@@ -100,6 +147,7 @@
       body.style.opacity = '';
       if (anim) anim.cancel();
       if (done) done();
+      if (opening && userInitiated) autoExpandRelated(det);
     };
     if (!opening) {
       const h = body.getBoundingClientRect().height;
@@ -140,7 +188,7 @@
     e.preventDefault();
     if (det._foldAnimRunning) return;
     det._foldAnimRunning = true;
-    animateFold(det, !det.open, 620, () => { det._foldAnimRunning = false; });
+    animateFold(det, !det.open, 620, () => { det._foldAnimRunning = false; }, true);
   }, true);
 
   window.EtfNode = { formatIdx, summaryHtml, headHtml, mountSummaries, animateFold };
