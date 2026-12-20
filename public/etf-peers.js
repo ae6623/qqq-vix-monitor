@@ -4149,6 +4149,7 @@
       const peers = data && data.nasdaqEtfs;
       if (!peers || !Array.isArray(peers.items)) throw new Error('接口未返回 nasdaqEtfs');
       const sig = JSON.stringify([
+        (root.dataset && root.dataset.nodePrefix) || '',
         peers.updatedAt,
         peers.quoteAt,
         peers.stale,
@@ -4174,6 +4175,13 @@
       if (!lastData) root.innerHTML = '<div class="etp-empty">全市场纳指 ETF 数据暂不可用，请稍后刷新。</div>';
     }
   }
+
+  window.setEtfPeersPrefix = function (prefix) {
+    const p = prefix == null ? '' : String(prefix);
+    if (((root.dataset && root.dataset.nodePrefix) || '') === p) return;
+    root.dataset.nodePrefix = p;
+    if (lastData) render(lastData);
+  };
 
   window.repaintEtfPeers = function () {
     requestAnimationFrame(() => {

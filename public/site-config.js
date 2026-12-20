@@ -109,6 +109,7 @@
         ['历史走势', '#sec-charts', 'chart'],
         ['因子与切换', '#sec-research', 'sliders'],
       ],
+      fold: { host: '.main-wrap', skip: ['sec-forecast'] },
     },
     v2: {
       theme: 'terminal',
@@ -120,6 +121,7 @@
         ['单标的诊断', '#inspectorSection', 'magnifier'],
         ['曲线与回测', '#dockSection', 'chart'],
       ],
+      fold: { host: 'main.desk' },
     },
     v3: {
       theme: 'briefing',
@@ -133,6 +135,7 @@
         ['历史曲线', '#charts', 'chart'],
         ['因子附录', '#appendix', 'book'],
       ],
+      fold: { host: 'main.page' },
     },
     v4: {
       theme: 'tqqq',
@@ -145,6 +148,7 @@
         ['历史曲线', '#sec-charts', 'chart'],
         ['规则与因子', '#sec-rules', 'sliders'],
       ],
+      fold: { host: 'main.wrap' },
     },
     v5: {
       theme: 'cyberhud',
@@ -159,6 +163,7 @@
         ['历史曲线', '#sec-charts', 'chart'],
         ['因子切换', '#sec-research', 'sliders'],
       ],
+      fold: { host: 'main.shell', skip: ['sec-forecast'] },
     },
   };
 

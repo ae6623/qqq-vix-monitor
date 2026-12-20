@@ -573,10 +573,10 @@
 
   <main class="wrap">
     <!-- SECTION 0: HERO DECISION PANEL ("现在") -->
-    <section class="decision-panel" id="sec-now"></section>
+    <section class="decision-panel" id="sec-now" data-fold-title="现在 · 策略决策" data-fold-sub="当前动作 · 仓位与风控状态速览"></section>
 
     <!-- SECTION 01: WATCHLIST & TODAY FORECAST -->
-    <section class="section">
+    <section class="section" data-fold-title="三只核心 ETF 溢价总账与今日预判" data-fold-sub="实时行情 · 三标的预判矩阵 · 盘中轨迹">
       <div class="section-head">
         <div>
           <div class="section-index">01 · WATCHLIST &amp; FORECAST</div>
@@ -598,7 +598,7 @@
     </section>
 
     <!-- SECTION 02: 5-DAY KILL-PREMIUM & FAIR VALUE (WITH OBSIDIAN SUB-PANEL) -->
-    <section class="section" id="sec-deep">
+    <section class="section" id="sec-deep" data-fold-title="5 日杀溢价评估与归因" data-fold-sub="杀溢价档位概率 · 公允拆解 · 驱动归因">
       <div class="section-head">
         <div>
           <div class="section-index">02 · KILL-PREMIUM &amp; ATTRIBUTION</div>
@@ -616,7 +616,7 @@
     </section>
 
     <!-- SECTION 03: HISTORICAL CURVES ("十年 / 历史走势") -->
-    <section class="section" id="sec-charts">
+    <section class="section" id="sec-charts" data-fold-title="官方溢价与 QQQ 归一化累计走势" data-fold-sub="官方溢价 / 累计涨跌 / 资金流 · 1M/3M/6M/1Y">
       <div class="section-head">
         <div>
           <div class="section-index">03 · HISTORICAL CURVE</div>
@@ -644,7 +644,7 @@
     </section>
 
     <!-- SECTION 04: RULES, CONDITIONAL FACTORS & SWITCHING ("规则") -->
-    <section class="section" id="sec-rules">
+    <section class="section" id="sec-rules" data-fold-title="历史条件统计与风控规则" data-fold-sub="条件分布 · 因子规则 · 同类切换成本">
       <div class="section-head">
         <div>
           <div class="section-index">04 · FACTORS &amp; RULES</div>
@@ -1068,5 +1068,6 @@
 <script src="/site-forecast.js"></script>
   <script src="/ui-kit.js"></script>
 <script src="/etf-peers.js"></script>
+  <script src="/site-module-fold.js"></script>
 </body>
 </html>

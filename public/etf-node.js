@@ -177,6 +177,7 @@
         if (opening) {
           notifyFoldOpen(det);
           autoExpandRelated(det);
+          autoOpenFirstChild(det);
         } else {
           autoExpandNext(det);
         }
@@ -201,8 +202,10 @@
       if (anim) anim.cancel();
       if (done) done();
       if (userInitiated) {
-        if (opening) autoExpandRelated(det);
-        else autoExpandNext(det);
+        if (opening) {
+          autoExpandRelated(det);
+          autoOpenFirstChild(det);
+        } else autoExpandNext(det);
       }
     };
     if (!opening) {
@@ -249,6 +252,11 @@
 
   window.EtfNode = { formatIdx, summaryHtml, headHtml, mountSummaries, animateFold, expandRelated: autoExpandRelated };
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => mountSummaries());
-  else mountSummaries();
+  const markSiteReady = () => document.documentElement.classList.add('site-ready');
+  const initNodeLayer = () => {
+    mountSummaries();
+    markSiteReady();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initNodeLayer, { once: true });
+  else initNodeLayer();
 })();

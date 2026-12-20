@@ -1,4 +1,16 @@
 /* ===== extracted from public/styles.css ===== */
+/* 壳层就绪门：底部脚本注入公共顶栏/页脚与模块折叠完成前不绘制，避免切换 Tab 时未样式化闪动 */
+html:not(.site-ready) body {
+  visibility: hidden;
+  animation: site-ready-failsafe 0s linear 3s forwards;
+}
+html.site-ready body {
+  visibility: visible;
+  animation: none;
+}
+@keyframes site-ready-failsafe {
+  to { visibility: visible; }
+}
 .topbar.site-header, .ticker.site-header { position: relative; z-index: 1; }
 .topbar.site-header {
   max-width: none;

@@ -72,7 +72,8 @@ html[data-pack="v1"] .etp-module {
 }
 
 html[data-pack="v1"] .etp-module,
-html[data-pack="v1"] .etp-chart-scope {
+html[data-pack="v1"] .etp-chart-scope,
+html[data-pack="v1"] .site-fold-node {
   --etp-bg: #ffffff;
   --etp-bg-2: #fafafa;
   --etp-border: var(--v1-border, #8b92a0);
@@ -103,7 +104,8 @@ html[data-pack="v1"] .etp-chart-scope {
 }
 
 html[data-pack="v2"] .etp-module,
-html[data-pack="v2"] .etp-chart-scope {
+html[data-pack="v2"] .etp-chart-scope,
+html[data-pack="v2"] .site-fold-node {
   --etp-bg: #111318;
   --etp-bg-2: #171a21;
   --etp-border: rgba(255, 255, 255, 0.09);
@@ -125,7 +127,8 @@ html[data-pack="v3"] .etp-module {
 }
 
 html[data-pack="v3"] .etp-module,
-html[data-pack="v3"] .etp-chart-scope {
+html[data-pack="v3"] .etp-chart-scope,
+html[data-pack="v3"] .site-fold-node {
   --etp-bg: #ffffff;
   --etp-bg-2: #faf8f4;
   --etp-border: #e2ddd2;
@@ -156,7 +159,8 @@ html[data-pack="v3"] .etp-chart-scope {
 }
 
 html[data-pack="v4"] .etp-module,
-html[data-pack="v4"] .etp-chart-scope {
+html[data-pack="v4"] .etp-chart-scope,
+html[data-pack="v4"] .site-fold-node {
   --etp-bg: #ffffff;
   --etp-bg-2: #f8faf6;
   --etp-border: #111510;
@@ -188,7 +192,8 @@ html[data-pack="v4"] .etp-chart-scope {
 }
 
 html[data-pack="v5"] .etp-module,
-html[data-pack="v5"] .etp-chart-scope {
+html[data-pack="v5"] .etp-chart-scope,
+html[data-pack="v5"] .site-fold-node {
   --etp-bg: rgba(15, 23, 40, 0.88);
   --etp-bg-2: rgba(10, 17, 32, 0.72);
   --etp-border: rgba(245, 158, 11, 0.38);
@@ -1805,9 +1810,18 @@ html[data-pack="v3"] .etp-title {
   text-align: center;
 }
 
-/* ===== 其他页面 Tab 顶层模块节点（site-module-fold.js 生成） ===== */
+/* ===== 全站顶层模块节点（site-module-fold.js 生成：旧页 + 五风格主题页） ===== */
 .site-fold-node.etp-fold {
   margin: 0;
+}
+/* V1 主内容无 flex gap：节点按原 sfc/etp 模块边距内缩留白 */
+html[data-pack="v1"] .main-wrap > .site-fold-node.etp-fold {
+  margin: 20px 28px 0;
+}
+@media (max-width: 720px) {
+  html[data-pack="v1"] .main-wrap > .site-fold-node.etp-fold {
+    margin: 14px 12px 0;
+  }
 }
 .site-fold-node > summary {
   padding: 10px 14px;

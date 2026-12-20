@@ -32,6 +32,7 @@
 - 外部 JSON 与状态字段做空值/`Number.isFinite` 防护；异步竞态用签名或 in-flight 去重，避免旧响应覆盖新状态。
 - 图表 hover 必须 `requestAnimationFrame` 合并，缓存 `getBoundingClientRect` 并在 resize/重绘失效。
 - 共享组件与配置只用 `public/site-config.js`、`public/pin-banner.{js,css}` 等单一来源，禁止复制；新增公共脚本要更新全部旧页与主题页。
+- 首屏壳层就绪门：全部 16 页加载 `site-header.css` 的 `html:not(.site-ready) body` 隐藏规则（3 秒 failsafe），共享 `etf-node.js` 在 `DOMContentLoaded` 标记 `html.site-ready`；禁止各页自行添加隐藏/显示脚本或内联样式。
 - 主题页扩展只加独立文件（`theme-chrome`、`etf-peers`）与共享组件（`site-forecast`、`site-chart` 等）并注入 DOM，不改交付包原有渲染逻辑。
 - 主题/视觉改动必须同时检查默认暗色与浅色主题（V1/V3/V4）以及深色 V2/V5；保留 A 股涨红跌绿语义。
 

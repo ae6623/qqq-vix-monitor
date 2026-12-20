@@ -475,10 +475,10 @@
 
   <main class="desk">
     <!-- L1 Decision Strip -->
-    <section class="l1-strip" id="v2L1Strip"></section>
+    <section class="l1-strip" id="v2L1Strip" data-fold-title="L1 策略决策条" data-fold-sub="当前策略动作 · 核心 KPI 与信号状态"></section>
 
     <!-- L2 Watchlist + Forecast Unified Table (Zero pill soup, click row to inspect) -->
-    <section class="block" id="watchlistBlock">
+    <section class="block" id="watchlistBlock" data-fold-title="三标的实时监控与今日预判矩阵" data-fold-sub="实时行情 / 溢价 / 开盘收盘预判 / 申赎状态">
       <div class="block-head">
         <div>
           <h2 class="block-title">三标的实时监控与今日预判矩阵</h2>
@@ -508,7 +508,7 @@
     </section>
 
     <!-- L2 Focused ETF Deep Inspector (Master-Detail Split) -->
-    <section class="workspace-grid" id="inspectorSection">
+    <section class="workspace-grid" id="inspectorSection" data-fold-title="单标的深度诊断" data-fold-sub="5 日杀溢价评估 · 公允锚点 / 传导对齐 / 驱动因子">
       <!-- Left: Kill-5D Probability & Levels -->
       <div class="block">
         <div class="block-head">
@@ -539,7 +539,7 @@
     </section>
 
     <!-- L3 Tabbed Analytics Dock (No 10-screen scroll) -->
-    <section class="block" id="dockSection">
+    <section class="block" id="dockSection" data-fold-title="曲线与回测" data-fold-sub="走势 / 资金流 / 盘中轨迹 / 因子统计 / 切换回测">
       <div class="block-head">
         <div class="tab-bar" id="dockTabs">
           <button class="tab-btn active" data-pane="chart-prem">官方净值溢价走势</button>
@@ -946,5 +946,6 @@
 <script src="/site-forecast.js"></script>
   <script src="/ui-kit.js"></script>
 <script src="/etf-peers.js"></script>
+  <script src="/site-module-fold.js"></script>
 </body>
 </html>
