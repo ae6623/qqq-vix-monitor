@@ -97,6 +97,9 @@
   }
 
   const root = ensureRoot();
+  // 旧页把「未来一周」独立为页面级节点放在每日复盘之上；主题页仍由本模块内部承载。
+  const externalWeekHost = $('etpWeekForecast');
+  const externalWeekCard = externalWeekHost ? externalWeekHost.closest('details.etp-fold') : null;
   root.innerHTML = '<div class="etp-loading">正在加载 A 股全市场纳指 ETF 对比数据…</div>';
 
   let lastData = null;
@@ -2092,11 +2095,16 @@
   }
 
   function nodeSummaryHtml(key, title, opts) {
-    const prefix = (root.dataset && root.dataset.nodePrefix) || '';
-    const idx = window.EtfNode ? window.EtfNode.formatIdx(key, prefix) : key;
-    if (window.EtfNode) return window.EtfNode.summaryHtml(idx, title, opts);
     const o = opts || {};
+    const prefix = o.prefix !== undefined ? o.prefix : ((root.dataset && root.dataset.nodePrefix) || '');
+    const idx = window.EtfNode ? window.EtfNode.formatIdx(key, prefix) : key;
+    if (window.EtfNode) return window.EtfNode.summaryHtml(idx, title, o);
     return `<span class="etp-node-idx" aria-hidden="true">${esc(idx)}</span><span class="etp-node-title${o.titleClass ? ` ${o.titleClass}` : ''}">${esc(title)}</span>${o.pillHtml || ''}${o.subHtml || ''}`;
+  }
+
+  // 未来一周节点编号固定 ③ / ③-x，不受所在模块前缀（旧页 ⑤）影响。
+  function weekSummaryHtml(key, title, opts) {
+    return nodeSummaryHtml(key, title, Object.assign({ prefix: '' }, opts || {}));
   }
 
   function renderWeekOutlookHtml(wf, colorOf, outlookModel) {
@@ -2160,7 +2168,7 @@
         ${cellsHtml}
       </tr>`;
     }).join('');
-    const outlookSummary = nodeSummaryHtml('3-1', '预测结论：今日 / 明日 / 未来一周方向一览', {
+    const outlookSummary = weekSummaryHtml('3-1', '预测结论：今日 / 明日 / 未来一周方向一览', {
       titleClass: 'wk-card-title',
       subHtml: '<span class="wk-card-meta etp-node-sub">方向规则：上涨概率 &gt;50.5% 看涨（红） / &lt;49.5% 看跌（绿） / 其间震荡 · 上涨概率为校准概率（非涨跌幅）· 红涨绿跌</span>',
     });
@@ -3414,7 +3422,9 @@
     const wf = resolveWeekForecast(peers, checkedItems, activePair);
     const allItems = Array.isArray(peers.items) ? peers.items.filter((it) => !it.lof) : [];
     const colorOf = buildColorMap(allItems.map((it) => it.code));
-    const hostW = Math.max(280, Math.round(host.clientWidth || ($('etpProject') && $('etpProject').clientWidth) || 960));
+    const isTopWeek = !!externalWeekHost && host === externalWeekHost;
+    const shellW = isTopWeek && externalWeekCard ? externalWeekCard.clientWidth : 0;
+    const hostW = Math.max(280, Math.round(host.clientWidth || ($('etpProject') && $('etpProject').clientWidth) || (shellW ? shellW - 28 : 0) || 960));
     const cols = hostW < 640 ? 1 : (checkedItems.length >= 3 ? 3 : Math.max(1, checkedItems.length));
     const estCardW = Math.max(250, Math.floor((hostW - (cols - 1) * 10) / cols) - 20);
 
@@ -3570,22 +3580,14 @@
     const outlookModel = buildOutlookPointModel(wf, colorOf);
     outlookModel.width = Math.max(280, Math.round(hostW - 30));
     const outlookHtml = renderWeekOutlookHtml(wf, colorOf, outlookModel);
-    host.innerHTML = `
-      <details class="etp-fold etp-node-fold etp-week-module-fold" id="etpWeekModuleFold"${weekModuleOpen ? ' open' : ''}>
-        <summary class="etp-fold-summary">
-          ${nodeSummaryHtml('3', '未来一周（5 个交易日）点位与涨跌预测', {
-            titleClass: 'etp-week-title',
-            pillHtml: '<span class="etp-week-pill">Split-Conformal 80% 区间校准</span>',
-          })}
-        </summary>
-        <div class="etp-fold-body etp-week-module-body">
+    const weekBodyHtml = `
           <div class="etp-week-head">
             <div class="etp-week-sub" id="etpWeekSub">预测窗口 ${esc(wf.dates[0])} → ${esc(wf.dates[wf.dates.length - 1])}（锚点 ${esc(wf.baseDate)} 收盘 · A 股交易日历跳过周末与法定节假日）· ${esc(btSummary)} · 涨概率/上涨概率为校准概率（0–100%，非涨跌幅）· 红涨绿跌</div>
           </div>
           ${outlookHtml}
           <details class="etp-fold etp-node-fold etp-week-table-card" id="etpWeekTableCard"${weekTableOpen ? ' open' : ''}>
             <summary class="etp-fold-summary">
-              ${nodeSummaryHtml('3-2', '未来一周核心 ETF 逐日预测列表（513100 国泰 / 513300 华夏 / 159509 纳指科技）', { titleClass: 'wk-card-title' })}
+              ${weekSummaryHtml('3-2', '未来一周核心 ETF 逐日预测列表（513100 国泰 / 513300 华夏 / 159509 纳指科技）', { titleClass: 'wk-card-title' })}
             </summary>
             <div class="etp-fold-body">
               <div class="etp-week-card-head">
@@ -3593,7 +3595,7 @@
               </div>
               <details class="etp-fold etp-node-fold etp-week-chart-fold" id="etpWeekChartFold"${weekChartOpen ? ' open' : ''}>
                 <summary class="etp-fold-summary etp-week-chart-toggle" id="etpWeekChartToggle" aria-expanded="${weekChartOpen}" aria-controls="etpWeekChartPanel" title="点击展开/收起未来一周核心 ETF 预测区间图">
-                  ${nodeSummaryHtml('3-2-1', '未来一周核心 ETF 预测区间图（横轴：日期 · 纵轴：各标的价格）', {
+                  ${weekSummaryHtml('3-2-1', '未来一周核心 ETF 预测区间图（横轴：日期 · 纵轴：各标的价格）', {
                     titleClass: 'wk-card-title',
                     closedHint: '已收起 · 点击展开区间图',
                     openHint: '已展开 · 点击收起区间图',
@@ -3622,7 +3624,7 @@
           </details>
           <details class="etp-fold etp-node-fold etp-week-more" id="etpWeekMore"${weekMoreOpen ? ' open' : ''}>
             <summary class="etp-fold-summary">
-              ${nodeSummaryHtml('3-3', '更多预测统计：区间扇形图 · 配对交叉概率 · 今日顶底概率')}
+              ${weekSummaryHtml('3-3', '更多预测统计：区间扇形图 · 配对交叉概率 · 今日顶底概率')}
             </summary>
             <div class="etp-fold-body etp-week-more-body">
               <div class="etp-week-fans" id="etpWeekFans">${fanCardsHtml}</div>
@@ -3651,8 +3653,18 @@
                 </div>
               </div>
             </div>
-          </details>
-        </div>
+          </details>`;
+    host.innerHTML = isTopWeek
+      ? weekBodyHtml
+      : `
+      <details class="etp-fold etp-node-fold etp-week-module-fold" id="etpWeekModuleFold"${weekModuleOpen ? ' open' : ''}>
+        <summary class="etp-fold-summary">
+          ${weekSummaryHtml('3', '未来一周（5 个交易日）点位与涨跌预测', {
+            titleClass: 'etp-week-title',
+            pillHtml: '<span class="etp-week-pill">Split-Conformal 80% 区间校准</span>',
+          })}
+        </summary>
+        <div class="etp-fold-body etp-week-module-body">${weekBodyHtml}</div>
       </details>`;
 
     updateWeekChartDom();
@@ -4078,7 +4090,7 @@
                 </div>
               </details>
       </div>
-      <div class="etp-week" id="etpWeekForecast"></div>`;
+      ${externalWeekHost ? '' : '<div class="etp-week" id="etpWeekForecast"></div>'}`;
 
     const metaHtml = `<div class="etp-meta">共 ${esc(fmtNum(count, 0))} 只 · 行情时间 ${esc(quoteTxt)}（北京时间）· 数据源：${esc(sourceTxt)} · 随 /api/etf 每 15 分钟整点对齐刷新</div>`;
     const nodePrefix = (root.dataset && root.dataset.nodePrefix) || '';
@@ -4097,7 +4109,7 @@
       ${chartHtml}
       <details class="etp-fold etp-node-fold etp-table-fold" id="etpTableFold"${tableBlockOpen ? ' open' : ''}>
         <summary class="etp-fold-summary">
-          ${nodeSummaryHtml('4', '全市场汇总与对比表', {
+          ${nodeSummaryHtml(externalWeekHost ? '3' : '4', '全市场汇总与对比表', {
             subHtml: '<span class="etp-node-sub">汇总 KPI · 快捷排序 · 12 列可排序对比表</span>',
           })}
         </summary>
@@ -4171,10 +4183,12 @@
     });
   };
 
-  root.addEventListener('toggle', (ev) => {
+  function onPeersToggle(ev) {
     const t = ev.target;
     if (!t || !t.id) return;
-    if (t.id === 'etpChartFold') {
+    if (t.id === 'etfWeekCard') {
+      if (t.open) requestAnimationFrame(() => { if (projInput) repaintProjection(); });
+    } else if (t.id === 'etpChartFold') {
       chartFoldOpen = !!t.open;
       if (chartFoldOpen) requestAnimationFrame(() => { if ($('etpChartCard')) paintChart(); });
     } else if (t.id === 'etpProjectFold') {
@@ -4200,9 +4214,9 @@
       }
       updateWeekChartDom();
     }
-  }, true);
+  }
 
-  root.addEventListener('click', (ev) => {
+  function onPeersClick(ev) {
     root.querySelectorAll('.etp-picker[open]').forEach((p) => {
       if (ev.target && !p.contains(ev.target)) p.open = false;
     });
@@ -4291,7 +4305,12 @@
       sortDir = col.def || 'desc';
     }
     if (lastData) render(lastData);
-  });
+  }
+
+  root.addEventListener('click', onPeersClick);
+  if (externalWeekHost) externalWeekHost.addEventListener('click', onPeersClick);
+  root.addEventListener('toggle', onPeersToggle, true);
+  if (externalWeekCard) externalWeekCard.addEventListener('toggle', onPeersToggle, true);
 
   root.addEventListener('change', (ev) => {
     const focusSel = ev.target && ev.target.closest ? ev.target.closest('#etpProjFocus') : null;

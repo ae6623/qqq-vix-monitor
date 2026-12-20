@@ -186,7 +186,7 @@
         </div>`;
       }).join('');
       const wasOpen = !!rvBox.querySelector('.etf-rv-collapse[open]');
-      const reviewSummary = window.EtfNode ? window.EtfNode.summaryHtml('③', '每日复盘', {
+      const reviewSummary = window.EtfNode ? window.EtfNode.summaryHtml('④', '每日复盘', {
 
         pillHtml: `<span class="etf-rv-date">${esc(rv.cnDate || '--')}</span>`,
         subHtml: `<div class="etp-node-sub etf-rv-meta"><span class="etf-rv-kpis">${kpis.join('')}</span><span class="etf-rv-desc">依据前晚 ${esc(rv.usDate || '--')} QQQ <em class="${toneCls(rv.usChgPct)}">${fmtS(rv.usChgPct)}</em> · 实时预判取收盘前最后盘中快照 vs 实收</span></div>`,
@@ -202,7 +202,7 @@
       `;
     } else if (rvBox) {
       const wasOpen = !!rvBox.querySelector('.etf-rv-collapse[open]');
-      const reviewSummary = window.EtfNode ? window.EtfNode.summaryHtml('③', '每日复盘', {
+      const reviewSummary = window.EtfNode ? window.EtfNode.summaryHtml('④', '每日复盘', {
 
         pillHtml: '<span class="etf-rv-date">--</span>',
         subHtml: '<div class="etp-node-sub etf-rv-meta"><span class="etf-rv-desc">暂无复盘数据</span></div>',
