@@ -2429,6 +2429,28 @@
       if (actualByDate[anchorDate] == null && Number.isFinite(anchorP) && anchorP > 0) {
         actualByDate[anchorDate] = Math.round(anchorP * 1000) / 1000;
       }
+      const actualChgByDate = {};
+      const histMap = histCloseMap[code];
+      const archMap = archiveActualByCode[code];
+      const allActualDates = [...new Set([...histMap.keys(), ...archMap.keys(), ...(Number.isFinite(anchorP) && anchorP > 0 ? [anchorDate] : [])])]
+        .filter((d) => !baseDate || d <= baseDate).sort();
+      const actualOf = (d) => {
+        if (histMap.has(d)) return histMap.get(d);
+        if (archMap.has(d)) return archMap.get(d);
+        if (d === anchorDate && Number.isFinite(anchorP) && anchorP > 0) return Math.round(anchorP * 1000) / 1000;
+        return null;
+      };
+      for (const d of timeline) {
+        const cur = actualByDate[d];
+        if (cur == null) continue;
+        const pos = allActualDates.indexOf(d);
+        let prev = null;
+        for (let k = pos - 1; k >= 0; k--) {
+          const pv = actualOf(allActualDates[k]);
+          if (pv != null && pv > 0) { prev = pv; break; }
+        }
+        actualChgByDate[d] = prev != null ? ((cur / prev) - 1) * 100 : null;
+      }
       const currentByDate = {};
       if (ok) {
         sObj.points.slice(0, 5).forEach((p, i) => {
@@ -2467,6 +2489,7 @@
         ok,
         anchorP: Number.isFinite(anchorP) && anchorP > 0 ? Math.round(anchorP * 1000) / 1000 : null,
         actualByDate,
+        actualChgByDate,
         currentByDate,
         archives,
       };
@@ -2553,14 +2576,38 @@
         archHtml += '</g>';
       });
 
+      const ptLabelHtml = (idx, cy, price, chg, toneCls) => {
+        const cx = X(idx);
+        const atEnd = idx >= n - 1;
+        const lx = atEnd ? Math.min(cx, W - R) : cx;
+        const anchor = atEnd ? 'end' : 'middle';
+        const aboveRoom = compact ? idx % 2 === 0 : cy - ctop >= 28;
+        let yPrice;
+        let yChg;
+        if (aboveRoom) {
+          yChg = cy - (compact ? 5 : 6);
+          yPrice = yChg - (compact ? 8 : 9);
+        } else {
+          yPrice = cy + (compact ? 11 : 12);
+          yChg = yPrice + (compact ? 8 : 9);
+        }
+        yPrice = clampNum(yPrice, ctop + (compact ? 8 : 9), cbot - 2);
+        yChg = clampNum(yChg, ctop + (compact ? 16 : 18), cbot);
+        return `<text x="${lx.toFixed(1)}" y="${yPrice.toFixed(1)}" text-anchor="${anchor}" class="wk-pt-plabel">${esc(fmtPrice(price))}</text>`
+          + (chg != null ? `<text x="${lx.toFixed(1)}" y="${yChg.toFixed(1)}" text-anchor="${anchor}" class="wk-pt-clabel ${toneCls}">${esc(fmtPct(chg, 2))}</text>` : '');
+      };
+
       const actualPts = [];
       let actualDots = '';
+      let actualLabels = '';
       timeline.forEach((d, idx) => {
         if (cd.actualByDate[d] == null) return;
         const cx = X(idx);
         const cy = Y(cd.actualByDate[d]);
         actualPts.push(`${cx.toFixed(1)},${cy.toFixed(1)}`);
         actualDots += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${compact ? 2.3 : 2.6}" class="wk-pt-actual-dot"/>`;
+        const aChg = cd.actualChgByDate[d];
+        actualLabels += ptLabelHtml(idx, cy, cd.actualByDate[d], aChg, pctToneCls(aChg));
       });
       const actualLineHtml = actualPts.length > 1
         ? `<polyline points="${actualPts.join(' ')}" fill="none" class="wk-pt-actual-line"/>`
@@ -2568,7 +2615,7 @@
 
       let curLineHtml = '';
       let curDots = '';
-      let curLabel = '';
+      let curLabels = '';
       if (cd.ok) {
         const curList = [];
         const anchorD = model.anchorDate;
@@ -2579,7 +2626,7 @@
         }
         timeline.forEach((d, idx) => {
           const cp = cd.currentByDate[d];
-          if (cp) curList.push({ idx, v: cp.price, date: d });
+          if (cp) curList.push({ idx, v: cp.price, date: d, chgPct: cp.chgPct });
         });
         curList.sort((x, y) => x.idx - y.idx);
         const curCoords = curList.map((p) => `${X(p.idx).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
@@ -2594,13 +2641,9 @@
           }
           return `<circle cx="${cx}" cy="${cy}" r="${compact ? 2.6 : 2.9}" fill="${esc(info.color)}" stroke="var(--etp-bg)" stroke-width="1"/>`;
         }).join('');
-        const predPts = curList.filter((p) => p.date);
-        if (predPts.length) {
-          const lastP = predPts[predPts.length - 1];
-          const lx = X(lastP.idx);
-          const ly = Math.max(top + 20, Y(lastP.v) - (compact ? 6 : 8));
-          curLabel = `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${lastP.idx >= n - 1 ? 'end' : 'middle'}" class="wk-pt-plabel">${esc(fmtPrice(lastP.v))}</text>`;
-        }
+        curList.filter((p) => p.date).forEach((p) => {
+          curLabels += ptLabelHtml(p.idx, Y(p.v), p.v, p.chgPct, pctToneCls(p.chgPct));
+        });
       }
 
       panelsHtml += `<g class="etp-stack-panel${cd.ok ? '' : ' is-degraded'}" data-panel="${esc(code)}">
@@ -2617,7 +2660,8 @@
         ${actualLineHtml}
         ${actualDots}
         ${curDots}
-        ${curLabel}
+        ${actualLabels}
+        ${curLabels}
       </g>`;
     });
 
@@ -2735,7 +2779,11 @@
         }
         rows++;
         let nameHtml = `<div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(info.color)}"></span>${esc(info.shortName)} (${esc(info.code)})`;
-        if (actual != null) nameHtml += `<span class="wk-pt-tip-tag">实际 ¥${esc(fmtPrice(actual))}</span>`;
+        if (actual != null) {
+          const aChg = cd.actualChgByDate ? cd.actualChgByDate[d] : null;
+          nameHtml += `<span class="wk-pt-tip-tag">实际 ¥${esc(fmtPrice(actual))}</span>`;
+          if (aChg != null) nameHtml += `<span class="wk-lc-tip-chg ${pctToneCls(aChg)}" title="较前一交易日实际收盘涨跌">${esc(fmtPct(aChg, 2))}</span>`;
+        }
         if (cp) {
           nameHtml += `<span class="wk-pt-tip-tag">本周预测 ¥${esc(fmtPrice(cp.price))}</span><span class="wk-lc-tip-chg ${pctToneCls(cp.chgPct)}">${esc(fmtPct(cp.chgPct, 2))}</span>`;
         }
@@ -2910,6 +2958,8 @@
         const medPts = [`${x0.toFixed(1)},${y0.toFixed(1)}`];
         let labelsHtml = '';
         let dotsHtml = `<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="${compact ? 2.7 : 3}" fill="${esc(e.color)}" stroke="var(--etp-bg)" stroke-width="1"/>`;
+        const anchorLabelY = clampNum(y0 - ctop >= (compact ? 18 : 20) ? y0 - (compact ? 7 : 8) : y0 + (compact ? 12 : 13), ctop + (compact ? 8 : 9), cbot);
+        labelsHtml += `<text x="${x0.toFixed(1)}" y="${anchorLabelY.toFixed(1)}" text-anchor="middle" class="etp-week-lc-plabel">${esc(fmtPrice(e.anchorP))}</text>`;
         e.pts.forEach((p, i) => {
           const cx = X(i + 1);
           const hi = Number(p.high != null ? p.high : p.q90);

@@ -27,3 +27,9 @@
 - [x] Playwright 实测 6 路由 × 桌面/手机：0 console error / 0 pageerror / 0 失败请求 / 零横向溢出；新图结构、标签、Tooltip 无区间涨跌、存档历史与实际对照断言通过
 - [x] 回归对比度审计 ≥ 4.5；服务端存档回填逻辑离线实测（模拟旧锚点 + 实际回填）并恢复测试备份
 - [x] 回填 REQ 验收数据、勾选全部任务、更新 README/AGENTS 同日单行摘要，语义化 commit 并 push
+
+## 阶段六：补充迭代——点位图逐点直标价格与涨跌
+- [x] `buildOutlookPointModel` 计算实际点 `actualChgByDate`（相对前一交易日实际收盘）
+- [x] `renderOutlookPointSvg` 每个实际点与本周预测点均输出「价格 + 涨跌」两行标签（红涨绿跌，窄屏奇偶交错），Tooltip 实际行补当日涨跌
+- [x] `buildWeekLineChartHtml` 锚点横轴补价格标签；CSS 合并两图标签共享样式
+- [x] Playwright 6 路由 × 桌面/手机 23 项断言全通过（30+30 结论图标签、18+15 区间图标签），回填 REQ 并更新 spec / README / AGENTS
