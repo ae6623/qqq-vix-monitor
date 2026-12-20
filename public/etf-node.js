@@ -111,7 +111,42 @@
   function autoOpenFold(target) {
     if (!target || target.open || target._foldAnimRunning) return;
     target._foldAnimRunning = true;
-    animateFold(target, true, 620, () => { target._foldAnimRunning = false; });
+    animateFold(target, true, 620, () => {
+      target._foldAnimRunning = false;
+      autoOpenFirstChild(target);
+    });
+  }
+
+  // 激活模块时同步激活其首个子模块；动态渲染稍后才出现的子节点也通过观察器接力展开。
+  function autoOpenFirstChild(target) {
+    if (!target || !target.open) return;
+    const child = firstChildFold(target);
+    if (child) {
+      if (target._foldChildObserver) {
+        target._foldChildObserver.disconnect();
+        target._foldChildObserver = null;
+      }
+      autoOpenFold(child);
+      return;
+    }
+    if (target._foldChildObserver || typeof MutationObserver === 'undefined') return;
+    const body = target.querySelector(':scope > .etp-fold-body');
+    if (!body) return;
+    const obs = new MutationObserver(() => {
+      if (!target.open) {
+        obs.disconnect();
+        target._foldChildObserver = null;
+        return;
+      }
+      const c = firstChildFold(target);
+      if (c) {
+        obs.disconnect();
+        target._foldChildObserver = null;
+        autoOpenFold(c);
+      }
+    });
+    target._foldChildObserver = obs;
+    obs.observe(body, { childList: true, subtree: true });
   }
 
   // 用户展开一个模块后：自动展开同层下个兄弟模块，父模块同时自动展开其第一个子模块（自动展开不继续级联）。
@@ -131,6 +166,10 @@
   // 所有 .etp-fold 节点的统一折叠/展开动效：基于实时高度动画 body，结束后清理内联样式恢复自适应。
   function animateFold(det, opening, duration, done, userInitiated) {
     if (!det) { if (done) done(); return; }
+    if (!opening && det._foldChildObserver) {
+      det._foldChildObserver.disconnect();
+      det._foldChildObserver = null;
+    }
     const body = det.querySelector(':scope > .etp-fold-body');
     if (!body || prefersReducedMotion() || typeof body.animate !== 'function') {
       det.open = opening;
