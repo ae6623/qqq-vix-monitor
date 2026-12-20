@@ -650,6 +650,12 @@
 }
 .rs-kill-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .rs-chart-box {
+  --rs-c-sky: #38bdf8;
+  --rs-c-violet: #a78bfa;
+  --rs-c-amber: #f5b942;
+  --rs-c-muted: #94a3b8;
+  --rs-up: #f87171;
+  --rs-down: #34d399;
   background: rgba(15, 23, 42, 0.35);
   border: 1px solid rgba(148, 163, 184, 0.1);
   border-radius: 8px;
@@ -668,7 +674,34 @@
 .rs-chart-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .rs-chart-legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .rs-chart-legend em { font-style: normal; color: var(--muted-2); margin-left: auto; }
+.rs-chart-box .rs-chart-legend em { color: var(--muted); }
 .rs-chart-svg { display: block; width: 100%; height: auto; }
+.rs-chart-svg.rs-hbar-svg { width: auto; max-width: 100%; height: auto; }
+.rs-chart-chip.rs-c-sky { background: var(--rs-c-sky); }
+.rs-chart-chip.rs-c-violet { background: var(--rs-c-violet); }
+.rs-chart-chip.rs-c-amber { background: var(--rs-c-amber); }
+.rs-chart-chip.rs-c-muted { background: var(--rs-c-muted); }
+.rs-chart-chip.is-up { background: var(--rs-up); }
+.rs-chart-chip.is-down { background: var(--rs-down); }
+.rs-hbar-lbl { fill: var(--text); font-weight: 600; }
+.rs-hbar-sub { fill: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.rs-hbar-ser { fill: var(--muted); }
+.rs-hbar-val { fill: var(--text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; }
+.rs-hbar-val.is-up { fill: var(--rs-up); }
+.rs-hbar-val.is-down { fill: var(--rs-down); }
+.rs-hbar-zero { stroke: rgba(148, 163, 184, 0.42); stroke-width: 1; }
+.rs-hbar-bar { fill-opacity: 0.9; }
+.rs-hbar-bar.rs-c-sky { fill: var(--rs-c-sky); }
+.rs-hbar-bar.rs-c-violet { fill: var(--rs-c-violet); }
+.rs-hbar-bar.rs-c-amber { fill: var(--rs-c-amber); }
+.rs-hbar-bar.rs-c-muted { fill: var(--rs-c-muted); }
+.rs-hbar-bar.is-up { fill: var(--rs-up); }
+.rs-hbar-bar.is-down { fill: var(--rs-down); }
+.rs-hbar-chip { fill: var(--rs-c-sky); }
+.rs-hbar-chip.rs-c-sky { fill: var(--rs-c-sky); }
+.rs-hbar-chip.rs-c-violet { fill: var(--rs-c-violet); }
+.rs-hbar-chip.rs-c-amber { fill: var(--rs-c-amber); }
+.rs-hbar-chip.rs-c-muted { fill: var(--rs-c-muted); }
 .rs-chart-empty {
   font-size: 11px;
   color: var(--muted-2);

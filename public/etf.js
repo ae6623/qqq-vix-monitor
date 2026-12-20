@@ -393,76 +393,139 @@
     box.innerHTML = `<div class="an-top">${fxLine}${warns.map((w) => `<div class="an-warn">${esc(w)}</div>`).join('')}<div class="an-note">以上均为服务端派生模型估算，独立于上方开盘/收盘/实时预判；旧预判逻辑未改动。数据不足时不计算、不填 0。</div></div>${items}`;
   }
 
-  // 轻量 SVG 分组柱状图（零依赖，原生 <title> 悬停提示；缺失值不补 0）
-  function buildBarChartSvg(opts) {
+  // 轻量 SVG 横向条形图（零依赖，条末直标数值，0 轴分正负；缺失值不补 0）
+  function buildHBarChartSvg(opts) {
     const o = opts || {};
     const series = Array.isArray(o.series) ? o.series : [];
     const groups = Array.isArray(o.groups) ? o.groups : [];
+    const valid = (v) => v != null && Number.isFinite(Number(v));
     const vals = [];
     for (const g of groups) {
-      for (const v of g.values || []) if (v != null && Number.isFinite(Number(v))) vals.push(Number(v));
+      for (const v of g.values || []) if (valid(v)) vals.push(Number(v));
     }
     if (!groups.length || !series.length || !vals.length) {
       return '<div class="rs-chart-empty">暂无可绘制数据</div>';
     }
-    const W = 600;
-    const H = o.height || 180;
-    const mL = 44, mR = 12, mT = 14, mB = 40;
-    const plotW = W - mL - mR, plotH = H - mT - mB;
+    const fmt = o.valueFmt || ((v) => (Number.isFinite(v) ? (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2)) : '—'));
+    const W = Math.max(260, Math.round(o.width || 480));
+    const multi = series.length > 1;
+    const fsLbl = 11.5, fsSub = 9.5, fsSer = 10.5, fsVal = 10.5;
+    const tw = (s, fs) => {
+      let w = 0;
+      for (const ch of String(s == null ? '' : s)) w += ch.charCodeAt(0) > 255 ? fs : fs * 0.6;
+      return w;
+    };
+    const fit = (s, maxW, fs) => {
+      s = String(s == null ? '' : s);
+      if (tw(s, fs) <= maxW) return s;
+      let out = '';
+      for (const ch of s) {
+        if (tw(out + ch + '…', fs) > maxW) break;
+        out += ch;
+      }
+      return out + '…';
+    };
+    const maxValW = Math.max(...vals.map((v) => tw(fmt(v), fsVal)));
+    let needLbl = 0;
+    for (const g of groups) needLbl = Math.max(needLbl, 6 + tw(g.label, fsLbl));
+    if (multi) {
+      for (const s of series) needLbl = Math.max(needLbl, 18 + tw(s.name, fsSer));
+    }
+    const labelW = Math.min(Math.ceil(needLbl) + 4, Math.round(W * 0.58));
+    const hasNeg = vals.some((v) => v < 0);
+    const hasPos = vals.some((v) => v >= 0);
+    const plotL = labelW + 6 + (hasNeg ? maxValW + 4 : 0);
+    const plotR = Math.max(plotL + 40, W - 4 - (hasPos ? maxValW + 4 : 0));
     let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
     if (hi === lo) hi = lo + 1;
-    const pad = (hi - lo) * 0.12;
+    const pad = (hi - lo) * 0.05;
     hi += pad;
     if (lo < 0) lo -= pad;
-    const yOf = (v) => mT + plotH * (1 - (v - lo) / (hi - lo));
-    const zeroY = yOf(0);
-    const fmt = o.valueFmt || ((v) => (Number.isFinite(v) ? (Math.abs(v) >= 10 ? v.toFixed(0) : v.toFixed(2)) : '—'));
-    const ticks = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4);
-    let svg = `<svg class="rs-chart-svg" viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="${esc(o.title || '柱状图')}" preserveAspectRatio="xMidYMid meet">`;
-    ticks.forEach((tv) => {
-      const y = yOf(tv).toFixed(1);
-      svg += `<line x1="${mL}" y1="${y}" x2="${W - mR}" y2="${y}" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>`;
-      const lbl = Math.abs(tv) >= 100 ? tv.toFixed(0) : Math.abs(tv) >= 10 ? tv.toFixed(1) : tv.toFixed(2);
-      svg += `<text x="${mL - 6}" y="${Number(y) + 3}" text-anchor="end" fill="#94a3b8" font-size="9.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(lbl)}</text>`;
-    });
-    if (lo < 0 && hi > 0) {
-      svg += `<line x1="${mL}" y1="${zeroY.toFixed(1)}" x2="${W - mR}" y2="${zeroY.toFixed(1)}" stroke="rgba(148,163,184,0.45)" stroke-width="1" stroke-dasharray="3 3"/>`;
-    }
-    const slotW = plotW / groups.length;
-    const barAreaW = Math.min(slotW * 0.74, series.length * 34);
-    const barW = Math.max(4, Math.min(22, barAreaW / series.length - 3));
-    const groupBarW = barW * series.length + 3 * (series.length - 1);
-    groups.forEach((g, gi) => {
-      const gx = mL + slotW * gi + (slotW - groupBarW) / 2;
-      (g.values || []).forEach((raw, si) => {
-        if (si >= series.length) return;
-        if (raw == null || !Number.isFinite(Number(raw))) return;
-        const v = Number(raw);
-        const ser = series[si];
-        const color = o.colorBySign ? (v >= 0 ? (o.upColor || '#f87171') : (o.downColor || '#34d399')) : ser.color;
-        const x = gx + si * (barW + 3);
-        const y = v >= 0 ? yOf(v) : zeroY;
-        const h = Math.max(1.5, Math.abs(yOf(v) - zeroY));
-        svg += `<g><title>${esc(`${o.title || ''} · ${g.label} · ${ser.name}: ${fmt(v)}${o.unit || ''}`)}</title>`
-          + `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${color}" fill-opacity="0.86"/>`
-          + (barW >= 10 ? `<text x="${(x + barW / 2).toFixed(1)}" y="${(v >= 0 ? y - 3 : y + h + 9).toFixed(1)}" text-anchor="middle" fill="${color}" font-size="9" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">${esc(fmt(v))}</text>` : '')
-          + `</g>`;
-      });
-      const lx = mL + slotW * (gi + 0.5);
-      const label = String(g.label == null ? '' : g.label);
-      svg += `<text x="${lx.toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="#cbd5e1" font-size="10.5">${esc(label.length > 12 ? label.slice(0, 11) + '…' : label)}</text>`;
-      if (g.sub) {
-        svg += `<text x="${lx.toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94a3b8" font-size="9.5">${esc(g.sub)}</text>`;
+    const xOf = (v) => plotL + (plotR - plotL) * ((v - lo) / (hi - lo));
+    const zeroX = xOf(0);
+    const barH = 9;
+    const drawBar = (v, ser, rowTop, rowLabel, serName) => {
+      const n = Number(v);
+      const xv = xOf(n);
+      const cls = o.colorBySign ? (n >= 0 ? 'is-up' : 'is-down') : `rs-c-${ser.tone || 'sky'}`;
+      const vt = o.colorBySign ? (n >= 0 ? ' is-up' : ' is-down') : '';
+      const txt = fmt(n);
+      const baseY = (rowTop + 12).toFixed(1);
+      let out = `<g><title>${esc(`${o.title || ''} · ${rowLabel}${multi ? ' · ' + serName : ''}: ${txt}${o.unit || ''}`)}</title>`
+        + `<rect class="rs-hbar-bar ${cls}" x="${Math.min(zeroX, xv).toFixed(1)}" y="${(rowTop + 4).toFixed(1)}" width="${Math.max(1.5, Math.abs(xv - zeroX)).toFixed(1)}" height="${barH}" rx="2"/>`;
+      if (n >= 0) out += `<text class="rs-hbar-val${vt}" x="${(xv + 4).toFixed(1)}" y="${baseY}" font-size="${fsVal}">${esc(txt)}</text>`;
+      else out += `<text class="rs-hbar-val${vt}" x="${(xv - 4).toFixed(1)}" y="${baseY}" text-anchor="end" font-size="${fsVal}">${esc(txt)}</text>`;
+      return out + '</g>';
+    };
+    let body = '';
+    let y = 5;
+    for (const g of groups) {
+      const gvals = g.values || [];
+      const lblTxt = fit(g.label, Math.max(40, labelW - 8), fsLbl);
+      const lblW = tw(lblTxt, fsLbl);
+      const subTxt = g.sub ? fit(g.sub, Math.max(20, labelW - 8), fsSub) : '';
+      const subBelow = !!subTxt && labelW < 3 + lblW + 5 + tw(subTxt, fsSub);
+      if (multi) {
+        body += `<text class="rs-hbar-lbl" x="3" y="${(y + 10.5).toFixed(1)}" font-size="${fsLbl}">${esc(lblTxt)}</text>`;
+        if (subTxt) {
+          if (subBelow) {
+            body += `<text class="rs-hbar-sub" x="3" y="${(y + 21.5).toFixed(1)}" font-size="${fsSub}">${esc(subTxt)}</text>`;
+            y += 25;
+          } else {
+            body += `<text class="rs-hbar-sub" x="${(3 + lblW + 5).toFixed(1)}" y="${(y + 10).toFixed(1)}" font-size="${fsSub}">${esc(subTxt)}</text>`;
+            y += 15;
+          }
+        } else {
+          y += 15;
+        }
+        series.forEach((ser, si) => {
+          const raw = gvals[si];
+          if (!valid(raw)) return;
+          body += `<rect class="rs-hbar-chip rs-c-${ser.tone || 'sky'}" x="3" y="${(y + 6).toFixed(1)}" width="6" height="6" rx="1.5"/>`;
+          body += `<text class="rs-hbar-ser" x="12" y="${(y + 12).toFixed(1)}" font-size="${fsSer}">${esc(fit(ser.name, Math.max(16, labelW - 12), fsSer))}</text>`;
+          body += drawBar(raw, ser, y, lblTxt, ser.name);
+          y += 17;
+        });
+        y += 5;
+      } else {
+        const ser = series[0];
+        body += `<text class="rs-hbar-lbl" x="3" y="${(y + 12).toFixed(1)}" font-size="${fsLbl}">${esc(lblTxt)}</text>`;
+        if (subTxt) {
+          if (subBelow) {
+            body += `<text class="rs-hbar-sub" x="3" y="${(y + 23).toFixed(1)}" font-size="${fsSub}">${esc(subTxt)}</text>`;
+          } else {
+            body += `<text class="rs-hbar-sub" x="${(3 + lblW + 5).toFixed(1)}" y="${(y + 11.5).toFixed(1)}" font-size="${fsSub}">${esc(subTxt)}</text>`;
+          }
+        }
+        const raw = gvals[0];
+        if (valid(raw)) {
+          body += drawBar(raw, ser, y, lblTxt, ser.name);
+        } else {
+          body += `<text class="rs-hbar-val" x="${(zeroX + 4).toFixed(1)}" y="${(y + 12).toFixed(1)}" font-size="${fsVal}">—</text>`;
+        }
+        y += subBelow ? 31 : 19;
       }
-    });
-    svg += '</svg>';
-    const legend = series.map((ser) => `<span><i style="background:${ser.color}"></i>${esc(ser.name)}</span>`).join('');
+    }
+    const H = Math.round(y + 4);
+    let svg = `<svg class="rs-chart-svg rs-hbar-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.title || '横向条形图')}" preserveAspectRatio="xMinYMin meet">`;
+    if (hasNeg && hasPos) {
+      svg += `<line class="rs-hbar-zero" x1="${zeroX.toFixed(1)}" y1="2" x2="${zeroX.toFixed(1)}" y2="${H - 2}"/>`;
+    } else {
+      svg += `<line class="rs-hbar-zero" x1="${zeroX.toFixed(1)}" y1="2" x2="${zeroX.toFixed(1)}" y2="${H - 2}" stroke-dasharray="3 3"/>`;
+    }
+    svg += body + '</svg>';
+    const legend = o.colorBySign
+      ? '<span><i class="rs-chart-chip is-up"></i>正值（红）</span><span><i class="rs-chart-chip is-down"></i>负值（绿）</span>'
+      : series.map((ser) => `<span><i class="rs-chart-chip rs-c-${ser.tone || 'sky'}"></i>${esc(ser.name)}</span>`).join('');
     return `<div class="rs-chart-box"><div class="rs-chart-legend">${legend}${o.title ? `<em>${esc(o.title)}</em>` : ''}</div>${svg}</div>`;
   }
 
   function renderResearch(res) {
     const box = $('etfResearchBody');
     if (!box || !res) return;
+    const hostW = Math.max(300, Math.round(box.clientWidth || 720));
+    const secChartW = hostW >= 760 ? Math.floor((hostW - 8) / 2) - 18 : hostW - 18;
+    const dimChartW = hostW >= 760 ? Math.floor((hostW - 8) / 2) - 38 : hostW - 38;
     const fs = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
     const pp = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}pp`);
     const num = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
@@ -481,11 +544,12 @@
             <td>${g.h20.n ? `${pp(g.h20.medianPp)} <em>(${Math.round(g.h20.downRate * 100)}%降)</em>` : '—'}</td>
           </tr>`).join('');
         const med = (g, h) => (g[h] && g[h].n ? g[h].medianPp : null);
-        const dimChart = buildBarChartSvg({
+        const dimChart = buildHBarChartSvg({
           title: `${it.shortName} · ${dim.label} 未来 Δ 溢价中位（pp）`,
-          series: [{ name: '1日', color: '#38bdf8' }, { name: '5日', color: '#a78bfa' }, { name: '20日', color: '#f5b942' }],
+          width: dimChartW,
+          series: [{ name: '1日', tone: 'sky' }, { name: '5日', tone: 'violet' }, { name: '20日', tone: 'amber' }],
           groups: (dim.groups || []).map((g) => ({ label: g.key, sub: `n=${g.count}`, values: [med(g, 'h1'), med(g, 'h5'), med(g, 'h20')] })),
-          valueFmt: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}pp`,
+          valueFmt: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}pp`, unit: 'pp', colorBySign: true,
         });
         return `<div class="rs-dim">
           <div class="rs-dim-title">${esc(dim.label)}</div>
@@ -535,46 +599,50 @@
           <tbody>${metricRow('开盘预判', bt.open || {})}${metricRow('实时预判', bt.realtime || {})}</tbody>
         </table></div>
         <div class="rs-chart-grid">
-          <div class="rs-chart-wrap">${buildBarChartSvg({
+          <div class="rs-chart-wrap">${buildHBarChartSvg({
             title: '回测命中率（%）',
-            series: [{ name: '方向命中率', color: '#38bdf8' }, { name: '区间命中率', color: '#a78bfa' }],
+            width: secChartW,
+            series: [{ name: '方向命中率', tone: 'sky' }, { name: '区间命中率', tone: 'violet' }],
             groups: [
               { label: '开盘预判', sub: `n=${bt.open?.samples ?? 0}`, values: [bt.open?.dirAccuracyPct ?? null, bt.open?.rangeHitRatePct ?? null] },
               { label: '实时预判', sub: `n=${bt.realtime?.samples ?? 0}`, values: [bt.realtime?.dirAccuracyPct ?? null, bt.realtime?.rangeHitRatePct ?? null] },
             ],
-            valueFmt: (v) => `${v.toFixed(1)}%`, unit: '%', height: 168,
+            valueFmt: (v) => `${v.toFixed(1)}%`, unit: '%',
           })}</div>
-          <div class="rs-chart-wrap">${buildBarChartSvg({
+          <div class="rs-chart-wrap">${buildHBarChartSvg({
             title: '回测 MAE（pp，越低越好）',
-            series: [{ name: 'MAE', color: '#f59e0b' }, { name: '基线MAE', color: '#94a3b8' }],
+            width: secChartW,
+            series: [{ name: 'MAE', tone: 'amber' }, { name: '基线MAE', tone: 'muted' }],
             groups: [
               { label: '开盘预判', sub: `n=${bt.open?.samples ?? 0}`, values: [bt.open?.maePp ?? null, bt.open?.baselineMaePp ?? null] },
               { label: '实时预判', sub: `n=${bt.realtime?.samples ?? 0}`, values: [bt.realtime?.maePp ?? null, bt.realtime?.baselineMaePp ?? null] },
             ],
-            valueFmt: (v) => v.toFixed(2), unit: 'pp', height: 168,
+            valueFmt: (v) => v.toFixed(2), unit: 'pp',
           })}</div>
         </div>
         <div class="an-note">基线：开盘用隔夜 QQQ 映射误差，实时用收盘预判误差；样本不足 20 个交易日时数字仅供参考，不作模型结论。</div>
         <div class="rs-kill-charts">
-          <div class="rs-chart-wrap">${buildBarChartSvg({
+          <div class="rs-chart-wrap">${buildHBarChartSvg({
             title: '杀溢价信号后 5 日价格均值（%）',
-            series: [{ name: '单日溢价降≥2pp', color: '#38bdf8' }, { name: '溢价≥30%', color: '#f5b942' }],
+            width: secChartW,
+            series: [{ name: '单日溢价降≥2pp', tone: 'sky' }, { name: '溢价≥30%', tone: 'amber' }],
             groups: (bt.killSignals || []).map((k) => ({
               label: `${k.code} ${k.shortName}`,
               sub: `n=${k.drop2pp?.sampleCount ?? 0}/${k.high30?.sampleCount ?? 0}`,
               values: [k.drop2pp?.avgNext5dPricePct ?? null, k.high30?.avgNext5dPricePct ?? null],
             })),
-            valueFmt: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`, unit: '%', height: 168,
+            valueFmt: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`, unit: '%',
           })}</div>
-          <div class="rs-chart-wrap">${buildBarChartSvg({
+          <div class="rs-chart-wrap">${buildHBarChartSvg({
             title: '杀溢价信号后 5 日下跌占比（%）',
-            series: [{ name: '单日溢价降≥2pp', color: '#38bdf8' }, { name: '溢价≥30%', color: '#f5b942' }],
+            width: secChartW,
+            series: [{ name: '单日溢价降≥2pp', tone: 'sky' }, { name: '溢价≥30%', tone: 'amber' }],
             groups: (bt.killSignals || []).map((k) => ({
               label: `${k.code} ${k.shortName}`,
               sub: `n=${k.drop2pp?.sampleCount ?? 0}/${k.high30?.sampleCount ?? 0}`,
               values: [k.drop2pp?.downRateNext5d ?? null, k.high30?.downRateNext5d ?? null],
             })),
-            valueFmt: (v) => `${v.toFixed(1)}%`, unit: '%', height: 168,
+            valueFmt: (v) => `${v.toFixed(1)}%`, unit: '%',
           })}</div>
         </div>
         <div class="rs-kills">${killRows}</div>
@@ -607,17 +675,19 @@
           <tbody>${cmpRows}</tbody>
         </table></div>
         <div class="rs-compare-charts">
-          <div class="rs-chart-wrap">${buildBarChartSvg({
+          <div class="rs-chart-wrap">${buildHBarChartSvg({
             title: '替代 ETF 溢价对比（%）',
-            series: [{ name: '溢价', color: '#f5b942' }],
+            width: secChartW,
+            series: [{ name: '溢价', tone: 'amber' }],
             groups: (cmp.rows || []).map((r) => ({ label: `${r.code} ${r.shortName}`, sub: r.benchmark || '', values: [r.premiumPct != null ? r.premiumPct : (r.navPremiumPct != null ? r.navPremiumPct : null)] })),
-            valueFmt: (v) => `${v.toFixed(2)}%`, unit: '%', height: 168,
+            valueFmt: (v) => `${v.toFixed(2)}%`, unit: '%', colorBySign: true,
           })}</div>
-          <div class="rs-chart-wrap">${buildBarChartSvg({
+          <div class="rs-chart-wrap">${buildHBarChartSvg({
             title: '替代 ETF 成交额对比（亿元）',
-            series: [{ name: '成交额', color: '#38bdf8' }],
+            width: secChartW,
+            series: [{ name: '成交额', tone: 'sky' }],
             groups: (cmp.rows || []).map((r) => ({ label: `${r.code} ${r.shortName}`, sub: r.sgLabel || '', values: [r.turnoverYi ?? null] })),
-            valueFmt: (v) => `${v.toFixed(2)}`, unit: '亿', height: 168,
+            valueFmt: (v) => `${v.toFixed(2)}`, unit: '亿',
           })}</div>
         </div>
         <div class="an-note">费率：${esc((cmp.rows || [])[0]?.feeNote || '费率未获取')}。切换成本为假设：双边佣金 ${num(as.commissionRoundTripPct)}% + 双边滑点 ${num(as.slippageRoundTripPct)}%，合计 ${num(sw.roundTripPct)}%；非交易建议。</div>

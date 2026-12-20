@@ -112,6 +112,7 @@
   let chartYZoom = 1;
   let weekChartOpen = false;
   let weekChartFocus = null;
+  let weekChartDate = null;
   let lastWeekCtx = null;
   let weekLcAc = null;
 
@@ -2079,7 +2080,7 @@
       const pTxt = pMin != null ? `${fmtProbPct(pMin, 0)}${pMax != null && pMax !== pMin ? `–${fmtProbPct(pMax, 0)}` : ''}` : '—';
       const weak = probs.length && probs.every((p) => p >= 0.45 && p <= 0.55);
       const missing = h.cells.length - okCells.length;
-      return `<div class="wk-outlook-line"><span class="wk-outlook-line-h">${esc(h.title)}（${esc(h.sub)}）</span>：${verdictHtml} · 上涨概率 ${esc(pTxt)}${h.cumulative ? '（累计）' : ''}${weak ? '<span class="wk-outlook-weak"> · 概率接近五五开，信号偏弱</span>' : ''}${missing > 0 ? `<span class="wk-outlook-weak"> · ${missing} 只样本不足</span>` : ''}</div>`;
+      return `<div class="wk-outlook-line"><span class="wk-outlook-line-h">${esc(h.title)}（${esc(h.sub)}）</span>：${verdictHtml} · 上涨概率 ${esc(pTxt)}${h.cumulative ? '（相对锚点）' : ''}${weak ? '<span class="wk-outlook-weak"> · 概率接近五五开，信号偏弱</span>' : ''}${missing > 0 ? `<span class="wk-outlook-weak"> · ${missing} 只样本不足</span>` : ''}</div>`;
     }).join('');
     const headCells = WEEK_CORE_CODES.map((code) => {
       const sObj = wf && wf.seriesMap ? wf.seriesMap.get(code) : null;
@@ -2095,15 +2096,15 @@
         }
         const chgTone = pctToneCls(c.chgPct);
         const probTone = probToneCls(c.upProb);
-        const cumTxt = !h.cumulative && c.cumChgPct != null
-          ? ` · 累计 <em class="${pctToneCls(c.cumChgPct)}">${esc(fmtPct(c.cumChgPct, 2))}</em>`
+        const cumTxt = !h.cumulative && c.cumChgPct != null && Math.abs(c.cumChgPct - c.chgPct) > 0.005
+          ? ` · 较锚点 <em class="${pctToneCls(c.cumChgPct)}">${esc(fmtPct(c.cumChgPct, 2))}</em>`
           : '';
         return `<td class="wk-outlook-cell" data-code="${esc(c.code)}" data-etf-label="${esc(label)}">
           <div class="wk-outlook-cell-top">
             <span class="wk-outlook-dir ${c.dir.tone}">${esc(c.dir.label)}</span>
             <span class="wk-outlook-prob ${probTone}">上涨概率 ${esc(fmtProbPct(c.upProb, 0))}</span>
           </div>
-          <div class="wk-outlook-sub"><b>¥${esc(fmtPrice(c.price))}</b> · ${h.cumulative ? '5 日累计' : '预测涨跌'} <em class="${chgTone}">${esc(fmtPct(c.chgPct, 2))}</em>${cumTxt}</div>
+          <div class="wk-outlook-sub"><b>¥${esc(fmtPrice(c.price))}</b> · ${h.cumulative ? '较锚点' : '预测涨跌'} <em class="${chgTone}">${esc(fmtPct(c.chgPct, 2))}</em>${cumTxt}</div>
         </td>`;
       }).join('');
       return `<tr data-outlook-horizon="${esc(h.key)}">
@@ -2123,7 +2124,7 @@
           <tbody>${bodyRows}</tbody>
         </table>
       </div>
-      <div class="wk-outlook-note">口径：T+1 为锚点 ${esc(wf ? wf.baseDate : '')} 收盘后的下一交易日，T+2 为次一交易日；「未来一周」为 T+5 累计相对锚点收盘。方向仅由校准概率与预测中位涨跌给出，概率接近 50% 时请结合 80% 区间判断，不构成投资建议。</div>
+      <div class="wk-outlook-note">口径：T+1 为锚点 ${esc(wf ? wf.baseDate : '')} 收盘后的下一交易日，T+2 为次一交易日；「未来一周」为 T+5 相对锚点 T 日收盘的涨跌（较锚点）。方向仅由校准概率与预测中位涨跌给出，概率接近 50% 时请结合 80% 区间判断，不构成投资建议。</div>
     </div>`;
   }
 
@@ -2254,10 +2255,11 @@
       const hCum = Math.max(1.5, T + plotH - yCum);
       const hDay = Math.max(1.5, T + plotH - yDay);
       return `<g class="etp-week-cross-bar" data-idx="${idx}" data-date="${esc(p.date)}">
+        <title>${esc(`${p.date}：截至当日曾发生交叉 ${Math.round(cum * 100)}%（把前面几天算在一起）· 当天首次交叉 ${Math.round(day * 100)}%`)}</title>
         <rect x="${(cx - bw / 2).toFixed(1)}" y="${yCum.toFixed(1)}" width="${bw.toFixed(1)}" height="${hCum.toFixed(1)}" rx="3" class="etp-week-bar-cum"/>
         <rect x="${(cx - bw * 0.32).toFixed(1)}" y="${yDay.toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${hDay.toFixed(1)}" rx="2" class="etp-week-bar-day"/>
-        <text x="${cx.toFixed(1)}" y="${Math.max(T + 9, yCum - 4).toFixed(1)}" text-anchor="middle" class="etp-week-pt-val">累${Math.round(cum * 100)}%</text>
-        <text x="${cx.toFixed(1)}" y="${(H - 16).toFixed(1)}" text-anchor="middle" class="etp-week-bar-sub">当${Math.round(day * 100)}%</text>
+        <text x="${cx.toFixed(1)}" y="${Math.max(T + 9, yCum - 4).toFixed(1)}" text-anchor="middle" class="etp-week-pt-val">至当日${Math.round(cum * 100)}%</text>
+        <text x="${cx.toFixed(1)}" y="${(H - 16).toFixed(1)}" text-anchor="middle" class="etp-week-bar-sub">当日${Math.round(day * 100)}%</text>
         <text x="${cx.toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle" class="etp-week-xtick">${esc(String(p.date).slice(5))}</text>
         <rect x="${(L + idx * colW).toFixed(1)}" y="${T}" width="${colW.toFixed(1)}" height="${plotH}" fill="transparent" class="etp-week-cross-hit" data-idx="${idx}"/>
       </g>`;
@@ -2268,6 +2270,7 @@
         ${grids}
         ${bars}
       </svg>
+      <div class="wk-cross-legend">粗柱 = 截至当日曾发生交叉的概率（把前面几天算在一起）· 细柱 = 当天首次交叉的概率</div>
       <div class="etp-week-tip" hidden></div>
     </div>`;
   }
@@ -2305,7 +2308,7 @@
       }
       const fridayChg = weekCumChgPct(e.sObj);
       const fridayTxt = e.we.q50 != null
-        ? `周五 ¥${esc(fmtPrice(e.we.q50))} <em class="wk-lg-chg ${pctToneCls(fridayChg)}" title="周五中位相对锚点收盘的 5 日累计涨跌">${esc(fmtPct(fridayChg, 2))}</em>${e.we.upProb != null ? ` · 上涨概率 ${esc(fmtProbPct(e.we.upProb, 0))}` : ''}`
+        ? `周五 ¥${esc(fmtPrice(e.we.q50))} <em class="wk-lg-chg ${pctToneCls(fridayChg)}" title="周五中位相对锚点收盘的涨跌（较锚点）">${esc(fmtPct(fridayChg, 2))}</em>${e.we.upProb != null ? ` · 上涨概率 ${esc(fmtProbPct(e.we.upProb, 0))}` : ''}`
         : `锚点 ¥${esc(fmtPrice(e.anchorP))}`;
       const cls = focusCode ? (focusCode === e.code ? ' is-focus' : ' is-dim') : '';
       return `<button type="button" class="etp-week-chart-lg${cls}" data-code="${esc(e.code)}" aria-pressed="${focusCode === e.code}" title="点击聚焦/取消聚焦 ${esc(e.name)} (${esc(e.code)}) 预测折线">
@@ -2503,7 +2506,7 @@
           return `<div class="wk-lc-tip-row">
             <div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(e.color)}"></span>${esc(e.shortName)} (${esc(e.code)}) <b>¥${esc(fmtPrice(p.q50))}</b><span class="wk-lc-tip-chg ${pctToneCls(chgPct)}" title="当日预测涨跌（相对前一日基准，首日相对 T 收盘）">${esc(fmtPct(chgPct, 2))}</span></div>
             <div class="wk-lc-tip-sub">区间 ¥${esc(fmtPrice(low))}–¥${esc(fmtPrice(high))} · 区间涨跌 <em class="${lowTone}">${esc(lowTxt)}</em> ~ <em class="${highTone}">${esc(highTxt)}</em></div>
-            <div class="wk-lc-tip-sub">累计 <em class="${pctToneCls(cumChg)}">${esc(fmtPct(cumChg, 2))}</em> · 上涨概率 ${esc(upPct)}</div>
+            <div class="wk-lc-tip-sub">较锚点 <em class="${pctToneCls(cumChg)}">${esc(fmtPct(cumChg, 2))}</em> · 上涨概率 ${esc(upPct)}</div>
           </div>`;
         }).join('');
       }
@@ -2558,6 +2561,11 @@
     }, { signal: ac.signal });
   }
 
+  function clearWeekTableActive() {
+    const tbl = $('etpWeekTable');
+    if (tbl) tbl.querySelectorAll('.is-active').forEach((n) => n.classList.remove('is-active'));
+  }
+
   function updateWeekChartDom() {
     if (weekLcAc) { weekLcAc.abort(); weekLcAc = null; }
     const ctx = lastWeekCtx;
@@ -2571,6 +2579,14 @@
     if (!weekChartOpen) { panel.innerHTML = ''; return; }
     panel.innerHTML = buildWeekLineChartHtml(ctx);
     bindWeekLineHover(panel, ctx);
+    if (weekChartDate) {
+      const dates = Array.isArray(ctx.wf && ctx.wf.dates) ? ctx.wf.dates : [];
+      const di = dates.indexOf(weekChartDate);
+      if (di >= 0) {
+        const hit = panel.querySelector(`.etp-week-lc-hit[data-lc-idx="${di + 1}"]`);
+        if (hit) hit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      }
+    }
   }
 
   function bindWeekHover(host, wfState, activePair) {
@@ -2656,7 +2672,7 @@
         if (!rectCache || !rectCache.width) refreshRect();
         tip.innerHTML = `<div class="wk-tip-head">[预测] ${esc(pt.date)} · ${esc(activePair.a.name)} ↔ ${esc(activePair.b.name)}</div>
           <div class="wk-tip-row"><span>当日首次交叉概率</span><b>${esc(fmtProbPct(pt.crossProbDaily, 1))}</b></div>
-          <div class="wk-tip-row"><span>截至当日累计交叉</span><b>${esc(fmtProbPct(pt.crossProbCum, 1))}</b></div>
+          <div class="wk-tip-row"><span>截至当日曾交叉（含前几日）</span><b>${esc(fmtProbPct(pt.crossProbCum, 1))}</b></div>
           <div class="wk-tip-row"><span>${esc(activePair.a.name)} 相对跑赢</span><b>${esc(fmtProbPct(pt.aOutperformProb, 0))}</b></div>`;
         tip.hidden = false;
         const w = tip.offsetWidth || 190;
@@ -2713,7 +2729,7 @@
         : `<span class="wk-badge is-degraded">${sObj.status === 'insufficient' ? '样本不足' : '先验降级'}</span>`;
       const endSummary = sObj.status === 'insufficient' || we.q50 == null
         ? '周五目标 —'
-        : `周五中位 ¥${fmtPrice(we.q50)}（累计 ${fmtPct(weekCumChgPct(sObj), 2)} · 上涨概率 ${fmtProbPct(we.upProb, 0)}）`;
+        : `周五中位 ¥${fmtPrice(we.q50)}（较锚点 ${fmtPct(weekCumChgPct(sObj), 2)} · 上涨概率 ${fmtProbPct(we.upProb, 0)}）`;
       return `<div class="etp-week-fan-card" data-fan-card="${esc(code)}">
         <div class="etp-week-fan-head">
           <div class="etp-week-fan-title">
@@ -2735,13 +2751,13 @@
     const todayObj = (fsp && fsp.today) || {};
     const premDiagTxt = todayObj.premiumUpProb != null && Array.isArray(todayObj.premiumMoveRange)
       ? `${fmtProbPct(todayObj.premiumUpProb, 0)}（80% Δ ${todayObj.premiumMoveRange[0] >= 0 ? '+' : ''}${todayObj.premiumMoveRange[0]}~${todayObj.premiumMoveRange[1] >= 0 ? '+' : ''}${todayObj.premiumMoveRange[1]}pp · ${todayObj.premiumSource === 'iopv_close' ? '真实收盘IOPV' : '滞后动态公允'}）`
-      : '降级待累积（需 ≥20 日真实收盘 IOPV，禁用合成溢价回代）';
+      : '降级待补齐（需 ≥20 日真实收盘 IOPV，禁用合成溢价回代）';
 
     const pairTitle = activePair
       ? `${activePair.a.name}(${activePair.a.code}) ↔ ${activePair.b.name}(${activePair.b.code})`
       : '暂无聚焦配对';
     const crossEndMeta = fwp && fwp.weekEnd && fwp.weekEnd.crossProb5 != null
-      ? `周末(5日)累计交叉 ${fmtProbPct(fwp.weekEnd.crossProb5, 0)} · 20日 ${fmtProbPct(fwp.weekEnd.crossProb20, 0)} · 中位首达 ${fwp.weekEnd.etaMedian != null ? `${fwp.weekEnd.etaMedian} 日` : '>60 日'}`
+      ? `5 日内曾交叉 ${fmtProbPct(fwp.weekEnd.crossProb5, 0)} · 20 日内 ${fmtProbPct(fwp.weekEnd.crossProb20, 0)} · 中位首达 ${fwp.weekEnd.etaMedian != null ? `${fwp.weekEnd.etaMedian} 日` : '>60 日'}`
       : '样本不足';
 
     const targetRowsHtml = WEEK_CORE_CODES.map((code) => {
@@ -2755,7 +2771,7 @@
       const cumChg = weekCumChgPct(sObj);
       return `<div class="etp-week-target-row">
         <span class="wk-t-name"><span class="etp-chart-dot" style="background:${esc(colorOf[code] || CORE_COLORS[code] || '#38bdf8')}"></span>${esc(shortName)} (${esc(code)})</span>
-        <span class="wk-t-vals">锚 ¥${esc(fmtPrice(sObj.anchor && sObj.anchor.price))} → 周五 <b>¥${esc(fmtPrice(we.q50))}</b> <small>[${esc(fmtPrice(we.q10))}–${esc(fmtPrice(we.q90))}]</small> <em class="${pctToneCls(cumChg)}" title="周五中位相对锚点收盘的 5 日累计涨跌">${esc(fmtPct(cumChg, 2))}</em> <em class="${probToneCls(we.upProb)}" title="周五相对锚点收盘的校准上涨概率（非涨跌幅）">上涨概率 ${esc(fmtProbPct(we.upProb, 0))}</em></span>
+        <span class="wk-t-vals">锚 ¥${esc(fmtPrice(sObj.anchor && sObj.anchor.price))} → 周五 <b>¥${esc(fmtPrice(we.q50))}</b> <small>[${esc(fmtPrice(we.q10))}–${esc(fmtPrice(we.q90))}]</small> <em class="${pctToneCls(cumChg)}" title="周五中位相对锚点收盘的涨跌（较锚点）">${esc(fmtPct(cumChg, 2))}</em> <em class="${probToneCls(we.upProb)}" title="周五相对锚点收盘的校准上涨概率（非涨跌幅）">上涨概率 ${esc(fmtProbPct(we.upProb, 0))}</em></span>
       </div>`;
     }).join('');
 
@@ -2769,7 +2785,7 @@
       if (!sObj || sObj.status === 'insufficient' || we.q50 == null || we.q10 == null || we.q90 == null) {
         return `<td class="etp-week-cell etp-week-summary-cell is-degraded" data-date="${esc(lastWeekDate || '')}" data-code="${esc(code)}" data-etf-label="${esc(labelForMobile)}" title="点击查看 ${esc(labelForMobile)} 未来一周预测折线图">
           <div class="wk-cell-top"><span class="wk-mid">—</span><span class="wk-badge is-degraded">样本不足·降级</span></div>
-          <div class="wk-cell-sub">5 日区间 — · 5 日累计范围 — · 上涨概率 —</div>
+          <div class="wk-cell-sub">5 日区间 — · 较锚点范围 — · 上涨概率 —</div>
         </td>`;
       }
       const anchorP = Number(sObj.anchor && sObj.anchor.price);
@@ -2787,19 +2803,19 @@
       return `<td class="etp-week-cell etp-week-summary-cell" data-date="${esc(lastWeekDate || '')}" data-code="${esc(code)}" data-etf-label="${esc(labelForMobile)}" data-week-summary="1" title="点击查看 ${esc(labelForMobile)} 未来一周预测折线图">
         <div class="wk-cell-top">
           <span class="wk-mid" title="周五（T+5）预测中位点位 q50">¥${esc(fmtPrice(we.q50))}</span>
-          <span class="wk-chg-mid ${pctToneCls(cumChg)}" title="周五中位相对锚点 T 日收盘的 5 日累计预测涨跌（红涨绿跌）">${esc(fmtPct(cumChg, 2))}</span>
+          <span class="wk-chg-mid ${pctToneCls(cumChg)}" title="周五中位相对锚点 T 日收盘的预测涨跌（较锚点，红涨绿跌）">${esc(fmtPct(cumChg, 2))}</span>
           <span class="wk-prob ${probToneCls(we.upProb)}" title="上涨概率：周五（T+5）相对锚点 T 日收盘的校准上涨概率（非涨跌幅）">上涨概率 ${esc(fmtProbPct(we.upProb, 0))}</span>
         </div>
         <div class="wk-cell-sub">
           <span class="wk-range" title="周五 80% 校准预测区间 q10–q90">区间 ${esc(fmtPrice(we.q10))} – ${esc(fmtPrice(we.q90))}</span>
-          <span class="wk-chg" title="周五 80% 区间相对锚点 T 日收盘的 5 日累计涨跌范围">5 日范围 <em class="${lowCls}">${esc(lowTxt)}</em> ~ <em class="${highCls}">${esc(highTxt)}</em></span>
+          <span class="wk-chg" title="周五 80% 区间相对锚点 T 日收盘的涨跌范围（较锚点）">较锚点范围 <em class="${lowCls}">${esc(lowTxt)}</em> ~ <em class="${highCls}">${esc(highTxt)}</em></span>
         </div>
       </td>`;
     }).join('');
     const summaryRowHtml = `<tr class="etp-week-summary-row" data-week-summary="1" data-week-date="${esc(lastWeekDate || '')}">
       <td class="etp-week-date-td" title="点击查看核心 3 只未来一周预测折线图">
         <div class="wk-d-main">周五收盘汇总</div>
-        <div class="wk-d-sub">5 日累计 · T+${wf.dates.length}（预测）</div>
+        <div class="wk-d-sub">较锚点 · T+${wf.dates.length}（预测）</div>
       </td>
       ${summaryCells}
     </tr>`;
@@ -2849,37 +2865,12 @@
     host.innerHTML = `
       <div class="etp-week-head">
         <div class="etp-week-title-row">
-          <span class="etp-week-title">未来一周（5 个交易日）点位区间与交叉概率预测</span>
+          <span class="etp-week-title">未来一周（5 个交易日）点位与涨跌预测</span>
           <span class="etp-week-pill">Split-Conformal 80% 区间校准</span>
         </div>
         <div class="etp-week-sub" id="etpWeekSub">预测窗口 ${esc(wf.dates[0])} → ${esc(wf.dates[wf.dates.length - 1])}（锚点 ${esc(wf.baseDate)} 收盘 · A 股交易日历跳过周末与法定节假日）· ${esc(btSummary)} · 涨概率/上涨概率为校准概率（0–100%，非涨跌幅）· 红涨绿跌</div>
       </div>
       ${outlookHtml}
-      <div class="etp-week-fans" id="etpWeekFans">${fanCardsHtml}</div>
-      <div class="etp-week-mid">
-        <div class="etp-week-cross-card">
-          <div class="etp-week-card-head">
-            <span class="wk-card-title">聚焦配对 5 日首次交叉概率（${esc(pairTitle)}）</span>
-            <span class="wk-card-meta">${esc(crossEndMeta)}</span>
-          </div>
-          ${renderCrossProbSvg(fwp, activePair, estMidW)}
-        </div>
-        <div class="etp-week-diag-card">
-          <div class="etp-week-card-head">
-            <span class="wk-card-title">今日阶段顶底 / 交叉实时条件概率与周五目标点位</span>
-            <span class="wk-card-meta">3 日 Embargo 无前视校准</span>
-          </div>
-          <div class="etp-week-diag-grid">
-            <div class="wk-diag-item"><span class="k">今日阶段触顶概率</span><span class="v">${esc(fmtProbPct(todayObj.topProb, 1))}</span></div>
-            <div class="wk-diag-item"><span class="k">今日阶段触底概率</span><span class="v">${esc(fmtProbPct(todayObj.bottomProb, 1))}</span></div>
-            <div class="wk-diag-item"><span class="k">次日收盘交叉概率</span><span class="v">${esc(fmtProbPct(todayObj.crossCloseProb, 1))}</span></div>
-            <div class="wk-diag-item"><span class="k">次日盘中触及交叉(BB)</span><span class="v">${esc(fmtProbPct(todayObj.crossIntradayProb != null ? todayObj.crossIntradayProb : (fwp && fwp.points && fwp.points[0] ? fwp.points[0].crossProbDaily : null), 1))}</span></div>
-            <div class="wk-diag-item"><span class="k">日内高低波幅 ≥1.2%</span><span class="v">${esc(fmtProbPct(todayObj.highLowProb, 0))}</span></div>
-            <div class="wk-diag-item is-wide"><span class="k">两两溢价差波动预测</span><span class="v">${esc(premDiagTxt)}</span></div>
-          </div>
-          <div class="etp-week-targets">${targetRowsHtml}</div>
-        </div>
-      </div>
       <div class="etp-week-table-card" id="etpWeekTableCard">
         <div class="etp-week-card-head">
           <button type="button" class="etp-week-chart-toggle" id="etpWeekChartToggle" aria-expanded="false" aria-controls="etpWeekChartPanel" title="点击展开/收起未来一周核心 ETF 预测折线图">
@@ -2887,7 +2878,7 @@
             <span class="etp-week-chart-toggle-label">点击查看折线图</span>
             <span class="etp-week-chart-caret" aria-hidden="true">▾</span>
           </button>
-          <span class="wk-card-meta">预测点位 = q50 中位 · 预测涨跌 = q50 相对前一日基准（首日相对 ${esc(wf.baseDate)} 收盘，汇总行相对锚点）· 当日区间 = q10–q90 (80% 覆盖率) · 上涨概率 = 校准概率（非涨跌幅）· 红涨绿跌 · 点击标题或任意日期/标的格查看预测折线图</span>
+          <span class="wk-card-meta">预测点位 = q50 中位 · 预测涨跌 = q50 相对前一日基准（首日相对 ${esc(wf.baseDate)} 收盘，汇总行相对锚点）· 当日区间 = q10–q90 (80% 覆盖率) · 上涨概率 = 校准概率（非涨跌幅）· 红涨绿跌 · 点击任意日期行（展开折线图并固定当天读数）或标的格（同时聚焦该 ETF）</span>
         </div>
         <div class="etp-week-chart-panel" id="etpWeekChartPanel" hidden></div>
         <div class="etp-week-table-wrap">
@@ -2907,7 +2898,37 @@
           </table>
         </div>
         <div class="etp-week-disclaimer">${esc(wf.disclaimer)}</div>
-      </div>`;
+      </div>
+      <details class="etp-week-more" id="etpWeekMore">
+        <summary>更多预测统计：区间扇形图 · 配对交叉概率 · 今日顶底概率</summary>
+        <div class="etp-week-more-body">
+          <div class="etp-week-fans" id="etpWeekFans">${fanCardsHtml}</div>
+          <div class="etp-week-mid">
+            <div class="etp-week-cross-card">
+              <div class="etp-week-card-head">
+                <span class="wk-card-title">聚焦配对 5 日首次交叉概率（${esc(pairTitle)}）</span>
+                <span class="wk-card-meta">${esc(crossEndMeta)}</span>
+              </div>
+              ${renderCrossProbSvg(fwp, activePair, estMidW)}
+            </div>
+            <div class="etp-week-diag-card">
+              <div class="etp-week-card-head">
+                <span class="wk-card-title">今日阶段顶底 / 交叉实时条件概率与周五目标点位</span>
+                <span class="wk-card-meta">3 日 Embargo 无前视校准</span>
+              </div>
+              <div class="etp-week-diag-grid">
+                <div class="wk-diag-item"><span class="k">今日阶段触顶概率</span><span class="v">${esc(fmtProbPct(todayObj.topProb, 1))}</span></div>
+                <div class="wk-diag-item"><span class="k">今日阶段触底概率</span><span class="v">${esc(fmtProbPct(todayObj.bottomProb, 1))}</span></div>
+                <div class="wk-diag-item"><span class="k">次日收盘交叉概率</span><span class="v">${esc(fmtProbPct(todayObj.crossCloseProb, 1))}</span></div>
+                <div class="wk-diag-item"><span class="k">次日盘中触及交叉(BB)</span><span class="v">${esc(fmtProbPct(todayObj.crossIntradayProb != null ? todayObj.crossIntradayProb : (fwp && fwp.points && fwp.points[0] ? fwp.points[0].crossProbDaily : null), 1))}</span></div>
+                <div class="wk-diag-item"><span class="k">日内高低波幅 ≥1.2%</span><span class="v">${esc(fmtProbPct(todayObj.highLowProb, 0))}</span></div>
+                <div class="wk-diag-item is-wide"><span class="k">两两溢价差波动预测</span><span class="v">${esc(premDiagTxt)}</span></div>
+              </div>
+              <div class="etp-week-targets">${targetRowsHtml}</div>
+            </div>
+          </div>
+        </div>
+      </details>`;
 
     updateWeekChartDom();
     bindWeekHover(host, wf, activePair);
@@ -3392,7 +3413,11 @@
     const wkToggle = ev.target && ev.target.closest ? ev.target.closest('#etpWeekChartToggle') : null;
     if (wkToggle) {
       weekChartOpen = !weekChartOpen;
-      if (!weekChartOpen) weekChartFocus = null;
+      if (!weekChartOpen) {
+        weekChartFocus = null;
+        weekChartDate = null;
+        clearWeekTableActive();
+      }
       updateWeekChartDom();
       return;
     }
@@ -3408,9 +3433,17 @@
     const wkCell = ev.target && ev.target.closest ? ev.target.closest('#etpWeekTable td, #etpWeekTable th') : null;
     if (wkCell) {
       const code = wkCell.getAttribute('data-code') || null;
+      const row = wkCell.closest('tr');
+      const date = wkCell.getAttribute('data-date') || (row && row.getAttribute('data-week-date')) || null;
       weekChartOpen = true;
       weekChartFocus = code;
+      weekChartDate = date;
+      clearWeekTableActive();
+      if (row && row.parentNode && row.parentNode.tagName === 'TBODY') row.classList.add('is-active');
+      wkCell.classList.add('is-active');
       updateWeekChartDom();
+      const panel = $('etpWeekChartPanel');
+      if (panel && typeof panel.scrollIntoView === 'function') panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       return;
     }
     const chip = ev.target && ev.target.closest ? ev.target.closest('.etp-chart-chip') : null;
