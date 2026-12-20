@@ -713,6 +713,7 @@
       d2.open = true;
       p1._sfcOpen = false;
       p2._sfcOpen = true;
+      if (window.EtfNode && window.EtfNode.expandRelated) window.EtfNode.expandRelated(d2);
       return;
     }
     container._sfcIntroRunning = true;
@@ -723,7 +724,7 @@
           window.EtfNode.animateFold(d2, true, 1000, () => {
             p2._sfcOpen = true;
             container._sfcIntroRunning = false;
-          });
+          }, true);
         }, 180);
       });
     }, 480);

@@ -78,13 +78,15 @@
 
   // 折叠节点的兄弟/父子层级关系：同层容器内按 DOM 顺序找下个兄弟，父节点 body 内找首个子节点。
   function foldLane(det) {
+    const host = det.parentElement ? det.parentElement.closest('details.etp-fold') : null;
+    if (!host) return det.closest('main') || document.body || document.documentElement;
     let cur = det;
-    while (cur && cur.parentElement) {
+    while (cur && cur !== host && cur.parentElement) {
       const parent = cur.parentElement;
       if (parent.querySelectorAll('details.etp-fold').length > 1) return parent;
       cur = parent;
     }
-    return det.parentElement;
+    return host || det.parentElement;
   }
 
   function nextSiblingFold(det) {
