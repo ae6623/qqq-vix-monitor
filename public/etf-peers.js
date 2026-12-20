@@ -115,6 +115,7 @@
   let weekChartDate = null;
   let lastWeekCtx = null;
   let weekLcAc = null;
+  let weekPtAc = null;
 
   const isNum = (v) => v != null && Number.isFinite(Number(v));
 
@@ -1945,6 +1946,8 @@
       baseDate,
       dates: weekDates,
       seriesMap: outSeries,
+      history: (srvWf && srvWf.history) || null,
+      hist: hist || null,
       backtest: (proj && proj.backtest) || null,
       dataQuality: (proj && proj.dataQuality) || { ohlc: false, realPremium: false, calendar: 'cn_exchange' },
       focusWeekPair,
@@ -2051,7 +2054,7 @@
     });
   }
 
-  function renderWeekOutlookHtml(wf, colorOf) {
+  function renderWeekOutlookHtml(wf, colorOf, outlookModel) {
     const horizons = buildWeekOutlook(wf);
     const summaryHtml = horizons.map((h) => {
       const okCells = h.cells.filter((c) => c.ok);
@@ -2117,6 +2120,7 @@
         <span class="wk-card-title">预测结论：今日 / 明日 / 未来一周方向一览</span>
         <span class="wk-card-meta">方向规则：上涨概率 &gt;50.5% 看涨（红） / &lt;49.5% 看跌（绿） / 其间震荡 · 上涨概率为校准概率（非涨跌幅）· 红涨绿跌</span>
       </div>
+      ${outlookModel ? renderOutlookPointSvg(outlookModel) : ''}
       <div class="wk-outlook-summary" id="etpWeekOutlookSummary">${summaryHtml}</div>
       <div class="etp-week-outlook-wrap">
         <table class="etp-week-outlook-table" id="etpWeekOutlookTable" aria-label="今日、明日与未来一周核心 ETF 方向预测表">
@@ -2275,6 +2279,534 @@
     </div>`;
   }
 
+  function stackPanelLayout(W, compact, count) {
+    const L = compact ? 36 : 46;
+    const R = compact ? 8 : 12;
+    const T = compact ? 16 : 18;
+    const B = compact ? 20 : 24;
+    const gap = compact ? 8 : 10;
+    const panelH = compact ? 98 : 118;
+    const plotW = Math.max(80, W - L - R);
+    const H = T + count * panelH + Math.max(0, count - 1) * gap + B;
+    return { L, R, T, B, gap, panelH, plotW, H };
+  }
+
+  function stackContentTop(top, compact) {
+    return top + (compact ? 17 : 19);
+  }
+
+  function stackContentBottom(top, panelH, compact) {
+    return top + panelH - (compact ? 4 : 6);
+  }
+
+  function scaleForValues(values, padRatio) {
+    let min = Math.min(...values);
+    let max = Math.max(...values);
+    if (!Number.isFinite(min) || !Number.isFinite(max)) { min = 0; max = 1; }
+    if (max - min < 1e-4) { min -= 0.02; max += 0.02; }
+    const pad = (max - min) * (padRatio == null ? 0.16 : padRatio);
+    return { min: min - pad, max: max + pad };
+  }
+
+  function clampNum(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  function buildOutlookPointModel(wf, colorOf) {
+    const datesWf = (wf && Array.isArray(wf.dates)) ? wf.dates.slice(0, 5) : [];
+    const baseDate = (wf && wf.baseDate) || datesWf[0] || '';
+    const hist = wf && wf.hist;
+    const histDates = (hist && Array.isArray(hist.dates)) ? hist.dates : [];
+    const histByCode = (hist && hist.byCode) || {};
+    const entries = (wf && wf.history && Array.isArray(wf.history.entries)) ? wf.history.entries.slice() : [];
+
+    const histCloseMap = {};
+    for (const code of WEEK_CORE_CODES) {
+      const m = new Map();
+      const rec = histByCode[code];
+      const cArr = rec && Array.isArray(rec.c) ? rec.c : [];
+      const n = Math.min(histDates.length, cArr.length);
+      for (let i = 0; i < n; i++) {
+        const d = histDates[i];
+        const c = Number(cArr[i]);
+        if (d && Number.isFinite(c) && c > 0) m.set(String(d), Math.round(c * 1000) / 1000);
+      }
+      histCloseMap[code] = m;
+    }
+
+    const seriesMap = new Map();
+    WEEK_CORE_CODES.forEach((code) => {
+      const sObj = wf && wf.seriesMap && typeof wf.seriesMap.get === 'function' ? wf.seriesMap.get(code) : null;
+      seriesMap.set(code, sObj || null);
+    });
+
+    const baseMs = Date.parse(`${baseDate}T00:00:00Z`);
+    const archived = entries.filter((e) => {
+      if (!e || !e.baseDate || e.baseDate >= baseDate || !e.series) return false;
+      const dt = Date.parse(`${e.baseDate}T00:00:00Z`);
+      return Number.isFinite(dt) && Number.isFinite(baseMs) && baseMs - dt <= 21 * 86400000;
+    }).sort((a, b) => String(a.baseDate).localeCompare(String(b.baseDate))).slice(-2);
+
+    const archiveActualByCode = {};
+    for (const code of WEEK_CORE_CODES) archiveActualByCode[code] = new Map();
+    for (const e of entries) {
+      for (const code of WEEK_CORE_CODES) {
+        const s = e && e.series && e.series[code];
+        if (!s || !Array.isArray(s.points)) continue;
+        for (const p of s.points) {
+          if (p && p.date && p.actual != null && Number.isFinite(Number(p.actual))) {
+            archiveActualByCode[code].set(String(p.date), Number(p.actual));
+          }
+        }
+      }
+    }
+
+    const pastCandidates = [];
+    for (let i = histDates.length - 1; i >= 0 && pastCandidates.length < 5; i--) {
+      const d = String(histDates[i]);
+      if (d > baseDate) continue;
+      if (WEEK_CORE_CODES.some((code) => histCloseMap[code].has(d))) pastCandidates.unshift(d);
+    }
+    if (!pastCandidates.length) {
+      const set = new Set();
+      for (const code of WEEK_CORE_CODES) {
+        for (const [d] of archiveActualByCode[code]) if (d <= baseDate) set.add(d);
+      }
+      [...set].sort().slice(-5).forEach((d) => pastCandidates.push(d));
+    }
+
+    const tlSet = new Set();
+    pastCandidates.forEach((d) => tlSet.add(String(d)));
+    if (baseDate) tlSet.add(baseDate);
+    datesWf.forEach((d) => tlSet.add(String(d)));
+    for (const e of archived) {
+      for (const code of WEEK_CORE_CODES) {
+        const s = e.series && e.series[code];
+        if (s && Array.isArray(s.points)) {
+          for (const p of s.points) if (p && p.date) tlSet.add(String(p.date));
+        }
+      }
+    }
+    let timeline = [...tlSet].sort();
+    if (Number.isFinite(baseMs)) {
+      const minMs = baseMs - 14 * 86400000;
+      const lastFc = datesWf.length ? Date.parse(`${datesWf[datesWf.length - 1]}T00:00:00Z`) : baseMs;
+      const maxMs = (Number.isFinite(lastFc) ? Math.max(lastFc, baseMs) : baseMs) + 2 * 86400000;
+      timeline = timeline.filter((d) => {
+        const t = Date.parse(`${d}T00:00:00Z`);
+        return Number.isFinite(t) && t >= minMs && t <= maxMs;
+      });
+    }
+    if (!timeline.length) timeline = [...new Set([...pastCandidates, ...datesWf.map(String)])].sort();
+
+    const anchorDate = baseDate || timeline[0] || '';
+    const anchorIdx = Math.max(0, timeline.indexOf(anchorDate));
+
+    const codesInfo = WEEK_CORE_CODES.map((code) => {
+      const sObj = seriesMap.get(code);
+      const name = (sObj && sObj.name) || code;
+      return {
+        code,
+        name,
+        shortName: String(name).replace(/ETF/gi, '').trim() || code,
+        color: (colorOf && colorOf[code]) || CORE_COLORS[code] || '#38bdf8',
+      };
+    });
+
+    const byCode = {};
+    for (const info of codesInfo) {
+      const code = info.code;
+      const sObj = seriesMap.get(code);
+      const ok = !!(sObj && sObj.status !== 'insufficient' && Array.isArray(sObj.points) && sObj.points.length >= 5
+        && isNum(sObj.points[4] && sObj.points[4].q50) && isNum(sObj.anchor && sObj.anchor.price));
+      const anchorP = Number(sObj && sObj.anchor && sObj.anchor.price);
+      const actualByDate = {};
+      for (const d of timeline) {
+        const hv = histCloseMap[code].get(d);
+        if (hv != null) actualByDate[d] = hv;
+        else if (archiveActualByCode[code].has(d)) actualByDate[d] = archiveActualByCode[code].get(d);
+      }
+      if (actualByDate[anchorDate] == null && Number.isFinite(anchorP) && anchorP > 0) {
+        actualByDate[anchorDate] = Math.round(anchorP * 1000) / 1000;
+      }
+      const currentByDate = {};
+      if (ok) {
+        sObj.points.slice(0, 5).forEach((p, i) => {
+          const d = String((p && p.date) || datesWf[i] || '');
+          const q50 = Number(p && p.q50);
+          if (!d || !Number.isFinite(q50) || q50 <= 0) return;
+          currentByDate[d] = {
+            price: Math.round(q50 * 1000) / 1000,
+            chgPct: pointChgPct(sObj, i),
+            upProb: p.upProb,
+          };
+        });
+      }
+      const archives = archived.map((e) => {
+        const s = e.series && e.series[code];
+        const map = {};
+        let anchorPt = null;
+        if (s) {
+          const ad = s.anchor && s.anchor.date ? String(s.anchor.date) : '';
+          const ap = Number(s.anchor && s.anchor.price);
+          if (ad && timeline.includes(ad) && Number.isFinite(ap) && ap > 0) {
+            anchorPt = { date: ad, price: Math.round(ap * 1000) / 1000 };
+          }
+          for (const p of (Array.isArray(s.points) ? s.points : [])) {
+            const d = String(p && p.date || '');
+            const v = Number(p && p.q50);
+            if (d && timeline.includes(d) && Number.isFinite(v) && v > 0) map[d] = Math.round(v * 1000) / 1000;
+          }
+        }
+        const points = timeline.filter((d) => map[d] != null).map((d) => ({ date: d, price: map[d] }));
+        return { baseDate: String(e.baseDate), anchor: anchorPt, points };
+      }).filter((a) => a.points.length || a.anchor);
+      byCode[code] = {
+        ...info,
+        sObj,
+        ok,
+        anchorP: Number.isFinite(anchorP) && anchorP > 0 ? Math.round(anchorP * 1000) / 1000 : null,
+        actualByDate,
+        currentByDate,
+        archives,
+      };
+    }
+    return { timeline, anchorDate, anchorIdx, baseDate, datesWf, byCode, codesInfo, width: 640 };
+  }
+
+  function renderOutlookPointSvg(model) {
+    const timeline = model.timeline || [];
+    if (timeline.length < 2) {
+      return '<div class="wk-pt-empty">暂无足够点位绘制实际 / 预测对照图</div>';
+    }
+    const W = Math.max(280, Math.round(model.width || 640));
+    const compact = W < 560;
+    const infos = model.codesInfo;
+    const layout = stackPanelLayout(W, compact, infos.length);
+    const { L, R, T, gap, panelH, plotW, H } = layout;
+    const n = timeline.length;
+    const colW = plotW / n;
+    const X = (idx) => L + (idx + 0.5) * colW;
+    const sepX = model.anchorIdx < n - 1
+      ? (X(model.anchorIdx) + X(model.anchorIdx + 1)) / 2
+      : X(model.anchorIdx);
+    const hitBottom = T + infos.length * panelH + Math.max(0, infos.length - 1) * gap;
+
+    let panelsHtml = '';
+    infos.forEach((info, pi) => {
+      const code = info.code;
+      const cd = model.byCode[code];
+      const top = T + pi * (panelH + gap);
+      const ctop = stackContentTop(top, compact);
+      const cbot = stackContentBottom(top, panelH, compact);
+      const ch = cbot - ctop;
+      const vals = [];
+      timeline.forEach((d) => {
+        if (cd.actualByDate[d] != null) vals.push(cd.actualByDate[d]);
+        if (cd.currentByDate[d]) vals.push(cd.currentByDate[d].price);
+      });
+      cd.archives.forEach((a) => {
+        if (a.anchor) vals.push(a.anchor.price);
+        a.points.forEach((p) => vals.push(p.price));
+      });
+      if (cd.anchorP != null) vals.push(cd.anchorP);
+      if (!vals.length) vals.push(0, 1);
+      const range = scaleForValues(vals, 0.16);
+      const Y = (v) => ctop + (1 - (v - range.min) / (range.max - range.min)) * ch;
+
+      let gridHtml = '';
+      [range.max - (range.max - range.min) * 0.08, (range.min + range.max) / 2, range.min + (range.max - range.min) * 0.08].forEach((gv) => {
+        const gy = Y(gv);
+        gridHtml += `<line x1="${L}" y1="${gy.toFixed(1)}" x2="${W - R}" y2="${gy.toFixed(1)}" class="etp-stack-grid"/>`
+          + `<text x="${(L - 4).toFixed(1)}" y="${clampNum(gy + 3, top + 9, top + panelH - 2).toFixed(1)}" text-anchor="end" class="etp-stack-ytick">${gv.toFixed(2)}</text>`;
+      });
+
+      let latestActualDate = null;
+      for (let i = timeline.length - 1; i >= 0; i--) {
+        const d = timeline[i];
+        if (d <= model.baseDate && cd.actualByDate[d] != null) { latestActualDate = d; break; }
+      }
+      let subTxt = latestActualDate != null
+        ? `最新实际 ¥${fmtPrice(cd.actualByDate[latestActualDate])}`
+        : (cd.anchorP != null ? `锚点 ¥${fmtPrice(cd.anchorP)}` : '');
+      if (!cd.ok) subTxt += `${subTxt ? ' · ' : ''}预测样本不足`;
+
+      let archHtml = '';
+      cd.archives.forEach((a) => {
+        const pts = [];
+        if (a.anchor && timeline.includes(a.anchor.date)) pts.push({ idx: timeline.indexOf(a.anchor.date), v: a.anchor.price });
+        a.points.forEach((p) => {
+          if (timeline.includes(p.date)) pts.push({ idx: timeline.indexOf(p.date), v: p.price });
+        });
+        pts.sort((x, y) => x.idx - y.idx);
+        const uniq = [];
+        for (const p of pts) {
+          if (!uniq.length || uniq[uniq.length - 1].idx !== p.idx) uniq.push(p);
+        }
+        if (!uniq.length) return;
+        const coords = uniq.map((p) => `${X(p.idx).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
+        archHtml += `<g class="wk-pt-arch" data-entry-base="${esc(a.baseDate)}">`;
+        if (uniq.length > 1) {
+          archHtml += `<polyline points="${coords}" fill="none" stroke="${esc(info.color)}" stroke-width="1.5" stroke-dasharray="2 3" opacity="0.62"/>`;
+        }
+        archHtml += uniq.map((p) => `<circle cx="${X(p.idx).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${compact ? 2 : 2.3}" fill="${esc(info.color)}" fill-opacity="0.72"/>`).join('');
+        archHtml += '</g>';
+      });
+
+      const actualPts = [];
+      let actualDots = '';
+      timeline.forEach((d, idx) => {
+        if (cd.actualByDate[d] == null) return;
+        const cx = X(idx);
+        const cy = Y(cd.actualByDate[d]);
+        actualPts.push(`${cx.toFixed(1)},${cy.toFixed(1)}`);
+        actualDots += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${compact ? 2.3 : 2.6}" class="wk-pt-actual-dot"/>`;
+      });
+      const actualLineHtml = actualPts.length > 1
+        ? `<polyline points="${actualPts.join(' ')}" fill="none" class="wk-pt-actual-line"/>`
+        : '';
+
+      let curLineHtml = '';
+      let curDots = '';
+      let curLabel = '';
+      if (cd.ok) {
+        const curList = [];
+        const anchorD = model.anchorDate;
+        const aIdx = timeline.indexOf(anchorD);
+        if (aIdx >= 0) {
+          const av = cd.actualByDate[anchorD] != null ? cd.actualByDate[anchorD] : cd.anchorP;
+          if (av != null) curList.push({ idx: aIdx, v: av, anchor: true });
+        }
+        timeline.forEach((d, idx) => {
+          const cp = cd.currentByDate[d];
+          if (cp) curList.push({ idx, v: cp.price, date: d });
+        });
+        curList.sort((x, y) => x.idx - y.idx);
+        const curCoords = curList.map((p) => `${X(p.idx).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
+        if (curList.length > 1) {
+          curLineHtml = `<polyline points="${curCoords}" fill="none" stroke="${esc(info.color)}" stroke-width="2.2" stroke-dasharray="5 4" class="etp-week-lc-line wk-pt-cur-line"/>`;
+        }
+        curDots = curList.map((p) => {
+          const cx = X(p.idx).toFixed(1);
+          const cy = Y(p.v).toFixed(1);
+          if (p.anchor && !p.date) {
+            return `<circle cx="${cx}" cy="${cy}" r="${compact ? 2.6 : 2.9}" fill="var(--etp-bg)" stroke="${esc(info.color)}" stroke-width="1.8"/>`;
+          }
+          return `<circle cx="${cx}" cy="${cy}" r="${compact ? 2.6 : 2.9}" fill="${esc(info.color)}" stroke="var(--etp-bg)" stroke-width="1"/>`;
+        }).join('');
+        const predPts = curList.filter((p) => p.date);
+        if (predPts.length) {
+          const lastP = predPts[predPts.length - 1];
+          const lx = X(lastP.idx);
+          const ly = Math.max(top + 20, Y(lastP.v) - (compact ? 6 : 8));
+          curLabel = `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${lastP.idx >= n - 1 ? 'end' : 'middle'}" class="wk-pt-plabel">${esc(fmtPrice(lastP.v))}</text>`;
+        }
+      }
+
+      panelsHtml += `<g class="etp-stack-panel${cd.ok ? '' : ' is-degraded'}" data-panel="${esc(code)}">
+        ${pi > 0 ? `<line x1="${L}" y1="${(top - gap / 2).toFixed(1)}" x2="${W - R}" y2="${(top - gap / 2).toFixed(1)}" class="etp-stack-sep"/>` : ''}
+        <circle cx="${(L + 3).toFixed(1)}" cy="${(top + 9).toFixed(1)}" r="3" fill="${esc(info.color)}"/>
+        <text x="${(L + 10).toFixed(1)}" y="${(top + 12).toFixed(1)}" class="etp-stack-ptitle">${esc(info.shortName)} (${esc(code)})</text>
+        ${subTxt ? `<text x="${(W - R).toFixed(1)}" y="${(top + 12).toFixed(1)}" text-anchor="end" class="etp-stack-psub">${esc(subTxt)}</text>` : ''}
+        <rect x="${L}" y="${ctop}" width="${plotW}" height="${ch}" rx="4" class="etp-stack-plotbg"/>
+        <rect x="${sepX.toFixed(1)}" y="${ctop}" width="${Math.max(0, W - R - sepX).toFixed(1)}" height="${ch}" class="wk-pt-fc-zone"/>
+        ${gridHtml}
+        <line x1="${sepX.toFixed(1)}" y1="${ctop}" x2="${sepX.toFixed(1)}" y2="${cbot}" class="etp-week-sep"/>
+        ${archHtml}
+        ${curLineHtml}
+        ${actualLineHtml}
+        ${actualDots}
+        ${curDots}
+        ${curLabel}
+      </g>`;
+    });
+
+    const stride = Math.max(1, Math.ceil(n / Math.max(4, Math.floor(plotW / (compact ? 44 : 56)))));
+    const rawTicks = [];
+    for (let i = 0; i < n; i += stride) rawTicks.push(i);
+    if (!rawTicks.includes(model.anchorIdx)) rawTicks.push(model.anchorIdx);
+    if (!rawTicks.includes(n - 1)) rawTicks.push(n - 1);
+    rawTicks.sort((a, b) => a - b);
+    const minGap = compact ? 30 : 46;
+    const ticks = [];
+    rawTicks.forEach((idx) => {
+      const x = X(idx);
+      const priority = idx === model.anchorIdx || idx === n - 1;
+      const prevIdx = ticks.length ? ticks[ticks.length - 1] : -1;
+      const lastX = prevIdx >= 0 ? X(prevIdx) : -1e9;
+      if (x - lastX < minGap) {
+        if (!priority) return;
+        if (prevIdx >= 0 && prevIdx !== model.anchorIdx && prevIdx !== n - 1) ticks.pop();
+        else if (x - lastX < minGap * 0.72) return;
+      }
+      ticks.push(idx);
+    });
+    let xTicks = '';
+    ticks.forEach((idx) => {
+      const d = timeline[idx];
+      const isAnchor = idx === model.anchorIdx;
+      xTicks += `<text x="${X(idx).toFixed(1)}" y="${(H - (compact ? 5 : 7)).toFixed(1)}" text-anchor="middle" class="etp-week-lc-xtick${isAnchor ? ' is-anchor' : ''}">${esc(String(d).slice(5))}${isAnchor ? (compact ? '锚' : ' 锚') : ''}</text>`;
+    });
+
+    let hitRects = '';
+    timeline.forEach((d, idx) => {
+      const x = L + idx * colW;
+      hitRects += `<rect x="${x.toFixed(1)}" y="${T}" width="${colW.toFixed(1)}" height="${(hitBottom - T).toFixed(1)}" fill="transparent" class="wk-pt-hit" data-pt-idx="${idx}" data-gx="${X(idx).toFixed(1)}"/>`;
+    });
+
+    return `<div class="wk-pt-box" id="etpWeekOutlookPoint" data-wk-pt-box="1">
+      <div class="wk-pt-head">
+        <span class="wk-pt-title">核心 3 只点位对照：过去 5 日实际 + 未来 5 日预测 · 历史预测保留并逐日追加实际</span>
+        <span class="wk-pt-legend">
+          <span><i class="wk-pt-lg-solid"></i>实际收盘</span>
+          <span><i class="wk-pt-lg-dash"></i>本周预测</span>
+          <span><i class="wk-pt-lg-arch"></i>历史周预测</span>
+        </span>
+      </div>
+      <div class="etp-week-svg-box wk-pt-svg-box">
+        <svg class="wk-pt-svg etp-wk-stack-svg${compact ? ' is-compact' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="核心 3 只 ETF 过去 5 日实际收盘与未来 5 日预测点位对照图">
+          ${panelsHtml}
+          <line class="wk-pt-guide" x1="${X(model.anchorIdx).toFixed(1)}" y1="${T}" x2="${X(model.anchorIdx).toFixed(1)}" y2="${hitBottom}" style="display:none"/>
+          ${xTicks}
+          ${hitRects}
+        </svg>
+        <div class="etp-week-tip wk-pt-tip" hidden></div>
+      </div>
+    </div>`;
+  }
+
+  function bindOutlookPointHover(host, model) {
+    if (!host || !model) return;
+    if (weekPtAc) { weekPtAc.abort(); weekPtAc = null; }
+    const box = host.querySelector('[data-wk-pt-box]');
+    if (!box) return;
+    const tip = box.querySelector('.wk-pt-tip');
+    const guide = box.querySelector('.wk-pt-guide');
+    if (!tip) return;
+    const ac = new AbortController();
+    weekPtAc = ac;
+    const timeline = model.timeline || [];
+    let rectCache = null;
+    let rafId = 0;
+    let activeIdx = -1;
+    let pinnedIdx = -1;
+    let clientX = 0;
+    const refreshRect = () => { rectCache = box.getBoundingClientRect(); };
+    window.addEventListener('scroll', refreshRect, { passive: true, signal: ac.signal });
+    window.addEventListener('resize', refreshRect, { signal: ac.signal });
+    box.addEventListener('mouseenter', refreshRect, { signal: ac.signal });
+
+    const setGuide = (gx) => {
+      if (!guide) return;
+      if (gx == null) { guide.style.display = 'none'; return; }
+      guide.setAttribute('x1', gx);
+      guide.setAttribute('x2', gx);
+      guide.style.display = '';
+    };
+
+    const paintTip = () => {
+      rafId = 0;
+      if (activeIdx < 0 || !timeline[activeIdx]) { tip.hidden = true; return; }
+      if (!rectCache || !rectCache.width) refreshRect();
+      const d = timeline[activeIdx];
+      const isFuture = d > model.baseDate;
+      const headTag = d === model.baseDate ? '锚点' : (isFuture ? '预测' : '历史');
+      let html = `<div class="wk-tip-head">[${headTag}] ${esc(d)} (${esc(weekdayLabelOf(d))})${d === model.baseDate ? ' · T 日收盘' : ''}</div>`;
+      let rows = 0;
+      model.codesInfo.forEach((info) => {
+        const cd = model.byCode[info.code];
+        if (!cd) return;
+        const actual = cd.actualByDate[d];
+        const cp = cd.currentByDate[d];
+        const archs = [];
+        cd.archives.forEach((a) => {
+          let pv = null;
+          if (a.anchor && a.anchor.date === d) pv = a.anchor.price;
+          const fp = a.points.find((p) => p.date === d);
+          if (fp) pv = fp.price;
+          if (pv != null) archs.push({ baseDate: a.baseDate, price: pv });
+        });
+        if (actual == null && !cp && !archs.length) {
+          if (!isFuture && !cd.ok) {
+            rows++;
+            html += `<div class="wk-lc-tip-row"><div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(info.color)}"></span>${esc(info.shortName)} (${esc(info.code)}) <span class="wk-badge is-degraded">样本不足</span></div></div>`;
+          }
+          return;
+        }
+        rows++;
+        let nameHtml = `<div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(info.color)}"></span>${esc(info.shortName)} (${esc(info.code)})`;
+        if (actual != null) nameHtml += `<span class="wk-pt-tip-tag">实际 ¥${esc(fmtPrice(actual))}</span>`;
+        if (cp) {
+          nameHtml += `<span class="wk-pt-tip-tag">本周预测 ¥${esc(fmtPrice(cp.price))}</span><span class="wk-lc-tip-chg ${pctToneCls(cp.chgPct)}">${esc(fmtPct(cp.chgPct, 2))}</span>`;
+        }
+        nameHtml += '</div>';
+        let subHtml = '';
+        archs.forEach((a) => {
+          const diff = actual != null && a.price > 0 ? ((actual / a.price) - 1) * 100 : null;
+          subHtml += `<div class="wk-lc-tip-sub">历史预测（锚 ${esc(String(a.baseDate).slice(5))}）¥${esc(fmtPrice(a.price))}${diff != null ? ` · 实际较预测 <em class="${pctToneCls(diff)}">${esc(fmtPct(diff, 2))}</em>` : ''}</div>`;
+        });
+        if (cp && actual != null && cp.price > 0) {
+          const diffCur = ((actual / cp.price) - 1) * 100;
+          subHtml += `<div class="wk-lc-tip-sub">本周预测已到期：实际较预测 <em class="${pctToneCls(diffCur)}">${esc(fmtPct(diffCur, 2))}</em></div>`;
+        }
+        html += `<div class="wk-lc-tip-row">${nameHtml}${subHtml}</div>`;
+      });
+      if (!rows) html += '<div class="wk-lc-tip-sub">该日暂无实际或预测点位</div>';
+      html += '<div class="wk-pt-tip-foot">实线 = 实际收盘 · 粗虚线 = 本周预测 · 淡虚线 = 历史周预测（跨周保留，实际逐日追加）</div>';
+      tip.innerHTML = html;
+      tip.hidden = false;
+      if (rectCache && rectCache.width) {
+        tip.style.maxWidth = `${Math.max(150, Math.min(300, rectCache.width - 8))}px`;
+      }
+      const w = tip.offsetWidth || 220;
+      const relX = rectCache ? (clientX - rectCache.left) : 80;
+      const left = Math.max(4, Math.min((rectCache ? rectCache.width : 280) - w - 4, relX - w / 2));
+      tip.style.left = `${Math.round(left)}px`;
+    };
+
+    box.addEventListener('mousemove', (e) => {
+      if (pinnedIdx >= 0) return;
+      const col = e.target && e.target.closest ? e.target.closest('.wk-pt-hit') : null;
+      if (col) {
+        activeIdx = Number(col.getAttribute('data-pt-idx'));
+        clientX = e.clientX;
+        setGuide(col.getAttribute('data-gx'));
+      } else {
+        activeIdx = -1;
+        setGuide(null);
+      }
+      if (!rafId) rafId = requestAnimationFrame(paintTip);
+    }, { passive: true, signal: ac.signal });
+
+    box.addEventListener('click', (e) => {
+      const col = e.target && e.target.closest ? e.target.closest('.wk-pt-hit') : null;
+      if (!col) return;
+      const idx = Number(col.getAttribute('data-pt-idx'));
+      if (pinnedIdx === idx) {
+        pinnedIdx = -1;
+        activeIdx = -1;
+        setGuide(null);
+        tip.hidden = true;
+        return;
+      }
+      pinnedIdx = idx;
+      activeIdx = idx;
+      const cr = col.getBoundingClientRect();
+      clientX = cr.left + cr.width / 2;
+      setGuide(col.getAttribute('data-gx'));
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(paintTip);
+    }, { signal: ac.signal });
+
+    box.addEventListener('mouseleave', () => {
+      if (pinnedIdx >= 0) return;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      activeIdx = -1;
+      setGuide(null);
+      tip.hidden = true;
+    }, { signal: ac.signal });
+  }
+
   function weekChartEntries(ctx) {
     const wf = ctx && ctx.wf;
     const list = (ctx && ctx.coreSeriesList) || [];
@@ -2318,122 +2850,141 @@
       </button>`;
     }).join('');
     const headHtml = `<div class="etp-week-chart-head">
-      <span class="wk-card-title">未来一周核心 ETF 预测折线图（T 锚点 → 未来 5 个交易日）</span>
-      <span class="wk-card-meta">纵轴：价格（元）· 实线 = 预测中位 q50（虚线接 T 日收盘锚点）· 阴影带 = q10–q90 80% 预测区间 · 悬停/点击日期列查看逐日价格、预测涨跌与上涨概率 · 点击图例聚焦/取消</span>
+      <span class="wk-card-title">未来一周核心 ETF 预测区间图（横轴：日期 · 纵轴：各标的价格）</span>
+      <span class="wk-card-meta">3 只核心标的分面板独立价格轴 · 阴影带 = q10–q90 预测带 · 虚线 = 预测中位 q50 · 每个预测日直标价格与预测涨跌 · 悬停/点击日期查看逐日明细 · 点击图例聚焦/取消</span>
     </div>`;
     const drawable = entries.filter((e) => e.ok);
     if (!drawable.length) {
       return `<div class="etp-week-chart-inner">
         ${headHtml}
         <div class="etp-week-chart-legend">${legendHtml}</div>
-        <div class="etp-week-chart-empty"><span class="wk-badge is-degraded">样本不足 · 降级</span><span>核心 3 只 ETF 历史有效收盘不足 5 日，暂无法绘制未来一周预测折线图；逐日预测见下方列表。</span></div>
+        <div class="etp-week-chart-empty"><span class="wk-badge is-degraded">样本不足 · 降级</span><span>核心 3 只 ETF 历史有效收盘不足 5 日，暂无法绘制未来一周预测图；逐日预测见下方列表。</span></div>
       </div>`;
     }
     const W = Math.max(280, Math.round((ctx && ctx.chartW) || 640));
     const compact = W < 560;
-    const H = compact ? 250 : 304;
-    const L = compact ? 40 : 50;
-    const R = compact ? 12 : 108;
-    const T = 24;
-    const B = 32;
-    const plotW = W - L - R;
-    const plotH = H - T - B;
-    const allY = [];
-    drawable.forEach((e) => {
-      allY.push(e.anchorP);
-      e.pts.forEach((p) => allY.push(Number(p.q50), Number(p.low != null ? p.low : p.q10), Number(p.high != null ? p.high : p.q90)));
-    });
-    let minY = Math.min(...allY);
-    let maxY = Math.max(...allY);
-    if (maxY - minY < 1e-4) { minY -= 0.02; maxY += 0.02; }
-    const spanPad = (maxY - minY) * 0.10;
-    minY -= spanPad;
-    maxY += spanPad;
-    const X = (step) => L + (step / 5) * plotW;
-    const Y = (v) => T + (1 - (v - minY) / (maxY - minY)) * plotH;
+    const layout = stackPanelLayout(W, compact, entries.length);
+    const { L, R, T, gap, panelH, plotW, H } = layout;
+    const colW = plotW / 6;
+    const X = (step) => L + (step + 0.5) * colW;
     const sepX = (X(0) + X(1)) / 2;
+    const hitBottom = T + entries.length * panelH + Math.max(0, entries.length - 1) * gap;
 
-    let gridsHtml = '';
-    for (let g = 0; g <= 3; g++) {
-      const gv = minY + (maxY - minY) * (g / 3);
-      const gy = Y(gv).toFixed(1);
-      gridsHtml += `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" class="etp-week-lc-grid"/><text x="${L - 5}" y="${(Number(gy) + 3).toFixed(1)}" text-anchor="end" class="etp-week-lc-ytick">${gv.toFixed(3)}</text>`;
-    }
+    const firstOk = drawable[0];
+    const anchorDate = firstOk.anchorDate || wf.baseDate || '';
+    const dates = (Array.isArray(wf.dates) && wf.dates.length ? wf.dates.slice(0, 5) : firstOk.pts.map((p) => p.date));
 
-    let bandsHtml = '';
-    const endRows = [];
-    drawable.forEach((e) => {
-      const x0 = X(0);
-      const y0 = Y(e.anchorP);
-      const hiPts = [`${x0.toFixed(1)},${y0.toFixed(1)}`];
-      const loPts = [`${x0.toFixed(1)},${y0.toFixed(1)}`];
-      const loRev = [];
-      const medPts = [];
-      e.pts.forEach((p, i) => {
-        const cx = X(i + 1).toFixed(1);
-        const hi = Number(p.high != null ? p.high : p.q90);
-        const lo = Number(p.low != null ? p.low : p.q10);
-        hiPts.push(`${cx},${Y(hi).toFixed(1)}`);
-        loPts.push(`${cx},${Y(lo).toFixed(1)}`);
-        loRev.push(`${cx},${Y(lo).toFixed(1)}`);
-        medPts.push(`${cx},${Y(Number(p.q50)).toFixed(1)}`);
-      });
-      loRev.reverse();
-      const dotCls = focusCode ? (focusCode === e.code ? ' is-focus' : ' is-dim') : '';
-      bandsHtml += `<g class="etp-week-lc-series${dotCls}" data-series="${esc(e.code)}">
-        <polygon points="${hiPts.join(' ')} ${loRev.join(' ')}" fill="${esc(e.color)}" fill-opacity="0.11"/>
-        <polyline points="${hiPts.join(' ')}" fill="none" stroke="${esc(e.color)}" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.5"/>
-        <polyline points="${loPts.join(' ')}" fill="none" stroke="${esc(e.color)}" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.5"/>
-        <line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${X(1).toFixed(1)}" y2="${Y(Number(e.pts[0].q50)).toFixed(1)}" stroke="${esc(e.color)}" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.8"/>
-        <polyline points="${medPts.join(' ')}" fill="none" stroke="${esc(e.color)}" stroke-width="${focusCode === e.code ? 3 : 2.2}" class="etp-week-lc-line"/>
-        <circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="3.1" fill="${esc(e.color)}" stroke="var(--etp-bg)" stroke-width="1"/>
-        ${e.pts.map((p, i) => `<circle cx="${X(i + 1).toFixed(1)}" cy="${Y(Number(p.q50)).toFixed(1)}" r="2.9" fill="${esc(e.color)}" stroke="var(--etp-bg)" stroke-width="1"/>`).join('')}
+    let panelsHtml = '';
+    entries.forEach((e, pi) => {
+      const top = T + pi * (panelH + gap);
+      const ctop = stackContentTop(top, compact);
+      const cbot = stackContentBottom(top, panelH, compact);
+      const ch = cbot - ctop;
+      const panelCls = focusCode ? (focusCode === e.code ? ' is-focus' : ' is-dim') : '';
+      let titleSub = '';
+      if (e.ok) {
+        titleSub = `锚点 ¥${fmtPrice(e.anchorP)}`;
+        if (e.we && e.we.q50 != null) titleSub += ` · 周五 ¥${fmtPrice(e.we.q50)}`;
+      } else {
+        titleSub = '样本不足 · 降级';
+      }
+      let bodyHtml = '';
+      if (e.ok) {
+        const vals = [e.anchorP];
+        e.pts.forEach((p) => {
+          vals.push(Number(p.q50), Number(p.high != null ? p.high : p.q90), Number(p.low != null ? p.low : p.q10));
+        });
+        const range = scaleForValues(vals, 0.22);
+        const Y = (v) => ctop + (1 - (v - range.min) / (range.max - range.min)) * ch;
+        const gridHtml = [range.max - (range.max - range.min) * 0.08, (range.min + range.max) / 2, range.min + (range.max - range.min) * 0.08].map((gv) => {
+          const gy = Y(gv);
+          return `<line x1="${L}" y1="${gy.toFixed(1)}" x2="${W - R}" y2="${gy.toFixed(1)}" class="etp-stack-grid"/>`
+            + `<text x="${(L - 4).toFixed(1)}" y="${clampNum(gy + 3, top + 9, top + panelH - 2).toFixed(1)}" text-anchor="end" class="etp-stack-ytick">${gv.toFixed(2)}</text>`;
+        }).join('');
+
+        const x0 = X(0);
+        const y0 = Y(e.anchorP);
+        const hiPts = [`${x0.toFixed(1)},${y0.toFixed(1)}`];
+        const loPts = [`${x0.toFixed(1)},${y0.toFixed(1)}`];
+        const loRev = [];
+        const medPts = [`${x0.toFixed(1)},${y0.toFixed(1)}`];
+        let labelsHtml = '';
+        let dotsHtml = `<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="${compact ? 2.7 : 3}" fill="${esc(e.color)}" stroke="var(--etp-bg)" stroke-width="1"/>`;
+        e.pts.forEach((p, i) => {
+          const cx = X(i + 1);
+          const hi = Number(p.high != null ? p.high : p.q90);
+          const lo = Number(p.low != null ? p.low : p.q10);
+          const med = Number(p.q50);
+          const cy = Y(med);
+          hiPts.push(`${cx.toFixed(1)},${Y(hi).toFixed(1)}`);
+          loPts.push(`${cx.toFixed(1)},${Y(lo).toFixed(1)}`);
+          loRev.push(`${cx.toFixed(1)},${Y(lo).toFixed(1)}`);
+          medPts.push(`${cx.toFixed(1)},${cy.toFixed(1)}`);
+          dotsHtml += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${compact ? 2.5 : 2.8}" fill="${esc(e.color)}" stroke="var(--etp-bg)" stroke-width="1"/>`;
+          const chgPct = pointChgPct(e.sObj, i);
+          const above = cy - ctop >= (compact ? 30 : 34);
+          let py;
+          let cyTxt;
+          if (above) {
+            py = cy - (compact ? 15 : 17);
+            cyTxt = cy - (compact ? 5 : 6);
+          } else {
+            py = cy + (compact ? 11 : 12);
+            cyTxt = cy + (compact ? 21 : 23);
+          }
+          py = clampNum(py, ctop + (compact ? 8 : 9), cbot - 2);
+          cyTxt = clampNum(cyTxt, ctop + (compact ? 18 : 20), cbot);
+          const anchorX = i === e.pts.length - 1 && (i + 1) === 5 ? 'end' : 'middle';
+          const lx = anchorX === 'end' ? Math.min(cx, W - R) : cx;
+          labelsHtml += `<text x="${lx.toFixed(1)}" y="${py.toFixed(1)}" text-anchor="${anchorX}" class="etp-week-lc-plabel">${esc(fmtPrice(med))}</text>`
+            + `<text x="${lx.toFixed(1)}" y="${cyTxt.toFixed(1)}" text-anchor="${anchorX}" class="etp-week-lc-clabel ${pctToneCls(chgPct)}">${esc(fmtPct(chgPct, 2))}</text>`;
+        });
+        loRev.reverse();
+        const lineW = focusCode === e.code ? (compact ? 2.6 : 3) : (compact ? 2 : 2.2);
+        bodyHtml = `
+          ${gridHtml}
+          <line x1="${sepX.toFixed(1)}" y1="${ctop}" x2="${sepX.toFixed(1)}" y2="${cbot}" class="etp-week-sep"/>
+          <g class="etp-week-lc-series${panelCls}" data-series="${esc(e.code)}">
+            <polygon points="${hiPts.join(' ')} ${loRev.join(' ')}" fill="${esc(e.color)}" fill-opacity="0.12"/>
+            <polyline points="${hiPts.join(' ')}" fill="none" stroke="${esc(e.color)}" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.45"/>
+            <polyline points="${loPts.join(' ')}" fill="none" stroke="${esc(e.color)}" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.45"/>
+            <polyline points="${medPts.join(' ')}" fill="none" stroke="${esc(e.color)}" stroke-width="${lineW}" stroke-dasharray="5 4" class="etp-week-lc-line"/>
+            ${dotsHtml}
+            ${labelsHtml}
+          </g>`;
+      } else {
+        bodyHtml = `<rect x="${L}" y="${ctop}" width="${plotW}" height="${ch}" rx="4" class="etp-stack-plotbg"/>
+          <text x="${(L + plotW / 2).toFixed(1)}" y="${((ctop + cbot) / 2 + 3).toFixed(1)}" text-anchor="middle" class="etp-stack-empty">历史有效收盘不足 5 日 · 预测降级</text>`;
+      }
+      panelsHtml += `<g class="etp-stack-panel${e.ok ? '' : ' is-degraded'}${panelCls ? ' is-solo-dim' : ''}" data-panel="${esc(e.code)}">
+        ${pi > 0 ? `<line x1="${L}" y1="${(top - gap / 2).toFixed(1)}" x2="${W - R}" y2="${(top - gap / 2).toFixed(1)}" class="etp-stack-sep"/>` : ''}
+        <circle cx="${(L + 3).toFixed(1)}" cy="${(top + 9).toFixed(1)}" r="3" fill="${esc(e.color)}"/>
+        <text x="${(L + 10).toFixed(1)}" y="${(top + 12).toFixed(1)}" class="etp-stack-ptitle">${esc(e.shortName)} (${esc(e.code)})</text>
+        <text x="${(W - R).toFixed(1)}" y="${(top + 12).toFixed(1)}" text-anchor="end" class="etp-stack-psub">${esc(titleSub)}</text>
+        <rect x="${L}" y="${ctop}" width="${plotW}" height="${ch}" rx="4" class="etp-stack-plotbg"/>
+        <rect x="${sepX.toFixed(1)}" y="${ctop}" width="${Math.max(0, W - R - sepX).toFixed(1)}" height="${ch}" class="etp-week-fc-zone"/>
+        ${bodyHtml}
       </g>`;
-      endRows.push({ e, x: X(5), y: Y(Number(e.pts[4].q50)), text: `${e.shortName} ${Number(e.pts[4].q50).toFixed(3)}` });
     });
 
-    let endsHtml = '';
-    if (!compact) {
-      endRows.sort((a, b) => a.y - b.y);
-      const minGap = 15;
-      for (let i = 1; i < endRows.length; i++) {
-        if (endRows[i].y < endRows[i - 1].y + minGap) endRows[i].y = endRows[i - 1].y + minGap;
-      }
-      const maxEndY = T + plotH;
-      for (let i = endRows.length - 1; i >= 0; i--) {
-        if (endRows[i].y > maxEndY) endRows[i].y = maxEndY;
-        if (i > 0 && endRows[i - 1].y > endRows[i].y - minGap) endRows[i - 1].y = endRows[i].y - minGap;
-      }
-      endsHtml = endRows.map((r) => {
-        const dim = focusCode && focusCode !== r.e.code ? ' is-dim' : '';
-        return `<g class="etp-week-lc-end-g${dim}">
-          <line x1="${(r.x + 1).toFixed(1)}" y1="${r.y.toFixed(1)}" x2="${(r.x + 6).toFixed(1)}" y2="${r.y.toFixed(1)}" stroke="${esc(r.e.color)}" stroke-width="2"/>
-          <text x="${(r.x + 9).toFixed(1)}" y="${(r.y + 3.4).toFixed(1)}" class="etp-week-lc-end">${esc(r.text)}</text>
-        </g>`;
-      }).join('');
+    let xTicks = '';
+    const tickSteps = [0, 1, 2, 3, 4, 5];
+    tickSteps.forEach((step) => {
+      const d = step === 0 ? anchorDate : dates[step - 1];
+      if (!d) return;
+      xTicks += `<text x="${X(step).toFixed(1)}" y="${(H - (compact ? 5 : 7)).toFixed(1)}" text-anchor="middle" class="etp-week-lc-xtick${step === 0 ? ' is-anchor' : ''}">${esc(String(d).slice(5))}${step === 0 ? (compact ? '锚' : ' 锚') : ''}</text>`;
+    });
+
+    let hitRects = '';
+    for (let step = 0; step < 6; step++) {
+      const hx = L + step * colW;
+      hitRects += `<rect x="${hx.toFixed(1)}" y="${T}" width="${colW.toFixed(1)}" height="${(hitBottom - T).toFixed(1)}" fill="transparent" class="etp-week-lc-hit" data-lc-idx="${step}" data-gx="${X(step).toFixed(1)}"/>`;
     }
-
-    const anchorDate = drawable[0].anchorDate || wf.baseDate || '';
-    const dates = (Array.isArray(wf.dates) && wf.dates.length ? wf.dates.slice(0, 5) : drawable[0].pts.map((p) => p.date));
-    let xTicks = `<text x="${X(0).toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" class="etp-week-lc-xtick">${esc(String(anchorDate).slice(5))}${compact ? '锚' : ' 锚'}</text>`;
-    let hitRects = `<rect x="${L}" y="${T}" width="${Math.max(0, sepX - L).toFixed(1)}" height="${plotH}" fill="transparent" class="etp-week-lc-hit" data-lc-idx="0" data-gx="${X(0).toFixed(1)}"/>`;
-    const fw = (W - R - sepX) / 5;
-    dates.forEach((d, i) => {
-      const step = i + 1;
-      const cx = X(step);
-      xTicks += `<text x="${cx.toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" class="etp-week-lc-xtick">${esc(String(d).slice(5))}</text>`;
-      hitRects += `<rect x="${(sepX + i * fw).toFixed(1)}" y="${T}" width="${fw.toFixed(1)}" height="${plotH}" fill="transparent" class="etp-week-lc-hit" data-lc-idx="${step}" data-gx="${cx.toFixed(1)}"/>`;
-    });
 
     const svgHtml = `<div class="etp-week-chart-svg-box" data-lc-box="1">
-      <svg class="etp-week-lc-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="未来一周核心 ETF 逐日预测折线图（513100 / 513300 / 159509）">
-        <rect x="${sepX.toFixed(1)}" y="${T}" width="${Math.max(0, W - R - sepX).toFixed(1)}" height="${plotH}" class="etp-week-fc-zone"/>
-        ${gridsHtml}
-        <line x1="${sepX.toFixed(1)}" y1="${T}" x2="${sepX.toFixed(1)}" y2="${T + plotH}" class="etp-week-sep"/>
-        <text x="${(sepX + 4).toFixed(1)}" y="${T + 10}" class="etp-week-zone-tag">预测区 (80% 区间)</text>
-        ${bandsHtml}
-        ${endsHtml}
-        <line class="etp-week-lc-guide" x1="${X(0).toFixed(1)}" y1="${T}" x2="${X(0).toFixed(1)}" y2="${T + plotH}" style="display:none"/>
+      <svg class="etp-week-lc-svg etp-wk-stack-svg${compact ? ' is-compact' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="未来一周核心 ETF 分标的价格预测区间图（513100 / 513300 / 159509）">
+        ${panelsHtml}
+        <line class="etp-week-lc-guide" x1="${X(0).toFixed(1)}" y1="${T}" x2="${X(0).toFixed(1)}" y2="${hitBottom}" style="display:none"/>
         ${xTicks}
         ${hitRects}
       </svg>
@@ -2494,18 +3045,11 @@
             return `<div class="wk-lc-tip-row"><div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(e.color)}"></span>${esc(e.shortName)} (${esc(e.code)}) <span class="wk-badge is-degraded">样本不足</span></div></div>`;
           }
           const p = e.pts[ptIdx];
-          const low = p.low != null ? p.low : p.q10;
-          const high = p.high != null ? p.high : p.q90;
           const chgPct = pointChgPct(e.sObj, ptIdx);
           const cumChg = pointCumChgPct(e.sObj, ptIdx);
-          const lowTone = pctToneCls(p.chgLowPct);
-          const highTone = pctToneCls(p.chgHighPct);
-          const lowTxt = p.chgLowPct != null ? `${Number(p.chgLowPct) >= 0 ? '+' : ''}${Number(p.chgLowPct).toFixed(2)}%` : '—';
-          const highTxt = p.chgHighPct != null ? `${Number(p.chgHighPct) >= 0 ? '+' : ''}${Number(p.chgHighPct).toFixed(2)}%` : '—';
           const upPct = p.upProb != null ? `${Math.round(Number(p.upProb) * 100)}%` : '—';
           return `<div class="wk-lc-tip-row">
             <div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(e.color)}"></span>${esc(e.shortName)} (${esc(e.code)}) <b>¥${esc(fmtPrice(p.q50))}</b><span class="wk-lc-tip-chg ${pctToneCls(chgPct)}" title="当日预测涨跌（相对前一日基准，首日相对 T 收盘）">${esc(fmtPct(chgPct, 2))}</span></div>
-            <div class="wk-lc-tip-sub">区间 ¥${esc(fmtPrice(low))}–¥${esc(fmtPrice(high))} · 区间涨跌 <em class="${lowTone}">${esc(lowTxt)}</em> ~ <em class="${highTone}">${esc(highTxt)}</em></div>
             <div class="wk-lc-tip-sub">较锚点 <em class="${pctToneCls(cumChg)}">${esc(fmtPct(cumChg, 2))}</em> · 上涨概率 ${esc(upPct)}</div>
           </div>`;
         }).join('');
@@ -2698,6 +3242,7 @@
   function paintWeekForecast(checkedItems, activePair) {
     const host = $('etpWeekForecast');
     if (!host) return;
+    if (weekPtAc) { weekPtAc.abort(); weekPtAc = null; }
     const peers = lastData && lastData.nasdaqEtfs;
     if (!peers) {
       if (weekLcAc) { weekLcAc.abort(); weekLcAc = null; }
@@ -2861,7 +3406,9 @@
       </tr>`;
     }).join('');
 
-    const outlookHtml = renderWeekOutlookHtml(wf, colorOf);
+    const outlookModel = buildOutlookPointModel(wf, colorOf);
+    outlookModel.width = Math.max(280, Math.round(hostW - 30));
+    const outlookHtml = renderWeekOutlookHtml(wf, colorOf, outlookModel);
     host.innerHTML = `
       <div class="etp-week-head">
         <div class="etp-week-title-row">
@@ -2932,6 +3479,7 @@
 
     updateWeekChartDom();
     bindWeekHover(host, wf, activePair);
+    bindOutlookPointHover(host, outlookModel);
   }
 
   function estimateTextW(text, fontSize) {
@@ -3395,7 +3943,14 @@
         sortDir,
         peers.items.map((x) => [x.code, x.price, x.chgPct, x.chg1wPct, x.chg1mPct, x.chgYtdPct, x.periodBase && [x.periodBase.week, x.periodBase.month, x.periodBase.year], x.premiumPct, x.sharesYi, x.volumeWanLots, x.turnoverYi, x.turnoverRate]),
         peers.hist && Array.isArray(peers.hist.dates) ? [peers.hist.days, peers.hist.dates[0], peers.hist.dates[peers.hist.dates.length - 1]] : null,
-        peers.projection ? [peers.projection.asOf, peers.projection.modelVersion] : null,
+        peers.projection ? [
+          peers.projection.asOf,
+          peers.projection.modelVersion,
+          peers.projection.weekForecast && peers.projection.weekForecast.baseDate,
+          peers.projection.weekForecast && peers.projection.weekForecast.history && peers.projection.weekForecast.history.updatedAt,
+          peers.projection.weekForecast && peers.projection.weekForecast.history && Array.isArray(peers.projection.weekForecast.history.entries)
+            ? peers.projection.weekForecast.history.entries.length : null,
+        ] : null,
       ]);
       if (!force && sig === lastSig) return;
       lastSig = sig;
