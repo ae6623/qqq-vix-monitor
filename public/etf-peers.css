@@ -2522,6 +2522,18 @@ html[data-pack="v3"] .etp-title {
 .sfc-node-body {
   padding: 12px 14px;
 }
+.sfc-node-fold.etp-node-fold {
+  transition: border-color 0.45s ease, background-color 0.45s ease, box-shadow 0.45s ease;
+}
+.sfc-node-fold.etp-node-fold > summary {
+  transition: background-color 0.45s ease, border-color 0.45s ease;
+}
+.sfc-node-fold.etp-node-fold > summary .etp-node-idx,
+.sfc-node-fold.etp-node-fold > summary .etp-node-title,
+.sfc-node-fold.etp-node-fold > summary .etp-fold-hint,
+.sfc-node-fold.etp-node-fold > summary .etp-fold-caret {
+  transition: background-color 0.45s ease, border-color 0.45s ease, color 0.45s ease;
+}
 .sfc-node-subline {
   display: flex;
   flex-wrap: wrap;

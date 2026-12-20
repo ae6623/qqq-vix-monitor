@@ -79,7 +79,7 @@
     const fmtS = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
     if (main && window.SiteForecast) {
       window.SiteForecast.render(main, { forecast: fc, forecastV2: fcV2, etfs: etfs || [] }, {
-        nodes: { v1: { idx: '①', staticOpen: true }, v2: { idx: '②' } },
+        nodes: { v1: { idx: '①' }, v2: { idx: '②' } },
       });
     }
     const v2ByCode = new Map(((fcV2 && fcV2.items) || []).map((x) => [x.code, x]));

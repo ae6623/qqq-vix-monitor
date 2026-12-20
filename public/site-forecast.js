@@ -697,8 +697,88 @@
     return el;
   }
 
+  let introPlayed = false;
+
+  function animateNodeFold(det, opening, duration, done) {
+    const body = det.querySelector(':scope > .etp-fold-body');
+    if (!body || typeof body.animate !== 'function') {
+      det.open = opening;
+      if (done) done();
+      return;
+    }
+    const cs = getComputedStyle(body);
+    const padT = cs.paddingTop;
+    const padB = cs.paddingBottom;
+    let anim;
+    const finish = () => {
+      if (opening) det.open = true;
+      else det.open = false;
+      body.style.overflow = '';
+      body.style.height = '';
+      body.style.paddingTop = '';
+      body.style.paddingBottom = '';
+      body.style.opacity = '';
+      if (anim) anim.cancel();
+      if (done) done();
+    };
+    if (!opening) {
+      const h = body.getBoundingClientRect().height;
+      body.style.overflow = 'hidden';
+      anim = body.animate([
+        { height: h + 'px', paddingTop: padT, paddingBottom: padB, opacity: 1 },
+        { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 },
+      ], { duration, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' });
+    } else {
+      det.open = true;
+      body.style.overflow = 'hidden';
+      body.style.height = 'auto';
+      const target = body.getBoundingClientRect().height;
+      body.style.height = '0px';
+      body.style.paddingTop = '0px';
+      body.style.paddingBottom = '0px';
+      body.style.opacity = '0';
+      anim = body.animate([
+        { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 },
+        { height: target + 'px', paddingTop: padT, paddingBottom: padB, opacity: 1 },
+      ], { duration, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' });
+    }
+    anim.onfinish = finish;
+    anim.oncancel = () => { if (body.style.overflow === 'hidden') finish(); };
+  }
+
+  function playNodeIntro(container, p1, p2) {
+    const d1 = p1.querySelector(':scope > details.sfc-node-fold');
+    const d2 = p2 && p2.querySelector(':scope > details.sfc-node-fold');
+    if (!d1 || !d2) {
+      if (p1) p1._sfcOpen = false;
+      if (p2) p2._sfcOpen = true;
+      return;
+    }
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) {
+      d1.open = false;
+      d2.open = true;
+      p1._sfcOpen = false;
+      p2._sfcOpen = true;
+      return;
+    }
+    container._sfcIntroRunning = true;
+    window.setTimeout(() => {
+      animateNodeFold(d1, false, 900, () => {
+        p1._sfcOpen = false;
+        window.setTimeout(() => {
+          animateNodeFold(d2, true, 1000, () => {
+            p2._sfcOpen = true;
+            container._sfcIntroRunning = false;
+          });
+        }, 180);
+      });
+    }, 480);
+  }
+
   function render(container, data, opts) {
     if (!container || !data) return;
+    if (container._sfcIntroRunning) return;
     const fc = data.forecast;
     const fcV2 = data.forecastV2;
     const etfs = Array.isArray(data.etfs) ? data.etfs : [];
@@ -712,13 +792,22 @@
     }
     const width = container.clientWidth || (opts && opts.width) || 760;
     const nodes = opts && opts.nodes ? opts.nodes : null;
+    const hasV2 = !!(fcV2 && Array.isArray(fcV2.items) && fcV2.items.length);
+    const playIntro = !!(nodes && nodes.v1 && nodes.v2 && hasV2 && !introPlayed && !container._sfcIntroDone);
     const p1 = ensurePanelEl(container, 'v1');
     p1._sfcNode = nodes && nodes.v1 ? nodes.v1 : null;
+    if (playIntro) p1._sfcOpen = true;
     renderPanel(p1, fc, etfs, 'v1', width);
     if (fcV2 && Array.isArray(fcV2.items) && fcV2.items.length) {
       const p2 = ensurePanelEl(container, 'v2');
       p2._sfcNode = nodes && nodes.v2 ? nodes.v2 : null;
+      if (playIntro) p2._sfcOpen = false;
       renderPanel(p2, fcV2, etfs, 'v2', width);
+      if (playIntro) {
+        introPlayed = true;
+        container._sfcIntroDone = true;
+        playNodeIntro(container, p1, p2);
+      }
     } else {
       const staleP2 = container.querySelector(':scope > .sfc-panel[data-sfc-ver="v2"]');
       if (staleP2) staleP2.remove();
