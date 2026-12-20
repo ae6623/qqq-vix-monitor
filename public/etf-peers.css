@@ -1858,3 +1858,701 @@ html[data-pack="v3"] .etp-title {
     min-width: 1260px;
   }
 }
+
+/* ===== 未来一周（5 个交易日）点位区间与交叉概率预测 (#etpWeekForecast) ===== */
+.etp-week {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--etp-border);
+  border-radius: var(--etp-radius);
+  background: var(--etp-bg-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.etp-week:empty {
+  display: none;
+}
+.etp-week-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.etp-week-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.etp-week-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--etp-text);
+  letter-spacing: 0.01em;
+}
+.etp-week-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--etp-border);
+  background: var(--etp-accent-bg);
+  color: var(--etp-accent);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.etp-week-sub {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--etp-muted);
+  overflow-wrap: anywhere;
+}
+
+.etp-week-fans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.etp-week-fan-card,
+.etp-week-cross-card,
+.etp-week-diag-card,
+.etp-week-table-card {
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--etp-border-soft);
+  border-radius: var(--etp-radius);
+  background: var(--etp-bg);
+}
+.etp-week-fan-head,
+.etp-week-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 8px;
+  margin-bottom: 6px;
+  min-width: 0;
+}
+.etp-week-fan-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--etp-text);
+}
+.etp-week-fan-meta,
+.wk-card-meta {
+  font-size: 10px;
+  color: var(--etp-muted);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wk-card-title {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--etp-text);
+  overflow-wrap: anywhere;
+}
+
+.etp-week-svg-box {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.etp-week-fan-svg,
+.etp-week-cross-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.etp-week-fc-zone {
+  fill: var(--etp-chip-bg);
+  opacity: 0.45;
+}
+.etp-week-grid {
+  stroke: var(--etp-border-soft);
+  stroke-width: 1;
+}
+.etp-week-sep {
+  stroke: var(--etp-border);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+.etp-week-zone-tag {
+  font-size: 9px;
+  font-weight: 700;
+  fill: var(--etp-muted);
+}
+.etp-week-ytick,
+.etp-week-xtick {
+  font-size: 9px;
+  fill: var(--etp-muted);
+  font-variant-numeric: tabular-nums;
+}
+.etp-week-anchor-dot {
+  fill: var(--etp-text);
+}
+.etp-week-anchor-txt,
+.etp-week-pt-val {
+  font-size: 9.2px;
+  font-weight: 700;
+  fill: var(--etp-text);
+  font-variant-numeric: tabular-nums;
+}
+.etp-week-pt-prob,
+.etp-week-bar-sub {
+  font-size: 8.8px;
+  font-weight: 700;
+  fill: var(--etp-muted);
+  font-variant-numeric: tabular-nums;
+}
+.etp-week-pt-prob.is-up {
+  fill: var(--etp-up);
+}
+.etp-week-pt-prob.is-down {
+  fill: var(--etp-down);
+}
+.etp-week-bar-cum {
+  fill: var(--etp-accent);
+  fill-opacity: 0.28;
+  stroke: var(--etp-accent);
+  stroke-width: 1;
+}
+.etp-week-bar-day {
+  fill: var(--etp-accent);
+  fill-opacity: 0.82;
+}
+.etp-week-hit-col,
+.etp-week-cross-hit {
+  cursor: crosshair;
+}
+
+.etp-week-tip {
+  position: absolute;
+  top: 4px;
+  z-index: 6;
+  pointer-events: none;
+  min-width: 175px;
+  max-width: 245px;
+  padding: 7px 9px;
+  border: 1px solid var(--etp-border);
+  border-radius: 6px;
+  background: var(--etp-bg);
+  color: var(--etp-text);
+  font-size: 10.5px;
+  line-height: 1.45;
+  box-shadow: 0 8px 22px -8px rgba(0, 0, 0, 0.38);
+}
+.etp-week-tip[hidden] {
+  display: none;
+}
+.wk-tip-head {
+  font-weight: 800;
+  color: var(--etp-accent);
+  margin-bottom: 3px;
+  border-bottom: 1px dashed var(--etp-border-soft);
+  padding-bottom: 2px;
+}
+.wk-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--etp-muted);
+}
+.wk-tip-row b {
+  color: var(--etp-text);
+  font-weight: 700;
+}
+
+.etp-week-fan-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 20px 10px;
+  border: 1px dashed var(--etp-border-soft);
+  border-radius: 6px;
+  background: var(--etp-bg-2);
+  color: var(--etp-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.wk-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wk-badge.is-degraded {
+  background: var(--etp-warn-bg);
+  color: var(--etp-warn);
+  border: 1px solid var(--etp-border-soft);
+}
+
+.etp-week-mid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 8px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.etp-week-diag-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 8px;
+  margin-bottom: 8px;
+}
+.wk-diag-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  background: var(--etp-bg-2);
+  border: 1px solid var(--etp-border-soft);
+  font-size: 10.5px;
+  min-width: 0;
+}
+.wk-diag-item.is-wide {
+  grid-column: 1 / -1;
+}
+.wk-diag-item .k {
+  color: var(--etp-muted);
+  white-space: nowrap;
+}
+.wk-diag-item .v {
+  color: var(--etp-text);
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.etp-week-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--etp-border-soft);
+}
+.etp-week-target-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 8px;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.wk-t-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  color: var(--etp-text);
+}
+.wk-t-vals {
+  color: var(--etp-muted);
+  font-variant-numeric: tabular-nums;
+}
+.wk-t-vals b {
+  color: var(--etp-text);
+  font-weight: 800;
+}
+.wk-t-vals em {
+  font-style: normal;
+  font-weight: 700;
+  margin-left: 3px;
+}
+
+.etp-week-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.etp-week-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.etp-week-table th,
+.etp-week-table td {
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--etp-border-soft);
+  text-align: left;
+  vertical-align: top;
+}
+.etp-week-table th {
+  background: var(--etp-th-bg);
+  color: var(--etp-text);
+  font-weight: 800;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.etp-week-table th[data-code],
+.etp-week-table tbody td {
+  cursor: pointer;
+}
+.etp-week-table th[data-code]:hover {
+  color: var(--etp-accent);
+}
+.etp-week-table th small {
+  margin-left: 4px;
+  font-weight: 600;
+  color: var(--etp-muted);
+}
+.etp-week-table tbody tr:hover {
+  background: var(--etp-row-hover);
+}
+.etp-week-table tbody tr.etp-week-summary-row {
+  background: var(--etp-core-row-bg);
+}
+.etp-week-table tbody tr.etp-week-summary-row:hover {
+  background: var(--etp-core-row-hover);
+}
+.etp-week-table tbody tr.etp-week-summary-row td {
+  border-top: 1px solid var(--etp-border);
+  font-weight: 700;
+}
+.etp-week-table tbody tr.etp-week-summary-row td:first-child {
+  box-shadow: inset 3px 0 0 var(--etp-core-row-edge);
+}
+.etp-week-date-td {
+  white-space: nowrap;
+}
+.wk-d-main {
+  font-weight: 800;
+  color: var(--etp-text);
+}
+.wk-d-sub {
+  font-size: 10px;
+  color: var(--etp-muted);
+}
+.wk-cell-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin-bottom: 2px;
+}
+.wk-mid {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--etp-text);
+}
+.wk-prob {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 0 5px;
+  border: 1px solid var(--etp-border-soft);
+  border-radius: 4px;
+  background: var(--etp-bg);
+}
+.wk-prob.tone-up,
+.wk-t-vals em.tone-up,
+.wk-chg em.tone-up {
+  color: var(--etp-up);
+}
+.wk-prob.tone-down,
+.wk-t-vals em.tone-down,
+.wk-chg em.tone-down {
+  color: var(--etp-down);
+}
+.wk-prob.tone-flat,
+.wk-t-vals em.tone-flat,
+.wk-chg em.tone-flat {
+  color: var(--etp-muted);
+}
+.wk-cell-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  font-size: 10.2px;
+  color: var(--etp-muted);
+}
+.wk-chg em {
+  font-style: normal;
+  font-weight: 700;
+}
+.etp-week-disclaimer {
+  margin-top: 6px;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--etp-muted);
+}
+
+/* 未来一周核心 ETF 逐日预测列表 → 点击展开预测折线图 */
+.etp-week-chart-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.etp-week-chart-toggle:hover .wk-card-title {
+  color: var(--etp-accent);
+}
+.etp-week-chart-toggle:focus-visible {
+  outline: 2px solid var(--etp-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.etp-week-chart-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--etp-border-soft);
+  border-radius: 999px;
+  background: var(--etp-accent-bg);
+  color: var(--etp-accent);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.etp-week-chart-caret {
+  display: inline-block;
+  font-size: 10px;
+  color: var(--etp-accent);
+  transition: transform 0.15s ease;
+}
+.etp-week-chart-toggle[aria-expanded="true"] .etp-week-chart-caret {
+  transform: rotate(180deg);
+}
+.etp-week-chart-panel {
+  margin: 0 0 8px;
+  padding: 8px 0 4px;
+  border-top: 1px dashed var(--etp-border-soft);
+  border-bottom: 1px dashed var(--etp-border-soft);
+  min-width: 0;
+}
+.etp-week-chart-panel[hidden] {
+  display: none;
+}
+.etp-week-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 8px;
+  margin-bottom: 5px;
+  min-width: 0;
+}
+.etp-week-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 6px;
+  margin-bottom: 4px;
+  min-width: 0;
+}
+.etp-week-chart-lg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
+  min-width: 0;
+  padding: 3px 7px;
+  border: 1px solid var(--etp-border-soft);
+  border-radius: 999px;
+  background: var(--etp-bg-2);
+  color: var(--etp-text);
+  font: inherit;
+  font-size: 10.5px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.etp-week-chart-lg:hover {
+  border-color: var(--etp-border);
+  background: var(--etp-row-hover);
+}
+.etp-week-chart-lg:focus-visible {
+  outline: 2px solid var(--etp-accent);
+  outline-offset: 1px;
+}
+.etp-week-chart-lg.is-focus {
+  border-color: var(--etp-accent);
+  background: var(--etp-accent-bg);
+}
+.etp-week-chart-lg.is-dim {
+  opacity: 0.55;
+}
+.etp-week-chart-lg.is-degraded {
+  cursor: default;
+  color: var(--etp-muted);
+}
+.etp-week-chart-lg .wk-lg-name {
+  font-weight: 700;
+}
+.etp-week-chart-lg .wk-lg-val {
+  color: var(--etp-muted);
+  font-variant-numeric: tabular-nums;
+}
+.etp-week-chart-svg-box {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+.etp-week-lc-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.etp-week-lc-grid {
+  stroke: var(--etp-border-soft);
+  stroke-width: 1;
+}
+.etp-week-lc-ytick,
+.etp-week-lc-xtick {
+  font-size: 9px;
+  fill: var(--etp-muted);
+  font-variant-numeric: tabular-nums;
+}
+.etp-week-lc-series.is-dim {
+  opacity: 0.2;
+}
+.etp-week-lc-line {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.etp-week-lc-guide {
+  stroke: var(--etp-border);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+.etp-week-lc-end {
+  font-size: 10px;
+  font-weight: 700;
+  fill: var(--etp-text);
+  font-variant-numeric: tabular-nums;
+}
+.etp-week-lc-end-g.is-dim {
+  opacity: 0.28;
+}
+.etp-week-lc-hit {
+  cursor: crosshair;
+}
+.etp-week-lc-tip {
+  max-width: min(290px, calc(100% - 8px));
+  min-width: 190px;
+}
+.wk-lc-tip-row {
+  margin-top: 4px;
+  padding-top: 3px;
+  border-top: 1px dashed var(--etp-border-soft);
+}
+.wk-lc-tip-row:first-of-type {
+  margin-top: 2px;
+  padding-top: 0;
+  border-top: 0;
+}
+.wk-lc-tip-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 5px;
+  color: var(--etp-text);
+  font-weight: 700;
+}
+.wk-lc-tip-name .etp-chart-dot {
+  flex: 0 0 auto;
+}
+.wk-lc-tip-sub {
+  margin-top: 1px;
+  font-size: 9.8px;
+  line-height: 1.4;
+  color: var(--etp-muted);
+}
+.etp-week-chart-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 10px;
+  border: 1px dashed var(--etp-border-soft);
+  border-radius: 6px;
+  background: var(--etp-bg-2);
+  color: var(--etp-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+@media (max-width: 860px) {
+  .etp-week-mid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .etp-week {
+    padding: 9px;
+  }
+  .etp-week-fans,
+  .etp-week-diag-grid {
+    grid-template-columns: 1fr;
+  }
+  .etp-week-table-wrap {
+    overflow-x: visible;
+  }
+  .etp-week-table,
+  .etp-week-table tbody,
+  .etp-week-table tr,
+  .etp-week-table td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .etp-week-table thead {
+    display: none;
+  }
+  .etp-week-table tr {
+    margin-bottom: 8px;
+    border: 1px solid var(--etp-border-soft);
+    border-radius: 6px;
+    background: var(--etp-bg-2);
+    overflow: hidden;
+  }
+  .etp-week-table td.etp-week-date-td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 6px 9px;
+    background: var(--etp-th-bg);
+    border-bottom: 1px solid var(--etp-border-soft);
+  }
+  .etp-week-table td.etp-week-cell {
+    padding: 6px 9px;
+  }
+  .etp-week-table td.etp-week-cell::before {
+    content: attr(data-etf-label);
+    display: block;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--etp-muted);
+    margin-bottom: 2px;
+  }
+}

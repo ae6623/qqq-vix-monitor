@@ -110,6 +110,10 @@
   let chartRangeMonths = 0;
   let chartBrush = null;
   let chartYZoom = 1;
+  let weekChartOpen = false;
+  let weekChartFocus = null;
+  let lastWeekCtx = null;
+  let weekLcAc = null;
 
   const isNum = (v) => v != null && Number.isFinite(Number(v));
 
@@ -230,10 +234,16 @@
     return n.toFixed(2);
   }
 
+  const cleanZero = (v, eps = 1e-9) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.abs(n) < eps ? 0 : n;
+  };
+
   function metricDeltaFmt(v, metric) {
     if (v == null || !Number.isFinite(Number(v))) return '—';
-    const n = Number(v);
-    const sign = n >= 0 ? '+' : '';
+    const n = cleanZero(v, metric && metric.kind === 'price' ? 5e-4 : 5e-3);
+    const sign = n > 0 ? '+' : (n === 0 ? '+' : '');
     if (metric.kind === 'price') return `${sign}${n.toFixed(3)}${metric.unit ? ` ${metric.unit}` : ''}`;
     if (metric.kind === 'num') return `${sign}${n.toFixed(2)}${metric.unit ? ` ${metric.unit}` : ''}`;
     if (metric.kind === 'pctSigned' || metric.kind === 'pct') return `${sign}${n.toFixed(2)}pp`;
@@ -242,7 +252,7 @@
 
   function relValFmt(v, metric, relMode) {
     if (v == null || !Number.isFinite(Number(v))) return '—';
-    const n = Number(v);
+    const n = cleanZero(v, 5e-3);
     const sign = n >= 0 ? '+' : '';
     if (relMode) return `${sign}${n.toFixed(2)}%`;
     if (metric.kind === 'pctSigned' || metric.kind === 'pct') return `${sign}${n.toFixed(2)}pp`;
@@ -274,22 +284,45 @@
     return x >= 0 ? 1 - p : p;
   }
 
-  function nextBusinessDates(lastDate, count) {
+  // 中国 A 股（上交所/深交所）2024–2027 法定节假日休市表（与服务端 lib/cn-calendar.js 同步）
+  const CN_HOLIDAYS = new Set([
+    '2024-01-01', '2024-02-09', '2024-02-12', '2024-02-13', '2024-02-14', '2024-02-15', '2024-02-16',
+    '2024-04-04', '2024-04-05', '2024-05-01', '2024-05-02', '2024-05-03', '2024-06-10',
+    '2024-09-16', '2024-09-17', '2024-10-01', '2024-10-02', '2024-10-03', '2024-10-04', '2024-10-07',
+    '2025-01-01', '2025-01-28', '2025-01-29', '2025-01-30', '2025-01-31', '2025-02-03', '2025-02-04',
+    '2025-04-04', '2025-05-01', '2025-05-02', '2025-05-05', '2025-05-30', '2025-06-02',
+    '2025-10-01', '2025-10-02', '2025-10-03', '2025-10-06', '2025-10-07', '2025-10-08',
+    '2026-01-01', '2026-01-02', '2026-02-16', '2026-02-17', '2026-02-18', '2026-02-19', '2026-02-20', '2026-02-23',
+    '2026-04-06', '2026-05-01', '2026-05-04', '2026-05-05', '2026-06-19', '2026-09-25',
+    '2026-10-01', '2026-10-02', '2026-10-05', '2026-10-06', '2026-10-07',
+    '2027-01-01', '2027-02-05', '2027-02-08', '2027-02-09', '2027-02-10', '2027-02-11', '2027-02-12',
+    '2027-04-05', '2027-05-03', '2027-05-04', '2027-05-05', '2027-06-09', '2027-09-15',
+    '2027-10-01', '2027-10-04', '2027-10-05', '2027-10-06', '2027-10-07',
+  ]);
+
+  function nextCnTradingDates(lastDate, count) {
     const out = [];
+    const n = Math.max(0, Math.floor(Number(count) || 0));
+    if (!n) return out;
     const start = Date.parse(`${lastDate}T00:00:00Z`);
     if (!Number.isFinite(start)) return out;
     let cur = start;
-    while (out.length < count) {
+    let guard = 0;
+    while (out.length < n && guard < n * 10 + 60) {
+      guard++;
       cur += 86400000;
-      const day = new Date(cur).getUTCDay();
+      const dt = new Date(cur);
+      const day = dt.getUTCDay();
       if (day === 0 || day === 6) continue;
-      out.push(new Date(cur).toISOString().slice(0, 10));
+      const ymd = dt.toISOString().slice(0, 10);
+      if (CN_HOLIDAYS.has(ymd)) continue;
+      out.push(ymd);
     }
     return out;
   }
 
   function signTone(v) {
-    const n = Number(v);
+    const n = cleanZero(v, 5e-3);
     if (!Number.isFinite(n) || n === 0) return 'flat';
     return n > 0 ? 'up' : 'down';
   }
@@ -305,19 +338,25 @@
     const ys = pts.map((p) => (logMode ? Math.log(p.v) : p.v));
     const ts = pts.map((p) => p.t);
     const reg = linReg(ts, ys);
-    const drift = reg.slope;
+    // 稳健收缩漂移：混合近期差分中位/EWMA 与全窗口回归斜率，并向 0 温和收缩防噪音外推
+    const diffs = [];
     let ss = 0;
     let m = 0;
     for (let k = 1; k < pts.length; k++) {
       const dt = ts[k] - ts[k - 1] || 1;
       const dy = ys[k] - ys[k - 1];
-      const resid = dy - drift * dt;
+      diffs.push(dy / dt);
+      const resid = dy - reg.slope * dt;
       ss += (resid * resid) / dt;
       m++;
     }
     const sigma = m > 1 ? Math.sqrt(ss / (m - 1)) : 0;
+    const rs = robustDiffStats(ys, 25);
+    const rawDrift = diffs.length >= 10 ? 0.55 * reg.slope + 0.45 * rs.drift : reg.slope;
+    const shrink = pts.length / (pts.length + 18);
+    const drift = rawDrift * shrink;
     const lastVal = pts[pts.length - 1].v;
-    const expectedRaw = logMode ? (Math.exp(drift * PROJ_HORIZON) - 1) * 100 : drift * PROJ_HORIZON;
+    const expectedRaw = cleanZero(logMode ? (Math.exp(drift * PROJ_HORIZON) - 1) * 100 : drift * PROJ_HORIZON, 5e-3);
     let dir = 'flat';
     if (pts.length >= 6 && sigma > 1e-9) {
       const z = (Math.abs(drift) * Math.sqrt(PROJ_HORIZON)) / sigma;
@@ -340,40 +379,37 @@
     };
   }
 
+  // 对称两两价差去趋势残差 ZigZag：直接在 r_t = x_t - (alpha + beta * t) 上识别阶段顶底，
+  // 交换 (A, B) <-> (B, A) 时拐点日期 100% 不变（top <-> bottom 精确互换）
   function detectPairEvents(series, alpha, beta, sigma, isLogMode = true, aValues = null) {
     const n = series ? series.length : 0;
     if (n < 10) return [];
-    const av = Array.isArray(aValues) && aValues.length === n
-      ? aValues.map((v) => Number(v))
-      : series.map((pt) => pt.x);
-    let diffSum = 0;
-    let aMin = Infinity;
-    let aMax = -Infinity;
-    for (let i = 0; i < n; i++) {
-      const v = av[i];
-      if (!Number.isFinite(v)) return [];
-      if (v < aMin) aMin = v;
-      if (v > aMax) aMax = v;
-      if (i > 0) {
-        const d = v - av[i - 1];
-        diffSum += d * d;
-      }
-    }
-    const diffSigma = Math.sqrt(diffSum / Math.max(1, n - 1));
-    const aRange = aMax - aMin;
-    if (!Number.isFinite(diffSigma) || diffSigma < 1e-6 || aRange < 1e-6) return [];
     const residuals = new Array(n);
     let rMin = Infinity;
     let rMax = -Infinity;
+    let drSum2 = 0;
+    let drCnt = 0;
     for (let i = 0; i < n; i++) {
-      const r = series[i].x - (alpha + beta * series[i].t);
+      const x = Number(series[i].x);
+      if (!Number.isFinite(x)) return [];
+      const r = x - (alpha + beta * series[i].t);
       residuals[i] = r;
       if (r < rMin) rMin = r;
       if (r > rMax) rMax = r;
+      if (i > 0) {
+        const dr = r - residuals[i - 1];
+        drSum2 += dr * dr;
+        drCnt++;
+      }
     }
     const rSpan = rMax - rMin;
-    const revThresh = Math.max(1.25 * diffSigma, aRange * 0.04);
+    const sigmaR = sigmaROf(residuals);
+    if (!Number.isFinite(sigmaR) || sigmaR < 1e-6 || rSpan < 1e-6) return [];
+    const sigmaDr = drCnt > 0 ? Math.sqrt(drSum2 / drCnt) : sigmaR * 0.5;
+    const floor = isLogMode ? 0.0035 : rSpan * 0.10;
+    const revThresh = Math.max(1.15 * sigmaR, Math.min(1.8 * sigmaDr, 1.45 * sigmaR), floor);
     const minBars = Math.max(3, Math.min(8, Math.floor(n / 35)));
+
     const makeEvent = (kind, idx, prominence, confirmIdx = null) => {
       const pt = series[idx];
       const label = kind === 'bottom' ? '触底' : kind === 'top' ? '触顶' : '相遇';
@@ -385,7 +421,7 @@
         i: idx,
         date: pt.date,
         x: pt.x,
-        aVal: av[idx],
+        aVal: Array.isArray(aValues) && aValues[idx] != null ? Number(aValues[idx]) : pt.x,
         residual: residuals[idx],
         prominence,
         label,
@@ -394,110 +430,115 @@
       if (confirmIdx != null) ev.confirmIdx = confirmIdx;
       return ev;
     };
-    const isLocalExtreme = (idx, kind) => {
-      if (idx < 2 || idx >= n - 2) return false;
-      let hasStrict = false;
-      for (let d = -2; d <= 2; d++) {
-        if (d === 0) continue;
-        const v = av[idx + d];
-        if (kind === 'top') {
-          if (v > av[idx]) return false;
-          if ((d === -1 || d === 1) && v < av[idx]) hasStrict = true;
-        } else {
-          if (v < av[idx]) return false;
-          if ((d === -1 || d === 1) && v > av[idx]) hasStrict = true;
-        }
-      }
-      return hasStrict;
-    };
-    const snapPivot = (idx, kind) => {
-      if (isLocalExtreme(idx, kind)) return idx;
-      let best = null;
-      for (let k = Math.max(2, idx - 2); k <= Math.min(n - 3, idx + 2); k++) {
-        if (k === idx || !isLocalExtreme(k, kind)) continue;
-        if (best == null || Math.abs(k - idx) < Math.abs(best - idx)) best = k;
-      }
-      return best;
-    };
-    const pivots = [];
-    let lastConfirmedIdx = -minBars;
-    let lastConfirmedVal = av[0];
-    const confirmPivot = (kind, idx, confirmIdx) => {
-      const snapped = snapPivot(idx, kind);
-      if (snapped == null) return;
-      if (pivots.length && snapped <= pivots[pivots.length - 1].idx) return;
-      const prom = Math.abs(av[snapped] - lastConfirmedVal) / diffSigma;
-      lastConfirmedIdx = snapped;
-      lastConfirmedVal = av[snapped];
-      if (prom >= 1.2) pivots.push(makeEvent(kind, snapped, prom, confirmIdx));
-    };
-    let state = 0;
-    let pivotIdx = 0;
-    let pivotVal = av[0];
+
+    // 对称初始化：同时跟踪最高残差与最低残差，确保正负镜像严格对称
+    let dir = 0;
+    let hiIdx = 0;
+    let hiVal = residuals[0];
+    let loIdx = 0;
+    let loVal = residuals[0];
+    let extIdx = 0;
+    let extVal = residuals[0];
+    let lastConfIdx = 0;
+    let lastConfVal = residuals[0];
+    const rawPivots = [];
+
     for (let i = 1; i < n; i++) {
-      const val = av[i];
-      if (state === 0) {
-        if (val - pivotVal >= revThresh) {
-          state = 1;
-          pivotIdx = i;
-          pivotVal = val;
-        } else if (pivotVal - val >= revThresh) {
-          state = -1;
-          pivotIdx = i;
-          pivotVal = val;
-        } else if (Math.abs(val - av[0]) > Math.abs(pivotVal - av[0])) {
-          pivotVal = val;
-          pivotIdx = i;
+      const rv = residuals[i];
+      if (dir === 0) {
+        if (rv > hiVal) { hiVal = rv; hiIdx = i; }
+        if (rv < loVal) { loVal = rv; loIdx = i; }
+        const upMove = rv - loVal;
+        const dnMove = hiVal - rv;
+        if (upMove >= revThresh && upMove >= dnMove && i - loIdx >= 1) {
+          rawPivots.push({ idx: loIdx, kind: 'bottom', val: loVal, confirmIdx: i });
+          lastConfIdx = loIdx;
+          lastConfVal = loVal;
+          dir = 1;
+          extIdx = i;
+          extVal = rv;
+        } else if (dnMove >= revThresh && dnMove > upMove && i - hiIdx >= 1) {
+          rawPivots.push({ idx: hiIdx, kind: 'top', val: hiVal, confirmIdx: i });
+          lastConfIdx = hiIdx;
+          lastConfVal = hiVal;
+          dir = -1;
+          extIdx = i;
+          extVal = rv;
         }
-        continue;
-      }
-      if (state === 1) {
-        if (val > pivotVal) {
-          pivotVal = val;
-          pivotIdx = i;
-          continue;
+      } else if (dir === 1) {
+        if (rv > extVal) {
+          extVal = rv;
+          extIdx = i;
+        } else if (extVal - rv >= revThresh && extIdx - lastConfIdx >= minBars) {
+          const prom = Math.abs(extVal - lastConfVal) / sigmaR;
+          if (prom >= 1.2) rawPivots.push({ idx: extIdx, kind: 'top', val: extVal, prominence: prom, confirmIdx: i });
+          lastConfIdx = extIdx;
+          lastConfVal = extVal;
+          dir = -1;
+          extIdx = i;
+          extVal = rv;
         }
-        if (pivotVal - val >= revThresh) {
-          if (pivotIdx - lastConfirmedIdx >= minBars) confirmPivot('top', pivotIdx, i);
-          state = -1;
-          pivotIdx = i;
-          pivotVal = val;
-        }
-      } else if (state === -1) {
-        if (val < pivotVal) {
-          pivotVal = val;
-          pivotIdx = i;
-          continue;
-        }
-        if (val - pivotVal >= revThresh) {
-          if (pivotIdx - lastConfirmedIdx >= minBars) confirmPivot('bottom', pivotIdx, i);
-          state = 1;
-          pivotIdx = i;
-          pivotVal = val;
+      } else if (dir === -1) {
+        if (rv < extVal) {
+          extVal = rv;
+          extIdx = i;
+        } else if (rv - extVal >= revThresh && extIdx - lastConfIdx >= minBars) {
+          const prom = Math.abs(extVal - lastConfVal) / sigmaR;
+          if (prom >= 1.2) rawPivots.push({ idx: extIdx, kind: 'bottom', val: extVal, prominence: prom, confirmIdx: i });
+          lastConfIdx = extIdx;
+          lastConfVal = extVal;
+          dir = 1;
+          extIdx = i;
+          extVal = rv;
         }
       }
     }
+
+    const pivots = [];
+    for (let k = 0; k < rawPivots.length; k++) {
+      const p = rawPivots[k];
+      let prom = p.prominence;
+      if (prom == null) {
+        const refVal = k + 1 < rawPivots.length ? rawPivots[k + 1].val : extVal;
+        prom = Math.abs(refVal - p.val) / sigmaR;
+      }
+      if (prom >= 1.2) pivots.push(makeEvent(p.kind, p.idx, prom, p.confirmIdx));
+    }
+
     const rawEvents = pivots.slice();
-    const deadband = Math.max(0.35 * sigmaROf(residuals), isLogMode ? 0.0015 : rSpan * 0.02);
-    const minExcursion = 0.8 * sigmaROf(residuals);
-    for (let p = 0; p < pivots.length; p++) {
-      const startIdx = pivots[p].idx;
-      const endIdx = p + 1 < pivots.length ? pivots[p + 1].idx : n - 1;
-      const startX = series[startIdx].x;
-      if (Math.abs(startX) < minExcursion) continue;
-      const startSign = startX > 0 ? 1 : -1;
-      let holdBars = 0;
-      for (let i = startIdx + 1; i <= endIdx; i++) {
-        const x = series[i].x;
-        if (x * startSign > deadband) {
-          holdBars++;
-        } else if (x * startSign <= 0 && holdBars >= 2) {
-          const bestIdx = Math.abs(series[i - 1].x) < Math.abs(x) ? i - 1 : i;
-          rawEvents.push(makeEvent('cross', bestIdx, 0.9));
-          break;
+    const deadband = Math.max(0.35 * sigmaR, isLogMode ? 0.0015 : rSpan * 0.02);
+    const minExcursion = 0.8 * sigmaR;
+    let sign = 0;
+    let holdBars = 0;
+    let maxExc = 0;
+    for (let i = 0; i < n; i++) {
+      const x = series[i].x;
+      if (sign === 0) {
+        if (Math.abs(x) > deadband) {
+          sign = x > 0 ? 1 : -1;
+          holdBars = 1;
+          maxExc = Math.abs(x);
+        }
+      } else if (x * sign > deadband) {
+        holdBars++;
+        if (Math.abs(x) > maxExc) maxExc = Math.abs(x);
+      } else if (x * sign <= 0) {
+        if (holdBars >= 2 && maxExc >= minExcursion) {
+          const bestIdx = i > 0 && Math.abs(series[i - 1].x) < Math.abs(x) ? i - 1 : i;
+          rawEvents.push(makeEvent('cross', bestIdx, maxExc / sigmaR, i));
+        }
+        if (Math.abs(x) > deadband) {
+          sign = x > 0 ? 1 : -1;
+          holdBars = 1;
+          maxExc = Math.abs(x);
+        } else {
+          sign = 0;
+          holdBars = 0;
+          maxExc = 0;
         }
       }
     }
+
     const byDate = new Map();
     rawEvents.forEach((ev) => {
       const prev = byDate.get(ev.date);
@@ -522,7 +563,104 @@
     return Math.sqrt(sum / Math.max(1, n - 1));
   }
 
-  function predictPairTrajectory(series, latestRelA, latestRelB, horizon = PROJ_HORIZON, isLogMode = true, relMode = true) {
+  // 稳健统计：指数加权漂移（半衰期 hl 日，近期权重更高）+ MAD 稳健波动（抗单日异常跳空）
+  function robustDiffStats(xs, hl = 20) {
+    const d = [];
+    for (let i = 1; i < xs.length; i++) if (Number.isFinite(xs[i]) && Number.isFinite(xs[i - 1])) d.push(xs[i] - xs[i - 1]);
+    if (d.length < 3) return { drift: 0, sigma: 0, n: d.length };
+    const lam = Math.pow(0.5, 1 / hl);
+    let w = 1, sw = 0, swx = 0;
+    for (let i = d.length - 1; i >= 0; i--) { sw += w; swx += w * d[i]; w *= lam; }
+    const drift = swx / sw;
+    const sorted = d.slice().sort((a, b) => a - b);
+    const med = sorted[sorted.length >> 1];
+    const dev = d.map((v) => Math.abs(v - med)).sort((a, b) => a - b);
+    let sigma = 1.4826 * dev[dev.length >> 1];
+    if (!(sigma > 1e-12)) {
+      const mean = d.reduce((s, v) => s + v, 0) / d.length;
+      sigma = Math.sqrt(d.reduce((s, v) => s + (v - mean) ** 2, 0) / Math.max(1, d.length - 1));
+    }
+    return { drift, sigma, n: d.length };
+  }
+
+  function hash32(str) {
+    let h = 2166136261 >>> 0;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h || 1;
+  }
+
+  // 确定性正态随机数（基于配对代码与截止日哈希，不依赖浮点 xLast 尾差，交换 A/B 结果一致）
+  function seededNormal(seed) {
+    let a = (seed >>> 0) || 1;
+    const rand = () => {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    let spare = null;
+    return () => {
+      if (spare != null) { const v = spare; spare = null; return v; }
+      const u1 = Math.max(1e-12, rand());
+      const u2 = rand();
+      const mag = Math.sqrt(-2 * Math.log(u1));
+      const ang = 2 * Math.PI * u2;
+      spare = mag * Math.sin(ang);
+      return mag * Math.cos(ang);
+    };
+  }
+
+  function medianOfArr(arr) {
+    if (!arr || !arr.length) return 0;
+    const s = arr.slice().sort((a, b) => a - b);
+    const mid = s.length >> 1;
+    return s.length % 2 ? s[mid] : 0.5 * (s[mid - 1] + s[mid]);
+  }
+
+  // 800 对偶路径（400 对 ±z）+ Rao-Blackwellized Brownian Bridge 步内连续触及修正首达分布
+  function simulateFirstPassageBB({ x0, cEff, phiEff, sigmaEps, deadband, maxH, seed, flipSign = 1, halfPaths = 400 }) {
+    const rng = seededNormal(seed);
+    const initSign = x0 > 0 ? 1 : -1;
+    const varEps = Math.max(1e-12, sigmaEps * sigmaEps);
+    const survSum = new Array(maxH).fill(0);
+    const totalPaths = halfPaths * 2;
+    for (let p = 0; p < halfPaths; p++) {
+      let xPos = x0;
+      let xNeg = x0;
+      let sPos = 1;
+      let sNeg = 1;
+      for (let h = 0; h < maxH; h++) {
+        const z = rng() * flipSign;
+        const nextPos = cEff + phiEff * xPos + sigmaEps * z;
+        const nextNeg = cEff + phiEff * xNeg - sigmaEps * z;
+        if (sPos > 0) {
+          if (nextPos * initSign <= 0 || Math.abs(nextPos) <= deadband * 0.45) sPos = 0;
+          else sPos *= (1 - Math.min(1, Math.max(0, Math.exp((-2 * Math.abs(xPos * nextPos)) / varEps))));
+        }
+        if (sNeg > 0) {
+          if (nextNeg * initSign <= 0 || Math.abs(nextNeg) <= deadband * 0.45) sNeg = 0;
+          else sNeg *= (1 - Math.min(1, Math.max(0, Math.exp((-2 * Math.abs(xNeg * nextNeg)) / varEps))));
+        }
+        xPos = nextPos;
+        xNeg = nextNeg;
+        survSum[h] += sPos + sNeg;
+      }
+    }
+    const cum = survSum.map((sv) => Math.max(0, Math.min(0.995, 1 - sv / totalPaths)));
+    const daily = cum.map((c, idx) => Math.max(0, idx === 0 ? c : c - cum[idx - 1]));
+    let median = null;
+    for (let h = 0; h < maxH; h++) {
+      if (cum[h] >= 0.5) { median = h + 1; break; }
+    }
+    return { cum, daily, probBy: (H) => cum[Math.max(0, Math.min(maxH - 1, H - 1))], median };
+  }
+
+  function predictPairTrajectory(series, latestRelA, latestRelB, horizon = PROJ_HORIZON, isLogMode = true, relMode = true, pairOpts = {}) {
     const n = series ? series.length : 0;
     const empty = (status, label, extra = {}) => ({
       status,
@@ -541,43 +679,58 @@
     }
     const win = Math.min(n, 120);
     const start = n - win;
-    const m = win - 1;
-    let sumX = 0;
-    let sumY = 0;
-    for (let i = start + 1; i < n; i++) {
-      sumX += series[i - 1].x;
-      sumY += series[i].x;
-    }
-    const meanX = sumX / m;
-    const meanY = sumY / m;
-    let varX = 0;
-    let cov = 0;
-    for (let i = start + 1; i < n; i++) {
-      const dx = series[i - 1].x - meanX;
-      const dy = series[i].x - meanY;
-      varX += dx * dx;
-      cov += dx * dy;
-    }
-    varX /= m;
-    cov /= m;
-    if (!Number.isFinite(varX) || varX < 1e-12) {
+    const tail = [];
+    for (let i = start; i < n; i++) tail.push(series[i].x);
+    const m = tail.length;
+    const k = m - 1;
+    const meanTail = tail.reduce((s, v) => s + v, 0) / m;
+    const varTail = tail.reduce((s, v) => s + (v - meanTail) * (v - meanTail), 0) / Math.max(1, k);
+    if (!Number.isFinite(varTail) || varTail < 1e-12) {
       return empty('flat', '价差波动过小，暂不预测');
     }
-    const phi = cov / varX;
-    const c = meanY - phi * meanX;
-    let sse = 0;
-    for (let i = start + 1; i < n; i++) {
-      const err = series[i].x - (c + phi * series[i - 1].x);
-      sse += err * err;
+
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    const diffs = [];
+    for (let i = 1; i < m; i++) {
+      const x0 = tail[i - 1];
+      const x1 = tail[i];
+      sx += x0;
+      sy += x1;
+      sxx += x0 * x0;
+      sxy += x0 * x1;
+      diffs.push(x1 - x0);
     }
-    const sigmaEps = Math.sqrt(sse / Math.max(1, m - 2));
-    const xLast = series[n - 1].x;
-    const deadband = Math.max(0.4 * sigmaEps, isLogMode ? 0.0015 : 0.002);
+    const denom = k * sxx - sx * sx;
+    const phiOls = Math.abs(denom) > 1e-14 ? (k * sxy - sx * sy) / denom : 0.9;
+    // Kendall 小样本偏差修正 + 按同指数/跨指数经验贝叶斯先验收缩
+    const phiKendall = Math.max(-0.4, Math.min(0.996, (m * phiOls + 1) / Math.max(2, m - 3)));
+    const sameBenchmark = pairOpts.sameBenchmark !== false;
+    const phiPrior = sameBenchmark ? 0.90 : 0.965;
+    const shrinkW = (sameBenchmark ? 14 : 10) / (m + (sameBenchmark ? 14 : 10));
+    const phi = Math.max(-0.4, Math.min(0.995, (1 - shrinkW) * phiKendall + shrinkW * phiPrior));
+
+    const cEst = (sy - phi * sx) / k;
+    const resids = [];
+    for (let i = 1; i < m; i++) resids.push(tail[i] - (cEst + phi * tail[i - 1]));
+    const madEps = medianOfArr(resids.map((e) => Math.abs(e))) * 1.4826;
+    const rmseEps = Math.sqrt(resids.reduce((s, e) => s + e * e, 0) / Math.max(1, k - 2));
+    const sigmaEps = Math.max(1e-6, madEps > 0 ? 0.65 * madEps + 0.35 * rmseEps : rmseEps);
+
+    const xLast = tail[m - 1];
+    const lastDate = series[n - 1].date;
+    const deadband = Math.max(0.28 * sigmaEps, isLogMode ? 0.0012 : Math.sqrt(varTail) * 0.06);
+    const curSpread = latestRelA - latestRelB;
+    let yScale = relMode ? 100 : 1;
+    if (Math.abs(xLast) > 1e-6 && Number.isFinite(curSpread)) {
+      const dyn = curSpread / xLast;
+      if (Number.isFinite(dyn) && dyn > 1e-6) yScale = dyn;
+    }
+    const midBase = (latestRelA + latestRelB) / 2;
+
     if (Math.abs(xLast) <= deadband) {
       const etaDays = 1;
-      const etaDates = nextBusinessDates(series[n - 1].date, 1);
-      const midBase = (latestRelA + latestRelB) / 2;
-      const spreadView = relMode ? (Math.exp(xLast) - 1) * 100 : xLast;
+      const etaDates = nextCnTradingDates(lastDate, 1);
+      const spreadView = relMode && isLogMode ? (Math.exp(xLast) - 1) * 100 : xLast * yScale;
       const pathA = [];
       const pathB = [];
       for (let h = 1; h <= horizon; h++) {
@@ -587,90 +740,108 @@
       }
       return {
         status: 'ok',
+        model: 'ou_calibrated',
         label: '当前已接近相遇，预计 1 个交易日内收敛（20日概率 99%）',
         etaDays,
         etaDate: etaDates[0] || null,
         prob20: 0.99,
         prob60: 0.99,
+        crossProbCum: new Array(60).fill(0.99),
+        crossProbDaily: new Array(60).fill(0).map((_, idx) => (idx === 0 ? 0.99 : 0)),
         halfLife: 1,
         pathA,
         pathB,
         midBase,
-        yScale: 100,
+        yScale,
         xLast,
         mu: 0,
-        phi: 0,
+        phi: Math.round(phi * 1000) / 1000,
       };
     }
-    if (!Number.isFinite(phi) || phi >= 0.985 || phi <= 0.05) {
-      return empty('diverging', '价差呈趋势或逐步发散，暂不预计相遇');
-    }
-    const mu = c / (1 - phi);
-    const halfLife = Math.log(2) / -Math.log(phi);
-    const signLast = xLast > 0 ? 1 : -1;
-    const forecastAt = (h) => {
-      const phiH = Math.pow(phi, h);
-      const meanH = mu + (xLast - mu) * phiH;
-      const varH = (sigmaEps * sigmaEps) * (1 - phiH * phiH) / (1 - phi * phi);
-      const sdH = Math.sqrt(Math.max(varH, 1e-12));
-      const crossProb = normCdf((-signLast * meanH) / sdH);
-      return { meanH, sdH, crossProb: Math.max(0, Math.min(1, crossProb)) };
-    };
-    const f20 = forecastAt(20);
-    const f60 = forecastAt(60);
-    let etaDays = null;
-    if (mu * signLast < 0 && Math.abs(xLast - mu) > 1e-12) {
-      const ratio = -mu / (xLast - mu);
-      if (ratio > 0) {
-        const raw = Math.log(ratio) / Math.log(phi);
-        if (Number.isFinite(raw) && raw > 0) etaDays = Math.max(1, Math.round(raw));
-      }
-    }
-    if (etaDays == null && Math.abs(mu) < Math.abs(xLast) && f60.crossProb >= 0.5) {
-      for (let h = 1; h <= 60; h++) {
-        if (forecastAt(h).crossProb >= 0.5) { etaDays = h; break; }
-      }
-    }
+
+    // 修复 phi <= 0.05 快均值回归误判发散：-0.40 <= phi < 0.985 均走均值回归，仅 phi >= 0.985 走漂移随机游走
+    const isMeanRev = phi < 0.985;
+    const medX = medianOfArr(tail);
+    const sdX = Math.sqrt(varTail);
+    const rawMu = isMeanRev ? cEst / (1 - phi) : medX;
+    const mu = isMeanRev ? Math.max(medX - 2.5 * sdX, Math.min(medX + 2.5 * sdX, 0.75 * rawMu + 0.25 * medX)) : null;
+    const rwDrift = Math.max(-0.2 * sigmaEps, Math.min(0.2 * sigmaEps, 0.25 * (diffs.reduce((s, d) => s + d, 0) / Math.max(1, diffs.length))));
+    const cEff = isMeanRev ? mu * (1 - phi) : rwDrift;
+    const phiEff = isMeanRev ? phi : 1;
+    const halfLife = !isMeanRev
+      ? null
+      : (Math.abs(phi) <= 0.02 ? 0.5 : Math.round((Math.LN2 / -Math.log(Math.abs(phi))) * 10) / 10);
+
+    const codeA = String(pairOpts.codeA || 'A');
+    const codeB = String(pairOpts.codeB || 'B');
+    const sortedPair = [codeA, codeB].sort();
+    const flipSign = codeA > codeB ? -1 : 1;
+    const seed = hash32(`${sortedPair[0]}|${sortedPair[1]}|${lastDate}|${m}|${pairOpts.metricKey || 'price'}`);
+
+    const sim = simulateFirstPassageBB({
+      x0: xLast,
+      cEff,
+      phiEff,
+      sigmaEps,
+      deadband,
+      maxH: 60,
+      seed,
+      flipSign,
+    });
+    const prob20 = sim.probBy(20);
+    const prob60 = sim.probBy(60);
+    const etaDays = sim.median;
     let etaDate = null;
     if (etaDays != null && etaDays > 0 && etaDays <= 250) {
-      const etaDates = nextBusinessDates(series[n - 1].date, etaDays);
+      const etaDates = nextCnTradingDates(lastDate, etaDays);
       etaDate = etaDates.length ? etaDates[etaDates.length - 1] : null;
     }
-    const p20 = Math.round(f20.crossProb * 100);
-    const p60 = Math.round(f60.crossProb * 100);
-    const label = etaDays != null && etaDays <= 60
-      ? `预计 ${etaDays} 个交易日后相遇（20日概率 ${p20}%）`
-      : `价差收敛较慢（20日相遇概率 ${p20}%，60日 ${p60}%）`;
-    const curSpread = latestRelA - latestRelB;
-    let yScale = relMode ? 100 : 1;
-    if (Math.abs(xLast) > 1e-6 && Number.isFinite(curSpread)) {
-      const dyn = curSpread / xLast;
-      if (Number.isFinite(dyn) && dyn > 1e-6) yScale = dyn;
-    }
-    const midBase = (latestRelA + latestRelB) / 2;
+
     const pathA = [];
     const pathB = [];
     for (let h = 1; h <= horizon; h++) {
-      const fh = forecastAt(h);
-      const half = (fh.meanH * yScale) / 2;
-      pathA.push({ step: h, y: midBase + half, sd: fh.sdH * yScale });
-      pathB.push({ step: h, y: midBase - half, sd: fh.sdH * yScale });
+      let meanH;
+      let sdH;
+      if (isMeanRev) {
+        const phiH = Math.pow(phi, h);
+        meanH = mu + (xLast - mu) * phiH;
+        const varH = Math.abs(1 - phi * phi) > 1e-8
+          ? (sigmaEps * sigmaEps) * (1 - phiH * phiH) / (1 - phi * phi)
+          : (sigmaEps * sigmaEps) * h;
+        sdH = Math.sqrt(Math.max(varH, 1e-12));
+      } else {
+        meanH = xLast + rwDrift * h;
+        sdH = sigmaEps * Math.sqrt(h);
+      }
+      const half = (meanH * yScale) / 2;
+      pathA.push({ step: h, y: midBase + half, sd: sdH * yScale });
+      pathB.push({ step: h, y: midBase - half, sd: sdH * yScale });
     }
+
+    const p20Pct = Math.round(prob20 * 100);
+    const p60Pct = Math.round(prob60 * 100);
+    const label = etaDays != null && etaDays <= 60
+      ? `${isMeanRev ? '预计' : '漂移型 · 预计'} ${etaDays} 个交易日后相遇（20日概率 ${p20Pct}%）`
+      : `价差收敛较慢（20日相遇概率 ${p20Pct}%，60日 ${p60Pct}%）`;
+
     return {
       status: 'ok',
+      model: isMeanRev ? 'ou_calibrated' : 'trend_rw',
       label,
       etaDays,
       etaDate,
-      prob20: f20.crossProb,
-      prob60: f60.crossProb,
-      halfLife: Number.isFinite(halfLife) ? Math.round(halfLife * 10) / 10 : null,
+      prob20,
+      prob60,
+      crossProbCum: sim.cum,
+      crossProbDaily: sim.daily,
+      halfLife,
       pathA,
       pathB,
       midBase,
       yScale,
       xLast,
       mu,
-      phi,
+      phi: Math.round(phi * 1000) / 1000,
     };
   }
 
@@ -702,7 +873,11 @@
       ss += (resid * resid) / dt;
       m++;
     }
-    const sigma = m > 1 ? Math.sqrt(ss / (m - 1)) : 0;
+    const sigmaOls = m > 1 ? Math.sqrt(ss / (m - 1)) : 0;
+    const rsPair = robustDiffStats(xs);
+    const rawDriftBlend = rsPair.n >= 10 ? 0.55 * rsPair.drift + 0.45 * reg.slope : reg.slope;
+    const driftBlend = rawDriftBlend * (pts.length / (pts.length + 16));
+    const sigma = rsPair.sigma > 1e-12 ? rsPair.sigma : sigmaOls;
     const leader = xLast >= 0 ? a : b;
     const trailing = xLast >= 0 ? b : a;
     const gapMag = Math.abs(xLast);
@@ -710,44 +885,84 @@
     const gapText = gapMag <= 1e-9
       ? '当前持平'
       : `${leader.name} 领先 ${logMode ? `${gapPct.toFixed(2)}%` : metricAbsFmt(gapMag, metric)}`;
-    const speed = xLast > 0 ? -beta : beta;
-    const closing = gapMag > 1e-9 && speed > 1e-9;
+
+    const useRel = relMode != null ? !!relMode : (metric.kind === 'price' || metric.kind === 'num');
+    const aValues = useRel
+      ? pts.map((p) => (p.va / baseA - 1) * 100)
+      : pts.map((p) => p.va - baseA);
+    const series = pts.map((p, idx) => ({ date: p.date, t: p.t, x: xs[idx], idx }));
+    const events = detectPairEvents(series, reg.intercept, beta, sigma, logMode, aValues);
+    const lastPt = pts[pts.length - 1];
+    const latestRelA = useRel ? (lastPt.va / baseA - 1) * 100 : lastPt.va - baseA;
+    const latestRelB = useRel ? (lastPt.vb / baseB - 1) * 100 : lastPt.vb - baseB;
+
+    const peersItems = (lastData && lastData.nasdaqEtfs && lastData.nasdaqEtfs.items) || [];
+    const metaA = peersItems.find((it) => it.code === a.code);
+    const metaB = peersItems.find((it) => it.code === b.code);
+    const sameBenchmark = metaA && metaB ? String(metaA.benchmark || '') === String(metaB.benchmark || '') : true;
+
+    const prediction = predictPairTrajectory(series, latestRelA, latestRelB, PROJ_HORIZON, logMode, useRel, {
+      codeA: a.code,
+      codeB: b.code,
+      sameBenchmark,
+      metricKey: metric.key,
+    });
+
+    // 单一事实来源：追平估算、20日再相遇概率与下一次相遇预测统一读取同一分层收缩 AR(1)/OU + Brownian Bridge 首达分布
+    let prob = 0;
     let catchDays = null;
-    let catchText;
+    let catchText = '';
+    const speed = xLast > 0 ? -driftBlend : driftBlend;
     if (gapMag <= 1e-9) {
+      prob = 1;
       catchDays = 0;
       catchText = `${a.name} 与 ${b.name} 当前已相遇`;
-    } else if (closing) {
-      const rawDays = gapMag / speed;
-      catchDays = rawDays;
-      const days = Math.max(1, Math.ceil(rawDays));
-      catchText = `${trailing.name} 追平 ${leader.name}：约 ${days} 个交易日${days > 250 ? '（较远）' : ''}`;
-    } else if (speed < -1e-9) {
-      catchText = `${trailing.name} 追平 ${leader.name}：差距仍在扩大，暂无追平信号`;
+    } else if (prediction && prediction.status === 'ok' && Number.isFinite(prediction.prob20)) {
+      prob = prediction.prob20;
+      if (prediction.etaDays != null && prediction.etaDays > 0) {
+        catchDays = prediction.etaDays;
+        catchText = `${trailing.name} 追平 ${leader.name}：中位约 ${prediction.etaDays} 个交易日${prediction.etaDays > 45 ? '（收敛较慢）' : ''}`;
+      } else if (prob >= 0.20) {
+        catchDays = null;
+        catchText = `${trailing.name} 追平 ${leader.name}：中位 >60 日（20日相遇 ${Math.round(prob * 100)}%）`;
+      } else {
+        catchDays = null;
+        catchText = `${trailing.name} 追平 ${leader.name}：价差收敛较弱（20日相遇 ${Math.round(prob * 100)}%）`;
+      }
     } else {
-      catchText = `${trailing.name} 追平 ${leader.name}：趋势未收敛，暂无追平信号`;
+      // 样本 < 30 日极短区间回退布朗首达闭式
+      const closingFallback = gapMag > 1e-9 && speed > 1e-9;
+      if (sigma < 1e-9) {
+        prob = closingFallback && (gapMag / speed) <= PROJ_HORIZON ? 1 : 0;
+      } else {
+        const muB = xLast > 0 ? driftBlend : -driftBlend;
+        const sd = sigma * Math.sqrt(PROJ_HORIZON);
+        const z1 = (-muB * PROJ_HORIZON - gapMag) / sd;
+        const z2 = (muB * PROJ_HORIZON - gapMag) / sd;
+        const expo = Math.max(-700, Math.min(700, (-2 * muB * gapMag) / (sigma * sigma)));
+        prob = Math.max(0, Math.min(1, normCdf(z1) + Math.exp(expo) * normCdf(z2)));
+      }
+      if (closingFallback) {
+        const days = Math.max(1, Math.ceil(gapMag / speed));
+        catchDays = days;
+        catchText = `${trailing.name} 追平 ${leader.name}：短窗估算约 ${days} 个交易日${days > 250 ? '（较远）' : ''}`;
+      } else {
+        catchText = `${trailing.name} 追平 ${leader.name}：样本 <30 日，暂未见收敛`;
+      }
     }
-    let prob;
-    if (sigma < 1e-9) {
-      prob = gapMag <= 1e-9 ? 1 : (closing && catchDays != null && catchDays <= PROJ_HORIZON ? 1 : 0);
-    } else {
-      const mu = xLast > 0 ? beta : -beta;
-      const d = gapMag;
-      const sd = sigma * Math.sqrt(PROJ_HORIZON);
-      const z1 = (-mu * PROJ_HORIZON - d) / sd;
-      const z2 = (mu * PROJ_HORIZON - d) / sd;
-      const expo = Math.max(-700, Math.min(700, (-2 * mu * d) / (sigma * sigma)));
-      prob = normCdf(z1) + Math.exp(expo) * normCdf(z2);
-      if (!Number.isFinite(prob)) prob = 0;
-      prob = Math.max(0, Math.min(1, prob));
-    }
+    const closing = catchDays != null && catchDays <= 60;
+
+    // 相对强弱趋势方向同样以预测末端均值变化 (mean_20 - xLast) 为准，避免 OU 回归与漂移外推打架
+    const predDelta20 = (prediction && prediction.status === 'ok' && prediction.pathA && prediction.pathA.length >= PROJ_HORIZON && prediction.yScale > 0)
+      ? ((prediction.pathA[PROJ_HORIZON - 1].y - prediction.pathB[PROJ_HORIZON - 1].y) / prediction.yScale) - xLast
+      : driftBlend * PROJ_HORIZON;
     let relDir = 'flat';
-    const relExpRaw = logMode ? (Math.exp(beta * PROJ_HORIZON) - 1) * 100 : beta * PROJ_HORIZON;
+    const relExpRaw = cleanZero(logMode ? (Math.exp(predDelta20) - 1) * 100 : predDelta20, 5e-3);
     if (sigma > 1e-9) {
-      const z = (Math.abs(beta) * Math.sqrt(PROJ_HORIZON)) / sigma;
-      if (z >= 0.25 && Math.abs(relExpRaw) >= (logMode ? 0.15 : 0.005)) relDir = beta > 0 ? 'a' : 'b';
-    } else if (Math.abs(beta) > 1e-12) {
-      relDir = beta > 0 ? 'a' : 'b';
+      const z = Math.abs(predDelta20) / (sigma * Math.sqrt(PROJ_HORIZON));
+      if (z >= 0.22 && Math.abs(relExpRaw) >= (logMode ? 0.15 : 0.005)) relDir = predDelta20 > 0 ? 'a' : 'b';
+    } else if (Math.abs(predDelta20) > 1e-12) {
+      relDir = predDelta20 > 0 ? 'a' : 'b';
     }
     const relExpText = logMode
       ? `${relExpRaw >= 0 ? '+' : ''}${relExpRaw.toFixed(2)}%`
@@ -783,20 +998,12 @@
         moveTone: statB ? statB.expectedTone : 'flat',
       },
     };
-    const useRel = relMode != null ? !!relMode : (metric.kind === 'price' || metric.kind === 'num');
-    const aValues = useRel
-      ? pts.map((p) => (p.va / baseA - 1) * 100)
-      : pts.map((p) => p.va - baseA);
-    const series = pts.map((p, idx) => ({ date: p.date, t: p.t, x: xs[idx], idx }));
-    const events = detectPairEvents(series, reg.intercept, beta, sigma, logMode, aValues);
-    const lastPt = pts[pts.length - 1];
-    const latestRelA = useRel ? (lastPt.va / baseA - 1) * 100 : lastPt.va - baseA;
-    const latestRelB = useRel ? (lastPt.vb / baseB - 1) * 100 : lastPt.vb - baseB;
-    const prediction = predictPairTrajectory(series, latestRelA, latestRelB, PROJ_HORIZON, logMode, useRel);
+
     return {
       a,
       b,
       pairKey: `${a.code}|${b.code}`,
+      sameBenchmark,
       logMode,
       alpha: reg.intercept,
       beta,
@@ -1174,9 +1381,9 @@
           kind: ev.kind,
           value: yA,
           spanTo: yB,
-          color: isBottom ? '#f87171' : '#34d399',
+          color: isBottom ? 'var(--etp-up)' : 'var(--etp-down)',
           text: `${ev.icon} ${ev.label}（${gapTxt}${trendShort}）`,
-          tip: `${ev.date} ${ev.icon} ${ev.label} · ${pair.a.name}(${pair.a.code}) ↔ ${pair.b.name}(${pair.b.code}) · 相对价差 ${gapTxt} · 显著度 ${promTxt} · 后续 ${pair.postTrendShort}`,
+          tip: `${ev.date} ${ev.icon} ${ev.label}（历史确认拐点） · ${pair.a.name}(${pair.a.code}) ↔ ${pair.b.name}(${pair.b.code}) · 相对价差 ${gapTxt} · 显著度 ${promTxt} · 后续 ${pair.postTrendShort}`,
           prominence: ev.prominence,
           idx: ev.idx,
           pairKey: pair.pairKey,
@@ -1193,7 +1400,7 @@
           kind: 'cross',
           value: (yA + yB) / 2,
           spanTo: null,
-          color: '#94a3b8',
+          color: 'var(--etp-muted)',
           text: `◆ 相遇（反转回归${trendShort}）`,
           tip: `${ev.date} ◆ 相遇（反转后关键回归） · ${pair.a.name}(${pair.a.code}) ↔ ${pair.b.name}(${pair.b.code}) · 相对价差 ${gapTxt} · 后续 ${pair.postTrendShort}`,
           prominence: ev.prominence,
@@ -1215,7 +1422,7 @@
           kind: 'signal',
           value: isCross ? (yA + yB) / 2 : yA,
           spanTo: isCross ? null : yB,
-          color: isCross ? '#cbd5e1' : (isBottom ? '#f87171' : '#34d399'),
+          color: isCross ? 'var(--etp-muted)' : (isBottom ? 'var(--etp-up)' : 'var(--etp-down)'),
           text: `${latest.icon} ${latest.label}（${gapTxt}）`,
           tip: `${latest.date} ${latest.icon} ${latest.label} · ${pair.a.name}(${pair.a.code}) ↔ ${pair.b.name}(${pair.b.code}) · 相对价差 ${gapTxt} · 后续 ${pair.postTrendShort}`,
           prominence: latest.prominence,
@@ -1251,8 +1458,21 @@
         color: sr.color || '#94a3b8',
         values: sr.values,
       }));
-    if (selected.length < 2 || !dates || eIdx - sIdx < 4) {
+    const peersAllItems = (lastData && lastData.nasdaqEtfs && Array.isArray(lastData.nasdaqEtfs.items))
+      ? lastData.nasdaqEtfs.items.filter((it) => !it.lof)
+      : [];
+    const checkedItems = peersAllItems.filter((it) => !projHidden.has(String(it.code)));
+    if (checkedItems.length < 2 || !dates || eIdx - sIdx < 4) {
       wrap.hidden = true;
+      return;
+    }
+    if (selected.length < 2) {
+      wrap.hidden = false;
+      body.innerHTML = '<div class="etp-chart-empty">所选标的有效历史序列不足 2 只（部分标的历史缺失已降级），下方未来一周预测区仍保留可用标的推算。</div>';
+      trendsEl.innerHTML = '';
+      pairsEl.innerHTML = '<div class="etp-project-empty">有效历史序列不足 2 只，暂无法计算两两追赶配对。</div>';
+      if (forecastEl) forecastEl.innerHTML = '';
+      paintWeekForecast(checkedItems, null, []);
       return;
     }
     wrap.hidden = false;
@@ -1270,7 +1490,7 @@
       if (relMode && !(base > 0)) relMode = false;
     }
     const statMap = new Map(trendStats.map((x) => [x.sr.code, x.stat]));
-    const futureDates = nextBusinessDates(dates[eIdx], PROJ_HORIZON);
+    const futureDates = nextCnTradingDates(dates[eIdx], PROJ_HORIZON);
     const chartDates = visibleDates.concat(futureDates);
     const relByDateMap = new Map();
     const chartSeries = [];
@@ -1355,7 +1575,7 @@
           kind: 'forecast',
           value: activePred.midBase,
           spanTo: null,
-          color: '#94a3b8',
+          color: 'var(--etp-muted)',
           text: `◇ 预计相遇（${activePred.etaDays}个交易日 · 20日${Math.round((activePred.prob20 || 0) * 100)}%）`,
           tip: `${etaDate} ◇ 预计相遇 · ${activePair.a.name}(${activePair.a.code}) ↔ ${activePair.b.name}(${activePair.b.code}) · 约 ${activePred.etaDays} 个交易日后（20日概率 ${Math.round((activePred.prob20 || 0) * 100)}%） · 非历史数据，仅供参考`,
           prominence: 1,
@@ -1506,6 +1726,991 @@
         </div>`;
       }).join('')
       : '<div class="etp-project-empty">所选区间内数据不足（至少需要 5 个共同交易日），暂无法生成两两预测。</div>';
+    paintWeekForecast(checkedItems, activePair, shownPairs);
+  }
+
+  const WEEK_CORE_CODES = ['513100', '513300', '159509'];
+  const WEEKDAY_CN = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+  function weekdayLabelOf(ymd) {
+    const dt = Date.parse(`${ymd}T00:00:00Z`);
+    if (!Number.isFinite(dt)) return '';
+    return WEEKDAY_CN[new Date(dt).getUTCDay()] || '';
+  }
+
+  function clientFallbackSeries(code, meta, hist, weekDates, baseDate) {
+    const rec = hist && hist.byCode && hist.byCode[code];
+    const dArr = (hist && Array.isArray(hist.dates)) ? hist.dates : [];
+    const cArr = rec && Array.isArray(rec.c) ? rec.c : [];
+    const oArr = rec && Array.isArray(rec.o) ? rec.o : [];
+    const hArr = rec && Array.isArray(rec.h) ? rec.h : [];
+    const lArr = rec && Array.isArray(rec.l) ? rec.l : [];
+    const clean = [];
+    for (let i = 0; i < dArr.length && i < cArr.length; i++) {
+      const c = Number(cArr[i]);
+      if (!dArr[i] || !Number.isFinite(c) || c <= 0) continue;
+      const o = Number(oArr[i]);
+      const h = Number(hArr[i]);
+      const l = Number(lArr[i]);
+      clean.push({
+        d: dArr[i],
+        o: Number.isFinite(o) && o > 0 ? o : c,
+        h: Number.isFinite(h) && h > 0 ? Math.max(h, c) : c,
+        l: Number.isFinite(l) && l > 0 ? Math.min(l, c) : c,
+        c,
+      });
+    }
+    const name = (meta && meta.name) || (code === '513100' ? '纳指ETF国泰' : code === '513300' ? '纳斯达克ETF华夏' : code === '159509' ? '纳指科技ETF景顺' : code);
+    if (clean.length < 5) {
+      const spot = meta && Number.isFinite(Number(meta.price)) && Number(meta.price) > 0 ? Math.round(Number(meta.price) * 1000) / 1000 : null;
+      return {
+        code,
+        name,
+        core: WEEK_CORE_CODES.includes(code) || !!(meta && meta.core),
+        unit: 'CNY',
+        status: 'insufficient',
+        statusReason: '历史有效收盘不足 5 日',
+        sampleN: clean.length,
+        anchor: { date: clean.length ? clean[clean.length - 1].d : baseDate, price: clean.length ? Math.round(clean[clean.length - 1].c * 1000) / 1000 : spot },
+        points: weekDates.map((d) => ({
+          date: d, price: null, q10: null, q50: null, q90: null, low: null, high: null, chgLowPct: null, chgHighPct: null, upProb: null, status: 'insufficient',
+        })),
+        weekEnd: { upProb: null, q10: null, q50: null, q90: null, chgLowPct: null, chgHighPct: null, cumChgLowPct: null, cumChgHighPct: null },
+      };
+    }
+    // 客户端同源 GK + EWMA(0.94) + 经验残差分位兜底
+    const n = clean.length;
+    const ret = [0];
+    let s2 = 0.00018;
+    const gkC = 2 * Math.LN2 - 1;
+    for (let i = 1; i < n; i++) {
+      const r = Math.log(clean[i].c / clean[i - 1].c);
+      ret.push(r);
+      const u = Math.log(clean[i].o / clean[i - 1].c);
+      const hl = Math.log(Math.max(clean[i].h, clean[i].l) / Math.max(1e-8, clean[i].l));
+      const co = Math.log(clean[i].c / clean[i].o);
+      const v = Math.max(u * u + 0.5 * hl * hl - gkC * co * co, 0.3 * r * r, 1e-8);
+      s2 = i === 1 ? v : (0.94 * s2 + 0.06 * Math.min(v, s2 * 9));
+    }
+    const sig = Math.max(0.003, Math.min(0.10, Math.sqrt(s2)));
+    const tailRet = ret.slice(-Math.min(60, n - 1));
+    const mu = Math.max(-0.15 * sig, Math.min(0.15 * sig, 0.20 * (tailRet.reduce((s, v) => s + v, 0) / Math.max(1, tailRet.length))));
+    const anchorC = clean[n - 1].c;
+    const anchorP = Math.round(anchorC * 1000) / 1000;
+    const st = n >= 60 ? 'ok' : 'degraded';
+    const pts = [];
+    let prevRef = anchorP;
+    for (let h = 1; h <= 5; h++) {
+      const sc = sig * Math.sqrt(h);
+      const center = h * mu;
+      const q10 = Math.round(anchorC * Math.exp(center - 1.2816 * sc) * 1000) / 1000;
+      const q50 = Math.round(anchorC * Math.exp(center) * 1000) / 1000;
+      const q90 = Math.round(anchorC * Math.exp(center + 1.2816 * sc) * 1000) / 1000;
+      const chgLowPct = Math.round(((q10 / prevRef) - 1) * 10000) / 100;
+      const chgHighPct = Math.round(((q90 / prevRef) - 1) * 10000) / 100;
+      const thresh = (Math.log(prevRef / anchorC) - center) / Math.max(1e-6, sc);
+      const upProb = Math.round(Math.max(0.05, Math.min(0.95, 1 - normCdf(thresh))) * 1000) / 1000;
+      pts.push({
+        date: weekDates[h - 1], price: q50, q10, q50, q90, low: q10, high: q90, chgLowPct, chgHighPct, upProb, status: st,
+      });
+      prevRef = q50;
+    }
+    const last = pts[pts.length - 1];
+    return {
+      code,
+      name,
+      core: WEEK_CORE_CODES.includes(code) || !!(meta && meta.core),
+      unit: 'CNY',
+      status: st,
+      statusReason: st === 'degraded' ? '前端历史窗口回退校准' : '',
+      sampleN: n,
+      anchor: { date: clean[n - 1].d, price: anchorP },
+      points: pts,
+      weekEnd: {
+        upProb: Math.round(Math.max(0.05, Math.min(0.95, 1 - normCdf((-5 * mu) / (sig * Math.sqrt(5))))) * 1000) / 1000,
+        q10: last.q10,
+        q50: last.q50,
+        q90: last.q90,
+        chgLowPct: last.chgLowPct,
+        chgHighPct: last.chgHighPct,
+        cumChgLowPct: Math.round(((last.q10 / anchorP) - 1) * 10000) / 100,
+        cumChgHighPct: Math.round(((last.q90 / anchorP) - 1) * 10000) / 100,
+      },
+    };
+  }
+
+  function resolveWeekForecast(peers, checkedItems, activePair) {
+    const hist = peers && peers.hist;
+    const proj = peers && peers.projection;
+    const srvWf = proj && proj.weekForecast;
+    const items = (peers && Array.isArray(peers.items)) ? peers.items : [];
+    const metaByCode = new Map(items.map((it) => [String(it.code), it]));
+
+    let baseDate = (srvWf && srvWf.baseDate)
+      || (hist && Array.isArray(hist.dates) && hist.dates.length ? hist.dates[hist.dates.length - 1] : null)
+      || new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const weekDates = (srvWf && Array.isArray(srvWf.dates) && srvWf.dates.length === 5)
+      ? srvWf.dates.slice()
+      : nextCnTradingDates(baseDate, 5);
+
+    const srvSeriesMap = new Map(
+      (srvWf && Array.isArray(srvWf.series) ? srvWf.series : []).map((s) => [String(s.code), s])
+    );
+
+    // 需要确保所有核心 3 只 + 当前勾选标的都有完整 5 日契约；若前端运行态 hist 被置空/抹除，实时识别降级为 insufficient
+    const needCodes = [];
+    WEEK_CORE_CODES.forEach((c) => { if (!needCodes.includes(c)) needCodes.push(c); });
+    (checkedItems || []).forEach((it) => { if (it && !needCodes.includes(String(it.code))) needCodes.push(String(it.code)); });
+
+    const outSeries = new Map();
+    for (const code of needCodes) {
+      const meta = metaByCode.get(code);
+      // 检查当前 peers.hist 中该标的是否被显式置为 null 或 <5 个有效收盘点
+      let histBroken = false;
+      if (hist && hist.byCode) {
+        const hRec = hist.byCode[code];
+        if (!hRec || !Array.isArray(hRec.c)) {
+          histBroken = true;
+        } else {
+          let validC = 0;
+          for (let i = 0; i < hRec.c.length; i++) {
+            if (hRec.c[i] != null && Number.isFinite(Number(hRec.c[i])) && Number(hRec.c[i]) > 0) validC++;
+          }
+          if (validC < 5) histBroken = true;
+        }
+      } else if (!hist) {
+        histBroken = true;
+      }
+
+      if (histBroken) {
+        outSeries.set(code, clientFallbackSeries(code, meta, null, weekDates, baseDate));
+      } else if (srvSeriesMap.has(code)) {
+        outSeries.set(code, srvSeriesMap.get(code));
+      } else {
+        outSeries.set(code, clientFallbackSeries(code, meta, hist, weekDates, baseDate));
+      }
+    }
+
+    // 解析聚焦配对的 5 日交叉概率序列与今日顶底/交叉条件概率
+    let focusWeekPair = null;
+    let focusSrvPair = null;
+    if (activePair) {
+      const pk1 = `${activePair.a.code}|${activePair.b.code}`;
+      const pk2 = `${activePair.b.code}|${activePair.a.code}`;
+      if (srvWf && Array.isArray(srvWf.pairs)) {
+        focusWeekPair = srvWf.pairs.find((p) => p.pairKey === pk1 || p.pairKey === pk2) || null;
+      }
+      if (proj && Array.isArray(proj.pairs)) {
+        focusSrvPair = proj.pairs.find((p) => p.pairKey === pk1 || p.pairKey === pk2) || null;
+      }
+      // 若服务端未预置该非核心对或历史被前端动态裁剪，则直接从当前 activePair.prediction 同源构造 5 日交叉概率
+      const sA = outSeries.get(activePair.a.code);
+      const sB = outSeries.get(activePair.b.code);
+      const pairBroken = (sA && sA.status === 'insufficient') || (sB && sB.status === 'insufficient');
+      if (pairBroken) {
+        focusWeekPair = {
+          pairKey: pk1,
+          status: 'insufficient',
+          points: weekDates.map((d) => ({ date: d, crossProbDaily: null, crossProbCum: null, aOutperformProb: null })),
+          weekEnd: { crossProb5: null, crossProb20: null, etaMedian: null, aOutperformProb: null },
+        };
+      } else if (!focusWeekPair && activePair.prediction) {
+        const pred = activePair.prediction;
+        const cumArr = Array.isArray(pred.crossProbCum) ? pred.crossProbCum : [];
+        const dayArr = Array.isArray(pred.crossProbDaily) ? pred.crossProbDaily : [];
+        focusWeekPair = {
+          pairKey: pk1,
+          status: pred.status || 'ok',
+          points: weekDates.map((d, idx) => ({
+            date: d,
+            crossProbDaily: dayArr[idx] != null ? dayArr[idx] : null,
+            crossProbCum: cumArr[idx] != null ? cumArr[idx] : null,
+            aOutperformProb: 0.5,
+          })),
+          weekEnd: {
+            crossProb5: cumArr[4] != null ? cumArr[4] : null,
+            crossProb20: pred.prob20 != null ? pred.prob20 : null,
+            etaMedian: pred.etaDays != null ? pred.etaDays : null,
+            aOutperformProb: 0.5,
+          },
+        };
+      }
+    }
+
+    return {
+      baseDate,
+      dates: weekDates,
+      seriesMap: outSeries,
+      backtest: (proj && proj.backtest) || null,
+      dataQuality: (proj && proj.dataQuality) || { ohlc: false, realPremium: false, calendar: 'cn_exchange' },
+      focusWeekPair,
+      focusSrvPair,
+      disclaimer: (srvWf && srvWf.disclaimer) || '预测为样本外校准概率区间（q10–q90 为 80% 预测区间，q50 为中位点位），非确定性目标价，不构成任何投资建议。',
+    };
+  }
+
+  function fmtProbPct(p, digits = 0) {
+    if (p == null || !Number.isFinite(Number(p))) return '—';
+    return `${(Number(p) * 100).toFixed(digits)}%`;
+  }
+
+  function probToneCls(p) {
+    if (p == null || !Number.isFinite(Number(p))) return 'tone-flat';
+    if (Number(p) > 0.505) return 'tone-up';
+    if (Number(p) < 0.495) return 'tone-down';
+    return 'tone-flat';
+  }
+
+  function renderFanCardSvg(seriesObj, color, cardW) {
+    const pts = Array.isArray(seriesObj.points) ? seriesObj.points : [];
+    const validPts = pts.filter((p) => p && Number.isFinite(Number(p.q50)) && Number.isFinite(Number(p.low)) && Number.isFinite(Number(p.high)));
+    if (seriesObj.status === 'insufficient' || validPts.length < 5 || !Number.isFinite(Number(seriesObj.anchor && seriesObj.anchor.price))) {
+      return `<div class="etp-week-fan-empty"><span class="wk-badge is-degraded">样本不足 · 降级</span><span>${esc(seriesObj.statusReason || '历史有效收盘不足 5 日，暂无法生成 80% 校准扇形区间')}</span></div>`;
+    }
+    const W = Math.max(250, Math.round(cardW || 340));
+    const H = 176;
+    const L = 42;
+    const R = 14;
+    const T = 20;
+    const B = 36;
+    const plotW = W - L - R;
+    const plotH = H - T - B;
+    const anchorP = Number(seriesObj.anchor.price);
+    const allY = [anchorP];
+    validPts.forEach((p) => { allY.push(Number(p.low), Number(p.q50), Number(p.high)); });
+    let minY = Math.min(...allY);
+    let maxY = Math.max(...allY);
+    if (maxY - minY < 1e-4) { minY -= 0.02; maxY += 0.02; }
+    const padY = (maxY - minY) * 0.18;
+    minY -= padY;
+    maxY += padY;
+
+    const X = (stepIdx) => L + (stepIdx / 5) * plotW;
+    const Y = (val) => T + (1 - (val - minY) / (maxY - minY)) * plotH;
+
+    const x0 = X(0);
+    const y0 = Y(anchorP);
+    const sepX = 0.5 * (X(0) + X(1));
+
+    // 80% 置信区间多边形 (anchor -> q90[0..4] -> q10[4..0] -> anchor)
+    const upperCoords = [`${x0.toFixed(1)},${y0.toFixed(1)}`];
+    const lowerCoords = [];
+    const medCoords = [];
+    const upperEdge = [`${x0.toFixed(1)},${y0.toFixed(1)}`];
+    const lowerEdge = [`${x0.toFixed(1)},${y0.toFixed(1)}`];
+    validPts.forEach((p, idx) => {
+      const cx = X(idx + 1).toFixed(1);
+      upperCoords.push(`${cx},${Y(Number(p.high)).toFixed(1)}`);
+      upperEdge.push(`${cx},${Y(Number(p.high)).toFixed(1)}`);
+      lowerEdge.push(`${cx},${Y(Number(p.low)).toFixed(1)}`);
+      medCoords.push(`${cx},${Y(Number(p.q50)).toFixed(1)}`);
+    });
+    for (let idx = validPts.length - 1; idx >= 0; idx--) {
+      const cx = X(idx + 1).toFixed(1);
+      lowerCoords.push(`${cx},${Y(Number(validPts[idx].low)).toFixed(1)}`);
+    }
+    const polyPts = upperCoords.concat(lowerCoords).join(' ');
+
+    const midYVal = 0.5 * (minY + maxY);
+    const gridsHtml = [maxY - padY * 0.4, midYVal, minY + padY * 0.4].map((gv) => {
+      const gy = Y(gv).toFixed(1);
+      return `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" class="etp-week-grid"/><text x="${L - 4}" y="${(Number(gy) + 3).toFixed(1)}" text-anchor="end" class="etp-week-ytick">${gv.toFixed(3)}</text>`;
+    }).join('');
+
+    const ptsHtml = validPts.map((p, idx) => {
+      const cx = X(idx + 1);
+      const cy = Y(Number(p.q50));
+      const hiY = Y(Number(p.high));
+      const loY = Y(Number(p.low));
+      const upPct = Math.round(Number(p.upProb || 0.5) * 100);
+      const pCls = Number(p.upProb) > 0.505 ? 'is-up' : (Number(p.upProb) < 0.495 ? 'is-down' : 'is-flat');
+      const colW = plotW / 5;
+      const hitX = Math.max(sepX, cx - colW * 0.5);
+      return `<g class="etp-week-day-group" data-idx="${idx}" data-date="${esc(p.date)}">
+        <line x1="${cx.toFixed(1)}" y1="${hiY.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${loY.toFixed(1)}" stroke="${esc(color)}" stroke-width="1.3" stroke-opacity="0.48" class="etp-week-range-bar"/>
+        <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.1" fill="${esc(color)}" class="etp-week-fan-pt" data-code="${esc(seriesObj.code)}" data-date="${esc(p.date)}"/>
+        <text x="${cx.toFixed(1)}" y="${Math.max(T + 9, hiY - 4).toFixed(1)}" text-anchor="middle" class="etp-week-pt-val">${Number(p.q50).toFixed(3)}</text>
+        <text x="${cx.toFixed(1)}" y="${(H - 18).toFixed(1)}" text-anchor="middle" class="etp-week-pt-prob ${pCls}">涨${upPct}%</text>
+        <text x="${cx.toFixed(1)}" y="${(H - 5).toFixed(1)}" text-anchor="middle" class="etp-week-xtick">${esc(String(p.date).slice(5))}</text>
+        <rect x="${hitX.toFixed(1)}" y="${T}" width="${colW.toFixed(1)}" height="${plotH}" fill="transparent" class="etp-week-hit-col" data-code="${esc(seriesObj.code)}" data-idx="${idx}"/>
+      </g>`;
+    }).join('');
+
+    return `<div class="etp-week-svg-box" data-fan-box="${esc(seriesObj.code)}">
+      <svg class="etp-week-fan-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${seriesObj.name}(${seriesObj.code}) 未来 5 个交易日价格区间预测`)}">
+        <rect x="${sepX.toFixed(1)}" y="${T}" width="${(W - R - sepX).toFixed(1)}" height="${plotH}" class="etp-week-fc-zone"/>
+        ${gridsHtml}
+        <line x1="${sepX.toFixed(1)}" y1="${T}" x2="${sepX.toFixed(1)}" y2="${H - B}" class="etp-week-sep"/>
+        <text x="${(sepX + 4).toFixed(1)}" y="${T + 9}" class="etp-week-zone-tag">预测区 (80% 区间)</text>
+        <polygon points="${polyPts}" fill="${esc(color)}" fill-opacity="0.16" class="etp-week-fan-band"/>
+        <polyline points="${upperEdge.join(' ')}" fill="none" stroke="${esc(color)}" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+        <polyline points="${lowerEdge.join(' ')}" fill="none" stroke="${esc(color)}" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.55"/>
+        <line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${X(1).toFixed(1)}" y2="${Y(Number(validPts[0].q50)).toFixed(1)}" stroke="${esc(color)}" stroke-width="1.8" stroke-dasharray="4 3"/>
+        <polyline points="${medCoords.join(' ')}" fill="none" stroke="${esc(color)}" stroke-width="2.2" class="etp-week-fan-line"/>
+        <circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="3.2" class="etp-week-anchor-dot"/>
+        <text x="${(x0 + 2).toFixed(1)}" y="${Math.max(T + 10, y0 - 6).toFixed(1)}" text-anchor="start" class="etp-week-anchor-txt">${anchorP.toFixed(3)}</text>
+        <text x="${x0.toFixed(1)}" y="${(H - 5).toFixed(1)}" text-anchor="middle" class="etp-week-xtick">${esc(String(seriesObj.anchor.date || '').slice(5))}锚</text>
+        ${ptsHtml}
+      </svg>
+      <div class="etp-week-tip" hidden></div>
+    </div>`;
+  }
+
+  function renderCrossProbSvg(focusWeekPair, activePair, boxW) {
+    if (!activePair || !focusWeekPair || focusWeekPair.status === 'insufficient' || !Array.isArray(focusWeekPair.points)) {
+      return '<div class="etp-week-fan-empty"><span class="wk-badge is-degraded">样本不足 · 降级</span><span>当前聚焦配对历史样本不足，暂无法绘制未来 5 日首次交叉概率柱状图</span></div>';
+    }
+    const pts = focusWeekPair.points;
+    const W = Math.max(260, Math.round(boxW || 440));
+    const H = 172;
+    const L = 38;
+    const R = 12;
+    const T = 20;
+    const B = 32;
+    const plotW = W - L - R;
+    const plotH = H - T - B;
+    const maxP = Math.max(0.25, ...pts.map((p) => Number(p.crossProbCum) || 0)) * 1.18;
+    const Y = (p) => T + (1 - Math.min(1, Math.max(0, p / maxP))) * plotH;
+    const colW = plotW / Math.max(1, pts.length);
+
+    const grids = [0, maxP * 0.5, maxP / 1.18].map((gv) => {
+      const gy = Y(gv).toFixed(1);
+      return `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" class="etp-week-grid"/><text x="${L - 4}" y="${(Number(gy) + 3).toFixed(1)}" text-anchor="end" class="etp-week-ytick">${Math.round(gv * 100)}%</text>`;
+    }).join('');
+
+    const bars = pts.map((p, idx) => {
+      const cum = Number(p.crossProbCum) || 0;
+      const day = Number(p.crossProbDaily) || 0;
+      const cx = L + (idx + 0.5) * colW;
+      const bw = Math.min(34, colW * 0.52);
+      const yCum = Y(cum);
+      const yDay = Y(day);
+      const hCum = Math.max(1.5, T + plotH - yCum);
+      const hDay = Math.max(1.5, T + plotH - yDay);
+      return `<g class="etp-week-cross-bar" data-idx="${idx}" data-date="${esc(p.date)}">
+        <rect x="${(cx - bw / 2).toFixed(1)}" y="${yCum.toFixed(1)}" width="${bw.toFixed(1)}" height="${hCum.toFixed(1)}" rx="3" class="etp-week-bar-cum"/>
+        <rect x="${(cx - bw * 0.32).toFixed(1)}" y="${yDay.toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${hDay.toFixed(1)}" rx="2" class="etp-week-bar-day"/>
+        <text x="${cx.toFixed(1)}" y="${Math.max(T + 9, yCum - 4).toFixed(1)}" text-anchor="middle" class="etp-week-pt-val">累${Math.round(cum * 100)}%</text>
+        <text x="${cx.toFixed(1)}" y="${(H - 16).toFixed(1)}" text-anchor="middle" class="etp-week-bar-sub">当${Math.round(day * 100)}%</text>
+        <text x="${cx.toFixed(1)}" y="${(H - 4).toFixed(1)}" text-anchor="middle" class="etp-week-xtick">${esc(String(p.date).slice(5))}</text>
+        <rect x="${(L + idx * colW).toFixed(1)}" y="${T}" width="${colW.toFixed(1)}" height="${plotH}" fill="transparent" class="etp-week-cross-hit" data-idx="${idx}"/>
+      </g>`;
+    }).join('');
+
+    return `<div class="etp-week-svg-box" data-cross-box="1">
+      <svg class="etp-week-cross-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="聚焦配对未来 5 日首次交叉概率柱状图">
+        ${grids}
+        ${bars}
+      </svg>
+      <div class="etp-week-tip" hidden></div>
+    </div>`;
+  }
+
+  function weekChartEntries(ctx) {
+    const wf = ctx && ctx.wf;
+    const list = (ctx && ctx.coreSeriesList) || [];
+    const colorOf = (ctx && ctx.colorOf) || {};
+    return WEEK_CORE_CODES.map((code, idx) => {
+      const sObj = list[idx];
+      const color = colorOf[code] || CORE_COLORS[code] || '#38bdf8';
+      const name = (sObj && sObj.name) || code;
+      const shortName = String(name).replace(/ETF/gi, '').trim() || code;
+      const anchorP = Number(sObj && sObj.anchor && sObj.anchor.price);
+      const pts = (sObj && Array.isArray(sObj.points) ? sObj.points : []).slice(0, 5);
+      const ok = !!(sObj && sObj.status !== 'insufficient' && Number.isFinite(anchorP) && anchorP > 0 && pts.length >= 5 && pts.every((p) => {
+        if (!p) return false;
+        const low = p.low != null ? p.low : p.q10;
+        const high = p.high != null ? p.high : p.q90;
+        return isNum(p.q50) && isNum(low) && isNum(high);
+      }));
+      const anchorDate = (sObj && sObj.anchor && sObj.anchor.date) || (wf && wf.baseDate) || '';
+      const we = (sObj && sObj.weekEnd) || {};
+      return { code, name, shortName, color, sObj, anchorP, anchorDate, pts, ok, we };
+    });
+  }
+
+  function buildWeekLineChartHtml(ctx) {
+    const wf = (ctx && ctx.wf) || {};
+    const entries = weekChartEntries(ctx);
+    const focusCode = weekChartFocus && entries.some((e) => e.ok && e.code === weekChartFocus) ? weekChartFocus : null;
+    const legendHtml = entries.map((e) => {
+      if (!e.ok) {
+        return `<span class="etp-week-chart-lg is-degraded"><span class="etp-chart-dot" style="background:${esc(e.color)}"></span><span class="wk-lg-name">${esc(e.shortName)} (${esc(e.code)})</span><span class="wk-badge is-degraded">样本不足·降级</span></span>`;
+      }
+      const fridayTxt = e.we.q50 != null
+        ? `周五 ¥${fmtPrice(e.we.q50)}${e.we.upProb != null ? ` · 涨${fmtProbPct(e.we.upProb, 0)}` : ''}`
+        : `锚点 ¥${fmtPrice(e.anchorP)}`;
+      const cls = focusCode ? (focusCode === e.code ? ' is-focus' : ' is-dim') : '';
+      return `<button type="button" class="etp-week-chart-lg${cls}" data-code="${esc(e.code)}" aria-pressed="${focusCode === e.code}" title="点击聚焦/取消聚焦 ${esc(e.name)} (${esc(e.code)}) 预测折线">
+        <span class="etp-chart-dot" style="background:${esc(e.color)}"></span>
+        <span class="wk-lg-name">${esc(e.shortName)} (${esc(e.code)})</span>
+        <span class="wk-lg-val">${esc(fridayTxt)}</span>
+      </button>`;
+    }).join('');
+    const headHtml = `<div class="etp-week-chart-head">
+      <span class="wk-card-title">未来一周核心 ETF 预测折线图（T 锚点 → 未来 5 个交易日）</span>
+      <span class="wk-card-meta">纵轴：价格（元）· 实线 = 预测中位 q50（虚线接 T 日收盘锚点）· 阴影带 = q10–q90 80% 预测区间 · 点击标的图例聚焦/取消</span>
+    </div>`;
+    const drawable = entries.filter((e) => e.ok);
+    if (!drawable.length) {
+      return `<div class="etp-week-chart-inner">
+        ${headHtml}
+        <div class="etp-week-chart-legend">${legendHtml}</div>
+        <div class="etp-week-chart-empty"><span class="wk-badge is-degraded">样本不足 · 降级</span><span>核心 3 只 ETF 历史有效收盘不足 5 日，暂无法绘制未来一周预测折线图；逐日预测见下方列表。</span></div>
+      </div>`;
+    }
+    const W = Math.max(280, Math.round((ctx && ctx.chartW) || 640));
+    const compact = W < 560;
+    const H = compact ? 250 : 304;
+    const L = compact ? 40 : 50;
+    const R = compact ? 12 : 108;
+    const T = 24;
+    const B = 32;
+    const plotW = W - L - R;
+    const plotH = H - T - B;
+    const allY = [];
+    drawable.forEach((e) => {
+      allY.push(e.anchorP);
+      e.pts.forEach((p) => allY.push(Number(p.q50), Number(p.low != null ? p.low : p.q10), Number(p.high != null ? p.high : p.q90)));
+    });
+    let minY = Math.min(...allY);
+    let maxY = Math.max(...allY);
+    if (maxY - minY < 1e-4) { minY -= 0.02; maxY += 0.02; }
+    const spanPad = (maxY - minY) * 0.10;
+    minY -= spanPad;
+    maxY += spanPad;
+    const X = (step) => L + (step / 5) * plotW;
+    const Y = (v) => T + (1 - (v - minY) / (maxY - minY)) * plotH;
+    const sepX = (X(0) + X(1)) / 2;
+
+    let gridsHtml = '';
+    for (let g = 0; g <= 3; g++) {
+      const gv = minY + (maxY - minY) * (g / 3);
+      const gy = Y(gv).toFixed(1);
+      gridsHtml += `<line x1="${L}" y1="${gy}" x2="${W - R}" y2="${gy}" class="etp-week-lc-grid"/><text x="${L - 5}" y="${(Number(gy) + 3).toFixed(1)}" text-anchor="end" class="etp-week-lc-ytick">${gv.toFixed(3)}</text>`;
+    }
+
+    let bandsHtml = '';
+    const endRows = [];
+    drawable.forEach((e) => {
+      const x0 = X(0);
+      const y0 = Y(e.anchorP);
+      const hiPts = [`${x0.toFixed(1)},${y0.toFixed(1)}`];
+      const loPts = [`${x0.toFixed(1)},${y0.toFixed(1)}`];
+      const loRev = [];
+      const medPts = [];
+      e.pts.forEach((p, i) => {
+        const cx = X(i + 1).toFixed(1);
+        const hi = Number(p.high != null ? p.high : p.q90);
+        const lo = Number(p.low != null ? p.low : p.q10);
+        hiPts.push(`${cx},${Y(hi).toFixed(1)}`);
+        loPts.push(`${cx},${Y(lo).toFixed(1)}`);
+        loRev.push(`${cx},${Y(lo).toFixed(1)}`);
+        medPts.push(`${cx},${Y(Number(p.q50)).toFixed(1)}`);
+      });
+      loRev.reverse();
+      const dotCls = focusCode ? (focusCode === e.code ? ' is-focus' : ' is-dim') : '';
+      bandsHtml += `<g class="etp-week-lc-series${dotCls}" data-series="${esc(e.code)}">
+        <polygon points="${hiPts.join(' ')} ${loRev.join(' ')}" fill="${esc(e.color)}" fill-opacity="0.11"/>
+        <polyline points="${hiPts.join(' ')}" fill="none" stroke="${esc(e.color)}" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.5"/>
+        <polyline points="${loPts.join(' ')}" fill="none" stroke="${esc(e.color)}" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.5"/>
+        <line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${X(1).toFixed(1)}" y2="${Y(Number(e.pts[0].q50)).toFixed(1)}" stroke="${esc(e.color)}" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.8"/>
+        <polyline points="${medPts.join(' ')}" fill="none" stroke="${esc(e.color)}" stroke-width="${focusCode === e.code ? 3 : 2.2}" class="etp-week-lc-line"/>
+        <circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="3.1" fill="${esc(e.color)}" stroke="var(--etp-bg)" stroke-width="1"/>
+        ${e.pts.map((p, i) => `<circle cx="${X(i + 1).toFixed(1)}" cy="${Y(Number(p.q50)).toFixed(1)}" r="2.9" fill="${esc(e.color)}" stroke="var(--etp-bg)" stroke-width="1"/>`).join('')}
+      </g>`;
+      endRows.push({ e, x: X(5), y: Y(Number(e.pts[4].q50)), text: `${e.shortName} ${Number(e.pts[4].q50).toFixed(3)}` });
+    });
+
+    let endsHtml = '';
+    if (!compact) {
+      endRows.sort((a, b) => a.y - b.y);
+      const minGap = 15;
+      for (let i = 1; i < endRows.length; i++) {
+        if (endRows[i].y < endRows[i - 1].y + minGap) endRows[i].y = endRows[i - 1].y + minGap;
+      }
+      const maxEndY = T + plotH;
+      for (let i = endRows.length - 1; i >= 0; i--) {
+        if (endRows[i].y > maxEndY) endRows[i].y = maxEndY;
+        if (i > 0 && endRows[i - 1].y > endRows[i].y - minGap) endRows[i - 1].y = endRows[i].y - minGap;
+      }
+      endsHtml = endRows.map((r) => {
+        const dim = focusCode && focusCode !== r.e.code ? ' is-dim' : '';
+        return `<g class="etp-week-lc-end-g${dim}">
+          <line x1="${(r.x + 1).toFixed(1)}" y1="${r.y.toFixed(1)}" x2="${(r.x + 6).toFixed(1)}" y2="${r.y.toFixed(1)}" stroke="${esc(r.e.color)}" stroke-width="2"/>
+          <text x="${(r.x + 9).toFixed(1)}" y="${(r.y + 3.4).toFixed(1)}" class="etp-week-lc-end">${esc(r.text)}</text>
+        </g>`;
+      }).join('');
+    }
+
+    const anchorDate = drawable[0].anchorDate || wf.baseDate || '';
+    const dates = (Array.isArray(wf.dates) && wf.dates.length ? wf.dates.slice(0, 5) : drawable[0].pts.map((p) => p.date));
+    let xTicks = `<text x="${X(0).toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" class="etp-week-lc-xtick">${esc(String(anchorDate).slice(5))}${compact ? '锚' : ' 锚'}</text>`;
+    let hitRects = `<rect x="${L}" y="${T}" width="${Math.max(0, sepX - L).toFixed(1)}" height="${plotH}" fill="transparent" class="etp-week-lc-hit" data-lc-idx="0" data-gx="${X(0).toFixed(1)}"/>`;
+    const fw = (W - R - sepX) / 5;
+    dates.forEach((d, i) => {
+      const step = i + 1;
+      const cx = X(step);
+      xTicks += `<text x="${cx.toFixed(1)}" y="${(H - 8).toFixed(1)}" text-anchor="middle" class="etp-week-lc-xtick">${esc(String(d).slice(5))}</text>`;
+      hitRects += `<rect x="${(sepX + i * fw).toFixed(1)}" y="${T}" width="${fw.toFixed(1)}" height="${plotH}" fill="transparent" class="etp-week-lc-hit" data-lc-idx="${step}" data-gx="${cx.toFixed(1)}"/>`;
+    });
+
+    const svgHtml = `<div class="etp-week-chart-svg-box" data-lc-box="1">
+      <svg class="etp-week-lc-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="未来一周核心 ETF 逐日预测折线图（513100 / 513300 / 159509）">
+        <rect x="${sepX.toFixed(1)}" y="${T}" width="${Math.max(0, W - R - sepX).toFixed(1)}" height="${plotH}" class="etp-week-fc-zone"/>
+        ${gridsHtml}
+        <line x1="${sepX.toFixed(1)}" y1="${T}" x2="${sepX.toFixed(1)}" y2="${T + plotH}" class="etp-week-sep"/>
+        <text x="${(sepX + 4).toFixed(1)}" y="${T + 10}" class="etp-week-zone-tag">预测区 (80% 区间)</text>
+        ${bandsHtml}
+        ${endsHtml}
+        <line class="etp-week-lc-guide" x1="${X(0).toFixed(1)}" y1="${T}" x2="${X(0).toFixed(1)}" y2="${T + plotH}" style="display:none"/>
+        ${xTicks}
+        ${hitRects}
+      </svg>
+      <div class="etp-week-tip etp-week-lc-tip" hidden></div>
+    </div>`;
+    return `<div class="etp-week-chart-inner">
+      ${headHtml}
+      <div class="etp-week-chart-legend">${legendHtml}</div>
+      ${svgHtml}
+    </div>`;
+  }
+
+  function bindWeekLineHover(scope, ctx) {
+    const box = scope && scope.querySelector ? scope.querySelector('[data-lc-box]') : null;
+    if (!box || !ctx) return;
+    if (weekLcAc) weekLcAc.abort();
+    const ac = new AbortController();
+    weekLcAc = ac;
+    const tip = box.querySelector('.etp-week-lc-tip');
+    const guide = box.querySelector('.etp-week-lc-guide');
+    if (!tip) return;
+    const entries = weekChartEntries(ctx);
+    const wf = ctx.wf || {};
+    const dates = Array.isArray(wf.dates) ? wf.dates.slice(0, 5) : [];
+    const firstOk = entries.find((e) => e.ok);
+    let rectCache = null;
+    let rafId = 0;
+    let activeIdx = -1;
+    let clientX = 0;
+    const refreshRect = () => { rectCache = box.getBoundingClientRect(); };
+    window.addEventListener('scroll', refreshRect, { passive: true, signal: ac.signal });
+    window.addEventListener('resize', refreshRect, { signal: ac.signal });
+    box.addEventListener('mouseenter', refreshRect, { signal: ac.signal });
+    const setGuide = (gx) => {
+      if (!guide) return;
+      if (gx == null) { guide.style.display = 'none'; return; }
+      guide.setAttribute('x1', gx);
+      guide.setAttribute('x2', gx);
+      guide.style.display = '';
+    };
+    const paintTip = () => {
+      rafId = 0;
+      if (activeIdx < 0) { tip.hidden = true; return; }
+      if (!rectCache || !rectCache.width) refreshRect();
+      let html = '';
+      if (activeIdx === 0) {
+        const d = (firstOk && firstOk.anchorDate) || wf.baseDate || '';
+        html = `<div class="wk-tip-head">[锚点] ${esc(d)} (${esc(weekdayLabelOf(d))}) · T 日收盘（非预测）</div>` + entries.map((e) => {
+          if (!e.ok) return `<div class="wk-lc-tip-row"><div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(e.color)}"></span>${esc(e.shortName)} (${esc(e.code)}) <span class="wk-badge is-degraded">样本不足</span></div></div>`;
+          return `<div class="wk-lc-tip-row"><div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(e.color)}"></span>${esc(e.shortName)} (${esc(e.code)}) <b>¥${esc(fmtPrice(e.anchorP))}</b></div></div>`;
+        }).join('');
+      } else {
+        const ptIdx = activeIdx - 1;
+        const d = (firstOk && firstOk.pts[ptIdx] && firstOk.pts[ptIdx].date) || dates[ptIdx] || '';
+        html = `<div class="wk-tip-head">[预测] ${esc(d)} (${esc(weekdayLabelOf(d))}) · T+${activeIdx}</div>` + entries.map((e) => {
+          if (!e.ok || !e.pts[ptIdx]) {
+            return `<div class="wk-lc-tip-row"><div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(e.color)}"></span>${esc(e.shortName)} (${esc(e.code)}) <span class="wk-badge is-degraded">样本不足</span></div></div>`;
+          }
+          const p = e.pts[ptIdx];
+          const low = p.low != null ? p.low : p.q10;
+          const high = p.high != null ? p.high : p.q90;
+          const chgStr = (p.chgLowPct != null && p.chgHighPct != null)
+            ? `${Number(p.chgLowPct) >= 0 ? '+' : ''}${Number(p.chgLowPct).toFixed(2)}% ~ ${Number(p.chgHighPct) >= 0 ? '+' : ''}${Number(p.chgHighPct).toFixed(2)}%`
+            : '—';
+          const upPct = p.upProb != null ? `${Math.round(Number(p.upProb) * 100)}%` : '—';
+          return `<div class="wk-lc-tip-row">
+            <div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(e.color)}"></span>${esc(e.shortName)} (${esc(e.code)}) <b>¥${esc(fmtPrice(p.q50))}</b></div>
+            <div class="wk-lc-tip-sub">区间 ¥${esc(fmtPrice(low))}–¥${esc(fmtPrice(high))} · 范围 ${esc(chgStr)} · 涨${esc(upPct)}</div>
+          </div>`;
+        }).join('');
+      }
+      tip.innerHTML = html;
+      tip.hidden = false;
+      if (rectCache && rectCache.width) {
+        tip.style.maxWidth = `${Math.max(140, Math.min(290, rectCache.width - 8))}px`;
+      }
+      const w = tip.offsetWidth || 220;
+      const relX = rectCache ? (clientX - rectCache.left) : 80;
+      const left = Math.max(4, Math.min((rectCache ? rectCache.width : 280) - w - 4, relX - w / 2));
+      tip.style.left = `${Math.round(left)}px`;
+    };
+    box.addEventListener('mousemove', (e) => {
+      const col = e.target && e.target.closest ? e.target.closest('.etp-week-lc-hit') : null;
+      if (col) {
+        activeIdx = Number(col.getAttribute('data-lc-idx'));
+        clientX = e.clientX;
+        setGuide(col.getAttribute('data-gx'));
+      } else {
+        activeIdx = -1;
+        setGuide(null);
+      }
+      if (!rafId) rafId = requestAnimationFrame(paintTip);
+    }, { passive: true, signal: ac.signal });
+    box.addEventListener('mouseleave', () => {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      activeIdx = -1;
+      setGuide(null);
+      tip.hidden = true;
+    }, { signal: ac.signal });
+  }
+
+  function updateWeekChartDom() {
+    if (weekLcAc) { weekLcAc.abort(); weekLcAc = null; }
+    const ctx = lastWeekCtx;
+    const panel = $('etpWeekChartPanel');
+    const btn = $('etpWeekChartToggle');
+    if (btn) btn.setAttribute('aria-expanded', String(weekChartOpen));
+    const lbl = btn && btn.querySelector ? btn.querySelector('.etp-week-chart-toggle-label') : null;
+    if (lbl) lbl.textContent = weekChartOpen ? '收起折线图' : '点击查看折线图';
+    if (!panel || !ctx) return;
+    panel.hidden = !weekChartOpen;
+    if (!weekChartOpen) { panel.innerHTML = ''; return; }
+    panel.innerHTML = buildWeekLineChartHtml(ctx);
+    bindWeekLineHover(panel, ctx);
+  }
+
+  function bindWeekHover(host, wfState, activePair) {
+    if (!host) return;
+    if (host._weekAc) host._weekAc.abort();
+    const ac = new AbortController();
+    host._weekAc = ac;
+
+    // 绑定单标的扇形小图悬停（rAF 合并 + getBoundingClientRect 缓存）
+    host.querySelectorAll('[data-fan-box]').forEach((box) => {
+      const code = box.getAttribute('data-fan-box');
+      const sObj = wfState.seriesMap.get(code);
+      const tip = box.querySelector('.etp-week-tip');
+      const svg = box.querySelector('svg');
+      if (!sObj || !tip || !svg) return;
+      let rectCache = null;
+      let rafId = 0;
+      let activeIdx = -1;
+      let clientX = 0;
+      const refreshRect = () => { rectCache = box.getBoundingClientRect(); };
+      window.addEventListener('scroll', refreshRect, { passive: true, signal: ac.signal });
+      window.addEventListener('resize', refreshRect, { signal: ac.signal });
+      box.addEventListener('mouseenter', refreshRect, { signal: ac.signal });
+
+      const paintTip = () => {
+        rafId = 0;
+        if (activeIdx < 0 || !sObj.points || !sObj.points[activeIdx]) {
+          tip.hidden = true;
+          return;
+        }
+        if (!rectCache || !rectCache.width) refreshRect();
+        const pt = sObj.points[activeIdx];
+        const upPct = pt.upProb != null ? `${Math.round(pt.upProb * 100)}%` : '—';
+        const chgStr = (pt.chgLowPct != null && pt.chgHighPct != null)
+          ? `${pt.chgLowPct >= 0 ? '+' : ''}${pt.chgLowPct.toFixed(2)}% ~ ${pt.chgHighPct >= 0 ? '+' : ''}${pt.chgHighPct.toFixed(2)}%`
+          : '—';
+        tip.innerHTML = `<div class="wk-tip-head">[预测] ${esc(pt.date)} (${esc(weekdayLabelOf(pt.date))}) · ${esc(sObj.name)} (${esc(sObj.code)})</div>
+          <div class="wk-tip-row"><span>预测点位 (q50)</span><b>¥${esc(fmtPrice(pt.q50))}</b></div>
+          <div class="wk-tip-row"><span>当日 80% 区间</span><b>¥${esc(fmtPrice(pt.low))} – ¥${esc(fmtPrice(pt.high))}</b></div>
+          <div class="wk-tip-row"><span>当日涨跌范围</span><b>${esc(chgStr)}</b></div>
+          <div class="wk-tip-row"><span>上涨概率</span><b>${esc(upPct)}</b></div>`;
+        tip.hidden = false;
+        const w = tip.offsetWidth || 190;
+        const relX = rectCache ? (clientX - rectCache.left) : 80;
+        const left = Math.max(4, Math.min((rectCache ? rectCache.width : 280) - w - 4, relX - w / 2));
+        tip.style.left = `${Math.round(left)}px`;
+      };
+
+      box.addEventListener('mousemove', (e) => {
+        const col = e.target && e.target.closest ? e.target.closest('.etp-week-hit-col') : null;
+        if (!col) return;
+        activeIdx = Number(col.getAttribute('data-idx'));
+        clientX = e.clientX;
+        if (!rafId) rafId = requestAnimationFrame(paintTip);
+      }, { passive: true, signal: ac.signal });
+
+      box.addEventListener('mouseleave', () => {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        activeIdx = -1;
+        tip.hidden = true;
+      }, { signal: ac.signal });
+    });
+
+    // 绑定聚焦配对交叉柱状图悬停
+    const crossBox = host.querySelector('[data-cross-box]');
+    if (crossBox && wfState.focusWeekPair && activePair) {
+      const tip = crossBox.querySelector('.etp-week-tip');
+      let rectCache = null;
+      let rafId = 0;
+      let activeIdx = -1;
+      let clientX = 0;
+      const refreshRect = () => { rectCache = crossBox.getBoundingClientRect(); };
+      window.addEventListener('scroll', refreshRect, { passive: true, signal: ac.signal });
+      window.addEventListener('resize', refreshRect, { signal: ac.signal });
+      crossBox.addEventListener('mouseenter', refreshRect, { signal: ac.signal });
+      const paintCrossTip = () => {
+        rafId = 0;
+        const pt = wfState.focusWeekPair.points && wfState.focusWeekPair.points[activeIdx];
+        if (activeIdx < 0 || !pt || !tip) {
+          if (tip) tip.hidden = true;
+          return;
+        }
+        if (!rectCache || !rectCache.width) refreshRect();
+        tip.innerHTML = `<div class="wk-tip-head">[预测] ${esc(pt.date)} · ${esc(activePair.a.name)} ↔ ${esc(activePair.b.name)}</div>
+          <div class="wk-tip-row"><span>当日首次交叉概率</span><b>${esc(fmtProbPct(pt.crossProbDaily, 1))}</b></div>
+          <div class="wk-tip-row"><span>截至当日累计交叉</span><b>${esc(fmtProbPct(pt.crossProbCum, 1))}</b></div>
+          <div class="wk-tip-row"><span>${esc(activePair.a.name)} 相对跑赢</span><b>${esc(fmtProbPct(pt.aOutperformProb, 0))}</b></div>`;
+        tip.hidden = false;
+        const w = tip.offsetWidth || 190;
+        const relX = rectCache ? (clientX - rectCache.left) : 80;
+        const left = Math.max(4, Math.min((rectCache ? rectCache.width : 280) - w - 4, relX - w / 2));
+        tip.style.left = `${Math.round(left)}px`;
+      };
+      crossBox.addEventListener('mousemove', (e) => {
+        const col = e.target && e.target.closest ? e.target.closest('.etp-week-cross-hit') : null;
+        if (!col) return;
+        activeIdx = Number(col.getAttribute('data-idx'));
+        clientX = e.clientX;
+        if (!rafId) rafId = requestAnimationFrame(paintCrossTip);
+      }, { passive: true, signal: ac.signal });
+      crossBox.addEventListener('mouseleave', () => {
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        activeIdx = -1;
+        if (tip) tip.hidden = true;
+      }, { signal: ac.signal });
+    }
+  }
+
+  function paintWeekForecast(checkedItems, activePair) {
+    const host = $('etpWeekForecast');
+    if (!host) return;
+    const peers = lastData && lastData.nasdaqEtfs;
+    if (!peers) {
+      if (weekLcAc) { weekLcAc.abort(); weekLcAc = null; }
+      lastWeekCtx = null;
+      host.innerHTML = '';
+      return;
+    }
+    const wf = resolveWeekForecast(peers, checkedItems, activePair);
+    const allItems = Array.isArray(peers.items) ? peers.items.filter((it) => !it.lof) : [];
+    const colorOf = buildColorMap(allItems.map((it) => it.code));
+    const hostW = Math.max(280, Math.round(host.clientWidth || ($('etpProject') && $('etpProject').clientWidth) || 960));
+    const cols = hostW < 640 ? 1 : (checkedItems.length >= 3 ? 3 : Math.max(1, checkedItems.length));
+    const estCardW = Math.max(250, Math.floor((hostW - (cols - 1) * 10) / cols) - 20);
+
+    const bt = wf.backtest;
+    const btSummary = bt && bt.coverage80 != null
+      ? `样本外回测（N=${fmtNum(bt.sampleCount, 0)}）：80% 区间实测覆盖率 ${(bt.coverage80 * 100).toFixed(1)}% · Brier=${Number(bt.brierUp).toFixed(4)}（基线 ${Number(bt.brierRwBaseline).toFixed(4)}）· ECE=${(bt.ece * 100).toFixed(1)}pp`
+      : '前端实时窗口校准模式';
+
+    // 1. 已选标的（默认核心 3 只）未来 5 个交易日价格扇形小图
+    const fanCardsHtml = (checkedItems || []).map((it) => {
+      const code = String(it.code);
+      const sObj = wf.seriesMap.get(code) || clientFallbackSeries(code, it, peers.hist, wf.dates, wf.baseDate);
+      const color = colorOf[code] || CORE_COLORS[code] || '#38bdf8';
+      const shortName = String(sObj.name || code).replace(/ETF/gi, '').trim() || code;
+      const we = sObj.weekEnd || {};
+      const statusBadge = sObj.status === 'ok'
+        ? ''
+        : `<span class="wk-badge is-degraded">${sObj.status === 'insufficient' ? '样本不足' : '先验降级'}</span>`;
+      const endSummary = sObj.status === 'insufficient' || we.q50 == null
+        ? '周五目标 —'
+        : `周五中位 ¥${fmtPrice(we.q50)}（上涨 ${fmtProbPct(we.upProb, 0)}）`;
+      return `<div class="etp-week-fan-card" data-fan-card="${esc(code)}">
+        <div class="etp-week-fan-head">
+          <div class="etp-week-fan-title">
+            <span class="etp-chart-dot" style="background:${esc(color)}"></span>
+            <span class="wk-name">${esc(shortName)} (${esc(code)})</span>
+            ${it.core ? '<span class="etp-chart-core">核心</span>' : ''}
+            ${statusBadge}
+          </div>
+          <div class="etp-week-fan-meta">锚点 ¥${esc(fmtPrice(sObj.anchor && sObj.anchor.price))} · ${esc(endSummary)}</div>
+        </div>
+        ${renderFanCardSvg(sObj, color, estCardW)}
+      </div>`;
+    }).join('');
+
+    // 2. 聚焦配对未来 5 日交叉概率柱状图 + 右侧今日顶/底/交叉实时条件概率与周五目标点位
+    const estMidW = hostW < 820 ? hostW - 24 : Math.floor((hostW - 12) * 0.52) - 24;
+    const fwp = wf.focusWeekPair;
+    const fsp = wf.focusSrvPair;
+    const todayObj = (fsp && fsp.today) || {};
+    const premDiagTxt = todayObj.premiumUpProb != null && Array.isArray(todayObj.premiumMoveRange)
+      ? `${fmtProbPct(todayObj.premiumUpProb, 0)}（80% Δ ${todayObj.premiumMoveRange[0] >= 0 ? '+' : ''}${todayObj.premiumMoveRange[0]}~${todayObj.premiumMoveRange[1] >= 0 ? '+' : ''}${todayObj.premiumMoveRange[1]}pp · ${todayObj.premiumSource === 'iopv_close' ? '真实收盘IOPV' : '滞后动态公允'}）`
+      : '降级待累积（需 ≥20 日真实收盘 IOPV，禁用合成溢价回代）';
+
+    const pairTitle = activePair
+      ? `${activePair.a.name}(${activePair.a.code}) ↔ ${activePair.b.name}(${activePair.b.code})`
+      : '暂无聚焦配对';
+    const crossEndMeta = fwp && fwp.weekEnd && fwp.weekEnd.crossProb5 != null
+      ? `周末(5日)累计交叉 ${fmtProbPct(fwp.weekEnd.crossProb5, 0)} · 20日 ${fmtProbPct(fwp.weekEnd.crossProb20, 0)} · 中位首达 ${fwp.weekEnd.etaMedian != null ? `${fwp.weekEnd.etaMedian} 日` : '>60 日'}`
+      : '样本不足';
+
+    const targetRowsHtml = WEEK_CORE_CODES.map((code) => {
+      const sObj = wf.seriesMap.get(code);
+      if (!sObj) return '';
+      const shortName = String(sObj.name || code).replace(/ETF/gi, '').trim() || code;
+      const we = sObj.weekEnd || {};
+      if (sObj.status === 'insufficient' || we.q50 == null) {
+        return `<div class="etp-week-target-row"><span>${esc(shortName)} (${esc(code)})</span><span class="wk-badge is-degraded">样本不足 · —</span></div>`;
+      }
+      return `<div class="etp-week-target-row">
+        <span class="wk-t-name"><span class="etp-chart-dot" style="background:${esc(colorOf[code] || CORE_COLORS[code] || '#38bdf8')}"></span>${esc(shortName)} (${esc(code)})</span>
+        <span class="wk-t-vals">锚 ¥${esc(fmtPrice(sObj.anchor && sObj.anchor.price))} → 周五 <b>¥${esc(fmtPrice(we.q50))}</b> <small>[${esc(fmtPrice(we.q10))}–${esc(fmtPrice(we.q90))}]</small> <em class="${probToneCls(we.upProb)}">涨${esc(fmtProbPct(we.upProb, 0))}</em></span>
+      </div>`;
+    }).join('');
+
+    const coreSeriesList = WEEK_CORE_CODES.map((code) => wf.seriesMap.get(code));
+    lastWeekCtx = { wf, coreSeriesList, colorOf, chartW: Math.max(280, hostW - 24) };
+    const lastWeekDate = wf.dates[wf.dates.length - 1];
+    const summaryCells = coreSeriesList.map((sObj, cIdx) => {
+      const code = WEEK_CORE_CODES[cIdx];
+      const labelForMobile = sObj ? `${sObj.name} (${code})` : code;
+      const we = (sObj && sObj.weekEnd) || {};
+      if (!sObj || sObj.status === 'insufficient' || we.q50 == null || we.q10 == null || we.q90 == null) {
+        return `<td class="etp-week-cell etp-week-summary-cell is-degraded" data-date="${esc(lastWeekDate || '')}" data-code="${esc(code)}" data-etf-label="${esc(labelForMobile)}" title="点击查看 ${esc(labelForMobile)} 未来一周预测折线图">
+          <div class="wk-cell-top"><span class="wk-mid">—</span><span class="wk-badge is-degraded">样本不足·降级</span></div>
+          <div class="wk-cell-sub">5 日区间 — · 5 日累计范围 — · 上涨概率 —</div>
+        </td>`;
+      }
+      const anchorP = Number(sObj.anchor && sObj.anchor.price);
+      const cumLow = Number.isFinite(Number(we.cumChgLowPct))
+        ? Number(we.cumChgLowPct)
+        : (Number.isFinite(anchorP) && anchorP > 0 ? ((Number(we.q10) / anchorP) - 1) * 100 : null);
+      const cumHigh = Number.isFinite(Number(we.cumChgHighPct))
+        ? Number(we.cumChgHighPct)
+        : (Number.isFinite(anchorP) && anchorP > 0 ? ((Number(we.q90) / anchorP) - 1) * 100 : null);
+      const lowCls = cumLow != null && cumLow > 0 ? 'tone-up' : (cumLow != null && cumLow < 0 ? 'tone-down' : 'tone-flat');
+      const highCls = cumHigh != null && cumHigh > 0 ? 'tone-up' : (cumHigh != null && cumHigh < 0 ? 'tone-down' : 'tone-flat');
+      const lowTxt = cumLow != null ? `${cumLow >= 0 ? '+' : ''}${cumLow.toFixed(2)}%` : '—';
+      const highTxt = cumHigh != null ? `${cumHigh >= 0 ? '+' : ''}${cumHigh.toFixed(2)}%` : '—';
+      return `<td class="etp-week-cell etp-week-summary-cell" data-date="${esc(lastWeekDate || '')}" data-code="${esc(code)}" data-etf-label="${esc(labelForMobile)}" data-week-summary="1" title="点击查看 ${esc(labelForMobile)} 未来一周预测折线图">
+        <div class="wk-cell-top">
+          <span class="wk-mid" title="周五（T+5）预测中位点位 q50">¥${esc(fmtPrice(we.q50))}</span>
+          <span class="wk-prob ${probToneCls(we.upProb)}" title="周五（T+5）相对锚点 T 日收盘的上涨概率">涨 ${esc(fmtProbPct(we.upProb, 0))}</span>
+        </div>
+        <div class="wk-cell-sub">
+          <span class="wk-range" title="周五 80% 校准预测区间 q10–q90">区间 ${esc(fmtPrice(we.q10))} – ${esc(fmtPrice(we.q90))}</span>
+          <span class="wk-chg" title="周五 80% 区间相对锚点 T 日收盘的 5 日累计涨跌范围">5 日范围 <em class="${lowCls}">${esc(lowTxt)}</em> ~ <em class="${highCls}">${esc(highTxt)}</em></span>
+        </div>
+      </td>`;
+    }).join('');
+    const summaryRowHtml = `<tr class="etp-week-summary-row" data-week-summary="1" data-week-date="${esc(lastWeekDate || '')}">
+      <td class="etp-week-date-td" title="点击查看核心 3 只未来一周预测折线图">
+        <div class="wk-d-main">周五收盘汇总</div>
+        <div class="wk-d-sub">5 日累计 · T+${wf.dates.length}（预测）</div>
+      </td>
+      ${summaryCells}
+    </tr>`;
+
+    // 3. 底部固定核心 3 只（513100 / 513300 / 159509）未来 5 个交易日逐日预测列表（15 格 + 周五汇总行，与扇形图和 Tooltip 100% 同源）
+    const tableBodyHtml = wf.dates.map((d, dIdx) => {
+      const wDay = weekdayLabelOf(d);
+      const cells = coreSeriesList.map((sObj, cIdx) => {
+        const code = WEEK_CORE_CODES[cIdx];
+        const labelForMobile = sObj ? `${sObj.name} (${code})` : code;
+        const pt = sObj && Array.isArray(sObj.points) ? sObj.points[dIdx] : null;
+        if (!sObj || sObj.status === 'insufficient' || !pt || pt.q50 == null) {
+          return `<td class="etp-week-cell is-degraded" data-date="${esc(d)}" data-code="${esc(code)}" data-etf-label="${esc(labelForMobile)}" title="点击查看 ${esc(labelForMobile)} 未来一周预测折线图">
+            <div class="wk-cell-top"><span class="wk-mid">—</span><span class="wk-badge is-degraded">样本不足·降级</span></div>
+            <div class="wk-cell-sub">当日区间 — · 涨跌范围 — · 上涨概率 —</div>
+          </td>`;
+        }
+        const pCls = probToneCls(pt.upProb);
+        const lowChgCls = pt.chgLowPct > 0 ? 'tone-up' : (pt.chgLowPct < 0 ? 'tone-down' : 'tone-flat');
+        const highChgCls = pt.chgHighPct > 0 ? 'tone-up' : (pt.chgHighPct < 0 ? 'tone-down' : 'tone-flat');
+        const lowChgTxt = `${pt.chgLowPct >= 0 ? '+' : ''}${pt.chgLowPct.toFixed(2)}%`;
+        const highChgTxt = `${pt.chgHighPct >= 0 ? '+' : ''}${pt.chgHighPct.toFixed(2)}%`;
+        return `<td class="etp-week-cell" data-date="${esc(d)}" data-code="${esc(code)}" data-etf-label="${esc(labelForMobile)}" title="点击查看 ${esc(labelForMobile)} 未来一周预测折线图">
+          <div class="wk-cell-top">
+            <span class="wk-mid" title="预测中位点位 q50">¥${esc(fmtPrice(pt.q50))}</span>
+            <span class="wk-prob ${pCls}" title="当日相对前一日中位（首日相对 T 收盘）的校准上涨概率">上涨 ${esc(fmtProbPct(pt.upProb, 0))}</span>
+            ${pt.status === 'degraded' ? '<span class="wk-badge is-degraded">降级</span>' : ''}
+          </div>
+          <div class="wk-cell-sub">
+            <span class="wk-range" title="80% 校准预测区间 q10–q90">区间 ${esc(fmtPrice(pt.low))} – ${esc(fmtPrice(pt.high))}</span>
+            <span class="wk-chg" title="当日区间相对前一日预测中位（首日相对 T 日收盘）涨跌范围">范围 <em class="${lowChgCls}">${esc(lowChgTxt)}</em> ~ <em class="${highChgCls}">${esc(highChgTxt)}</em></span>
+          </div>
+        </td>`;
+      }).join('');
+      return `<tr data-week-date="${esc(d)}">
+        <td class="etp-week-date-td" title="点击查看核心 3 只未来一周预测折线图">
+          <div class="wk-d-main">${esc(d)}</div>
+          <div class="wk-d-sub">${esc(wDay)} · T+${dIdx + 1}（预测）</div>
+        </td>
+        ${cells}
+      </tr>`;
+    }).join('');
+
+    host.innerHTML = `
+      <div class="etp-week-head">
+        <div class="etp-week-title-row">
+          <span class="etp-week-title">未来一周（5 个交易日）点位区间与交叉概率预测</span>
+          <span class="etp-week-pill">Split-Conformal 80% 区间校准</span>
+        </div>
+        <div class="etp-week-sub" id="etpWeekSub">预测窗口 ${esc(wf.dates[0])} → ${esc(wf.dates[wf.dates.length - 1])}（锚点 ${esc(wf.baseDate)} 收盘 · A 股交易日历跳过周末与法定节假日）· ${esc(btSummary)}</div>
+      </div>
+      <div class="etp-week-fans" id="etpWeekFans">${fanCardsHtml}</div>
+      <div class="etp-week-mid">
+        <div class="etp-week-cross-card">
+          <div class="etp-week-card-head">
+            <span class="wk-card-title">聚焦配对 5 日首次交叉概率（${esc(pairTitle)}）</span>
+            <span class="wk-card-meta">${esc(crossEndMeta)}</span>
+          </div>
+          ${renderCrossProbSvg(fwp, activePair, estMidW)}
+        </div>
+        <div class="etp-week-diag-card">
+          <div class="etp-week-card-head">
+            <span class="wk-card-title">今日阶段顶底 / 交叉实时条件概率与周五目标点位</span>
+            <span class="wk-card-meta">3 日 Embargo 无前视校准</span>
+          </div>
+          <div class="etp-week-diag-grid">
+            <div class="wk-diag-item"><span class="k">今日阶段触顶概率</span><span class="v">${esc(fmtProbPct(todayObj.topProb, 1))}</span></div>
+            <div class="wk-diag-item"><span class="k">今日阶段触底概率</span><span class="v">${esc(fmtProbPct(todayObj.bottomProb, 1))}</span></div>
+            <div class="wk-diag-item"><span class="k">次日收盘交叉概率</span><span class="v">${esc(fmtProbPct(todayObj.crossCloseProb, 1))}</span></div>
+            <div class="wk-diag-item"><span class="k">次日盘中触及交叉(BB)</span><span class="v">${esc(fmtProbPct(todayObj.crossIntradayProb != null ? todayObj.crossIntradayProb : (fwp && fwp.points && fwp.points[0] ? fwp.points[0].crossProbDaily : null), 1))}</span></div>
+            <div class="wk-diag-item"><span class="k">日内高低波幅 ≥1.2%</span><span class="v">${esc(fmtProbPct(todayObj.highLowProb, 0))}</span></div>
+            <div class="wk-diag-item is-wide"><span class="k">两两溢价差波动预测</span><span class="v">${esc(premDiagTxt)}</span></div>
+          </div>
+          <div class="etp-week-targets">${targetRowsHtml}</div>
+        </div>
+      </div>
+      <div class="etp-week-table-card" id="etpWeekTableCard">
+        <div class="etp-week-card-head">
+          <button type="button" class="etp-week-chart-toggle" id="etpWeekChartToggle" aria-expanded="false" aria-controls="etpWeekChartPanel" title="点击展开/收起未来一周核心 ETF 预测折线图">
+            <span class="wk-card-title">未来一周核心 ETF 逐日预测列表（513100 国泰 / 513300 华夏 / 159509 纳指科技）</span>
+            <span class="etp-week-chart-toggle-label">点击查看折线图</span>
+            <span class="etp-week-chart-caret" aria-hidden="true">▾</span>
+          </button>
+          <span class="wk-card-meta">预测点位 = q50 中位 · 当日区间 = q10–q90 (80% 覆盖率) · 涨跌范围相对前一日中位（首日相对 ${esc(wf.baseDate)} 收盘）· 点击标题或任意日期/标的格查看预测折线图</span>
+        </div>
+        <div class="etp-week-chart-panel" id="etpWeekChartPanel" hidden></div>
+        <div class="etp-week-table-wrap">
+          <table class="etp-week-table" id="etpWeekTable" aria-label="未来一周核心纳指ETF逐日点位与区间预测列表">
+            <thead>
+              <tr>
+                <th title="点击查看核心 3 只未来一周预测折线图">预测交易日</th>
+                ${coreSeriesList.map((sObj, idx) => {
+                  const code = WEEK_CORE_CODES[idx];
+                  const nm = sObj ? sObj.name : code;
+                  const anc = sObj && sObj.anchor && sObj.anchor.price != null ? `锚点 ¥${fmtPrice(sObj.anchor.price)}` : '锚点 —';
+                  return `<th data-code="${esc(code)}" title="点击查看 ${esc(nm)} (${esc(code)}) 未来一周预测折线图"><span class="etp-chart-dot" style="background:${esc(colorOf[code] || CORE_COLORS[code] || '#38bdf8')}"></span>${esc(nm)} (${esc(code)}) <small>${esc(anc)}</small></th>`;
+                }).join('')}
+              </tr>
+            </thead>
+            <tbody>${tableBodyHtml}${summaryRowHtml}</tbody>
+          </table>
+        </div>
+        <div class="etp-week-disclaimer">${esc(wf.disclaimer)}</div>
+      </div>`;
+
+    updateWeekChartDom();
+    bindWeekHover(host, wf, activePair);
   }
 
   function estimateTextW(text, fontSize) {
@@ -1911,9 +3116,10 @@
           <div class="etp-project-forecast" id="etpProjForecast"></div>
           <div class="etp-project-trends" id="etpProjectTrends"></div>
           <div class="etp-project-chart" id="etpProjectBody"></div>
+          <div class="etp-week" id="etpWeekForecast"></div>
           <div class="etp-project-note"><span>两两组合（追平时间最短、再相遇概率优先）</span><span id="etpProjectPairNote"></span></div>
           <div class="etp-project-pairs" id="etpProjectPairs"></div>
-          <div class="etp-project-foot">模型口径：单标的趋势、追平天数与未来 ${PROJ_HORIZON} 日再相遇概率沿用区间回归与布朗运动首达近似；触底/触顶来自两两相对强弱序列去趋势回归残差的标准差 σR 驱动波动率自适应 ZigZag（反转阈值 max(1.25σR, 1.8σ, floor)、最小波段间隔 max(3, min(8, floor(n/35)))、显著度 ≥ 1.2），⬆️ 触底 / ⬇️ 触顶 锚定主体 A 曲线并标出 A/B 简称（悬停显示 A-B 竖直价差线）；◆ 相遇仅在已确认极值后的关键回归记录，落在两曲线中点（聚焦配对最多显示最近 4 个）；下一次相遇预测用 AR(1)/OU 均值回归模型（窗口 ≤120，n &lt; 30 或价差发散/平稳时不预测），从最新点画出当前有效配对的两条同色虚线（预测区底色标注「OU 均值回归预测区（非历史数据）」），给出预计交易日与日期、20/60 日相遇概率与半衰期，预测相遇落在 ${PROJ_HORIZON} 日内时标 ◇ 预计相遇；可用「标记聚焦」聚焦单对查看全部触底/触顶与关键相遇。推算为统计外推，仅供参考，不构成任何投资建议。预测图横轴可用滚轮/双指捏合缩放、按住拖动平移、双击恢复，或用「横轴缩放」按钮调整。</div>
+          <div class="etp-project-foot">模型口径：未来交易日严格按中国 A 股交易所日历跳过周末及法定节假日；历史触底/触顶直接基于两两相对价差序列去趋势回归残差 r_t = x_t − (α + βt) 的标准差 σR 运行对称波动率自适应 ZigZag（交换 A/B 拐点日期不变，反转阈值 max(1.15σR, min(1.8σΔr, 1.45σR), floor)、最小波段间隔 max(3, min(8, floor(n/35)))、显著度 ≥ 1.2，均为历史事后确认拐点），⬆️ 触底 / ⬇️ 触顶 锚定主体 A 曲线并附悬停 A-B 价差连线，◆ 相遇记录极值后关键回归；追平估算、未来 ${PROJ_HORIZON} 日再相遇概率与下一次相遇预测统一采用分层经验贝叶斯收缩 AR(1)/OU（同指数向 0.90 收缩、跨指数向 0.965 收缩，−0.40 ≤ φ &lt; 0.985 走均值回归、φ ≥ 0.985 走漂移随机游走）+ 800 对偶路径 Rao-Blackwellized Brownian Bridge 连续触及首达分布（预测区标注「OU 均值回归预测区（非历史数据）」）；未来一周（5 个交易日）价格点位 q50、80% 区间 q10–q90 与上涨概率由 640 日 Garman-Klass OHLC + 隔夜跳空 EWMA(λ=0.94) 波动率与 Walk-Forward Split-Conformal 样本外分位数校准生成，今日阶段顶/底条件概率采用 3 日 Embargo 无前视正则逻辑回归，非核心标的溢价波动在真实收盘 IOPV 快照不足 20 日时诚实降级。所有推算均为统计概率分布而非确定性目标价，仅供参考，不构成任何投资建议。</div>
         </div>
       </div>`;
 
@@ -1968,6 +3174,7 @@
         sortDir,
         peers.items.map((x) => [x.code, x.price, x.chgPct, x.chg1wPct, x.chg1mPct, x.chgYtdPct, x.periodBase && [x.periodBase.week, x.periodBase.month, x.periodBase.year], x.premiumPct, x.sharesYi, x.volumeWanLots, x.turnoverYi, x.turnoverRate]),
         peers.hist && Array.isArray(peers.hist.dates) ? [peers.hist.days, peers.hist.dates[0], peers.hist.dates[peers.hist.dates.length - 1]] : null,
+        peers.projection ? [peers.projection.asOf, peers.projection.modelVersion] : null,
       ]);
       if (!force && sig === lastSig) return;
       lastSig = sig;
@@ -1982,6 +3189,30 @@
     root.querySelectorAll('.etp-picker[open]').forEach((p) => {
       if (ev.target && !p.contains(ev.target)) p.open = false;
     });
+    const wkToggle = ev.target && ev.target.closest ? ev.target.closest('#etpWeekChartToggle') : null;
+    if (wkToggle) {
+      weekChartOpen = !weekChartOpen;
+      if (!weekChartOpen) weekChartFocus = null;
+      updateWeekChartDom();
+      return;
+    }
+    const wkLegend = ev.target && ev.target.closest ? ev.target.closest('.etp-week-chart-lg') : null;
+    if (wkLegend) {
+      const code = wkLegend.getAttribute('data-code');
+      if (code) {
+        weekChartFocus = weekChartFocus === code ? null : code;
+        updateWeekChartDom();
+      }
+      return;
+    }
+    const wkCell = ev.target && ev.target.closest ? ev.target.closest('#etpWeekTable td, #etpWeekTable th') : null;
+    if (wkCell) {
+      const code = wkCell.getAttribute('data-code') || null;
+      weekChartOpen = true;
+      weekChartFocus = code;
+      updateWeekChartDom();
+      return;
+    }
     const chip = ev.target && ev.target.closest ? ev.target.closest('.etp-chart-chip') : null;
     if (chip) {
       if (chip.classList.contains('static')) return;
