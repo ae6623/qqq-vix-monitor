@@ -36,209 +36,195 @@
   </div>
 </div>
 
-<main class="wrap liq-wrap etf-wrap">
+<main class="wrap liq-wrap etf-wrap etp-chart-scope">
   <div class="err-banner" id="errBanner" hidden></div>
 
-  <!-- 0. 预判与每日复盘（页面最上方首屏可见：预判表格 → 每日复盘（默认折叠，内含分标的区间预判）） -->
-  <section id="etfForecastModule" class="card liq-card etf-forecast-card">
-    <div class="etf-sub-block etf-sub-strip sfc-root" id="etfForecastMain">
+  <!-- ① 经典预判模型（常显不折叠）+ ② 夜盘双擎升级版 + ③ 每日复盘 -->
+  <section id="etfForecastModule" class="etf-forecast-stack" aria-label="实时预判与每日复盘">
+    <div class="sfc-root etf-forecast-node-host" id="etfForecastMain">
       <div class="sfc-loading">正在加载实时预判…</div>
     </div>
-
-    <div class="etf-sub-block etf-sub-review" id="etfReviewBox"></div>
+    <div id="etfReviewBox" class="etf-review-box"></div>
   </section>
 
-  <!-- 0.5 A 股全市场纳指 ETF 对比（全部场内纳指/纳斯达克 ETF 横向对比） -->
-  <section class="etp-module etf-peers-card" id="etfPeersModule" aria-label="A股纳指ETF全市场对比"></section>
-
-  <!-- 1. 四维综合判定 -->
-  <section id="etfVerdictCard" class="card liq-card ui-verdict-card">
-    <div class="ui-verdict-head">
-      <div>
-        <div class="eyebrow">QDII NASDAQ ETF VERDICT · 溢价 / 申赎 / 拥挤度 / QQQ偏离</div>
-        <h2>场内纳指 ETF 溢价与配置综合判定</h2>
-      </div>
-      <div class="ui-verdict-badge-wrap">
-        <div class="ui-verdict-badge" id="etfBadge">--</div>
-        <div class="ui-verdict-score" id="etfScore">综合得分 --</div>
-      </div>
+  <!-- ④ A 股全市场纳指 ETF 对比（默认收起，内部 ④-1…④-4 由 etf-peers.js 生成） -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfPeersCard" data-etf-node data-node-idx="④" data-node-title="A 股纳指 ETF 全市场对比" data-node-sub="全市场纳指 ETF 走势对比 · 多标的追赶与交叉预测 · 未来一周点位预测 · 汇总对比表">
+    <summary></summary>
+    <div class="etp-fold-body etf-page-node-body etf-peers-node-body">
+      <section class="etp-module etf-peers-card" id="etfPeersModule" data-node-prefix="④" aria-label="A股纳指ETF全市场对比"></section>
     </div>
-    <div class="ui-verdict-grid" id="etfGrid">
-      <div class="liq-loading">加载中…</div>
-    </div>
-    <div class="ui-verdict-summary" id="etfSummary">加载中…</div>
-  </section>
+  </details>
 
-  <!-- 1.7 5 日杀溢价评估卡（动态公允价值口径 · 概率或历史相似样本降级） -->
-  <section class="card liq-card etf-kill-card" id="etfKillCard">
-    <div class="card-head">
-      <div>
-        <div class="eyebrow">KILL PREMIUM 5D · 未来 5 个交易日动态溢价回落评估</div>
-        <h2>5 日杀溢价评估</h2>
-      </div>
-    </div>
-    <div id="etfKillBody"><div class="liq-loading">加载中…</div></div>
-  </section>
-
-  <!-- 1.8 新增模块（独立于旧预判）：动态公允价值 · 传导对齐 · 收益归因 -->
-  <section class="card liq-card etf-analytics-card" id="etfAnalyticsCard">
-    <div class="card-head">
-      <div>
-        <div class="eyebrow">FAIR VALUE &amp; TRANSMISSION · 模型估算</div>
-        <h2>动态公允价值 · 传导对齐 · 收益归因</h2>
-      </div>
-    </div>
-    <div id="etfAnalyticsBody"><div class="liq-loading">加载中…</div></div>
-  </section>
-
-  <!-- 1.9 研究模块：条件统计 / 滚动回测 / 替代 ETF 对比 -->
-  <section class="card liq-card etf-analytics-card" id="etfResearchCard">
-    <div class="card-head">
-      <div>
-        <div class="eyebrow">RESEARCH · 条件统计 / 样本外回测 / 切换成本</div>
-        <h2>历史条件统计 · 预测评估 · 替代 ETF 对比</h2>
-      </div>
-    </div>
-    <div id="etfResearchBody"><div class="liq-loading">加载中…</div></div>
-  </section>
-
-  <!-- 2. 三只核心 ETF 监控卡片 -->
-  <section class="etf-cards-grid" id="etfCardsGrid">
-    <div class="card liq-card"><div class="liq-loading">加载中…</div></div>
-  </section>
-
-  <!-- 2.5 点击 ETF 卡片展开：单只标的 K 线走势 + QQQ 叠加 + 时间轴缩放 -->
-  <section class="card liq-card etf-kline-panel" id="etfKlinePanel" hidden>
-    <div class="card-head">
-      <div>
-        <div class="eyebrow">ETF PRICE &amp; MA20 / MA60 · VS QQQ</div>
-        <h2 id="etfKlineTitle">ETF 日线走势</h2>
-      </div>
-      <div class="etf-ctrl-group">
-        <div class="liq-range" id="etfKlineRange">
-          <button type="button" data-m="3">3M</button>
-          <button type="button" class="active" data-m="6">6M</button>
-          <button type="button" data-m="12">1Y</button>
-          <button type="button" data-m="0">全部</button>
+  <!-- ⑤ 四维综合判定 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfVerdictCard" data-etf-node data-node-idx="⑤" data-node-title="场内纳指 ETF 溢价与配置综合判定" data-node-sub="QDII NASDAQ ETF VERDICT · 溢价 / 申赎 / 拥挤度 / QQQ 偏离 四维综合判定">
+    <summary></summary>
+    <div class="etp-fold-body etf-page-node-body">
+      <div class="ui-verdict-head etf-page-head-compact">
+        <div class="etf-page-kicker">QDII NASDAQ ETF VERDICT · 溢价 / 申赎 / 拥挤度 / QQQ偏离</div>
+        <div class="ui-verdict-badge-wrap">
+          <div class="ui-verdict-badge" id="etfBadge">--</div>
+          <div class="ui-verdict-score" id="etfScore">综合得分 --</div>
         </div>
-        <button type="button" class="etf-kline-close" id="etfKlineClose">收起 ▴</button>
       </div>
+      <div class="ui-verdict-grid" id="etfGrid">
+        <div class="liq-loading">加载中…</div>
+      </div>
+      <div class="ui-verdict-summary" id="etfSummary">加载中…</div>
     </div>
-    <div id="etfKlineWrap" class="etf-chart-wrap"></div>
-    <div id="etfVolWrap" class="etf-vol-wrap"></div>
-  </section>
+  </details>
 
-  <!-- 3. 三只 ETF vs QQQ 归一化累计涨跌对比图 -->
-  <section id="etfCompareSection" class="card liq-card">
-    <div class="card-head">
-      <div>
-        <div class="eyebrow">RELATIVE PERFORMANCE · ETF VS QQQ</div>
-        <h2 id="etfCompareTitle">三只纳指 ETF 归一化累计涨跌对比</h2>
-      </div>
-      <div class="liq-range" id="etfCompareRange">
-        <button type="button" data-m="3">3M</button>
-        <button type="button" class="active" data-m="6">6M</button>
-        <button type="button" data-m="12">1Y</button>
-        <button type="button" data-m="0">全部</button>
-      </div>
-    </div>
-    <div id="etfCompareWrap" class="etf-chart-wrap">
-      <div class="liq-loading">加载中…</div>
-    </div>
-  </section>
+  <!-- ⑥ 5 日杀溢价评估 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfKillCard" data-etf-node data-node-idx="⑥" data-node-title="5 日杀溢价评估" data-node-sub="KILL PREMIUM 5D · 未来 5 个交易日动态溢价回落评估（动态公允价值口径 · 概率或历史相似样本降级）">
+    <summary></summary>
+    <div class="etp-fold-body etf-page-node-body" id="etfKillBody"><div class="liq-loading">加载中…</div></div>
+  </details>
 
-  <!-- 4. 历史溢价率走势跟踪 -->
-  <section class="card liq-card">
-    <div class="card-head">
-      <div>
-        <div class="eyebrow">PREMIUM RATE TRACKING · 官方净值溢价（事后口径）历史曲线</div>
-        <h2 id="etfPremTitle">官方净值溢价（事后口径）历史走势 (%)</h2>
-      </div>
-      <div class="etf-ctrl-group">
-        <div class="liq-range" id="etfPremCode">
-          <button type="button" class="active" data-code="513100">513100 国泰</button>
-          <button type="button" class="active" data-code="513300">513300 华夏</button>
-          <button type="button" class="active" data-code="159509">159509 纳指科技</button>
+  <!-- ⑦ 动态公允价值 · 传导对齐 · 收益归因 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfAnalyticsCard" data-etf-node data-node-idx="⑦" data-node-title="动态公允价值 · 传导对齐 · 收益归因" data-node-sub="FAIR VALUE &amp; TRANSMISSION · 模型估算">
+    <summary></summary>
+    <div class="etp-fold-body etf-page-node-body" id="etfAnalyticsBody"><div class="liq-loading">加载中…</div></div>
+  </details>
+
+  <!-- ⑧ 研究模块：条件统计 / 滚动回测 / 替代 ETF 对比 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfResearchCard" data-etf-node data-node-idx="⑧" data-node-title="历史条件统计 · 预测评估 · 替代 ETF 对比" data-node-sub="RESEARCH · 条件统计 / 样本外回测 / 切换成本">
+    <summary></summary>
+    <div class="etp-fold-body etf-page-node-body" id="etfResearchBody"><div class="liq-loading">加载中…</div></div>
+  </details>
+
+  <!-- ⑨ 三只核心 ETF 监控卡片 + 单只 K 线走势面板 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfCardsCard" data-etf-node data-node-idx="⑨" data-node-title="三只核心 ETF 实时行情" data-node-sub="513100 国泰 / 513300 华夏 / 159509 纳指科技 · 点击卡片展开单只日线走势与成交额">
+    <summary></summary>
+    <div class="etp-fold-body etf-page-node-body">
+      <section class="etf-cards-grid" id="etfCardsGrid">
+        <div class="card liq-card"><div class="liq-loading">加载中…</div></div>
+      </section>
+      <section class="card liq-card etf-kline-panel" id="etfKlinePanel" hidden>
+        <div class="card-head">
+          <div>
+            <div class="eyebrow">ETF PRICE &amp; MA20 / MA60 · VS QQQ</div>
+            <h2 id="etfKlineTitle">ETF 日线走势</h2>
+          </div>
+          <div class="etf-ctrl-group">
+            <div class="liq-range" id="etfKlineRange">
+              <button type="button" data-m="3">3M</button>
+              <button type="button" class="active" data-m="6">6M</button>
+              <button type="button" data-m="12">1Y</button>
+              <button type="button" data-m="0">全部</button>
+            </div>
+            <button type="button" class="etf-kline-close" id="etfKlineClose">收起 ▴</button>
+          </div>
         </div>
-        <div class="liq-range" id="etfPremRange">
+        <div id="etfKlineWrap" class="etf-chart-wrap"></div>
+        <div id="etfVolWrap" class="etf-vol-wrap"></div>
+      </section>
+    </div>
+  </details>
+
+  <!-- ⑩ 三只 ETF vs QQQ 归一化累计涨跌对比图 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfCompareSection" data-etf-node data-node-idx="⑩" data-node-title="三只纳指 ETF 归一化累计涨跌对比" data-node-sub="RELATIVE PERFORMANCE · ETF VS QQQ · 3M / 6M / 1Y / 全部">
+    <summary></summary>
+    <div class="etp-fold-body etf-page-node-body">
+      <div class="etf-page-tools">
+        <div class="liq-range" id="etfCompareRange">
           <button type="button" data-m="3">3M</button>
           <button type="button" class="active" data-m="6">6M</button>
           <button type="button" data-m="12">1Y</button>
           <button type="button" data-m="0">全部</button>
         </div>
       </div>
-    </div>
-    <div id="etfPremWrap" class="etf-chart-wrap">
-      <div class="liq-loading">加载中…</div>
-    </div>
-    <div class="liq-split" id="etfPremNote">历史曲线为收盘价 ÷ 最近已知官方净值；NAV_T 含 T 日美股，存在前视偏差，不等同于实时 IOPV 溢价。</div>
-  </section>
-
-  <!-- 4.5 三只 ETF 净申购 / 净赎回资金流多选对比 -->
-  <section class="card liq-card">
-    <div class="card-head">
-      <div>
-        <div class="eyebrow">NET FLOW COMPARISON · 每日净申购 / 净赎回资金流对比（估算）</div>
-        <h2>场内净申购 / 净赎回资金流（亿元 · 估算）对比</h2>
+      <div id="etfCompareWrap" class="etf-chart-wrap">
+        <div class="liq-loading">加载中…</div>
       </div>
-      <div class="etf-ctrl-group">
-        <div class="liq-range" id="etfFlowCode">
-          <button type="button" class="active" data-code="513100">513100 国泰</button>
-          <button type="button" class="active" data-code="513300">513300 华夏</button>
-          <button type="button" class="active" data-code="159509">159509 纳指科技</button>
-        </div>
-        <div class="liq-range" id="etfFlowRange">
-          <button type="button" data-m="3">3M</button>
-          <button type="button" class="active" data-m="6">6M</button>
-          <button type="button" data-m="12">1Y</button>
-          <button type="button" data-m="0">全部</button>
+    </div>
+  </details>
+
+  <!-- ⑪ 历史溢价率走势跟踪 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfPremCard" data-etf-node data-node-idx="⑪" data-node-title="官方净值溢价（事后口径）历史走势 (%)" data-node-sub="PREMIUM RATE TRACKING · 官方净值溢价（事后口径）历史曲线">
+    <summary></summary>
+    <div class="etp-fold-body etf-page-node-body">
+      <div class="etf-page-tools">
+        <div class="etf-ctrl-group">
+          <div class="liq-range" id="etfPremCode">
+            <button type="button" class="active" data-code="513100">513100 国泰</button>
+            <button type="button" class="active" data-code="513300">513300 华夏</button>
+            <button type="button" class="active" data-code="159509">159509 纳指科技</button>
+          </div>
+          <div class="liq-range" id="etfPremRange">
+            <button type="button" data-m="3">3M</button>
+            <button type="button" class="active" data-m="6">6M</button>
+            <button type="button" data-m="12">1Y</button>
+            <button type="button" data-m="0">全部</button>
+          </div>
         </div>
       </div>
+      <div id="etfPremWrap" class="etf-chart-wrap">
+        <div class="liq-loading">加载中…</div>
+      </div>
+      <div class="liq-split" id="etfPremNote">历史曲线为收盘价 ÷ 最近已知官方净值；NAV_T 含 T 日美股，存在前视偏差，不等同于实时 IOPV 溢价。</div>
     </div>
-    <div id="etfFlowCompareWrap" class="etf-chart-wrap">
-      <div class="liq-loading">加载中…</div>
-    </div>
-  </section>
+  </details>
 
-  <!-- 5. 场内交易量与申赎状态对比表 -->
-  <section class="card liq-card">
-    <div class="card-head">
-      <div>
-        <div class="eyebrow">VOLUME &amp; SUBSCRIPTION / REDEMPTION · 交易量与申赎跟踪</div>
-        <h2>场内成交拥挤度与申购 / 赎回额度状态</h2>
+  <!-- ⑫ 三只 ETF 净申购 / 净赎回资金流多选对比 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfFlowCard" data-etf-node data-node-idx="⑫" data-node-title="场内净申购 / 净赎回资金流（亿元 · 估算）对比" data-node-sub="NET FLOW COMPARISON · 每日净申购 / 净赎回资金流对比（估算）">
+    <summary></summary>
+    <div class="etp-fold-body etf-page-node-body">
+      <div class="etf-page-tools">
+        <div class="etf-ctrl-group">
+          <div class="liq-range" id="etfFlowCode">
+            <button type="button" class="active" data-code="513100">513100 国泰</button>
+            <button type="button" class="active" data-code="513300">513300 华夏</button>
+            <button type="button" class="active" data-code="159509">159509 纳指科技</button>
+          </div>
+          <div class="liq-range" id="etfFlowRange">
+            <button type="button" data-m="3">3M</button>
+            <button type="button" class="active" data-m="6">6M</button>
+            <button type="button" data-m="12">1Y</button>
+            <button type="button" data-m="0">全部</button>
+          </div>
+        </div>
+      </div>
+      <div id="etfFlowCompareWrap" class="etf-chart-wrap">
+        <div class="liq-loading">加载中…</div>
       </div>
     </div>
-    <div class="liq-table-wrap">
-      <table class="liq-table etf-table">
-        <thead>
-          <tr>
-            <th>标的</th>
-            <th>现价 / 涨跌</th>
-            <th>IOPV / 官方净值</th>
-            <th>实时 IOPV 溢价</th>
-            <th>成交额 / 20日均</th>
-            <th>换手 / 量比</th>
-            <th>申购状态</th>
-            <th>赎回状态 / 30日限购</th>
-          </tr>
-        </thead>
-        <tbody id="etfTableBody">
-          <tr><td colspan="8" class="liq-loading">加载中…</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <!-- 点击表格行展开：每日申购 / 赎回状态折线图 -->
-    <div class="etf-sr-panel" id="etfSrPanel" hidden>
-      <div class="etf-sr-head">
-        <span id="etfSrTitle">申购 / 赎回状态每日走势</span>
-        <button type="button" class="etf-kline-close" id="etfSrClose">收起 ▴</button>
+  </details>
+
+  <!-- ⑬ 场内交易量与申赎状态对比表 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfVolumeCard" data-etf-node data-node-idx="⑬" data-node-title="场内成交拥挤度与申购 / 赎回额度状态" data-node-sub="VOLUME &amp; SUBSCRIPTION / REDEMPTION · 交易量与申赎跟踪">
+    <summary></summary>
+    <div class="etp-fold-body etf-page-node-body">
+      <div class="liq-table-wrap">
+        <table class="liq-table etf-table">
+          <thead>
+            <tr>
+              <th>标的</th>
+              <th>现价 / 涨跌</th>
+              <th>IOPV / 官方净值</th>
+              <th>实时 IOPV 溢价</th>
+              <th>成交额 / 20日均</th>
+              <th>换手 / 量比</th>
+              <th>申购状态</th>
+              <th>赎回状态 / 30日限购</th>
+            </tr>
+          </thead>
+          <tbody id="etfTableBody">
+            <tr><td colspan="8" class="liq-loading">加载中…</td></tr>
+          </tbody>
+        </table>
       </div>
-      <div id="etfSrWrap" class="etf-sr-wrap"></div>
+      <!-- 点击表格行展开：每日申购 / 赎回状态折线图 -->
+      <div class="etf-sr-panel" id="etfSrPanel" hidden>
+        <div class="etf-sr-head">
+          <span id="etfSrTitle">申购 / 赎回状态每日走势</span>
+          <button type="button" class="etf-kline-close" id="etfSrClose">收起 ▴</button>
+        </div>
+        <div id="etfSrWrap" class="etf-sr-wrap"></div>
+      </div>
+      <div class="liq-split">
+        数据源：东方财富实时行情与 IOPV（国内直连，f124 行情时间戳）· 天天基金官方净值与申赎状态（F10；场内买入 ≠ 开放申购，PCF 额度未获取）· 净申购资金流为估算（成交量÷换手率反推份额 × 官方净值）· Yahoo Finance（QQQ）· 每 15 分钟更新（09:00 起整点对齐）· 15 分钟缓存
+      </div>
     </div>
-    <div class="liq-split">
-      数据源：东方财富实时行情与 IOPV（国内直连，f124 行情时间戳）· 天天基金官方净值与申赎状态（F10；场内买入 ≠ 开放申购，PCF 额度未获取）· 净申购资金流为估算（成交量÷换手率反推份额 × 官方净值）· Yahoo Finance（QQQ）· 每 15 分钟更新（09:00 起整点对齐）· 15 分钟缓存
-    </div>
-  </section>
+  </details>
 
   <!-- 数据质量提示：置于页面最下方，避免长提示占据首屏 -->
   <div class="err-banner" id="etfQualityBanner" hidden></div>
@@ -255,6 +241,7 @@
 <script src="/pin-banner.js"></script>
 <script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
+<script src="/etf-node.js"></script>
 <script src="/site-forecast.js"></script>
 <script src="/etf.js"></script>
 <script src="/etf-peers.js"></script>

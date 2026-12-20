@@ -381,34 +381,38 @@
     return { html, bind, totalSlots };
   }
 
+  function buildV2Chips(fc) {
+    const src = fc.sources || {};
+    const qExt = src.qqqExtended || {};
+    const nq = src.nq00y || {};
+    const chips = [];
+    if (qExt.available && qExt.extPrice != null) {
+      chips.push(`<span class="sfc-ver-chip">QQQ${esc(qExt.sessionLabel || '夜盘')} <b>$${Number(qExt.extPrice).toFixed(2)}</b> <em class="${toneCls(qExt.extDeltaPct)}">${esc(fmtS(qExt.extDeltaPct))}</em></span>`);
+    } else {
+      chips.push('<span class="sfc-ver-chip muted">QQQ夜盘 <em>暂缺/休市</em></span>');
+    }
+    if (nq.available && nq.price != null) {
+      const postTxt = nq.postUsCloseDeltaPct != null ? ` <em>(盘后${fmtS(nq.postUsCloseDeltaPct)})</em>` : '';
+      chips.push(`<span class="sfc-ver-chip">NQ00Y <b>${esc(Number(nq.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</b> <em class="${toneCls(nq.chgPct)}">${esc(fmtS(nq.chgPct))}</em>${postTxt}</span>`);
+    } else {
+      chips.push('<span class="sfc-ver-chip muted">NQ00Y <em>数据暂缺</em></span>');
+    }
+    const haltedCodes = Array.isArray(fc.haltedCodes) ? fc.haltedCodes : [];
+    if (haltedCodes.length) {
+      chips.push(`<span class="sfc-ver-chip halt">停牌锁定 ${esc(haltedCodes.join('/'))}</span>`);
+    } else {
+      chips.push('<span class="sfc-ver-chip ok">停牌监控 正常</span>');
+    }
+    return chips;
+  }
+
   function buildVerHeadHtml(fc, ver) {
     if (ver === 'v2') {
-      const src = fc.sources || {};
-      const qExt = src.qqqExtended || {};
-      const nq = src.nq00y || {};
-      const chips = [];
-      if (qExt.available && qExt.extPrice != null) {
-        chips.push(`<span class="sfc-ver-chip">QQQ${esc(qExt.sessionLabel || '夜盘')} <b>$${Number(qExt.extPrice).toFixed(2)}</b> <em class="${toneCls(qExt.extDeltaPct)}">${esc(fmtS(qExt.extDeltaPct))}</em></span>`);
-      } else {
-        chips.push('<span class="sfc-ver-chip muted">QQQ夜盘 <em>暂缺/休市</em></span>');
-      }
-      if (nq.available && nq.price != null) {
-        const postTxt = nq.postUsCloseDeltaPct != null ? ` <em>(盘后${fmtS(nq.postUsCloseDeltaPct)})</em>` : '';
-        chips.push(`<span class="sfc-ver-chip">NQ00Y <b>${esc(Number(nq.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</b> <em class="${toneCls(nq.chgPct)}">${esc(fmtS(nq.chgPct))}</em>${postTxt}</span>`);
-      } else {
-        chips.push('<span class="sfc-ver-chip muted">NQ00Y <em>数据暂缺</em></span>');
-      }
-      const haltedCodes = Array.isArray(fc.haltedCodes) ? fc.haltedCodes : [];
-      if (haltedCodes.length) {
-        chips.push(`<span class="sfc-ver-chip halt">停牌锁定 ${esc(haltedCodes.join('/'))}</span>`);
-      } else {
-        chips.push('<span class="sfc-ver-chip ok">停牌监控 正常</span>');
-      }
       return `<div class="sfc-ver-bar">`
         + `<span class="sfc-ver-badge v2">V2</span>`
         + `<strong class="sfc-ver-title">夜盘双擎升级版</strong>`
         + `<span class="sfc-ver-desc">叠加 QQQ 夜盘 + NQ00Y 当月连续 + 停牌自动锁定</span>`
-        + `<span class="sfc-ver-chips">${chips.join('')}</span>`
+        + `<span class="sfc-ver-chips">${buildV2Chips(fc).join('')}</span>`
         + `</div>`;
     }
     return `<div class="sfc-ver-bar">`
@@ -416,6 +420,21 @@
       + `<strong class="sfc-ver-title">经典预判模型</strong>`
       + `<span class="sfc-ver-desc">隔夜 QQQ 常规收盘 + NQ=F 日线增量（原版保留对照）</span>`
       + `</div>`;
+  }
+
+  function buildVerNodeTitle(fc, ver) {
+    if (ver === 'v2') {
+      return {
+        title: '夜盘双擎升级版',
+        pillHtml: '<span class="sfc-ver-badge v2">V2</span>',
+        subHtml: `<span class="etp-node-sub sfc-node-subline"><span class="sfc-ver-desc">叠加 QQQ 夜盘 + NQ00Y 当月连续 + 停牌自动锁定</span><span class="sfc-ver-chips">${buildV2Chips(fc).join('')}</span></span>`,
+      };
+    }
+    return {
+      title: '经典预判模型',
+      pillHtml: '<span class="sfc-ver-badge v1">V1</span>',
+      subHtml: '<span class="etp-node-sub sfc-node-subline"><span class="sfc-ver-desc">隔夜 QQQ 常规收盘 + NQ=F 日线增量（原版保留对照）</span></span>',
+    };
   }
 
   function renderHaltCell(pctVal, haltLabel, haltPrice, shadowPct) {
@@ -627,12 +646,34 @@
     const metaTxt = isV2
       ? `V2 口径：${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 60日收缩 Beta + 汇率 + OU 溢价回归；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
       : `当前时段：${fc.windowLabel || '--'} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
-    const html = `${headHtml}${tableHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
+    const node = panelEl._sfcNode && window.EtfNode ? panelEl._sfcNode : null;
+    let html;
+    if (node) {
+      const nt = buildVerNodeTitle(fc, ver);
+      if (node.staticOpen) {
+        html = `<div class="etp-fold etp-node-fold etp-node-static sfc-node-static" data-sfc-node="${ver}">
+          <div class="etp-node-head">${window.EtfNode.headHtml(node.idx, nt.title, { titleClass: 'sfc-ver-title', pillHtml: nt.pillHtml, subHtml: nt.subHtml })}</div>
+          <div class="etp-fold-body sfc-node-body">${tableHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
+        </div>`;
+      } else {
+        const isOpen = panelEl._sfcOpen === true;
+        html = `<details class="etp-fold etp-node-fold sfc-node-fold" data-sfc-node="${ver}"${isOpen ? ' open' : ''}>
+          <summary class="etp-fold-summary">${window.EtfNode.summaryHtml(node.idx, nt.title, { titleClass: 'sfc-ver-title', pillHtml: nt.pillHtml, subHtml: nt.subHtml })}</summary>
+          <div class="etp-fold-body sfc-node-body">${tableHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
+        </details>`;
+      }
+    } else {
+      html = `${headHtml}${tableHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
+    }
     const sig = `${width}|${html}`;
     if (panelEl.dataset.sfcSig !== sig) {
       panelEl.dataset.sfcSig = sig;
       panelEl.innerHTML = html;
       if (bindChart) bindChart(panelEl);
+      if (node && !node.staticOpen) {
+        const det = panelEl.querySelector(':scope > details.sfc-node-fold');
+        if (det) det.addEventListener('toggle', () => { panelEl._sfcOpen = !!det.open; });
+      }
     }
     if (bindChart && window.ChartZoom) {
       window.ChartZoom.bind(panelEl, {
@@ -670,10 +711,13 @@
       container.innerHTML = '';
     }
     const width = container.clientWidth || (opts && opts.width) || 760;
+    const nodes = opts && opts.nodes ? opts.nodes : null;
     const p1 = ensurePanelEl(container, 'v1');
+    p1._sfcNode = nodes && nodes.v1 ? nodes.v1 : null;
     renderPanel(p1, fc, etfs, 'v1', width);
     if (fcV2 && Array.isArray(fcV2.items) && fcV2.items.length) {
       const p2 = ensurePanelEl(container, 'v2');
+      p2._sfcNode = nodes && nodes.v2 ? nodes.v2 : null;
       renderPanel(p2, fcV2, etfs, 'v2', width);
     } else {
       const staleP2 = container.querySelector(':scope > .sfc-panel[data-sfc-ver="v2"]');

@@ -666,7 +666,8 @@ html[data-pack="v3"] .etp-title {
 }
 
 /* 共享 UIKit 图表组件（renderCompareChart + mountTimeBrush）主题变量映射 */
-.etp-module {
+.etp-module,
+.etp-chart-scope {
   --ui-chart-grid: var(--etp-border-soft);
   --ui-chart-axis: var(--etp-muted);
   --ui-chart-label: var(--etp-text);
@@ -925,9 +926,8 @@ html[data-pack="v3"] .etp-title {
 
 /* ===== 多标的追赶与交叉预测 ===== */
 .etp-project {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--etp-border);
+  margin: 0;
+  padding: 0;
   min-width: 0;
 }
 .etp-project[hidden] {
@@ -1894,7 +1894,7 @@ html[data-pack="v3"] .etp-title {
 
 /* ===== 未来一周（5 个交易日）点位区间与交叉概率预测 (#etpWeekForecast) ===== */
 .etp-week {
-  margin-top: 12px;
+  margin-top: 0;
   padding: 0;
   border: none;
   border-radius: 0;
@@ -2382,21 +2382,6 @@ html[data-pack="v3"] .etp-title {
   background: var(--etp-accent);
   color: var(--etp-bg);
 }
-.etp-node-kind {
-  flex: 0 0 auto;
-  padding: 1px 5px;
-  border: 1px solid var(--etp-border);
-  border-radius: 4px;
-  color: var(--etp-muted);
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 1.35;
-  white-space: nowrap;
-}
-.etp-node-fold[open] > summary .etp-node-kind {
-  border-color: var(--etp-accent);
-  color: var(--etp-accent);
-}
 .etp-node-title {
   font-size: 12.5px;
   font-weight: 800;
@@ -2429,6 +2414,142 @@ html[data-pack="v3"] .etp-title {
 }
 .etp-node-fold[open] > summary .etp-fold-caret {
   color: var(--etp-accent);
+}
+/* 静态常显节点（经典预判模型）：与展开节点同一视觉，不含折叠提示与箭头 */
+.etp-node-static {
+  border-style: solid;
+  border-color: var(--etp-accent);
+  background: var(--etp-bg);
+  box-shadow: inset 3px 0 0 var(--etp-accent);
+}
+.etp-node-static > .etp-node-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--etp-accent);
+  border-radius: var(--etp-radius) var(--etp-radius) 0 0;
+  background: var(--etp-accent-bg);
+  color: var(--etp-text);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.etp-node-static > .etp-node-head .etp-node-idx {
+  border-color: var(--etp-accent);
+  background: var(--etp-accent);
+  color: var(--etp-bg);
+}
+/* 旧页 /etf 全页节点（①–⑬） */
+.etf-page-node.etp-fold {
+  margin: 0;
+}
+.etf-page-node > summary {
+  padding: 10px 14px;
+}
+.etf-page-node-body {
+  padding: 12px 14px 14px;
+  min-width: 0;
+}
+.etf-page-node-body .etf-kline-panel {
+  margin-top: 14px;
+}
+.etf-page-node-body .etf-kline-panel[hidden] {
+  display: none;
+}
+.etp-chart-scope .etf-page-node-body .etp-module {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.etf-peers-node-body {
+  padding: 10px 12px 12px;
+}
+.etp-head-compact {
+  margin-bottom: 10px;
+  align-items: center;
+}
+.etf-page-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.etf-page-tools .etf-ctrl-group {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.etf-page-head-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+.etf-page-kicker {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--etp-muted);
+  overflow-wrap: anywhere;
+}
+.etf-forecast-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.etf-forecast-node-host {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.etf-forecast-node-host .sfc-panel + .sfc-panel {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.etf-forecast-node-host .sfc-panel > .etp-fold {
+  margin: 0;
+}
+.sfc-node-body {
+  padding: 12px 14px;
+}
+.sfc-node-subline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.sfc-node-subline .sfc-ver-chips {
+  margin-left: 0;
+}
+@media (max-width: 720px) {
+  .etf-page-node > summary {
+    padding: 9px 11px;
+  }
+  .etf-page-node-body,
+  .sfc-node-body {
+    padding: 10px 11px 12px;
+  }
+  .etf-peers-node-body {
+    padding: 8px 9px 10px;
+  }
+  .etf-page-tools {
+    justify-content: flex-start;
+  }
+  .etf-page-tools .etf-ctrl-group {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
 }
 .etp-chart-fold-body {
   padding: 10px 12px;

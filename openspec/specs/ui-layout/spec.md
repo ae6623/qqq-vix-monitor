@@ -387,8 +387,10 @@ await page.$$eval('.light', els => els.map(e => ({
 // 技术灯 1 的 details 必须含「明晚线」，宏观灯的 details 必须含「观测」
 ```
 
-## 全市场对比模块编号节点
+## 纳指 ETF 全页编号节点与全市场对比节点
 
-- `#etfPeersModule` 预测与对比区域全部主节点统一为 `.etp-fold.etp-node-fold` 可折叠卡：① 近 250 日走势 `#etpChartFold`（默认展开）、② 多标的追赶 `#etpProjectFold`（默认收起）、③ 未来一周 `#etpWeekModuleFold`（默认展开）内含 ③-1 预测结论 `#etpWeekOutlook`（默认展开）、③-2 逐日列表 `#etpWeekTableCard`（默认收起，内含 ③-2-1 区间图 `#etpWeekChartFold` 默认收起）、③-3 更多统计 `#etpWeekMore`（默认收起）、④ 汇总对比表 `#etpTableFold`（默认展开）。
-- 每个 summary 必须含编号徽标 `.etp-node-idx`、类型标签 `.etp-node-kind`、标题 `.etp-node-title`、状态提示 `.etp-fold-hint` 与箭头 `.etp-fold-caret`；收起态使用虚线边框 + 中性灰徽标/提示，展开态使用 `--etp-accent` 实线边框 + 左 3px 强调条 + 强调浅底 summary + 实心强调徽标；颜色只读 `--etp-*` token，五风格与旧页浅色主题对比度 ≥ 4.5。
-- 所有节点展开状态由模块级状态变量保存（模块根节点捕获 `toggle`），排序/定时刷新/重绘后保持；`#etpChartFold` 重新展开时重绘图表按真实容器宽度排版。
+- 共享组件：节点标题/头部/编号统一由 `public/etf-node.js`（`window.EtfNode`）生成，禁止手写第二套 summary 结构；**禁止 `.etp-node-kind` 及「模块 / 子模块」字样**（层级用编号表达：`④` → `④-1`…）。
+- 旧页 `/etf?theme=default` 整页 ①–⑬ 节点化（均 `.etp-fold.etp-node-fold.etf-page-node`）：① 经典预判模型 V1 用 `.etp-node-static` 常显且视觉与展开节点一致（无折叠提示/箭头，不可折叠）；② 夜盘双擎 V2、③ 每日复盘、④ 全市场对比、⑤–⑬ 其余模块全部默认收起；`<main>` 挂 `.etp-chart-scope` 以复用 `--etp-*` / `--ui-chart-*` token；展开时由文档级捕获 `toggle` 重绘对应隐藏图表。
+- `#etfPeersModule` 预测与对比区域通过 `data-node-prefix="④"` 派生编号：④-1 近 250 日走势 `#etpChartFold`、④-2 多标的追赶 `#etpProjectFold`、④-3 未来一周 `#etpWeekModuleFold`、④-4 汇总对比表 `#etpTableFold` 为**同级可见的 4 张节点卡**（`#etpProject`、`#etpWeekForecast` 不得嵌套在 ④-1 折叠体内），全部默认收起；④-3 折叠体内含 ④-3-1 预测结论 `#etpWeekOutlook`（点位对照图随结论常显）、④-3-2 逐日列表 `#etpWeekTableCard`（内含 ④-3-2-1 区间图 `#etpWeekChartFold`）、④-3-3 更多统计 `#etpWeekMore`，全部默认收起；无前缀的主题页编号为 ①–④（① 走势 / ② 追赶 / ③ 未来一周含 ③-1 ③-2 ③-2-1 ③-3 / ④ 汇总），同样全部默认收起。
+- 每个 summary 必须含编号徽标 `.etp-node-idx`、标题 `.etp-node-title`、可选 pill/次行 `.etp-node-sub`；折叠节点另含状态提示 `.etp-fold-hint` 与箭头 `.etp-fold-caret`，静态节点不含提示/箭头。收起态使用虚线边框 + 中性徽标/提示，展开态与静态常显态使用 `--etp-accent` 实线边框 + 左 3px 强调条 + 强调浅底 summary + 实心强调徽标；颜色只读 `--etp-*` token，五风格与旧页浅色主题对比度 ≥ 4.5。
+- 所有节点展开状态持久化：全市场对比由模块根节点捕获 `toggle` 同步 `chartFoldOpen / projectFoldOpen / weekModuleOpen / outlookOpen / weekTableOpen / weekChartOpen / weekMoreOpen / tableBlockOpen` 并回写模板；排序/定时刷新/重绘后保持；图表节点重新展开时重绘按真实容器宽度排版（`repaintEtfPeers` / 页面文档级重绘回调）。

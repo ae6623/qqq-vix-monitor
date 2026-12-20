@@ -77,7 +77,11 @@
     if (!fc) return;
 
     const fmtS = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
-    if (main && window.SiteForecast) window.SiteForecast.render(main, { forecast: fc, forecastV2: fcV2, etfs: etfs || [] });
+    if (main && window.SiteForecast) {
+      window.SiteForecast.render(main, { forecast: fc, forecastV2: fcV2, etfs: etfs || [] }, {
+        nodes: { v1: { idx: '①', staticOpen: true }, v2: { idx: '②' } },
+      });
+    }
     const v2ByCode = new Map(((fcV2 && fcV2.items) || []).map((x) => [x.code, x]));
     const subCardsHtml = `<div class="etf-sub-block etf-sub-cards etf-rv-subcards">
       <div class="etf-sub-label">分标的开盘 / 收盘区间预判（V1 / V2 对照）</div>
@@ -182,19 +186,15 @@
         </div>`;
       }).join('');
       const wasOpen = !!rvBox.querySelector('.etf-rv-collapse[open]');
+      const reviewSummary = window.EtfNode ? window.EtfNode.summaryHtml('③', '每日复盘', {
+
+        pillHtml: `<span class="etf-rv-date">${esc(rv.cnDate || '--')}</span>`,
+        subHtml: `<div class="etp-node-sub etf-rv-meta"><span class="etf-rv-kpis">${kpis.join('')}</span><span class="etf-rv-desc">依据前晚 ${esc(rv.usDate || '--')} QQQ <em class="${toneCls(rv.usChgPct)}">${fmtS(rv.usChgPct)}</em> · 实时预判取收盘前最后盘中快照 vs 实收</span></div>`,
+      }) : '每日复盘';
       rvBox.innerHTML = `
-        <details class="etf-rv-collapse"${wasOpen ? ' open' : ''}>
-          <summary class="etf-rv-head etf-rv-summary">
-            <span class="etf-rv-arrow" aria-hidden="true"></span>
-            <span class="etf-rv-title">
-              <span class="pin-tag rv-tag">每日复盘</span>
-              <b class="etf-rv-date">${esc(rv.cnDate || '--')}</b>
-              <span class="etf-rv-desc">依据前晚 ${esc(rv.usDate || '--')} QQQ <em class="${toneCls(rv.usChgPct)}">${fmtS(rv.usChgPct)}</em> · 实时预判取收盘前最后盘中快照 vs 实收</span>
-              <span class="etf-rv-hint"><span class="etf-rv-when-closed">点击展开</span><span class="etf-rv-when-open">点击收起</span></span>
-            </span>
-            <span class="etf-rv-kpis">${kpis.join('')}</span>
-          </summary>
-          <div class="etf-rv-body">
+        <details class="etp-fold etp-node-fold etf-page-node etf-rv-collapse" id="etfReviewFold"${wasOpen ? ' open' : ''}>
+          <summary class="etp-fold-summary">${reviewSummary}</summary>
+          <div class="etp-fold-body etf-page-node-body">
             <div class="etf-rv-grid">${cards}</div>
             ${subCardsHtml}
           </div>
@@ -202,19 +202,15 @@
       `;
     } else if (rvBox) {
       const wasOpen = !!rvBox.querySelector('.etf-rv-collapse[open]');
+      const reviewSummary = window.EtfNode ? window.EtfNode.summaryHtml('③', '每日复盘', {
+
+        pillHtml: '<span class="etf-rv-date">--</span>',
+        subHtml: '<div class="etp-node-sub etf-rv-meta"><span class="etf-rv-desc">暂无复盘数据</span></div>',
+      }) : '每日复盘';
       rvBox.innerHTML = `
-        <details class="etf-rv-collapse"${wasOpen ? ' open' : ''}>
-          <summary class="etf-rv-head etf-rv-summary">
-            <span class="etf-rv-arrow" aria-hidden="true"></span>
-            <span class="etf-rv-title">
-              <span class="pin-tag rv-tag">每日复盘</span>
-              <b class="etf-rv-date">--</b>
-              <span class="etf-rv-desc">暂无复盘数据</span>
-              <span class="etf-rv-hint"><span class="etf-rv-when-closed">点击展开</span><span class="etf-rv-when-open">点击收起</span></span>
-            </span>
-            <span class="etf-rv-kpis"></span>
-          </summary>
-          <div class="etf-rv-body">${subCardsHtml}</div>
+        <details class="etp-fold etp-node-fold etf-page-node etf-rv-collapse" id="etfReviewFold"${wasOpen ? ' open' : ''}>
+          <summary class="etp-fold-summary">${reviewSummary}</summary>
+          <div class="etp-fold-body etf-page-node-body">${subCardsHtml}</div>
         </details>
       `;
     }
@@ -1578,6 +1574,29 @@
     if (state) renderTable(state.etfs || []);
     renderSrPanel();
   });
+
+  document.addEventListener('toggle', (ev) => {
+    const t = ev.target;
+    if (!t || t.tagName !== 'DETAILS' || !t.id || !t.open) return;
+    if (t.id === 'etfKillCard') {
+      if (lastKillAn) requestAnimationFrame(() => paintKillChart(lastKillAn));
+    } else if (t.id === 'etfAnalyticsCard') {
+      if (state && state.analytics) renderAnalytics(state.analytics);
+    } else if (t.id === 'etfResearchCard') {
+      if (state && state.research) renderResearch(state.research);
+    } else if (t.id === 'etfCompareSection') {
+      renderCompare();
+    } else if (t.id === 'etfPremCard') {
+      renderPremChart();
+    } else if (t.id === 'etfFlowCard') {
+      renderFlowCompareChart();
+    } else if (t.id === 'etfVolumeCard') {
+      if (state) renderTable(state.etfs || []);
+      renderSrPanel();
+    } else if (t.id === 'etfPeersCard') {
+      if (typeof window.repaintEtfPeers === 'function') window.repaintEtfPeers();
+    }
+  }, true);
 
   window.addEventListener('resize', () => {
     clearTimeout(killResizeTimer);
