@@ -357,6 +357,14 @@ document.addEventListener('click', (e) => {
   }
 });
 
+document.addEventListener('site:moduleexpand', (e) => {
+  const id = e.detail && e.detail.id;
+  if (!snapshot || (id !== 'fedPricing' && id !== 'fedMission')) return;
+  drawCurveChart(snapshot);
+  drawCompareChart(snapshot);
+  if (selectedKey) insertDetail();
+});
+
 $('refreshBtn').addEventListener('click', () => {
   $('refreshBtn').classList.add('spin');
   load(true).finally(() => $('refreshBtn').classList.remove('spin'));

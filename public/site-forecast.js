@@ -699,53 +699,6 @@
 
   let introPlayed = false;
 
-  function animateNodeFold(det, opening, duration, done) {
-    const body = det.querySelector(':scope > .etp-fold-body');
-    if (!body || typeof body.animate !== 'function') {
-      det.open = opening;
-      if (done) done();
-      return;
-    }
-    const cs = getComputedStyle(body);
-    const padT = cs.paddingTop;
-    const padB = cs.paddingBottom;
-    let anim;
-    const finish = () => {
-      if (opening) det.open = true;
-      else det.open = false;
-      body.style.overflow = '';
-      body.style.height = '';
-      body.style.paddingTop = '';
-      body.style.paddingBottom = '';
-      body.style.opacity = '';
-      if (anim) anim.cancel();
-      if (done) done();
-    };
-    if (!opening) {
-      const h = body.getBoundingClientRect().height;
-      body.style.overflow = 'hidden';
-      anim = body.animate([
-        { height: h + 'px', paddingTop: padT, paddingBottom: padB, opacity: 1 },
-        { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 },
-      ], { duration, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' });
-    } else {
-      det.open = true;
-      body.style.overflow = 'hidden';
-      body.style.height = 'auto';
-      const target = body.getBoundingClientRect().height;
-      body.style.height = '0px';
-      body.style.paddingTop = '0px';
-      body.style.paddingBottom = '0px';
-      body.style.opacity = '0';
-      anim = body.animate([
-        { height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 },
-        { height: target + 'px', paddingTop: padT, paddingBottom: padB, opacity: 1 },
-      ], { duration, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' });
-    }
-    anim.onfinish = finish;
-    anim.oncancel = () => { if (body.style.overflow === 'hidden') finish(); };
-  }
-
   function playNodeIntro(container, p1, p2) {
     const d1 = p1.querySelector(':scope > details.sfc-node-fold');
     const d2 = p2 && p2.querySelector(':scope > details.sfc-node-fold');
@@ -764,10 +717,10 @@
     }
     container._sfcIntroRunning = true;
     window.setTimeout(() => {
-      animateNodeFold(d1, false, 900, () => {
+      window.EtfNode.animateFold(d1, false, 900, () => {
         p1._sfcOpen = false;
         window.setTimeout(() => {
-          animateNodeFold(d2, true, 1000, () => {
+          window.EtfNode.animateFold(d2, true, 1000, () => {
             p2._sfcOpen = true;
             container._sfcIntroRunning = false;
           });

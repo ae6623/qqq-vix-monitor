@@ -729,6 +729,12 @@ window.addEventListener('resize', () => {
   }, 180);
 });
 
+document.addEventListener('site:moduleexpand', (e) => {
+  const id = e.detail && e.detail.id;
+  if (!currentState || (id !== 'm5Charts' && id !== 'm5Macro')) return;
+  renderCharts(currentState);
+});
+
 load(false);
 loadPulse();
 // 每 30 分钟强制回源一次，拉 QQQ 最新价（?refresh=1 忽略 raw 缓存直连上游）

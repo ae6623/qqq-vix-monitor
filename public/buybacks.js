@@ -672,5 +672,12 @@
     renderOps();
   });
 
+  document.addEventListener('site:moduleexpand', (e) => {
+    const id = e.detail && e.detail.id;
+    if (!state || id !== 'bbCum') return;
+    renderPeriodicChart();
+    renderChart();
+  });
+
   load(false);
 })();

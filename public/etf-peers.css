@@ -2,7 +2,8 @@
  * 类名 etp- 前缀隔离；配色按 html[data-pack="v1".."v5"] 与旧页浅色主题 data-theme 适配。 */
 
 .etp-module,
-.etp-chart-scope {
+.etp-chart-scope,
+.site-fold-node {
   --etp-bg: #111318;
   --etp-bg-2: #171a21;
   --etp-border: rgba(255, 255, 255, 0.09);
@@ -215,9 +216,23 @@ html[data-pack="v5"] .etp-chart-scope {
   --etp-ok-bg: rgba(52, 211, 153, 0.15);
 }
 
+/* ===== 旧页赛博 HUD 主题（cyberhud）节点配色 ===== */
+html[data-theme="cyberhud"] .site-fold-node {
+  --etp-bg: #0d1526;
+  --etp-bg-2: #0b1323;
+  --etp-border: rgba(148, 163, 184, 0.24);
+  --etp-border-soft: rgba(148, 163, 184, 0.14);
+  --etp-text: #eef3fc;
+  --etp-muted: #a7b4c9;
+  --etp-accent: #fbbf24;
+  --etp-accent-bg: rgba(245, 158, 11, 0.14);
+  --etp-radius: 12px;
+}
+
 /* ===== 旧页浅色主题覆盖（editorial / briefing / tqqq） ===== */
 html[data-theme="editorial"] .etp-module,
-html[data-theme="editorial"] .etp-chart-scope {
+html[data-theme="editorial"] .etp-chart-scope,
+html[data-theme="editorial"] .site-fold-node {
   --etp-bg: #ffffff;
   --etp-bg-2: #fafafa;
   --etp-border: #8b92a0;
@@ -252,7 +267,8 @@ html[data-theme="briefing"] .etp-module {
 }
 
 html[data-theme="briefing"] .etp-module,
-html[data-theme="briefing"] .etp-chart-scope {
+html[data-theme="briefing"] .etp-chart-scope,
+html[data-theme="briefing"] .site-fold-node {
   --etp-bg: #ffffff;
   --etp-bg-2: #faf8f4;
   --etp-border: #e2ddd2;
@@ -283,7 +299,8 @@ html[data-theme="briefing"] .etp-chart-scope {
 }
 
 html[data-theme="tqqq"] .etp-module,
-html[data-theme="tqqq"] .etp-chart-scope {
+html[data-theme="tqqq"] .etp-chart-scope,
+html[data-theme="tqqq"] .site-fold-node {
   --etp-bg: #ffffff;
   --etp-bg-2: #f8faf6;
   --etp-border: #111510;
@@ -1788,6 +1805,47 @@ html[data-pack="v3"] .etp-title {
   text-align: center;
 }
 
+/* ===== 其他页面 Tab 顶层模块节点（site-module-fold.js 生成） ===== */
+.site-fold-node.etp-fold {
+  margin: 0;
+}
+.site-fold-node > summary {
+  padding: 10px 14px;
+}
+.site-fold-body {
+  padding: 12px 14px 14px;
+  min-width: 0;
+}
+/* 原顶层 section.card 的卡片外框统一由节点容器承担（含主题里带 !important 的卡片声明） */
+.site-fold-node .site-fold-body > .site-fold-inner {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-width: 0;
+}
+.site-fold-body .site-fold-dup,
+.site-fold-body .site-fold-head-empty {
+  display: none !important;
+}
+.site-fold-body .site-fold-head-keep {
+  justify-content: flex-end !important;
+  margin-bottom: 10px;
+  padding: 0 !important;
+  border-bottom: 0 !important;
+}
+@media (max-width: 720px) {
+  .site-fold-node > summary {
+    padding: 9px 11px;
+  }
+  .site-fold-body {
+    padding: 10px 11px 12px;
+  }
+}
+
 /* ===== 响应式 ===== */
 @media (max-width: 720px) {
   html[data-pack="v1"] .etp-module {
@@ -2522,16 +2580,16 @@ html[data-pack="v3"] .etp-title {
 .sfc-node-body {
   padding: 12px 14px;
 }
-.sfc-node-fold.etp-node-fold {
+.etp-node-fold {
   transition: border-color 0.45s ease, background-color 0.45s ease, box-shadow 0.45s ease;
 }
-.sfc-node-fold.etp-node-fold > summary {
+.etp-node-fold > summary {
   transition: background-color 0.45s ease, border-color 0.45s ease;
 }
-.sfc-node-fold.etp-node-fold > summary .etp-node-idx,
-.sfc-node-fold.etp-node-fold > summary .etp-node-title,
-.sfc-node-fold.etp-node-fold > summary .etp-fold-hint,
-.sfc-node-fold.etp-node-fold > summary .etp-fold-caret {
+.etp-node-fold > summary .etp-node-idx,
+.etp-node-fold > summary .etp-node-title,
+.etp-node-fold > summary .etp-fold-hint,
+.etp-node-fold > summary .etp-fold-caret {
   transition: background-color 0.45s ease, border-color 0.45s ease, color 0.45s ease;
 }
 .sfc-node-subline {

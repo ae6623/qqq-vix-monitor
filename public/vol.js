@@ -892,3 +892,10 @@ window.addEventListener('resize', () => {
     if (overlayRows) drawOverlay($('overlayChart'), overlayRows);
   }, 200);
 });
+
+document.addEventListener('site:moduleexpand', (e) => {
+  const id = e.detail && e.detail.id;
+  if ((id === 'volTerm' || id === 'volIntraday') && state) renderCharts(state, true);
+  else if (id === 'fngHero' && fng) renderFearGreed(fng);
+  else if (id === 'volOverlay' && overlayRows) drawOverlay($('overlayChart'), overlayRows);
+});

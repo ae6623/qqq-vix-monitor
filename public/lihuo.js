@@ -388,5 +388,13 @@
     ]);
   }
 
+  document.addEventListener('site:moduleexpand', (e) => {
+    const id = e.detail && e.detail.id;
+    if (!state) return;
+    if (id === 'lhWuxing') renderWuxingChart();
+    else if (id === 'lhMonitor') renderKlinePanel();
+    else if (id === 'lhCompare') renderCompare();
+  });
+
   load(false);
 })();

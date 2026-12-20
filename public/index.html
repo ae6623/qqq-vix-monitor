@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="/site-header.css">
 <link rel="stylesheet" href="/site-settings.css">
 <link rel="stylesheet" href="/site-footer.css">
+<link rel="stylesheet" href="/etf-peers.css">
 </head>
 <body>
 <div class="bg-glow"></div>
@@ -44,7 +45,7 @@
 </div>
 
 <main class="wrap">
-  <section class="pulse card" id="pulse">
+  <section class="pulse card" id="pulse" data-fold-title="市场情绪与实时波动率">
     <div class="pulse-fng">
       <div class="eyebrow">CNN FEAR &amp; GREED · 市场情绪</div>
       <div class="pulse-fng-body">
@@ -67,7 +68,7 @@
     </div>
   </section>
 
-  <section id="m5Hero" class="hero">
+  <section id="m5Hero" class="hero" data-fold-title="收盘核对清单与五维信号灯">
     <div class="card verdict" id="verdictCard">
       <div class="verdict-top">
         <div>
@@ -120,7 +121,7 @@
     </div>
   </section>
 
-  <section id="m5Levels" class="grid-2">
+  <section id="m5Levels" class="grid-2" data-fold-title="买入 / 卖出触发价与模拟账本">
     <div class="card">
       <div class="card-head">
         <div>
@@ -175,7 +176,7 @@
     </div>
   </section>
 
-  <section id="m5Charts" class="charts-grid">
+  <section id="m5Charts" class="charts-grid" data-fold-title="QQQ 趋势与 TQQQ 波动率">
     <div class="card chart-card">
       <div class="card-head">
         <div>
@@ -206,7 +207,7 @@
     </div>
   </section>
 
-  <section id="m5Macro" class="macro-grid">
+  <section id="m5Macro" class="macro-grid" data-fold-title="宏观三灯：利率 / 信用 / 实际利率">
     <div class="card chart-card small">
       <div class="card-head">
         <div>
@@ -302,6 +303,8 @@
 <script src="/pin-banner.js"></script>
 <script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
+<script src="/etf-node.js"></script>
+<script src="/site-module-fold.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>

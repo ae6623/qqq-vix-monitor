@@ -268,6 +268,14 @@ async function load(force) {
   }
 }
 
+document.addEventListener('site:moduleexpand', (e) => {
+  const id = e.detail && e.detail.id;
+  if (!snapshot) return;
+  if (id === 'leadSemi') drawSemiCompareChart(snapshot);
+  if (selectedKey) insertDetail();
+  if (selectedMagKey) insertMag7Detail();
+});
+
 document.addEventListener('click', (e) => {
   const srb = e.target.closest('#semiRange button');
   if (srb) {

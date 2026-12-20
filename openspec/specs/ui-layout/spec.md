@@ -394,3 +394,8 @@ await page.$$eval('.light', els => els.map(e => ({
 - 旧页 `#etfPeersModule` 通过 `data-node-prefix="⑤"` 派生编号：⑤-1 近 250 日走势 `#etpChartFold`、⑤-2 多标的追赶 `#etpProjectFold`、⑤-3 汇总对比表 `#etpTableFold` 为同级可见的 3 张节点卡，全部默认收起；`#etfPeersModule` 内不再包含 `#etpWeekForecast`。未来一周作为页面级 ③ 节点 `#etfWeekCard` 独立于 `#etfPeersModule`，内部 `#etpWeekForecast` 直接渲染内容区（不再套 `#etpWeekModuleFold` 或额外前缀），子节点固定为 ③-1 预测结论 `#etpWeekOutlook`（点位对照图随结论常显）、③-2 逐日列表 `#etpWeekTableCard`（内含 ③-2-1 区间图 `#etpWeekChartFold`）、③-3 更多统计 `#etpWeekMore`，全部默认收起。无前缀的主题页保持 ①–④（① 走势 / ② 追赶 / ③ 未来一周 `#etpWeekModuleFold` 含 ③-1 ③-2 ③-2-1 ③-3 / ④ 汇总），同样全部默认收起。
 - 每个 summary 必须含编号徽标 `.etp-node-idx`、标题 `.etp-node-title`、可选 pill/次行 `.etp-node-sub`；折叠节点另含状态提示 `.etp-fold-hint` 与箭头 `.etp-fold-caret`，静态节点不含提示/箭头。收起态使用虚线边框 + 中性徽标/提示，展开态与静态常显态使用 `--etp-accent` 实线边框 + 左 3px 强调条 + 强调浅底 summary + 实心强调徽标；颜色只读 `--etp-*` token，五风格与旧页浅色主题对比度 ≥ 4.5。
 - 所有节点展开状态持久化：全市场对比由模块根节点捕获 `toggle` 同步 `chartFoldOpen / projectFoldOpen / weekModuleOpen / outlookOpen / weekTableOpen / weekChartOpen / weekMoreOpen / tableBlockOpen` 并回写模板；排序/定时刷新/重绘后保持；图表节点重新展开时重绘按真实容器宽度排版（`repaintEtfPeers` / 页面文档级重绘回调）。
+
+## 其他旧页 Top 模块编号折叠
+
+- 10 个非 ETF 旧页（`/m5`、`/vol`、`/institutional`、`/liquidity`、`/cta`、`/commodities`、`/fed`、`/buybacks`、`/leading`、`/lihuo`）的 `main.wrap > section` 由共享 `public/site-module-fold.js` 自动包装为 `.etp-fold.etp-node-fold.site-fold-node` 编号折叠节点，默认全部收起，页面顶部不再平铺大段内容；折叠/展开统一使用 `EtfNode.animateFold` 默认动效，展开后用 `site:moduleexpand` 同步重绘隐藏图表。
+- 模块编号按 DOM 顺序 `①…` 生成，标题优先读取 `data-fold-title` 否则取 section 首个 `h2`；单卡 section 隐藏 body 内重复原副标题/标题块并保留右侧控件，容器型 section 保留子卡片标题；`#globalGlossary` 词典不参与模块折叠；页面 hash 锚点指向折叠内模块时自动展开并滚动。

@@ -220,6 +220,13 @@ async function load(force) {
   }
 }
 
+document.addEventListener('site:moduleexpand', (e) => {
+  const id = e.detail && e.detail.id;
+  if (!snapshot) return;
+  if (id === 'commOverlay') drawOverlayChart(snapshot);
+  if (selectedKey) insertDetail();
+});
+
 document.addEventListener('click', (e) => {
   const sp = e.target.closest('.comm-series-pill');
   if (sp) {
