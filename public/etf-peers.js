@@ -117,7 +117,7 @@
   let weekChartDate = null;
   let lastWeekCtx = null;
   let weekLcAc = null;
-  let weekPtAc = null;
+  const ptHoverAcMap = new WeakMap();
 
   const isNum = (v) => v != null && Number.isFinite(Number(v));
 
@@ -1977,6 +1977,36 @@
     return 'tone-flat';
   }
 
+  function stackPointVal(o) {
+    if (o == null) return null;
+    const v = o.val != null ? o.val : o.price;
+    return v != null && Number.isFinite(Number(v)) ? Number(v) : null;
+  }
+
+  function stackPointChg(o) {
+    if (o == null) return null;
+    const v = o.chg != null ? o.chg : o.chgPct;
+    return v != null && Number.isFinite(Number(v)) ? Number(v) : null;
+  }
+
+  function stackValFmt(model, v, axis, compactLabel) {
+    if (v == null || !Number.isFinite(Number(v))) return '—';
+    const n = Number(v);
+    if (model && model.mode === 'premium') {
+      return `${n.toFixed(axis || compactLabel ? 1 : 2)}%`;
+    }
+    return axis ? n.toFixed(2) : fmtPrice(n);
+  }
+
+  function stackChgFmt(model, c, compactLabel) {
+    if (c == null || !Number.isFinite(Number(c))) return '';
+    const n = Number(c);
+    if (model && model.mode === 'premium') {
+      return `${n >= 0 ? '+' : ''}${n.toFixed(compactLabel ? 1 : 2)}pp`;
+    }
+    return fmtPct(n, 2);
+  }
+
   function pointChgPct(sObj, ptIdx) {
     if (!sObj || !Array.isArray(sObj.points)) return null;
     const pt = sObj.points[ptIdx];
@@ -2509,6 +2539,7 @@
     const infos = model.codesInfo;
     const layout = stackPanelLayout(W, compact, infos.length);
     const { L, R, T, gap, panelH, plotW, H } = layout;
+    const premiumMode = model.mode === 'premium';
     const n = timeline.length;
     const colW = plotW / n;
     const X = (idx) => L + (idx + 0.5) * colW;
@@ -2528,11 +2559,14 @@
       const vals = [];
       timeline.forEach((d) => {
         if (cd.actualByDate[d] != null) vals.push(cd.actualByDate[d]);
-        if (cd.currentByDate[d]) vals.push(cd.currentByDate[d].price);
+        if (cd.currentByDate[d]) {
+          const cv = stackPointVal(cd.currentByDate[d]);
+          if (cv != null) vals.push(cv);
+        }
       });
       cd.archives.forEach((a) => {
-        if (a.anchor) vals.push(a.anchor.price);
-        a.points.forEach((p) => vals.push(p.price));
+        if (a.anchor) { const av = stackPointVal(a.anchor); if (av != null) vals.push(av); }
+        a.points.forEach((p) => { const pv = stackPointVal(p); if (pv != null) vals.push(pv); });
       });
       if (cd.anchorP != null) vals.push(cd.anchorP);
       if (!vals.length) vals.push(0, 1);
@@ -2543,7 +2577,7 @@
       [range.max - (range.max - range.min) * 0.08, (range.min + range.max) / 2, range.min + (range.max - range.min) * 0.08].forEach((gv) => {
         const gy = Y(gv);
         gridHtml += `<line x1="${L}" y1="${gy.toFixed(1)}" x2="${W - R}" y2="${gy.toFixed(1)}" class="etp-stack-grid"/>`
-          + `<text x="${(L - 4).toFixed(1)}" y="${clampNum(gy + 3, top + 9, top + panelH - 2).toFixed(1)}" text-anchor="end" class="etp-stack-ytick">${gv.toFixed(2)}</text>`;
+          + `<text x="${(L - 4).toFixed(1)}" y="${clampNum(gy + 3, top + 9, top + panelH - 2).toFixed(1)}" text-anchor="end" class="etp-stack-ytick">${esc(stackValFmt(model, gv, true))}</text>`;
       });
 
       let latestActualDate = null;
@@ -2552,16 +2586,23 @@
         if (d <= model.baseDate && cd.actualByDate[d] != null) { latestActualDate = d; break; }
       }
       let subTxt = latestActualDate != null
-        ? `最新实际 ¥${fmtPrice(cd.actualByDate[latestActualDate])}`
-        : (cd.anchorP != null ? `锚点 ¥${fmtPrice(cd.anchorP)}` : '');
+        ? `最新实际 ${premiumMode ? stackValFmt(model, cd.actualByDate[latestActualDate]) : '¥' + fmtPrice(cd.actualByDate[latestActualDate])}`
+        : (cd.anchorP != null ? `锚点 ${premiumMode ? stackValFmt(model, cd.anchorP) : '¥' + fmtPrice(cd.anchorP)}` : '');
       if (!cd.ok) subTxt += `${subTxt ? ' · ' : ''}预测样本不足`;
+      if (model.rowHit) subTxt += `${subTxt ? ' · ' : ''}${compact ? '点击行展开' : '点击本行展开/收起明细'}`;
 
       let archHtml = '';
       cd.archives.forEach((a) => {
         const pts = [];
-        if (a.anchor && timeline.includes(a.anchor.date)) pts.push({ idx: timeline.indexOf(a.anchor.date), v: a.anchor.price });
+        if (a.anchor && timeline.includes(a.anchor.date)) {
+          const av = stackPointVal(a.anchor);
+          if (av != null) pts.push({ idx: timeline.indexOf(a.anchor.date), v: av });
+        }
         a.points.forEach((p) => {
-          if (timeline.includes(p.date)) pts.push({ idx: timeline.indexOf(p.date), v: p.price });
+          if (timeline.includes(p.date)) {
+            const pv = stackPointVal(p);
+            if (pv != null) pts.push({ idx: timeline.indexOf(p.date), v: pv });
+          }
         });
         pts.sort((x, y) => x.idx - y.idx);
         const uniq = [];
@@ -2583,20 +2624,28 @@
         const atEnd = idx >= n - 1;
         const lx = atEnd ? Math.min(cx, W - R) : cx;
         const anchor = atEnd ? 'end' : 'middle';
+        const compactPrem = premiumMode && compact;
         const aboveRoom = compact ? idx % 2 === 0 : cy - ctop >= 28;
         let yPrice;
         let yChg;
-        if (aboveRoom) {
+        if (compactPrem) {
+          yPrice = aboveRoom ? cy - 17 : cy + 11;
+          yPrice = clampNum(yPrice, ctop + 8, cbot - 18);
+          yChg = yPrice + 9;
+        } else if (aboveRoom) {
           yChg = cy - (compact ? 5 : 6);
           yPrice = yChg - (compact ? 8 : 9);
+          yPrice = clampNum(yPrice, ctop + (compact ? 8 : 9), cbot - 2);
+          yChg = clampNum(yChg, ctop + (compact ? 16 : 18), cbot);
         } else {
           yPrice = cy + (compact ? 11 : 12);
           yChg = yPrice + (compact ? 8 : 9);
+          yPrice = clampNum(yPrice, ctop + (compact ? 8 : 9), cbot - 2);
+          yChg = clampNum(yChg, ctop + (compact ? 16 : 18), cbot);
         }
-        yPrice = clampNum(yPrice, ctop + (compact ? 8 : 9), cbot - 2);
-        yChg = clampNum(yChg, ctop + (compact ? 16 : 18), cbot);
-        return `<text x="${lx.toFixed(1)}" y="${yPrice.toFixed(1)}" text-anchor="${anchor}" class="wk-pt-plabel">${esc(fmtPrice(price))}</text>`
-          + (chg != null ? `<text x="${lx.toFixed(1)}" y="${yChg.toFixed(1)}" text-anchor="${anchor}" class="wk-pt-clabel ${toneCls}">${esc(fmtPct(chg, 2))}</text>` : '');
+        const chgTxt = stackChgFmt(model, chg, compactPrem);
+        return `<text x="${lx.toFixed(1)}" y="${yPrice.toFixed(1)}" text-anchor="${anchor}" class="wk-pt-plabel">${esc(stackValFmt(model, price, false, compactPrem))}</text>`
+          + (chgTxt ? `<text x="${lx.toFixed(1)}" y="${yChg.toFixed(1)}" text-anchor="${anchor}" class="wk-pt-clabel ${toneCls}">${esc(chgTxt)}</text>` : '');
       };
 
       const actualPts = [];
@@ -2628,7 +2677,10 @@
         }
         timeline.forEach((d, idx) => {
           const cp = cd.currentByDate[d];
-          if (cp) curList.push({ idx, v: cp.price, date: d, chgPct: cp.chgPct });
+          if (cp) {
+            const cv = stackPointVal(cp);
+            if (cv != null) curList.push({ idx, v: cv, date: d, chg: stackPointChg(cp) });
+          }
         });
         curList.sort((x, y) => x.idx - y.idx);
         const curCoords = curList.map((p) => `${X(p.idx).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
@@ -2644,11 +2696,11 @@
           return `<circle cx="${cx}" cy="${cy}" r="${compact ? 2.6 : 2.9}" fill="${esc(info.color)}" stroke="var(--etp-bg)" stroke-width="1"/>`;
         }).join('');
         curList.filter((p) => p.date).forEach((p) => {
-          curLabels += ptLabelHtml(p.idx, Y(p.v), p.v, p.chgPct, pctToneCls(p.chgPct));
+          curLabels += ptLabelHtml(p.idx, Y(p.v), p.v, p.chg, pctToneCls(p.chg));
         });
       }
 
-      panelsHtml += `<g class="etp-stack-panel${cd.ok ? '' : ' is-degraded'}" data-panel="${esc(code)}">
+      panelsHtml += `<g class="etp-stack-panel${cd.ok ? '' : ' is-degraded'}${model.rowHit ? ' is-clickable' : ''}" data-panel="${esc(code)}">
         ${pi > 0 ? `<line x1="${L}" y1="${(top - gap / 2).toFixed(1)}" x2="${W - R}" y2="${(top - gap / 2).toFixed(1)}" class="etp-stack-sep"/>` : ''}
         <circle cx="${(L + 3).toFixed(1)}" cy="${(top + 9).toFixed(1)}" r="3" fill="${esc(info.color)}"/>
         <text x="${(L + 10).toFixed(1)}" y="${(top + 12).toFixed(1)}" class="etp-stack-ptitle">${esc(info.shortName)} (${esc(code)})</text>
@@ -2695,22 +2747,43 @@
     });
 
     let hitRects = '';
-    timeline.forEach((d, idx) => {
-      const x = L + idx * colW;
-      hitRects += `<rect x="${x.toFixed(1)}" y="${T}" width="${colW.toFixed(1)}" height="${(hitBottom - T).toFixed(1)}" fill="transparent" class="wk-pt-hit" data-pt-idx="${idx}" data-gx="${X(idx).toFixed(1)}"/>`;
-    });
+    if (model.rowHit) {
+      model.codesInfo.forEach((info, pi) => {
+        const rowTop = T + pi * (panelH + gap);
+        timeline.forEach((d, idx) => {
+          const x = L + idx * colW;
+          hitRects += `<rect x="${x.toFixed(1)}" y="${rowTop.toFixed(1)}" width="${colW.toFixed(1)}" height="${panelH}" fill="transparent" class="wk-pt-hit wk-pt-rowhit" data-row-code="${esc(info.code)}" data-pt-idx="${idx}" data-gx="${X(idx).toFixed(1)}"/>`;
+        });
+      });
+    } else {
+      timeline.forEach((d, idx) => {
+        const x = L + idx * colW;
+        hitRects += `<rect x="${x.toFixed(1)}" y="${T}" width="${colW.toFixed(1)}" height="${(hitBottom - T).toFixed(1)}" fill="transparent" class="wk-pt-hit" data-pt-idx="${idx}" data-gx="${X(idx).toFixed(1)}"/>`;
+      });
+    }
 
-    return `<div class="wk-pt-box" id="etpWeekOutlookPoint" data-wk-pt-box="1">
+    const chartTitle = model.title || (premiumMode
+      ? '核心 3 只 5 日杀溢价对照：过去 5 日实际 + 未来 5 日预测 · 历史预测保留并逐日追加实际'
+      : '核心 3 只点位对照：过去 5 日实际 + 未来 5 日预测 · 历史预测保留并逐日追加实际');
+    const legendLabels = Array.isArray(model.legend) && model.legend.length >= 3
+      ? model.legend
+      : (premiumMode ? ['实际溢价', '本周预测', '历史周预测'] : ['实际收盘', '本周预测', '历史周预测']);
+    const chartId = model.domId || 'etpWeekOutlookPoint';
+    const ariaLabel = model.ariaLabel || (premiumMode
+      ? '核心 3 只 ETF 过去 5 日实际动态溢价与未来 5 日预测溢价对照图'
+      : '核心 3 只 ETF 过去 5 日实际收盘与未来 5 日预测点位对照图');
+
+    return `<div class="wk-pt-box${premiumMode ? ' is-premium-mode' : ''}" id="${esc(chartId)}" data-wk-pt-box="1">
       <div class="wk-pt-head">
-        <span class="wk-pt-title">核心 3 只点位对照：过去 5 日实际 + 未来 5 日预测 · 历史预测保留并逐日追加实际</span>
+        <span class="wk-pt-title">${esc(chartTitle)}</span>
         <span class="wk-pt-legend">
-          <span><i class="wk-pt-lg-solid"></i>实际收盘</span>
-          <span><i class="wk-pt-lg-dash"></i>本周预测</span>
-          <span><i class="wk-pt-lg-arch"></i>历史周预测</span>
+          <span><i class="wk-pt-lg-solid"></i>${esc(legendLabels[0])}</span>
+          <span><i class="wk-pt-lg-dash"></i>${esc(legendLabels[1])}</span>
+          <span><i class="wk-pt-lg-arch"></i>${esc(legendLabels[2])}</span>
         </span>
       </div>
       <div class="etp-week-svg-box wk-pt-svg-box">
-        <svg class="wk-pt-svg etp-wk-stack-svg${compact ? ' is-compact' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="核心 3 只 ETF 过去 5 日实际收盘与未来 5 日预测点位对照图">
+        <svg class="wk-pt-svg etp-wk-stack-svg${compact ? ' is-compact' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">
           ${panelsHtml}
           <line class="wk-pt-guide" x1="${X(model.anchorIdx).toFixed(1)}" y1="${T}" x2="${X(model.anchorIdx).toFixed(1)}" y2="${hitBottom}" style="display:none"/>
           ${xTicks}
@@ -2723,15 +2796,19 @@
 
   function bindOutlookPointHover(host, model) {
     if (!host || !model) return;
-    if (weekPtAc) { weekPtAc.abort(); weekPtAc = null; }
+    const prevAc = ptHoverAcMap.get(host);
+    if (prevAc) prevAc.abort();
     const box = host.querySelector('[data-wk-pt-box]');
     if (!box) return;
     const tip = box.querySelector('.wk-pt-tip');
     const guide = box.querySelector('.wk-pt-guide');
     if (!tip) return;
     const ac = new AbortController();
-    weekPtAc = ac;
+    ptHoverAcMap.set(host, ac);
     const timeline = model.timeline || [];
+    const premiumMode = model.mode === 'premium';
+    const fmtV = (v) => (premiumMode ? stackValFmt(model, v, false) : (v == null || !Number.isFinite(Number(v)) ? '—' : '¥' + fmtPrice(Number(v))));
+    const fmtC = (c) => stackChgFmt(model, c);
     let rectCache = null;
     let rafId = 0;
     let activeIdx = -1;
@@ -2762,17 +2839,18 @@
       model.codesInfo.forEach((info) => {
         const cd = model.byCode[info.code];
         if (!cd) return;
-        const actual = cd.actualByDate[d];
+        const actual = stackPointVal(cd.actualByDate[d] != null ? { val: cd.actualByDate[d] } : null);
         const cp = cd.currentByDate[d];
+        const cpVal = stackPointVal(cp);
         const archs = [];
         cd.archives.forEach((a) => {
           let pv = null;
-          if (a.anchor && a.anchor.date === d) pv = a.anchor.price;
+          if (a.anchor && a.anchor.date === d) pv = stackPointVal(a.anchor);
           const fp = a.points.find((p) => p.date === d);
-          if (fp) pv = fp.price;
-          if (pv != null) archs.push({ baseDate: a.baseDate, price: pv });
+          if (fp) pv = stackPointVal(fp);
+          if (pv != null) archs.push({ baseDate: a.baseDate, val: pv });
         });
-        if (actual == null && !cp && !archs.length) {
+        if (actual == null && cpVal == null && !archs.length) {
           if (!isFuture && !cd.ok) {
             rows++;
             html += `<div class="wk-lc-tip-row"><div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(info.color)}"></span>${esc(info.shortName)} (${esc(info.code)}) <span class="wk-badge is-degraded">样本不足</span></div></div>`;
@@ -2783,26 +2861,36 @@
         let nameHtml = `<div class="wk-lc-tip-name"><span class="etp-chart-dot" style="background:${esc(info.color)}"></span>${esc(info.shortName)} (${esc(info.code)})`;
         if (actual != null) {
           const aChg = cd.actualChgByDate ? cd.actualChgByDate[d] : null;
-          nameHtml += `<span class="wk-pt-tip-tag">实际 ¥${esc(fmtPrice(actual))}</span>`;
-          if (aChg != null) nameHtml += `<span class="wk-lc-tip-chg ${pctToneCls(aChg)}" title="较前一交易日实际收盘涨跌">${esc(fmtPct(aChg, 2))}</span>`;
+          nameHtml += `<span class="wk-pt-tip-tag">实际 ${esc(fmtV(actual))}</span>`;
+          if (aChg != null) nameHtml += `<span class="wk-lc-tip-chg ${pctToneCls(aChg)}" title="${premiumMode ? '较前一交易日实际溢价变动' : '较前一交易日实际收盘涨跌'}">${esc(fmtC(aChg))}</span>`;
         }
-        if (cp) {
-          nameHtml += `<span class="wk-pt-tip-tag">本周预测 ¥${esc(fmtPrice(cp.price))}</span><span class="wk-lc-tip-chg ${pctToneCls(cp.chgPct)}">${esc(fmtPct(cp.chgPct, 2))}</span>`;
+        if (cp && cpVal != null) {
+          nameHtml += `<span class="wk-pt-tip-tag">本周预测 ${esc(fmtV(cpVal))}</span>`;
+          const cpChg = stackPointChg(cp);
+          if (cpChg != null) nameHtml += `<span class="wk-lc-tip-chg ${pctToneCls(cpChg)}">${esc(fmtC(cpChg))}</span>`;
         }
         nameHtml += '</div>';
         let subHtml = '';
+        if (premiumMode && cp && (cp.low != null || cp.high != null)) {
+          subHtml += `<div class="wk-lc-tip-sub">本周预测 80% 区间 ${esc(fmtV(cp.low))} – ${esc(fmtV(cp.high))}（q10–q90）</div>`;
+        }
         archs.forEach((a) => {
-          const diff = actual != null && a.price > 0 ? ((actual / a.price) - 1) * 100 : null;
-          subHtml += `<div class="wk-lc-tip-sub">历史预测（锚 ${esc(String(a.baseDate).slice(5))}）¥${esc(fmtPrice(a.price))}${diff != null ? ` · 实际较预测 <em class="${pctToneCls(diff)}">${esc(fmtPct(diff, 2))}</em>` : ''}</div>`;
+          let diff = null;
+          if (actual != null) diff = premiumMode ? (actual - a.val) : (a.val > 0 ? ((actual / a.val) - 1) * 100 : null);
+          const diffTxt = diff == null ? '' : (premiumMode ? `${diff >= 0 ? '+' : ''}${diff.toFixed(2)}pp` : fmtPct(diff, 2));
+          subHtml += `<div class="wk-lc-tip-sub">历史预测（锚 ${esc(String(a.baseDate).slice(5))}）${esc(fmtV(a.val))}${diff != null ? ` · 实际较预测 <em class="${pctToneCls(diff)}">${esc(diffTxt)}</em>` : ''}</div>`;
         });
-        if (cp && actual != null && cp.price > 0) {
-          const diffCur = ((actual / cp.price) - 1) * 100;
-          subHtml += `<div class="wk-lc-tip-sub">本周预测已到期：实际较预测 <em class="${pctToneCls(diffCur)}">${esc(fmtPct(diffCur, 2))}</em></div>`;
+        if (cp && cpVal != null && actual != null) {
+          const diffCur = premiumMode ? (actual - cpVal) : (cpVal > 0 ? ((actual / cpVal) - 1) * 100 : null);
+          if (diffCur != null) {
+            const diffTxt = premiumMode ? `${diffCur >= 0 ? '+' : ''}${diffCur.toFixed(2)}pp` : fmtPct(diffCur, 2);
+            subHtml += `<div class="wk-lc-tip-sub">本周预测已到期：实际较预测 <em class="${pctToneCls(diffCur)}">${esc(diffTxt)}</em></div>`;
+          }
         }
         html += `<div class="wk-lc-tip-row">${nameHtml}${subHtml}</div>`;
       });
       if (!rows) html += '<div class="wk-lc-tip-sub">该日暂无实际或预测点位</div>';
-      html += '<div class="wk-pt-tip-foot">实线 = 实际收盘 · 粗虚线 = 本周预测 · 淡虚线 = 历史周预测（跨周保留，实际逐日追加）</div>';
+      html += `<div class="wk-pt-tip-foot">${premiumMode ? '实线 = 实际动态溢价 · 粗虚线 = 本周预测 q50 · 淡虚线 = 历史周预测（跨周保留，实际逐日追加）' : '实线 = 实际收盘 · 粗虚线 = 本周预测 · 淡虚线 = 历史周预测（跨周保留，实际逐日追加）'}</div>`;
       tip.innerHTML = html;
       tip.hidden = false;
       if (rectCache && rectCache.width) {
@@ -2831,6 +2919,11 @@
     box.addEventListener('click', (e) => {
       const col = e.target && e.target.closest ? e.target.closest('.wk-pt-hit') : null;
       if (!col) return;
+      if (model.rowHit) {
+        const code = col.getAttribute('data-row-code');
+        if (code && typeof model.onRowClick === 'function') model.onRowClick(code);
+        return;
+      }
       const idx = Number(col.getAttribute('data-pt-idx'));
       if (pinnedIdx === idx) {
         pinnedIdx = -1;
@@ -3293,7 +3386,8 @@
   function paintWeekForecast(checkedItems, activePair) {
     const host = $('etpWeekForecast');
     if (!host) return;
-    if (weekPtAc) { weekPtAc.abort(); weekPtAc = null; }
+    const prevPtAc = ptHoverAcMap.get(host);
+    if (prevPtAc) { prevPtAc.abort(); ptHoverAcMap.delete(host); }
     const peers = lastData && lastData.nasdaqEtfs;
     if (!peers) {
       if (weekLcAc) { weekLcAc.abort(); weekLcAc = null; }
@@ -4177,6 +4271,7 @@
     }, 160);
   });
 
+  window.EtfStackChart = { render: renderOutlookPointSvg, bindHover: bindOutlookPointHover, coreColors: CORE_COLORS };
   window.refreshEtfPeers = refreshEtfPeers;
   refreshEtfPeers(false);
   window.setInterval(() => {

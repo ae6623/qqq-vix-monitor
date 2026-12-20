@@ -1,7 +1,8 @@
 /* A 股全市场纳指 ETF 对比模块（旧页 /etf + 五风格主题页共用）。
  * 类名 etp- 前缀隔离；配色按 html[data-pack="v1".."v5"] 与旧页浅色主题 data-theme 适配。 */
 
-.etp-module {
+.etp-module,
+.etp-chart-scope {
   --etp-bg: #111318;
   --etp-bg-2: #171a21;
   --etp-border: rgba(255, 255, 255, 0.09);
@@ -30,6 +31,9 @@
   --etp-core-row-bg: rgba(56, 189, 248, 0.10);
   --etp-core-row-hover: rgba(56, 189, 248, 0.17);
   --etp-core-row-edge: #38bdf8;
+}
+
+.etp-module {
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
@@ -43,15 +47,31 @@
   font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
 }
 
+.etp-chart-scope {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--etp-text);
+  font-variant-numeric: tabular-nums;
+  font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+
 .etp-module *,
 .etp-module *::before,
-.etp-module *::after {
+.etp-module *::after,
+.etp-chart-scope *,
+.etp-chart-scope *::before,
+.etp-chart-scope *::after {
   box-sizing: border-box;
 }
 
 /* ===== 五风格主题配色（与 site-forecast.css 同源） ===== */
 html[data-pack="v1"] .etp-module {
   margin: 20px 28px 0;
+}
+
+html[data-pack="v1"] .etp-module,
+html[data-pack="v1"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #fafafa;
   --etp-border: var(--v1-border, #8b92a0);
@@ -81,7 +101,8 @@ html[data-pack="v1"] .etp-module {
   --etp-core-row-edge: #1d5fa8;
 }
 
-html[data-pack="v2"] .etp-module {
+html[data-pack="v2"] .etp-module,
+html[data-pack="v2"] .etp-chart-scope {
   --etp-bg: #111318;
   --etp-bg-2: #171a21;
   --etp-border: rgba(255, 255, 255, 0.09);
@@ -100,6 +121,10 @@ html[data-pack="v2"] .etp-module {
 
 html[data-pack="v3"] .etp-module {
   padding: 20px 24px;
+}
+
+html[data-pack="v3"] .etp-module,
+html[data-pack="v3"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #faf8f4;
   --etp-border: #e2ddd2;
@@ -129,7 +154,8 @@ html[data-pack="v3"] .etp-module {
   --etp-core-row-edge: #23468c;
 }
 
-html[data-pack="v4"] .etp-module {
+html[data-pack="v4"] .etp-module,
+html[data-pack="v4"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #f8faf6;
   --etp-border: #111510;
@@ -160,7 +186,8 @@ html[data-pack="v4"] .etp-module {
   --etp-core-row-edge: #111510;
 }
 
-html[data-pack="v5"] .etp-module {
+html[data-pack="v5"] .etp-module,
+html[data-pack="v5"] .etp-chart-scope {
   --etp-bg: rgba(15, 23, 40, 0.88);
   --etp-bg-2: rgba(10, 17, 32, 0.72);
   --etp-border: rgba(245, 158, 11, 0.38);
@@ -189,7 +216,8 @@ html[data-pack="v5"] .etp-module {
 }
 
 /* ===== 旧页浅色主题覆盖（editorial / briefing / tqqq） ===== */
-html[data-theme="editorial"] .etp-module {
+html[data-theme="editorial"] .etp-module,
+html[data-theme="editorial"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #fafafa;
   --etp-border: #8b92a0;
@@ -221,6 +249,10 @@ html[data-theme="editorial"] .etp-module {
 
 html[data-theme="briefing"] .etp-module {
   padding: 20px 24px;
+}
+
+html[data-theme="briefing"] .etp-module,
+html[data-theme="briefing"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #faf8f4;
   --etp-border: #e2ddd2;
@@ -250,7 +282,8 @@ html[data-theme="briefing"] .etp-module {
   --etp-core-row-edge: #23468c;
 }
 
-html[data-theme="tqqq"] .etp-module {
+html[data-theme="tqqq"] .etp-module,
+html[data-theme="tqqq"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #f8faf6;
   --etp-border: #111510;
@@ -2671,6 +2704,18 @@ html[data-pack="v3"] .etp-title {
 .wk-pt-hit {
   cursor: crosshair;
 }
+.wk-pt-hit.wk-pt-rowhit {
+  cursor: pointer;
+}
+.etp-stack-panel.is-clickable .etp-stack-ptitle {
+  cursor: pointer;
+}
+.etp-stack-panel.is-clickable:hover .etp-stack-plotbg {
+  opacity: 0.85;
+}
+.etp-stack-panel.is-open .etp-stack-ptitle {
+  fill: var(--etp-accent);
+}
 .etp-stack-plotbg {
   fill: var(--etp-bg-2);
   opacity: 0.55;
@@ -2759,6 +2804,12 @@ html[data-pack="v3"] .etp-title {
 .etp-wk-stack-svg.is-compact .etp-week-lc-clabel,
 .wk-pt-svg.is-compact .wk-pt-clabel {
   font-size: 7.8px;
+}
+.wk-pt-box.is-premium-mode .wk-pt-svg.is-compact .wk-pt-plabel {
+  font-size: 7.6px;
+}
+.wk-pt-box.is-premium-mode .wk-pt-svg.is-compact .wk-pt-clabel {
+  font-size: 7.1px;
 }
 .etp-wk-stack-svg.is-compact .etp-week-lc-xtick {
   font-size: 8.2px;

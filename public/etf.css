@@ -736,6 +736,29 @@
   padding: 12px 14px;
   margin-top: 10px;
 }
+.kl-ov {
+  margin-top: 10px;
+  background: rgba(11, 18, 32, 0.56);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.kl-ov-chart { min-width: 0; }
+.kl-ov .wk-pt-box {
+  margin: 0 0 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.kl-ov-hint {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 2px 0 0;
+}
+.kl-ov-details { min-width: 0; }
+.kl-detail[hidden] { display: none; }
 .kl-head {
   display: flex;
   align-items: center;
@@ -899,6 +922,7 @@
   .kl-targets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
+  .kl-ov { padding: 10px; }
   .kl-hero { flex-direction: column; gap: 8px; }
   .kl-prob { border-right: none; border-bottom: 1px dashed rgba(148, 163, 184, 0.2); padding: 0 0 8px; min-width: 0; }
   .kl-asof { margin-left: 0; width: 100%; }
