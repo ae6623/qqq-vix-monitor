@@ -97,6 +97,13 @@
 - 主题配色按 `html[data-pack="v1".."v5"] .etp-module` 五套变量（V1/V3/V4 浅色、V2/V5 深色，V5 用更亮涨跌/溢价色）；溢价徽标与文字对比度须 ≥ 4.5；表格仅容器内横向滚动，桌面 1440×900 / 手机 390×844 页面无横向溢出。
 - `theme-chrome.js` 的 5 套 `PACKS[].subs` 必须包含 `['全市场对比', '#etfPeersModule']`，公共刷新联动 `refreshEtfPeers(true)`。
 
+## 中期选举走势对比模块（`etf-midterm.css` / `etf-midterm.js`）
+
+- 旧页 `/etf`（节点 ⑥）与 5 个主题页必须共用 `/etf-midterm.css` + `/etf-midterm.js`（`window.EtfMidterm`），主题页加载顺序为 `etf-midterm.css` 在 `site-forecast.css` 之后、`etf-midterm.js` 在 `site-module-fold.js` 之后；禁止为某个主题复制图表渲染或样式。
+- 主题页由 `EtfMidterm.mountTheme()` 注入唯一宿主 `#etfMidtermThemeBox.mt-theme-box.etp-chart-scope`，位置在 `#etfForecastModule` 外层折叠节点（`details.site-fold-node`）之后（无外层节点时紧跟 `#etfForecastModule`），不改交付包 DOM；宿主带 `.etp-chart-scope` 以继承 `etf-peers.css` 的 `--etp-*` 五套主题 token（同时在 `etf-midterm.css` 内按 `html[data-theme]` / `html[data-pack]` 映射 `--mt-*` 语义变量）；`.mt-theme-node` 直接以非折叠卡片渲染（不走 `EtfNode` 编号节点）。
+- 主题页数据读取 `/api/etf-midterm`，刷新按钮经公共刷新联动 `EtfMidterm.refresh(true)`；SVG 标注（`.mt-label/.mt-anno/.mt-anno-sub`）带 `--mt-bg-2` 描边光晕保证浅色/深色主题下可读，桌面 1440×900 / 手机 390×844 零 console error、零横向溢出。
+
+
 ## 链接与浅色主题约束
 
 - `common-modules.js` 的模块下拉在 HTTP 环境只能使用本站路由：`/etf?theme=default`、`/etf/editorial|terminal|briefing|tqqq|cyberhud`、`/m5`、`/`、`/leading`；禁止出现 `/charts/public/...` 与交付包相对 `.html` 链接（`file:` 场景除外）。

@@ -1490,6 +1490,9 @@
         try { window.EtfPackCache.setApi(data); } catch (e) {}
       }
       renderAll(data);
+      if (force && window.EtfMidterm && typeof window.EtfMidterm.refresh === 'function') {
+        try { await window.EtfMidterm.refresh(true); } catch (e) {}
+      }
       return data;
     } catch (e) {
       const errBanner = $('errBanner');
@@ -1605,6 +1608,8 @@
       renderSrPanel();
     } else if (t.id === 'etfPeersCard') {
       if (typeof window.repaintEtfPeers === 'function') window.repaintEtfPeers();
+    } else if (t.id === 'etfMidtermCard') {
+      if (window.EtfMidterm && typeof window.EtfMidterm.repaint === 'function') window.EtfMidterm.repaint();
     }
   }, true);
 

@@ -21,6 +21,7 @@ const { getFed } = require('./lib/fed');
 const { getInstitutional } = require('./lib/institutional');
 const { getBuybacks, warmupBuybacks } = require('./lib/buybacks');
 const { getEtf, warmupEtf, TTL_MS: ETF_REFRESH_MS } = require('./lib/etf');
+const { getEtfMidterm, warmupEtfMidterm } = require('./lib/etf-midterm');
 const { getPackFeedsJson } = require('./lib/etf-pack-feed');
 const { scheduleAligned } = require('./lib/schedule');
 const { getLihuo, warmupLihuo } = require('./lib/lihuo');
@@ -1055,6 +1056,7 @@ function readJsonBody(req, maxBytes = 64 * 1024) {
 
 let buybacksJson = { key: '', body: '' };
 let etfJson = { key: '', body: '' };
+let etfMidtermJson = { key: '', body: '' };
 let lihuoJson = { key: '', body: '' };
 let lastRestartAt = process.env.__RESTART_AT ? (Date.parse(process.env.__RESTART_AT) || 0) : 0;
 let restartInProgress = false;
@@ -1457,6 +1459,18 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === '/api/etf-midterm') {
+    try {
+      const force = url.searchParams.get('refresh') === '1';
+      const out = await getEtfMidterm({ force });
+      const key = `${out.updatedAt}|${out.cached}|${out.stale}|${out.asOf}|${(out.errors || []).join(';')}`;
+      if (etfMidtermJson.key !== key) etfMidtermJson = { key, body: JSON.stringify(out) };
+      return send(res, 200, etfMidtermJson.body);
+    } catch (e) {
+      return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+    }
+  }
+
   if (url.pathname === '/api/lihuo') {
     try {
       const force = url.searchParams.get('refresh') === '1';
@@ -1699,6 +1713,12 @@ try {
 } catch (e) { /* ignore */ }
 setTimeout(refreshEtf, etfWarmed ? 12000 : 1500);
 scheduleAligned(refreshEtf, ETF_REFRESH_MS);
+
+// 12b. 中期选举走势对比日线（标普 500 / QQQ 2018+）：启动读缓存，12 小时刷新一次
+const etfMidtermWarmed = warmupEtfMidterm();
+console.log(`[cache] 中期选举走势 SQLite 预热=${etfMidtermWarmed ? 'yes' : 'no'}`);
+setTimeout(() => getEtfMidterm({ force: false }).catch((e) => console.warn('[etf-midterm] 刷新失败:', e.message)), etfMidtermWarmed ? 20000 : 2500);
+setInterval(() => getEtfMidterm({ force: true }).catch((e) => console.warn('[etf-midterm] 刷新失败:', e.message)), 12 * 3600 * 1000);
 
 // 13. 九紫离火监控（水命专属）：启动即从 SQLite 预热，之后每 30 分钟一次
 const LIHUO_REFRESH_MS = 30 * 60 * 1000;
