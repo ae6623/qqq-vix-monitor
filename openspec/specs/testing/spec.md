@@ -17,7 +17,7 @@
 
 | 范围 | 页面 |
 |---|---|
-| 旧页 11 个 | `/etf?theme=default`、`/leading`、`/institutional`、`/`、`/m5`、`/liquidity`、`/cta`、`/commodities`、`/fed`、`/buybacks`、`/lihuo` |
+| 旧页 11 个 | `/etf?theme=default`、`/leading`、`/institutional`、`/vol`、`/m5`、`/liquidity`、`/cta`、`/commodities`、`/fed`、`/buybacks`、`/lihuo` |
 | 五风格主题页 5 个 | `/etf/editorial`、`/etf/terminal`、`/etf/briefing`、`/etf/tqqq`、`/etf/cyberhud` |
 | 视口 2 个 | 桌面 `1440×900`、手机 `390×844` |
 

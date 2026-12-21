@@ -1487,6 +1487,11 @@ const server = http.createServer(async (req, res) => {
     return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats(), analytics: analytics.stats() }));
   }
 
+  if (url.pathname === '/') {
+    res.writeHead(302, { Location: '/etf' + (url.search || ''), 'Cache-Control': 'no-store' });
+    return res.end();
+  }
+
   if (url.pathname === '/vol' || url.pathname === '/vol/') {
     return serveFile(req, res, path.join(PUBLIC_DIR, 'vol.html'));
   }
@@ -1573,7 +1578,6 @@ const server = http.createServer(async (req, res) => {
   }
 
   let pathname = decodeURIComponent(url.pathname);
-  if (pathname === '/') pathname = '/vol.html';
   const filePath = path.join(PUBLIC_DIR, pathname);
   if (filePath !== PUBLIC_DIR && !filePath.startsWith(PUBLIC_DIR + path.sep)) {
     return send(res, 403, 'forbidden', 'text/plain');

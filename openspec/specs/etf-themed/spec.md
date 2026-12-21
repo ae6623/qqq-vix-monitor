@@ -106,7 +106,7 @@
 
 ## 链接与浅色主题约束
 
-- `common-modules.js` 的模块下拉在 HTTP 环境只能使用本站路由：`/etf?theme=default`、`/etf/editorial|terminal|briefing|tqqq|cyberhud`、`/m5`、`/`、`/leading`；禁止出现 `/charts/public/...` 与交付包相对 `.html` 链接（`file:` 场景除外）。
+- `common-modules.js` 的模块下拉在 HTTP 环境只能使用本站路由：`/etf?theme=default`、`/etf/editorial|terminal|briefing|tqqq|cyberhud`、`/m5`、`/vol`、`/leading`；禁止出现 `/charts/public/...` 与交付包相对 `.html` 链接（`file:` 场景除外）。
 - V1/V3/V4 浅色主题下，组件内硬编码的亮色涨跌/警告文字必须由 `themes.css` 浅色段统一改深：涨 `.up/.tkr-up/.lg-up` → `var(--rose)`，跌 `.down/.tkr-down/.lg-down` → `var(--emerald)`，`.warn` 与 warn 徽标 → `var(--amber)`（V1 `--amber` 为 `#9a5b00` 保证对比度）；深底组件（`.vol-ticker`、`.fng-cell`、`.global-glossary`、`.lh-radar-wrap` 等）改 `var(--bg-2)` / `var(--card-solid)` 浅底。
 - 新增浅底硬编码颜色时，应同步在 `themes.css` 浅色段按 `:is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"])` 覆盖，并用对比度审计脚本复验。
 

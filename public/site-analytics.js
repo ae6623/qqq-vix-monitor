@@ -192,7 +192,7 @@
 
   function pageKey() {
     const p = currentPath();
-    if (p === '/' || p === '/index.html' || p === '/m5') return 'm5';
+    if (p === '/index.html' || p === '/m5') return 'm5';
     const m = /^\/([a-z0-9-]+)/.exec(p);
     return m ? m[1] : 'site';
   }

@@ -2,15 +2,17 @@
 
 ## 目的
 
-固定纳指监控页（`/leading`）、机构页（`/institutional`）、波动率页（`/`）、M5+ 策略页（`/m5`）、全球流动性页（`/liquidity`）、CTA 动量页（`/cta`）、大宗页（`/commodities`）、美联储页（`/fed`）与美债回购页（`/buybacks`）的区块顺序、信息层级与图表悬停行为，避免后续改动再次把主次颠倒或退化成"只有数字没有语义"。
+固定纳指监控页（`/leading`）、机构页（`/institutional`）、波动率页（`/vol`）、M5+ 策略页（`/m5`）、全球流动性页（`/liquidity`）、CTA 动量页（`/cta`）、大宗页（`/commodities`）、美联储页（`/fed`）与美债回购页（`/buybacks`）的区块顺序、信息层级与图表悬停行为，避免后续改动再次把主次颠倒或退化成"只有数字没有语义"。
 
 ## 导航（强制）
 
 十一页共用同一条顶部导航（由 `public/nav.js` 单一配置源渲染），顺序固定：
 
 ```
-纳指ETF（/etf） → 纳指监控（/leading） → 机构（/institutional） → 波动率（/） → M5+ 策略（/m5） → 全球流动性（/liquidity） → CTA 动量（/cta） → 大宗（/commodities） → 美联储（/fed） → 美债回购（/buybacks） → 九紫离火（/lihuo）
+纳指ETF（/etf） → 纳指监控（/leading） → 机构（/institutional） → 波动率（/vol） → M5+ 策略（/m5） → 全球流动性（/liquidity） → CTA 动量（/cta） → 大宗（/commodities） → 美联储（/fed） → 美债回购（/buybacks） → 九紫离火（/lihuo）
 ```
+
+**首页自动跳转（强制）**：根路径 `/` 由服务端 `302` 跳转到 `/etf`（保留 `?sharecode=` 等查询参数），前端 `nav.js` 再按已保存主题把 `/etf` 落到对应主题页或默认旧页；波动率页仅通过 `/vol` 访问，Tab 链接、页内锚点与模块下拉均指向 `/vol`。
 
 当前页必须带 `class="active"`。新增页面插在尾部，禁止调整已有顺序（2026-12-16 起 ETF 固定首位）。
 
@@ -44,7 +46,7 @@
 
 ## 区块顺序（强制）
 
-波动率页（`/`）自上而下必须是：
+波动率页（`/vol`）自上而下必须是：
 
 | # | 区块 | 说明 |
 |---|---|---|
@@ -68,7 +70,7 @@
 
 ## 站点品牌标识
 
-三页（`/`、`/m5`、`/liquidity`）与 CTA 页（`/cta`）顶栏必须共用同一套品牌标识，禁止各页手写 SVG 方块：
+三页（`/vol`、`/m5`、`/liquidity`）与 CTA 页（`/cta`）顶栏必须共用同一套品牌标识，禁止各页手写 SVG 方块：
 
 ```html
 <img class="brand-mark brand-logo" src="/logo.png" alt="落雨" width="46" height="46">
@@ -387,6 +389,11 @@ await page.$$eval('.light', els => els.map(e => ({
 // 期望 5 项，每项 badge / value 非空、details 至少 1 条；
 // 技术灯 1 的 details 必须含「明晚线」，宏观灯的 details 必须含「观测」
 ```
+
+## 九紫离火页（`/lihuo`）
+
+- 离火核心资产固定 8 只：NVDA（英伟达）/ SOXX（费城半导体）/ TSLA（特斯拉）/ SMH（半导体算力 ETF）/ META（Meta 视觉传媒）/ MSFT（微软云算力）/ GOOGL（谷歌 Alphabet）/ ANT（Anthropic，Claude 大模型，2026-11-19 纳斯达克上市）。
+- 卡片网格用自适应列数（`auto-fit minmax(240px, 1fr)`），标题/均分/对比图标题按 `assets.length` 动态显示，不得写死「六大」；ANT 上市不足 20 个交易日时 20 日涨幅/相对 QQQ 显示 `--`，不补造历史。
 
 ## 纳指 ETF 全页编号节点与全市场对比节点
 

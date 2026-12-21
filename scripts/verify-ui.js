@@ -45,7 +45,7 @@ const ROUTES = [
   ['/etf?theme=default', 'legacy'],
   ['/leading', 'legacy'],
   ['/institutional', 'legacy'],
-  ['/', 'legacy'],
+  ['/vol', 'legacy'],
   ['/m5', 'legacy'],
   ['/liquidity', 'legacy'],
   ['/cta', 'legacy'],

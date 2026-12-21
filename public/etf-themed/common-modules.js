@@ -69,7 +69,7 @@
       { label: "因子与切换", href: "#sec-research" }
     ] : [
       { label: "M5+ 策略净值", href: withToken("/m5") },
-      { label: "波动率与情绪", href: withToken("/") },
+      { label: "波动率与情绪", href: withToken("/vol") },
       { label: "先行与流动性", href: withToken("/leading") },
       { label: "原版场内 ETF", href: withToken("/etf?theme=default") }
     ];

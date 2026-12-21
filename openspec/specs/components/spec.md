@@ -118,7 +118,7 @@
 
 ### 页内导航 `SitePageRail`
 - `mount(items, opts)` 接收 `[label, href, iconKey]` 列表，生成 `nav#pageRail.page-rail`；仅渲染图标（label 用于 `title`/`aria-label`，不渲染可见文字），图标按显式 `iconKey` 从 `page-rail.js` 内置 `ICONS` 表取（37 个具名图标，禁止关键词正则推断），同一页面 rail 图标必须互不重复，禁止各页面自写图标/锚点渲染。
-- 全站单一配置源：旧页锚点登记在 `SITE_CONFIG.RAILS[tabHref]`（键覆盖 `/etf`、`/`、`/m5`、`/leading`、`/institutional`、`/liquidity`、`/cta`、`/commodities`、`/fed`、`/buybacks`、`/lihuo`），由 `nav.js` 统一挂载，页面不得自行判断/收集锚点；每个 `href` 必须指向页面内现有区块的稳定 id；主题页锚点来自 `PACKS[pack].subs`。`/etf` 旧页（默认主题）与 `/etf/<theme>` 都必须有页内导航。
+- 全站单一配置源：旧页锚点登记在 `SITE_CONFIG.RAILS[tabHref]`（键覆盖 `/etf`、`/vol`、`/m5`、`/leading`、`/institutional`、`/liquidity`、`/cta`、`/commodities`、`/fed`、`/buybacks`、`/lihuo`），由 `nav.js` 统一挂载，页面不得自行判断/收集锚点；每个 `href` 必须指向页面内现有区块的稳定 id；主题页锚点来自 `PACKS[pack].subs`。`/etf` 旧页（默认主题）与 `/etf/<theme>` 都必须有页内导航。
 - 断点 `1180px`：`>=1180px` 显示左侧悬浮栏并隐藏顶部 `.tc-subnav`；`<1180px` 隐藏侧栏，主题页保留顶部 `.tc-subnav` 换行锚点，旧页由组件在 `main.wrap` 顶部生成 `nav.page-rail-mobile` 文字胶囊条（`flex-wrap: wrap`），避免手机窄屏挤压正文。
 - 激活态：点击立即高亮 rail 与移动锚点对应项（旧页 `.is-active`，主题 `.tc-active`）；滚动用 `requestAnimationFrame` 节流，**每次实时 `getElementById` 解析目标**（`#etfForecastModule`/`#etfPeersModule` 等模块在挂载后异步插入，禁止缓存节点），在 `top <= headerH + 120` 的目标中取 `top` 最大者高亮，触底高亮最后一项。`site-config.js` 中 `RAILS` 与 `PACKS[*].subs` 每项必须带显式第三项 `iconKey`，同页唯一。
 - 视觉（强制）：宽屏栏宽 56px、`left: 14px`、`padding: 8px`、`gap: 6px`、圆角 20px、按钮 38×38、圆角 11px；`backdrop-filter: blur(18px) saturate(1.15)`。

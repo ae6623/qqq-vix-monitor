@@ -46,7 +46,7 @@
       hasQqq: true, tickerId: 'instTicker',
     },
     {
-      href: '/', label: '波动率', aliases: ['/vol', '/vol.html'],
+      href: '/vol', label: '波动率', aliases: ['/vol.html'],
       title: '波动率', titleSub: '实时监控',
       sub: 'CNN 市场情绪 · VIX / VVIX / VXN · 期限结构 · QQQ 日内',
       hasQqq: false, tickerId: 'volTicker',
@@ -90,7 +90,7 @@
     {
       href: '/lihuo', label: '九紫离火', aliases: ['/lihuo.html'],
       title: '九紫离火', titleSub: '水命专属监控',
-      sub: '下元九运离卦 ☲ · 坎水命格水火既济择日 · 今日农历干支与黄道吉时 · 六大离火资产强弱',
+      sub: '下元九运离卦 ☲ · 坎水命格水火既济择日 · 今日农历干支与黄道吉时 · 离火核心资产强弱',
       hasQqq: true, tickerId: 'lihuoTicker',
     },
   ];
@@ -179,7 +179,7 @@
       ['核心标的', '#etfCardsGrid', 'layers'],
       ['历史曲线', '#etfCompareSection', 'chart'],
     ],
-    '/': [
+    '/vol': [
       ['风险状态', '#volVerdictCard', 'pulse'],
       ['情绪指数', '#fngHero', 'gauge'],
       ['叠加走势', '#volOverlay', 'chart'],

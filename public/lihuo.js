@@ -236,7 +236,7 @@
       const relTxt = target.relQqq20dPct != null ? pctStr(target.relQqq20dPct, 1) : '--';
       title.innerHTML = `${esc(target.name)}（${esc(target.symbol)} · ${esc(target.pillar)}）日线走势`
         + ` <span class="lh-score-pill ${target.tone}" style="margin-left:8px;vertical-align:middle">离火分 ${target.score}/100</span>`
-        + ` <span style="font-size:12px;font-weight:500;color:#94a3b8;margin-left:6px">六大均分 ${state.fireIndex ?? '--'}/100 · 相对QQQ 20日 <b class="${toneCls(target.relQqq20dPct)}">${relTxt}</b></span>`;
+        + ` <span style="font-size:12px;font-weight:500;color:#94a3b8;margin-left:6px">离火均分 ${state.fireIndex ?? '--'}/100 · 相对QQQ 20日 <b class="${toneCls(target.relQqq20dPct)}">${relTxt}</b></span>`;
     }
     const histWithScore = target.hist.map((p, i, arr) => {
       let sc = 50;
@@ -268,7 +268,8 @@
   function renderCompare() {
     const wrap = $('lhCompareWrap');
     const titleEl = $('lhCompareTitle');
-    if (titleEl) titleEl.textContent = showQqq ? '离火六大支柱 vs QQQ 归一化强弱对比' : '离火六大支柱归一化强弱对比';
+    const n = (state && Array.isArray(state.assets)) ? state.assets.length : 0;
+    if (titleEl) titleEl.textContent = showQqq ? `离火${n ? ` ${n} 大` : ''}支柱 vs QQQ 归一化强弱对比` : `离火${n ? ` ${n} 大` : ''}支柱归一化强弱对比`;
     if (!state || !wrap) return;
     const series = [];
     if (showQqq && Array.isArray(state.qqqHist) && state.qqqHist.length >= 2) {
@@ -283,7 +284,7 @@
       rangeMonths: compareMonths,
       H: 250,
       showLegend: true,
-      ariaLabel: '九紫离火六大核心资产归一化强弱对比',
+      ariaLabel: '九紫离火核心资产归一化强弱对比',
     });
   }
 
@@ -379,7 +380,7 @@
 
   if (typeof window.setPageGlossary === 'function') {
     window.setPageGlossary('九紫离火 · 五行生克与卦象枚举词典（确定性算法 · 非随机）', [
-      { k: '算法原理（零 LLM / 确定性推演）', v: '每日由公历锚点精确推算天干地支与建除十二神，结合 6 大离火美股（NVDA/SOXX/TSLA/SMH/META/MSFT）相对 MA20/MA60 与 QQQ 的量化强弱分（0–100），按固定生克规则映射输出，每天自动更新。' },
+      { k: '算法原理（零 LLM / 确定性推演）', v: '每日由公历锚点精确推算天干地支与建除十二神，结合离火核心美股（NVDA/SOXX/TSLA/SMH/META/MSFT/GOOGL/ANT）相对 MA20/MA60 与 QQQ 的量化强弱分（0–100），按固定生克规则映射输出，每天自动更新。ANT（Anthropic）上市不足 20 个交易日时 20 日涨幅/相对 QQQ 暂缺，仅按可得的均线位置计分。' },
       { k: '水助水 · 比劫帮身 / 金生水 · 印星护身', v: '日干支属水或金时触发。水命自身能量充足或得印星护身，能稳健驾驭离火行情（水火既济），是分批低吸或顺势持股的有利窗口。' },
       { k: '火旺耗水 · 财多身弱 / 土克水 · 官杀压身', v: '日干支属火或土时触发。火旺易熬干坎水、土旺易克水压盘，代表追高易被套或震荡加剧，宜留足 SGOV 现金（金生水）控仓防守。' },
       { k: '水生木 · 食伤生财', v: '日干支属木时触发。水生木、木生火，代表资金通过成长/传媒分支间接联动离火，适合轻仓波段、见好就收。' },
