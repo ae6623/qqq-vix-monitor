@@ -35,6 +35,7 @@
 - 首屏壳层就绪门：全部 16 页加载 `site-header.css` 的 `html:not(.site-ready) body` 隐藏规则（3 秒 failsafe），共享 `etf-node.js` 在 `DOMContentLoaded` 标记 `html.site-ready`；禁止各页自行添加隐藏/显示脚本或内联样式。
 - 主题页扩展只加独立文件（`theme-chrome`、`etf-peers`）与共享组件（`site-forecast`、`site-chart` 等）并注入 DOM，不改交付包原有渲染逻辑。
 - 主题/视觉改动必须同时检查默认暗色与浅色主题（V1/V3/V4）以及深色 V2/V5；保留 A 股涨红跌绿语义。
+- 动效统一（强制）：折叠/展开、打开引导动效、自动滚动等交互动效必须实现在共享组件（`etf-node.js` / `site-forecast.js` / `site-module-fold.js`）并对旧页与五主题页同时生效；禁止只在默认页接线导致主题页遗漏，新增页面/主题必须一并纳入同一动效验收。
 
 ## 4. 文档与流程（顺序不可跳）
 

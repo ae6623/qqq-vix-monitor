@@ -2583,12 +2583,14 @@ html[data-pack="v1"] .main-wrap > .site-fold-node.etp-fold {
   gap: 10px;
   min-width: 0;
 }
-.etf-forecast-node-host .sfc-panel + .sfc-panel {
+.etf-forecast-node-host .sfc-panel + .sfc-panel,
+.sfc-module .sfc-panel + .sfc-panel {
   margin-top: 0;
   padding-top: 0;
   border-top: 0;
 }
-.etf-forecast-node-host .sfc-panel > .etp-fold {
+.etf-forecast-node-host .sfc-panel > .etp-fold,
+.sfc-module .sfc-panel > .etp-fold {
   margin: 0;
 }
 .sfc-node-body {

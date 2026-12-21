@@ -120,6 +120,7 @@
   // 激活模块时同步激活其首个子模块；动态渲染稍后才出现的子节点也通过观察器接力展开。
   function autoOpenFirstChild(target) {
     if (!target || !target.open) return;
+    if (target.hasAttribute('data-fold-managed-children')) return;
     const child = firstChildFold(target);
     if (child) {
       if (target._foldChildObserver) {
@@ -153,7 +154,7 @@
   function autoExpandRelated(det) {
     const child = firstChildFold(det);
     const sibling = nextSiblingFold(det);
-    if (child) autoOpenFold(child);
+    if (child && !det.hasAttribute('data-fold-managed-children')) autoOpenFold(child);
     if (sibling && sibling !== child) autoOpenFold(sibling);
   }
 

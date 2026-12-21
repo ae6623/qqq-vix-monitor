@@ -96,6 +96,7 @@
       const det = document.createElement('details');
       det.className = 'etp-fold etp-node-fold site-fold-node';
       if (sec.id) det.dataset.siteFold = sec.id;
+      if (sec.hasAttribute('data-fold-managed-children')) det.setAttribute('data-fold-managed-children', '');
       const sum = document.createElement('summary');
       sum.className = 'etp-fold-summary';
       sum.innerHTML = EN.summaryHtml(EN.formatIdx(String(n)), title, { sub });

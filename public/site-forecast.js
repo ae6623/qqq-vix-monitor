@@ -709,6 +709,15 @@
       if (pos === 'sticky' || pos === 'fixed') offset = topbar.offsetHeight || 0;
     }
     const top = Math.max(0, Math.round(window.scrollY + rect.top - offset));
+    if (behavior === 'instant') {
+      const root = document.documentElement;
+      const prev = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      try { window.scrollTo({ top, behavior: 'auto' }); }
+      catch (_) { try { window.scrollTo(0, top); } catch (_) { /* 忽略 */ } }
+      root.style.scrollBehavior = prev;
+      return;
+    }
     try {
       window.scrollTo({ top, behavior: behavior || 'smooth' });
     } catch (_) {
@@ -722,7 +731,7 @@
     if (!d1 || !d2) {
       if (p1) p1._sfcOpen = false;
       if (p2) p2._sfcOpen = true;
-      scrollToPanel(p2, 'auto');
+      scrollToPanel(p2, 'instant');
       return;
     }
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -732,7 +741,7 @@
       p1._sfcOpen = false;
       p2._sfcOpen = true;
       if (window.EtfNode && window.EtfNode.expandRelated) window.EtfNode.expandRelated(d2);
-      scrollToPanel(p2, 'auto');
+      scrollToPanel(p2, 'instant');
       return;
     }
     container._sfcIntroRunning = true;
@@ -770,6 +779,7 @@
     const playIntro = !!(nodes && nodes.v1 && nodes.v2 && hasV2 && !introPlayed && !container._sfcIntroDone);
     const p1 = ensurePanelEl(container, 'v1');
     p1._sfcNode = nodes && nodes.v1 ? nodes.v1 : null;
+    if (p1._sfcNode && p1._sfcOpen == null) p1._sfcOpen = true;
     if (playIntro) p1._sfcOpen = true;
     renderPanel(p1, fc, etfs, 'v1', width);
     if (fcV2 && Array.isArray(fcV2.items) && fcV2.items.length) {
@@ -818,6 +828,14 @@
     return null;
   }
 
+  function themeNodeConfig() {
+    const outer = themeRoot && themeRoot.closest ? themeRoot.closest('details.site-fold-node') : null;
+    const badge = outer ? outer.querySelector(':scope > summary .etp-node-idx') : null;
+    const prefix = badge ? String(badge.textContent || '').trim() : '';
+    const fmt = (key) => (window.EtfNode ? window.EtfNode.formatIdx(key, prefix) : (prefix ? `${prefix}-${key}` : key));
+    return { v1: { idx: fmt('1') }, v2: { idx: fmt('2') } };
+  }
+
   function renderTheme(data, widthOverride) {
     if (!themeRoot) return;
     lastData = data;
@@ -830,8 +848,18 @@
     }
     const width = widthOverride || themeRoot.clientWidth || 760;
     lastWidth = themeRoot.clientWidth || width;
+    if (!themeRoot.closest('details.site-fold-node') && document.readyState === 'loading') {
+      if (!themeRoot._sfcThemePending) {
+        themeRoot._sfcThemePending = true;
+        document.addEventListener('DOMContentLoaded', () => {
+          themeRoot._sfcThemePending = false;
+          if (lastData) renderTheme(lastData, lastWidth || undefined);
+        }, { once: true });
+      }
+      return;
+    }
     themeRoot.classList.add('sfc-root');
-    render(themeRoot, data, { width });
+    render(themeRoot, data, { width, nodes: themeNodeConfig() });
   }
 
   async function refreshEtfForecast(force) {
@@ -867,6 +895,7 @@
       else (document.querySelector('main') || document.body).prepend(themeRoot);
     }
     themeRoot.className = 'sfc-module sfc-root';
+    themeRoot.setAttribute('data-fold-managed-children', '');
     themeRoot.setAttribute('aria-label', '今日预判与实时预判历史');
     themeRoot.innerHTML = '<div class="sfc-loading">正在加载实时预判数据…</div>';
     window.SiteForecast.themeRoot = themeRoot;
