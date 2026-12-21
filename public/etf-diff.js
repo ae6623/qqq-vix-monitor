@@ -410,6 +410,221 @@
     return 2;
   }
 
+  function liveMid(it) {
+    if (!it) return null;
+    const adj = toNum(it.adjLivePct);
+    if (Number.isFinite(adj)) return adj;
+    const lo = toNum(it.liveLowPct);
+    const hi = toNum(it.liveHighPct);
+    if (Number.isFinite(lo) && Number.isFinite(hi)) return (lo + hi) / 2;
+    return null;
+  }
+
+  function buildLiveModel(fc, fcV2, etfs, primaryRows) {
+    const etfByCode = new Map((etfs || []).map((e) => [e.code, e]));
+    const h1 = (fc && fc.liveHistory) || {};
+    const h2 = (fcV2 && fcV2.liveHistory) || {};
+    const rawHours = [...(Array.isArray(h1.hours) ? h1.hours : []), ...(Array.isArray(h2.hours) ? h2.hours : [])];
+    const hours = Array.from(new Set(rawHours.map((x) => String(x)))).filter((h) => h !== '09').sort((a, b) => Number(a) - Number(b));
+    const byHour1 = new Map((Array.isArray(h1.items) ? h1.items : []).map((x) => [String(x.hour), x]));
+    const byHour2 = new Map((Array.isArray(h2.items) ? h2.items : []).map((x) => [String(x.hour), x]));
+    const codes = [];
+    const pushCode = (x) => { if (x && x.code && !codes.includes(x.code)) codes.push(x.code); };
+    for (const it of (fc && fc.items) || []) pushCode(it);
+    for (const x of (Array.isArray(h1.items) ? h1.items : [])) for (const it of (x.items || [])) pushCode(it);
+    for (const x of (Array.isArray(h2.items) ? h2.items : [])) for (const it of (x.items || [])) pushCode(it);
+    const primaryByCode = new Map((primaryRows || []).map((r) => [r.code, r]));
+
+    const rows = codes.map((code) => {
+      const e = etfByCode.get(code) || {};
+      const first = (Array.isArray(h1.items) ? h1.items : []).map((x) => (x.items || []).find((it) => it.code === code)).find(Boolean)
+        || (Array.isArray(h2.items) ? h2.items : []).map((x) => (x.items || []).find((it) => it.code === code)).find(Boolean)
+        || (fc && fc.items || []).find((it) => it.code === code)
+        || {};
+      const name = first.shortName || e.shortName || code;
+      const pts = hours.map((h) => {
+        const it1 = ((byHour1.get(h) || {}).items || []).find((it) => it.code === code) || null;
+        const it2 = ((byHour2.get(h) || {}).items || []).find((it) => it.code === code) || null;
+        return {
+          h,
+          v1: liveMid(it1),
+          v2: liveMid(it2),
+          v1Halted: !!(it1 && (it1.halted || it1.anchor === 'halted')),
+          v2Halted: !!(it2 && (it2.halted || it2.anchor === 'halted')),
+        };
+      });
+      const l1 = ((fc && fc.live && fc.live.items) || []).find((it) => it.code === code) || null;
+      const l2 = ((fcV2 && fcV2.live && fcV2.live.items) || []).find((it) => it.code === code) || null;
+      const curV1 = liveMid(l1);
+      const curV2 = liveMid(l2);
+      const spot = Number.isFinite(toNum(e.chgPct)) ? toNum(e.chgPct) : null;
+      const price = Number.isFinite(toNum(e.price)) ? toNum(e.price) : null;
+      const base = primaryByCode.get(code) || {};
+      const lastWith = (key) => { for (let i = pts.length - 1; i >= 0; i--) if (pts[i][key] != null) return pts[i][key]; return null; };
+      const lastV1 = curV1 != null ? curV1 : lastWith('v1');
+      const lastV2 = curV2 != null ? curV2 : lastWith('v2');
+      const phaseLabel = (fc && fc.live && fc.live.phaseLabel) || '盘中';
+      const phaseLabel2 = (fcV2 && fcV2.live && fcV2.live.phaseLabel) || phaseLabel;
+      return {
+        code, name, price, spot, pts, curV1, curV2,
+        hasCurV1: l1 != null && liveMid(l1) != null,
+        hasCurV2: l2 != null && liveMid(l2) != null,
+        phaseLabel, phaseLabel2,
+        lastV1, lastV2,
+        v1Err: lastV1 != null && spot != null ? round2(Math.abs(lastV1 - spot)) : null,
+        v2Err: lastV2 != null && spot != null ? round2(Math.abs(lastV2 - spot)) : null,
+        winner: base.winner != null ? base.winner : null,
+      };
+    });
+    const date = h1.tradeDate || h2.tradeDate || (fc && fc.snapshot && fc.snapshot.tradeDate) || '';
+    const prev = !!(h1.isPreviousDay || h1.fallback || h2.isPreviousDay || h2.fallback);
+    let count1 = 0, count2 = 0;
+    for (const h of hours) {
+      for (const code of codes) {
+        if ((((byHour1.get(h) || {}).items || []).find((it) => it.code === code)) && liveMid(((byHour1.get(h) || {}).items || []).find((it) => it.code === code)) != null) count1++;
+        if ((((byHour2.get(h) || {}).items || []).find((it) => it.code === code)) && liveMid(((byHour2.get(h) || {}).items || []).find((it) => it.code === code)) != null) count2++;
+      }
+    }
+    return { hours, rows, date, prev, phaseLabel: (fc && fc.live && fc.live.phaseLabel) || '盘中', count: [count1, count2] };
+  }
+
+  function livePointDesc(row, h) {
+    const p = row.pts.find((x) => x.h === h);
+    if (!p) return '';
+    const parts = [`${row.code} ${row.name} · ${h}:00`];
+    parts.push(`V1 ${p.v1 != null ? pctText(p.v1) : '—'}${p.v1Halted ? '（停牌锁定）' : ''}`);
+    parts.push(`V2 ${p.v2 != null ? pctText(p.v2) : '—'}${p.v2Halted ? '（停牌锁定）' : ''}`);
+    if (p.v1 != null && p.v2 != null) parts.push(`V2−V1 ${signedPp(round2(p.v2 - p.v1))}`);
+    if (row.price != null || row.spot != null) parts.push(`现价 ${row.price != null ? priceText(row.price) + ' ' : ''}${row.spot != null ? pctText(row.spot) : ''}`);
+    if (row.v1Err != null || row.v2Err != null) parts.push(`当前偏差 V1 ${row.v1Err != null ? row.v1Err.toFixed(2) + 'pp' : '—'} · V2 ${row.v2Err != null ? row.v2Err.toFixed(2) + 'pp' : '—'}${row.winner ? `（${winnerLabel(row.winner)}）` : ''}`);
+    return parts.join('｜');
+  }
+
+  function renderLiveChart(live, W) {
+    if (!live || !live.rows.length || !live.hours.length) {
+      return '<div class="ed-chart-empty">暂无盘中实时预判历史（10:00 起自动记录），当前仅展示表格与区间/偏差图。</div>';
+    }
+    const compact = W < 520;
+    const padL = compact ? 50 : 58;
+    const padR = compact ? 14 : 108;
+    const padT = 18;
+    const padB = 34;
+    const rowH = compact ? 132 : 136;
+    const plotW = Math.max(140, W - padL - padR);
+    const slots = live.hours.length;
+    const hourIdx = new Map(live.hours.map((h, i) => [h, i]));
+    const xOf = (i) => padL + (slots <= 1 ? plotW / 2 : (i / (slots - 1)) * plotW);
+    const H = padT + rowH * live.rows.length + padB;
+    const parts = [];
+    parts.push(`<svg class="ed-chart-svg ed-live-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="实时预判 V1 与 V2 逐小时点位及现价折线对照">`);
+    live.rows.forEach((row, ri) => {
+      const top = padT + ri * rowH;
+      const headY = top + 13;
+      const plotTop = compact ? top + 40 : top + 24;
+      const plotH = compact ? rowH - 56 : rowH - 40;
+      const plotBottom = plotTop + plotH;
+      const vals = [];
+      for (const p of row.pts) {
+        if (p.v1 != null) vals.push(p.v1);
+        if (p.v2 != null) vals.push(p.v2);
+      }
+      if (row.spot != null) vals.push(row.spot);
+      if (!vals.length) return;
+      let lo = Math.min(...vals), hi = Math.max(...vals);
+      if (hi - lo < 0.4) { const c = (hi + lo) / 2; lo = c - 0.2; hi = c + 0.2; }
+      const pad = (hi - lo) * 0.18;
+      lo -= pad; hi += pad;
+      const yOf = (v) => plotTop + plotH * (1 - (v - lo) / (hi - lo));
+      const yTicks = [lo, (lo + hi) / 2, hi];
+      const grid = yTicks.map((v, gi) => {
+        const y = yOf(v).toFixed(1);
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" class="ed-svg-grid"/>`
+          + (gi !== 1 || compact ? `<text x="${padL - 5}" y="${(Number(y) + 3.2).toFixed(1)}" text-anchor="end" class="ed-svg-tick">${v.toFixed(2)}%</text>` : '');
+      }).join('');
+      const spotLine = row.spot != null
+        ? `<line x1="${padL}" y1="${yOf(row.spot).toFixed(1)}" x2="${W - padR}" y2="${yOf(row.spot).toFixed(1)}" class="ed-live-spot-line"/>`
+        : '';
+      const lineOf = (key, cls) => {
+        const coords = row.pts.map((p) => p[key] != null ? `${xOf(hourIdx.get(p.h)).toFixed(1)},${yOf(p[key]).toFixed(1)}` : null).filter(Boolean);
+        return coords.length >= 2 ? `<polyline points="${coords.join(' ')}" class="${cls}"/>` : '';
+      };
+      parts.push(`<g class="ed-live-group" data-code="${esc(row.code)}">`);
+      const priceTxt = row.price != null ? `${priceText(row.price)} ` : '';
+      const spotTxt = row.spot != null ? pctText(row.spot) : '—';
+      parts.push(`<text x="${padL}" y="${headY}" class="ed-svg-group">${esc(`${row.code} ${row.name}`)}</text>`);
+      if (compact) {
+        parts.push(`<text x="${W - padR}" y="${headY}" text-anchor="end" class="ed-live-sum">现价 <tspan class="${svgToneClass(row.spot)}">${esc(`${priceTxt}${spotTxt}`)}</tspan></text>`);
+      } else {
+        parts.push(`<text x="${padL + 150}" y="${headY}" class="ed-live-sum">现价 <tspan class="${svgToneClass(row.spot)}">${esc(`${priceTxt}${spotTxt}`)}</tspan></text>`);
+      }
+      if (row.lastV1 != null || row.lastV2 != null) {
+        const l1 = row.lastV1 != null ? `V1 ${pctText(row.lastV1)}${row.v1Err != null ? ` (${row.v1Err.toFixed(2)}pp)` : ''}` : '';
+        const l2 = row.lastV2 != null ? `V2 ${pctText(row.lastV2)}${row.v2Err != null ? ` (${row.v2Err.toFixed(2)}pp)` : ''}` : '';
+        if (compact) {
+          parts.push(`<text x="${padL}" y="${headY + 14}" class="ed-live-sum">${esc([l1, l2].filter(Boolean).join(' · '))}</text>`);
+        } else {
+          parts.push(`<text x="${W - padR}" y="${headY}" text-anchor="end" class="ed-live-sum">${esc([l1, l2].filter(Boolean).join(' · '))}</text>`);
+        }
+      }
+      parts.push(grid, spotLine);
+      // 现价菱形（右侧）
+      if (row.spot != null) {
+        const sy = yOf(row.spot).toFixed(1);
+        parts.push(`<path d="M ${W - padR + 7} ${Number(sy) - 4} L ${W - padR + 11} ${sy} L ${W - padR + 7} ${Number(sy) + 4} L ${W - padR + 3} ${sy} Z" class="ed-live-spot-dot"/>`);
+        if (!compact) parts.push(`<text x="${W - padR + 14}" y="${(Number(sy) + 3.2).toFixed(1)}" class="ed-live-label ${row.spot > 0 ? 'ed-svg-up' : row.spot < 0 ? 'ed-svg-down' : 'ed-svg-flat'}">现价 ${esc(spotTxt)}</text>`);
+      }
+      parts.push(`<line x1="${padL}" y1="${plotTop}" x2="${padL}" y2="${plotBottom}" class="ed-svg-grid"/>`);
+      parts.push(lineOf('v1', 'ed-live-line-v1'), lineOf('v2', 'ed-live-line-v2'));
+      row.pts.forEach((p) => {
+        const cx = xOf(hourIdx.get(p.h)).toFixed(1);
+        if (p.v1 != null) parts.push(`<circle cx="${cx}" cy="${yOf(p.v1).toFixed(1)}" r="3.4" class="ed-live-dot-v1"><title>${esc(`${row.code} ${row.name} ${p.h}:00 V1 ${pctText(p.v1)}${p.v1Halted ? '（停牌锁定）' : ''}`)}</title></circle>`);
+        if (p.v2 != null) {
+          const cy = Number(yOf(p.v2).toFixed(1));
+          parts.push(`<path d="M ${cx} ${(cy - 4).toFixed(1)} L ${Number(cx) + 4} ${cy.toFixed(1)} L ${cx} ${(cy + 4).toFixed(1)} L ${Number(cx) - 4} ${cy.toFixed(1)} Z" class="ed-live-dot-v2"><title>${esc(`${row.code} ${row.name} ${p.h}:00 V2 ${pctText(p.v2)}${p.v2Halted ? '（停牌锁定）' : ''}`)}</title></path>`);
+        }
+      });
+      // 时间刻度
+      live.hours.forEach((h, i) => {
+        parts.push(`<line x1="${xOf(i).toFixed(1)}" y1="${plotTop}" x2="${xOf(i).toFixed(1)}" y2="${plotBottom}" class="ed-svg-grid" opacity="0.45"/>`);
+        if (!compact || i === 0 || i === slots - 1 || i === Math.floor(slots / 2)) {
+          parts.push(`<text x="${xOf(i).toFixed(1)}" y="${H - 12}" text-anchor="middle" class="ed-svg-tick">${esc(`${h}:00`)}</text>`);
+        }
+      });
+      // 最新点直标名称/价格/涨跌（桌面）
+      let lastP = null;
+      for (let i = row.pts.length - 1; i >= 0; i--) {
+        if (row.pts[i].v1 != null || row.pts[i].v2 != null) { lastP = row.pts[i]; break; }
+      }
+      if (!compact && lastP) {
+        const lx = xOf(hourIdx.get(lastP.h));
+        const labels = [];
+        if (lastP.v1 != null) labels.push({ key: 'v1', y: yOf(lastP.v1), text: `V1 ${pctText(lastP.v1)}`, cls: 'ed-live-label-v1' });
+        if (lastP.v2 != null) labels.push({ key: 'v2', y: yOf(lastP.v2), text: `V2 ${pctText(lastP.v2)}`, cls: 'ed-live-label-v2' });
+        labels.sort((a, b) => a.y - b.y);
+        let lastY = -Infinity;
+        for (const lb of labels) {
+          let ly = lb.y - 5;
+          if (ly - lastY < 15) ly = lastY + 15;
+          lastY = ly;
+          parts.push(`<text x="${(lx + 6).toFixed(1)}" y="${ly.toFixed(1)}" class="ed-live-label ${lb.cls}">${esc(`${lb.text} ${lastP.h}:00`)}</text>`);
+        }
+      }
+      // 悬停热区
+      const hw = slots > 1 ? plotW / (slots - 1) : plotW;
+      live.hours.forEach((h, i) => {
+        const p = row.pts[i];
+        if (!p) return;
+        const xCenter = xOf(i);
+        const rx = Math.max(padL, xCenter - hw / 2);
+        const rw = Math.min(W - padR, xCenter + hw / 2) - rx;
+        parts.push(`<rect x="${rx.toFixed(1)}" y="${plotTop}" width="${Math.max(4, rw).toFixed(1)}" height="${plotH}" class="ed-row-hit" data-ed-live="${ri}:${i}"><title>${esc(livePointDesc(row, p.h))}</title></rect>`);
+      });
+      parts.push('</g>');
+    });
+    parts.push('</svg>');
+    return parts.join('');
+  }
+
   function renderRangeChart(model, W) {
     const rows = model.rows;
     if (!rows.length) return '<div class="ed-chart-empty">暂无可对照预判</div>';
@@ -645,6 +860,7 @@
     if (!lastModel) return;
     const card = document.getElementById('etfDiffCard');
     if (!card || !card.open) return;
+    const liveWrap = document.getElementById('etfDiffLiveWrap');
     const rangeWrap = document.getElementById('etfDiffRangeWrap');
     const devWrap = document.getElementById('etfDiffDevWrap');
     if (!rangeWrap || !devWrap) return;
@@ -653,24 +869,45 @@
     const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
     const inner = rangeWrap.clientWidth ? rangeWrap.clientWidth - padX : ((body && body.clientWidth) || 960);
     const W = Math.max(300, Math.floor(inner));
+    if (liveWrap) {
+      const lcs = getComputedStyle(liveWrap);
+      const lpad = (parseFloat(lcs.paddingLeft) || 0) + (parseFloat(lcs.paddingRight) || 0);
+      const linner = liveWrap.clientWidth ? liveWrap.clientWidth - lpad : inner;
+      liveWrap.innerHTML = renderLiveChart(lastModel.live, Math.max(300, Math.floor(linner)));
+    }
     rangeWrap.innerHTML = renderRangeChart(lastModel, W);
     devWrap.innerHTML = renderDevChart(lastModel, W);
   }
 
-  const READOUT_DEFAULT = '悬停图中任一行查看该场景的 V1 / V2 / 现价与偏差明细';
+  const READOUT_DEFAULT = '悬停图中任一行或实时点位查看该场景的 V1 / V2 / 现价与偏差明细';
   let hoverLast = null;
   function bindHover(host) {
     if (!host || host.dataset.edHoverBound === '1') return;
     host.dataset.edHoverBound = '1';
     host.addEventListener('pointermove', (ev) => {
+      const out = document.getElementById('etfDiffReadout');
+      if (!out) return;
+      const liveHit = ev.target && ev.target.closest ? ev.target.closest('[data-ed-live]') : null;
+      if (liveHit) {
+        const [ri, pi] = String(liveHit.getAttribute('data-ed-live')).split(':').map(Number);
+        const lr = lastModel && lastModel.live && lastModel.live.rows[ri];
+        const p = lr && lr.pts[pi];
+        if (p) {
+          const key = `live:${ri}:${p.h}`;
+          if (key === hoverLast) return;
+          hoverLast = key;
+          out.textContent = livePointDesc(lr, p.h);
+        }
+        return;
+      }
       const hit = ev.target && ev.target.closest ? ev.target.closest('[data-ed-row]') : null;
       if (!hit) return;
       const idx = Number(hit.getAttribute('data-ed-row'));
-      if (idx === hoverLast) return;
-      hoverLast = idx;
+      const key = `row:${idx}`;
+      if (key === hoverLast) return;
+      hoverLast = key;
       const row = lastModel && lastModel.rows[idx];
-      const out = document.getElementById('etfDiffReadout');
-      if (row && out) out.textContent = rowDesc(row);
+      if (row) out.textContent = rowDesc(row);
     });
     host.addEventListener('pointerleave', () => {
       hoverLast = null;
@@ -691,6 +928,7 @@
       return;
     }
     const model = buildModel(fc, fcV2, etfs, data.updatedAt);
+    model.live = buildLiveModel(fc, fcV2, etfs, model.rows);
     lastModel = model;
     const prev = host.querySelector('#etfDiffCard');
     const wasOpen = !!(prev && prev.open);
@@ -717,6 +955,19 @@
         <summary class="etp-fold-summary">${summary}</summary>
         <div class="etp-fold-body etf-page-node-body">
           <div class="etf-diff" id="etfDiffContent">
+            <div class="ed-block ed-live-block">
+              <div class="ed-block-head">
+                <h3>图 0 · 实时预判点位 V1 / V2 折线对照${model.live.date ? `（${esc(model.live.date)}${model.live.prev ? ' · 上一交易日' : ''}）` : ''}</h3>
+                <span class="ed-legend">
+                  <span class="ed-lg"><i class="ed-sw ed-sw-line-v1"></i>V1 实时点位（实线 + 圆点）</span>
+                  <span class="ed-lg"><i class="ed-sw ed-sw-line-v2"></i>V2 实时点位（虚线 + 菱形）</span>
+                  <span class="ed-lg"><i class="ed-sw ed-sw-spot"></i>现价涨跌幅</span>
+                  <span class="ed-us">按标的分面板 · 纵轴为该标的预判/现价涨跌幅（%）· 10:00 → 15:00</span>
+                </span>
+              </div>
+              <div class="ed-chart-wrap" id="etfDiffLiveWrap"><div class="ed-chart-empty">展开并绘制实时折线…</div></div>
+              <div class="ed-block-note ed-live-note">V1 取自 forecast.liveHistory、V2 取自 forecastV2.liveHistory；每行右上直标最新 V1 / V2 及与现价的绝对偏差，右侧菱形标出当前现价涨跌幅；逐小时点位可在悬停时查看名称、版本点位与 V2−V1 差。</div>
+            </div>
             ${kpis}
             <div class="ed-scenarios" aria-label="分场景胜负摘要">${chips}</div>
             <div class="ed-block">
@@ -753,7 +1004,7 @@
             <div class="ed-footnote">
               <b>口径：</b>V2−V1 = V2 预判中枢 − V1 预判中枢（pp，正红负绿）；偏差 = |预判中枢 − 现价涨跌幅|（pp），四舍五入到 0.01pp 相等记「持平」；区间命中 = 现价涨跌幅位于预判区间内；预判中枢优先取模型调整值，缺失时取区间中点。<br>
               <b>「谁更准」：</b>为当前时点的即时贴近度对照，主判定优先按盘中实时预判行的平均绝对偏差（无实时快照时退回收盘预判并在场景标签中标注「主判定」），不是历史统计胜率；历史命中见每日复盘。V2 停牌锁定期间按锁定值展示并标注。<br>
-              <b>数据：</b>${quoteFoot} · 模型预判来自 /api/etf 的 forecast（V1）与 forecastV2（V2），随 15 分钟快照刷新。
+              <b>数据：</b>${quoteFoot} · 实时折线取 forecast / forecastV2 的 liveHistory 与 live.items，区间与偏差对照取 forecast / forecastV2 / etfs，随 15 分钟快照刷新。
             </div>
           </div>
         </div>
