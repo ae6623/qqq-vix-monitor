@@ -420,6 +420,17 @@
     return null;
   }
 
+  function pointPrice(row, pct) {
+    if (!row || row.prevClose == null || !Number.isFinite(pct)) return null;
+    return row.prevClose * (1 + pct / 100);
+  }
+
+  function livePctText(row, pct) {
+    if (!Number.isFinite(pct)) return '—';
+    const pp = pointPrice(row, pct);
+    return `${pctText(pct)}${pp != null ? `（${priceText(pp)}）` : ''}`;
+  }
+
   function buildLiveModel(fc, fcV2, etfs, primaryRows) {
     const etfByCode = new Map((etfs || []).map((e) => [e.code, e]));
     const h1 = (fc && fc.liveHistory) || {};
@@ -459,6 +470,7 @@
       const curV2 = liveMid(l2);
       const spot = Number.isFinite(toNum(e.chgPct)) ? toNum(e.chgPct) : null;
       const price = Number.isFinite(toNum(e.price)) ? toNum(e.price) : null;
+      const prevClose = price != null && spot != null && Math.abs(1 + spot / 100) > 1e-9 ? price / (1 + spot / 100) : null;
       const base = primaryByCode.get(code) || {};
       const lastWith = (key) => { for (let i = pts.length - 1; i >= 0; i--) if (pts[i][key] != null) return pts[i][key]; return null; };
       const lastV1 = curV1 != null ? curV1 : lastWith('v1');
@@ -466,7 +478,7 @@
       const phaseLabel = (fc && fc.live && fc.live.phaseLabel) || '盘中';
       const phaseLabel2 = (fcV2 && fcV2.live && fcV2.live.phaseLabel) || phaseLabel;
       return {
-        code, name, price, spot, pts, curV1, curV2,
+        code, name, price, spot, prevClose, pts, curV1, curV2,
         hasCurV1: l1 != null && liveMid(l1) != null,
         hasCurV2: l2 != null && liveMid(l2) != null,
         phaseLabel, phaseLabel2,
@@ -492,8 +504,8 @@
     const p = row.pts.find((x) => x.h === h);
     if (!p) return '';
     const parts = [`${row.code} ${row.name} · ${h}:00`];
-    parts.push(`V1 ${p.v1 != null ? pctText(p.v1) : '—'}${p.v1Halted ? '（停牌锁定）' : ''}`);
-    parts.push(`V2 ${p.v2 != null ? pctText(p.v2) : '—'}${p.v2Halted ? '（停牌锁定）' : ''}`);
+    parts.push(`V1 ${p.v1 != null ? livePctText(row, p.v1) : '—'}${p.v1Halted ? '（停牌锁定）' : ''}`);
+    parts.push(`V2 ${p.v2 != null ? livePctText(row, p.v2) : '—'}${p.v2Halted ? '（停牌锁定）' : ''}`);
     if (p.v1 != null && p.v2 != null) parts.push(`V2−V1 ${signedPp(round2(p.v2 - p.v1))}`);
     if (row.price != null || row.spot != null) parts.push(`现价 ${row.price != null ? priceText(row.price) + ' ' : ''}${row.spot != null ? pctText(row.spot) : ''}`);
     if (row.v1Err != null || row.v2Err != null) parts.push(`当前偏差 V1 ${row.v1Err != null ? row.v1Err.toFixed(2) + 'pp' : '—'} · V2 ${row.v2Err != null ? row.v2Err.toFixed(2) + 'pp' : '—'}${row.winner ? `（${winnerLabel(row.winner)}）` : ''}`);
@@ -504,24 +516,38 @@
     if (!live || !live.rows.length || !live.hours.length) {
       return '<div class="ed-chart-empty">暂无盘中实时预判历史（10:00 起自动记录），当前仅展示表格与区间/偏差图。</div>';
     }
-    const compact = W < 520;
+    const compact = W < 720;
     const padL = compact ? 50 : 58;
     const padR = compact ? 14 : 108;
     const padT = 18;
     const padB = 34;
-    const rowH = compact ? 132 : 136;
+    const rowH = compact ? 154 : 148;
     const plotW = Math.max(140, W - padL - padR);
     const slots = live.hours.length;
     const hourIdx = new Map(live.hours.map((h, i) => [h, i]));
     const xOf = (i) => padL + (slots <= 1 ? plotW / 2 : (i / (slots - 1)) * plotW);
     const H = padT + rowH * live.rows.length + padB;
+    const fsLabel = compact ? 8.5 : 9.5;
+    const charFactor = (ch) => {
+      if (ch === ' ') return 0.34;
+      if ('.,:ilI'.includes(ch)) return 0.34;
+      if ('+-¥%'.includes(ch)) return 0.62;
+      return 0.6;
+    };
+    const textW = (s) => {
+      let w = 0;
+      for (const ch of String(s)) w += charFactor(ch);
+      return w * fsLabel + 2;
+    };
+    const rectsHit = (a, b, pad = 2) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad
+      && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
     const parts = [];
-    parts.push(`<svg class="ed-chart-svg ed-live-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="实时预判 V1 与 V2 逐小时点位及现价折线对照">`);
+    parts.push(`<svg class="ed-chart-svg ed-live-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="实时预判 V1 与 V2 逐小时点位及现价折线对照，各点位直标价格与涨跌幅">`);
     live.rows.forEach((row, ri) => {
       const top = padT + ri * rowH;
       const headY = top + 13;
-      const plotTop = compact ? top + 40 : top + 24;
-      const plotH = compact ? rowH - 56 : rowH - 40;
+      const plotTop = compact ? top + 40 : top + 26;
+      const plotH = compact ? rowH - 56 : rowH - 42;
       const plotBottom = plotTop + plotH;
       const vals = [];
       for (const p of row.pts) {
@@ -577,10 +603,10 @@
       parts.push(lineOf('v1', 'ed-live-line-v1'), lineOf('v2', 'ed-live-line-v2'));
       row.pts.forEach((p) => {
         const cx = xOf(hourIdx.get(p.h)).toFixed(1);
-        if (p.v1 != null) parts.push(`<circle cx="${cx}" cy="${yOf(p.v1).toFixed(1)}" r="3.4" class="ed-live-dot-v1"><title>${esc(`${row.code} ${row.name} ${p.h}:00 V1 ${pctText(p.v1)}${p.v1Halted ? '（停牌锁定）' : ''}`)}</title></circle>`);
+        if (p.v1 != null) parts.push(`<circle cx="${cx}" cy="${yOf(p.v1).toFixed(1)}" r="3.4" class="ed-live-dot-v1"><title>${esc(`${row.code} ${row.name} ${p.h}:00 V1 ${livePctText(row, p.v1)}${p.v1Halted ? '（停牌锁定）' : ''}`)}</title></circle>`);
         if (p.v2 != null) {
           const cy = Number(yOf(p.v2).toFixed(1));
-          parts.push(`<path d="M ${cx} ${(cy - 4).toFixed(1)} L ${Number(cx) + 4} ${cy.toFixed(1)} L ${cx} ${(cy + 4).toFixed(1)} L ${Number(cx) - 4} ${cy.toFixed(1)} Z" class="ed-live-dot-v2"><title>${esc(`${row.code} ${row.name} ${p.h}:00 V2 ${pctText(p.v2)}${p.v2Halted ? '（停牌锁定）' : ''}`)}</title></path>`);
+          parts.push(`<path d="M ${cx} ${(cy - 4).toFixed(1)} L ${Number(cx) + 4} ${cy.toFixed(1)} L ${cx} ${(cy + 4).toFixed(1)} L ${Number(cx) - 4} ${cy.toFixed(1)} Z" class="ed-live-dot-v2"><title>${esc(`${row.code} ${row.name} ${p.h}:00 V2 ${livePctText(row, p.v2)}${p.v2Halted ? '（停牌锁定）' : ''}`)}</title></path>`);
         }
       });
       // 时间刻度
@@ -590,25 +616,88 @@
           parts.push(`<text x="${xOf(i).toFixed(1)}" y="${H - 12}" text-anchor="middle" class="ed-svg-tick">${esc(`${h}:00`)}</text>`);
         }
       });
-      // 最新点直标名称/价格/涨跌（桌面）
-      let lastP = null;
-      for (let i = row.pts.length - 1; i >= 0; i--) {
-        if (row.pts[i].v1 != null || row.pts[i].v2 != null) { lastP = row.pts[i]; break; }
-      }
-      if (!compact && lastP) {
-        const lx = xOf(hourIdx.get(lastP.h));
-        const labels = [];
-        if (lastP.v1 != null) labels.push({ key: 'v1', y: yOf(lastP.v1), text: `V1 ${pctText(lastP.v1)}`, cls: 'ed-live-label-v1' });
-        if (lastP.v2 != null) labels.push({ key: 'v2', y: yOf(lastP.v2), text: `V2 ${pctText(lastP.v2)}`, cls: 'ed-live-label-v2' });
-        labels.sort((a, b) => a.y - b.y);
-        let lastY = -Infinity;
-        for (const lb of labels) {
-          let ly = lb.y - 5;
-          if (ly - lastY < 15) ly = lastY + 15;
-          lastY = ly;
-          parts.push(`<text x="${(lx + 6).toFixed(1)}" y="${ly.toFixed(1)}" class="ed-live-label ${lb.cls}">${esc(`${lb.text} ${lastP.h}:00`)}</text>`);
+      // 各点位直标版本 / 价格 / 涨跌幅（版本色 + 涨跌红绿），自动避让不重叠
+      const placed = [];
+      const yMin = compact ? top + 32 : top + 17;
+      const yMax = plotBottom + 10;
+      const labelsSvg = [];
+      const fits = (r) => r.x >= 2 && r.x + r.w <= W - 2 && r.y >= yMin && r.y + r.h <= yMax
+        && !placed.some((q) => rectsHit(r, q));
+      live.hours.forEach((h, i) => {
+        const p = row.pts[i];
+        if (!p) return;
+        const px = xOf(i);
+        const entries = [];
+        const collect = (key, pct, halted) => {
+          if (pct == null) return;
+          entries.push({ key, pct, halted, py: yOf(pct), price: pointPrice(row, pct) });
+        };
+        collect('v1', p.v1, p.v1Halted);
+        collect('v2', p.v2, p.v2Halted);
+        entries.sort((a, b) => b.pct - a.pct);
+        for (const ent of entries) {
+          const ver = ent.key === 'v1' ? 'V1' : 'V2';
+          const clsVer = ent.key === 'v1' ? 'ed-live-label-v1' : 'ed-live-label-v2';
+          const tone = svgToneClass(ent.pct);
+          const pctTxt = pctText(ent.pct);
+          const priceTxt = ent.price != null ? priceText(ent.price) : '';
+          if (compact) {
+            const line1 = priceTxt ? `${ver} ${priceTxt}` : ver;
+            const tw = Math.max(textW(line1), textW(pctTxt));
+            const lineGap = 13;
+            const th = 25;
+            const cx0 = Math.max(padL + tw / 2 + 1, Math.min(W - padR - tw / 2 - 1, px));
+            const cand = [
+              [cx0, ent.py - 18], [cx0, ent.py + 20],
+              [cx0, ent.py - 32], [cx0, ent.py + 34],
+              [cx0 - tw * 0.55, ent.py - 18], [cx0 + tw * 0.55, ent.py - 18],
+              [cx0 - tw * 0.55, ent.py + 20], [cx0 + tw * 0.55, ent.py + 20],
+            ];
+            let chosen = null;
+            for (const [cx, baseY] of cand) {
+              const rect = { x: cx - tw / 2, y: baseY - 10, w: tw, h: th };
+              if (fits(rect)) { chosen = { cx, baseY, rect }; break; }
+            }
+            if (!chosen) {
+              const baseY = ent.py - 18;
+              chosen = { cx: cx0, baseY, rect: { x: cx0 - tw / 2, y: baseY - 10, w: tw, h: th } };
+            }
+            placed.push(chosen.rect);
+            labelsSvg.push(`<text x="${chosen.cx.toFixed(1)}" y="${chosen.baseY.toFixed(1)}" text-anchor="middle" class="ed-live-label ed-live-pt-sm ${clsVer}">${esc(line1)}</text>`);
+            labelsSvg.push(`<text x="${chosen.cx.toFixed(1)}" y="${(chosen.baseY + lineGap).toFixed(1)}" text-anchor="middle" class="ed-live-label ed-live-pt-sm ${tone}">${esc(pctTxt)}</text>`);
+          } else {
+            const pre = priceTxt ? `${ver} ${priceTxt}` : ver;
+            const tw = textW(pre + ' ' + pctTxt);
+            const th = 13;
+            const gap = 7;
+            const side = ent.key === 'v1'
+              ? [['end', px - gap], ['start', px + gap]]
+              : [['start', px + gap], ['end', px - gap]];
+            const cand = [];
+            for (const [anchor, tx] of side) cand.push([anchor, tx, ent.py - 8]);
+            for (const [anchor, tx] of side) cand.push([anchor, tx, ent.py + 16]);
+            for (const dy of [-21, 29, -34, 42, -47, 55]) {
+              for (const [anchor, tx] of side) cand.push([anchor, tx, ent.py + dy]);
+            }
+            for (const dy of [-8, 16]) cand.push(['middle', px, ent.py + dy]);
+            let chosen = null;
+            for (const [anchor, tx, ly] of cand) {
+              const x = anchor === 'start' ? tx : anchor === 'end' ? tx - tw : tx - tw / 2;
+              const rect = { x, y: ly - 8, w: tw, h: th };
+              if (fits(rect)) { chosen = { anchor, tx, ly, rect }; break; }
+            }
+            if (!chosen) {
+              const [anchor, tx] = side[0];
+              const ly = ent.py - 8;
+              const x = anchor === 'start' ? tx : tx - tw;
+              chosen = { anchor, tx, ly, rect: { x, y: ly - 8, w: tw, h: th } };
+            }
+            placed.push(chosen.rect);
+            labelsSvg.push(`<text x="${chosen.tx.toFixed(1)}" y="${chosen.ly.toFixed(1)}" text-anchor="${chosen.anchor}" class="ed-live-label ${clsVer}">${esc(pre)}<tspan class="${tone}"> ${esc(pctTxt)}</tspan></text>`);
+          }
         }
-      }
+      });
+      for (const s of labelsSvg) parts.push(s);
       // 悬停热区
       const hw = slots > 1 ? plotW / (slots - 1) : plotW;
       live.hours.forEach((h, i) => {
@@ -962,11 +1051,11 @@
                   <span class="ed-lg"><i class="ed-sw ed-sw-line-v1"></i>V1 实时点位（实线 + 圆点）</span>
                   <span class="ed-lg"><i class="ed-sw ed-sw-line-v2"></i>V2 实时点位（虚线 + 菱形）</span>
                   <span class="ed-lg"><i class="ed-sw ed-sw-spot"></i>现价涨跌幅</span>
-                  <span class="ed-us">按标的分面板 · 纵轴为该标的预判/现价涨跌幅（%）· 10:00 → 15:00</span>
+                  <span class="ed-us">按标的分面板 · 纵轴为该标的预判/现价涨跌幅（%）· 各点位直标价格与涨跌 · 红涨绿跌 · 10:00 → 15:00</span>
                 </span>
               </div>
               <div class="ed-chart-wrap" id="etfDiffLiveWrap"><div class="ed-chart-empty">展开并绘制实时折线…</div></div>
-              <div class="ed-block-note ed-live-note">V1 取自 forecast.liveHistory、V2 取自 forecastV2.liveHistory；每行右上直标最新 V1 / V2 及与现价的绝对偏差，右侧菱形标出当前现价涨跌幅；逐小时点位可在悬停时查看名称、版本点位与 V2−V1 差。</div>
+              <div class="ed-block-note ed-live-note">V1 取自 forecast.liveHistory、V2 取自 forecastV2.liveHistory；各点位直标版本、价格与涨跌幅（价格按现价与前收基准换算，红涨绿跌）；每行右上直标最新 V1 / V2 及与现价的绝对偏差，右侧菱形标出当前现价涨跌幅；悬停可查看名称、版本价格 / 涨跌与 V2−V1 差。</div>
             </div>
             ${kpis}
             <div class="ed-scenarios" aria-label="分场景胜负摘要">${chips}</div>

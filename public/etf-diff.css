@@ -534,6 +534,11 @@ html[data-theme="tqqq"] .etf-diff {
   stroke: var(--ed-bg-2);
   stroke-width: 2.4px;
   stroke-linejoin: round;
+  pointer-events: none;
+}
+.ed-live-label.ed-live-pt-sm {
+  font-size: 8.5px;
+  stroke-width: 2.1px;
 }
 .ed-live-label-v1 { fill: var(--ed-v1); }
 .ed-live-label-v2 { fill: var(--ed-v2); }
