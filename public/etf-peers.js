@@ -2102,7 +2102,7 @@
     return `<span class="etp-node-idx" aria-hidden="true">${esc(idx)}</span><span class="etp-node-title${o.titleClass ? ` ${o.titleClass}` : ''}">${esc(title)}</span>${o.pillHtml || ''}${o.subHtml || ''}`;
   }
 
-  // 未来一周节点编号固定 ③ / ③-x，不受所在模块前缀（旧页 ⑤）影响。
+  // 未来一周节点编号固定 ③ / ③-x，不受所在模块前缀（旧页 ⑥）影响。
   function weekSummaryHtml(key, title, opts) {
     return nodeSummaryHtml(key, title, Object.assign({ prefix: '' }, opts || {}));
   }

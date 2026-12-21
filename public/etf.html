@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="/site-settings.css">
 <link rel="stylesheet" href="/site-footer.css">
 <link rel="stylesheet" href="/etf-peers.css">
+<link rel="stylesheet" href="/etf-diff.css">
 </head>
 <body>
 <div class="bg-glow"></div>
@@ -39,8 +40,8 @@
 <main class="wrap liq-wrap etf-wrap etp-chart-scope">
   <div class="err-banner" id="errBanner" hidden></div>
 
-  <!-- ① 经典预判模型 + ② 夜盘双擎升级版 + ③ 未来一周预测 + ④ 每日复盘 -->
-  <section id="etfForecastModule" class="etf-forecast-stack" aria-label="实时预判、未来一周预测与每日复盘">
+  <!-- ① 经典预判模型 + ② 夜盘双擎升级版 + ③ 未来一周预测 + ④ V1 / V2 / 现价差异对照 + ⑤ 每日复盘 -->
+  <section id="etfForecastModule" class="etf-forecast-stack" aria-label="实时预判、未来一周预测、V1 / V2 / 现价差异对照与每日复盘">
     <div class="sfc-root etf-forecast-node-host" id="etfForecastMain">
       <div class="sfc-loading">正在加载实时预判…</div>
     </div>
@@ -50,19 +51,20 @@
         <div class="etp-week" id="etpWeekForecast"></div>
       </div>
     </details>
+    <div id="etfDiffBox" class="etf-diff-box"></div>
     <div id="etfReviewBox" class="etf-review-box"></div>
   </section>
 
-  <!-- ⑤ A 股全市场纳指 ETF 对比（默认收起，内部 ⑤-1…⑤-3 由 etf-peers.js 生成） -->
-  <details class="etp-fold etp-node-fold etf-page-node" id="etfPeersCard" data-etf-node data-node-idx="⑤" data-node-title="A 股纳指 ETF 全市场对比" data-node-sub="全市场纳指 ETF 走势对比 · 多标的追赶与交叉预测 · 汇总对比表">
+  <!-- ⑥ A 股全市场纳指 ETF 对比（默认收起，内部 ⑥-1…⑥-3 由 etf-peers.js 生成） -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfPeersCard" data-etf-node data-node-idx="⑥" data-node-title="A 股纳指 ETF 全市场对比" data-node-sub="全市场纳指 ETF 走势对比 · 多标的追赶与交叉预测 · 汇总对比表">
     <summary></summary>
     <div class="etp-fold-body etf-page-node-body etf-peers-node-body">
-      <section class="etp-module etf-peers-card" id="etfPeersModule" data-node-prefix="⑤" aria-label="A股纳指ETF全市场对比"></section>
+      <section class="etp-module etf-peers-card" id="etfPeersModule" data-node-prefix="⑥" aria-label="A股纳指ETF全市场对比"></section>
     </div>
   </details>
 
-  <!-- ⑥ 四维综合判定 -->
-  <details class="etp-fold etp-node-fold etf-page-node" id="etfVerdictCard" data-etf-node data-node-idx="⑥" data-node-title="场内纳指 ETF 溢价与配置综合判定" data-node-sub="QDII NASDAQ ETF VERDICT · 溢价 / 申赎 / 拥挤度 / QQQ 偏离 四维综合判定">
+  <!-- ⑦ 四维综合判定 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfVerdictCard" data-etf-node data-node-idx="⑦" data-node-title="场内纳指 ETF 溢价与配置综合判定" data-node-sub="QDII NASDAQ ETF VERDICT · 溢价 / 申赎 / 拥挤度 / QQQ 偏离 四维综合判定">
     <summary></summary>
     <div class="etp-fold-body etf-page-node-body">
       <div class="ui-verdict-head etf-page-head-compact">
@@ -79,26 +81,26 @@
     </div>
   </details>
 
-  <!-- ⑦ 5 日杀溢价评估 -->
-  <details class="etp-fold etp-node-fold etf-page-node" id="etfKillCard" data-etf-node data-node-idx="⑦" data-node-title="5 日杀溢价评估" data-node-sub="KILL PREMIUM 5D · 未来 5 个交易日动态溢价回落评估（动态公允价值口径 · 概率或历史相似样本降级）">
+  <!-- ⑧ 5 日杀溢价评估 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfKillCard" data-etf-node data-node-idx="⑧" data-node-title="5 日杀溢价评估" data-node-sub="KILL PREMIUM 5D · 未来 5 个交易日动态溢价回落评估（动态公允价值口径 · 概率或历史相似样本降级）">
     <summary></summary>
     <div class="etp-fold-body etf-page-node-body" id="etfKillBody"><div class="liq-loading">加载中…</div></div>
   </details>
 
-  <!-- ⑧ 动态公允价值 · 传导对齐 · 收益归因 -->
-  <details class="etp-fold etp-node-fold etf-page-node" id="etfAnalyticsCard" data-etf-node data-node-idx="⑧" data-node-title="动态公允价值 · 传导对齐 · 收益归因" data-node-sub="FAIR VALUE &amp; TRANSMISSION · 模型估算">
+  <!-- ⑨ 动态公允价值 · 传导对齐 · 收益归因 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfAnalyticsCard" data-etf-node data-node-idx="⑨" data-node-title="动态公允价值 · 传导对齐 · 收益归因" data-node-sub="FAIR VALUE &amp; TRANSMISSION · 模型估算">
     <summary></summary>
     <div class="etp-fold-body etf-page-node-body" id="etfAnalyticsBody"><div class="liq-loading">加载中…</div></div>
   </details>
 
-  <!-- ⑨ 研究模块：条件统计 / 滚动回测 / 替代 ETF 对比 -->
-  <details class="etp-fold etp-node-fold etf-page-node" id="etfResearchCard" data-etf-node data-node-idx="⑨" data-node-title="历史条件统计 · 预测评估 · 替代 ETF 对比" data-node-sub="RESEARCH · 条件统计 / 样本外回测 / 切换成本">
+  <!-- ⑩ 研究模块：条件统计 / 滚动回测 / 替代 ETF 对比 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfResearchCard" data-etf-node data-node-idx="⑩" data-node-title="历史条件统计 · 预测评估 · 替代 ETF 对比" data-node-sub="RESEARCH · 条件统计 / 样本外回测 / 切换成本">
     <summary></summary>
     <div class="etp-fold-body etf-page-node-body" id="etfResearchBody"><div class="liq-loading">加载中…</div></div>
   </details>
 
-  <!-- ⑩ 三只核心 ETF 监控卡片 + 单只 K 线走势面板 -->
-  <details class="etp-fold etp-node-fold etf-page-node" id="etfCardsCard" data-etf-node data-node-idx="⑩" data-node-title="三只核心 ETF 实时行情" data-node-sub="513100 国泰 / 513300 华夏 / 159509 纳指科技 · 点击卡片展开单只日线走势与成交额">
+  <!-- ⑪ 三只核心 ETF 监控卡片 + 单只 K 线走势面板 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfCardsCard" data-etf-node data-node-idx="⑪" data-node-title="三只核心 ETF 实时行情" data-node-sub="513100 国泰 / 513300 华夏 / 159509 纳指科技 · 点击卡片展开单只日线走势与成交额">
     <summary></summary>
     <div class="etp-fold-body etf-page-node-body">
       <section class="etf-cards-grid" id="etfCardsGrid">
@@ -126,8 +128,8 @@
     </div>
   </details>
 
-  <!-- ⑪ 三只 ETF vs QQQ 归一化累计涨跌对比图 -->
-  <details class="etp-fold etp-node-fold etf-page-node" id="etfCompareSection" data-etf-node data-node-idx="⑪" data-node-title="三只纳指 ETF 归一化累计涨跌对比" data-node-sub="RELATIVE PERFORMANCE · ETF VS QQQ · 3M / 6M / 1Y / 全部">
+  <!-- ⑫ 三只 ETF vs QQQ 归一化累计涨跌对比图 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfCompareSection" data-etf-node data-node-idx="⑫" data-node-title="三只纳指 ETF 归一化累计涨跌对比" data-node-sub="RELATIVE PERFORMANCE · ETF VS QQQ · 3M / 6M / 1Y / 全部">
     <summary></summary>
     <div class="etp-fold-body etf-page-node-body">
       <div class="etf-page-tools">
@@ -144,8 +146,8 @@
     </div>
   </details>
 
-  <!-- ⑫ 历史溢价率走势跟踪 -->
-  <details class="etp-fold etp-node-fold etf-page-node" id="etfPremCard" data-etf-node data-node-idx="⑫" data-node-title="官方净值溢价（事后口径）历史走势 (%)" data-node-sub="PREMIUM RATE TRACKING · 官方净值溢价（事后口径）历史曲线">
+  <!-- ⑬ 历史溢价率走势跟踪 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfPremCard" data-etf-node data-node-idx="⑬" data-node-title="官方净值溢价（事后口径）历史走势 (%)" data-node-sub="PREMIUM RATE TRACKING · 官方净值溢价（事后口径）历史曲线">
     <summary></summary>
     <div class="etp-fold-body etf-page-node-body">
       <div class="etf-page-tools">
@@ -170,8 +172,8 @@
     </div>
   </details>
 
-  <!-- ⑬ 三只 ETF 净申购 / 净赎回资金流多选对比 -->
-  <details class="etp-fold etp-node-fold etf-page-node" id="etfFlowCard" data-etf-node data-node-idx="⑬" data-node-title="场内净申购 / 净赎回资金流（亿元 · 估算）对比" data-node-sub="NET FLOW COMPARISON · 每日净申购 / 净赎回资金流对比（估算）">
+  <!-- ⑭ 三只 ETF 净申购 / 净赎回资金流多选对比 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfFlowCard" data-etf-node data-node-idx="⑭" data-node-title="场内净申购 / 净赎回资金流（亿元 · 估算）对比" data-node-sub="NET FLOW COMPARISON · 每日净申购 / 净赎回资金流对比（估算）">
     <summary></summary>
     <div class="etp-fold-body etf-page-node-body">
       <div class="etf-page-tools">
@@ -195,8 +197,8 @@
     </div>
   </details>
 
-  <!-- ⑭ 场内交易量与申赎状态对比表 -->
-  <details class="etp-fold etp-node-fold etf-page-node" id="etfVolumeCard" data-etf-node data-node-idx="⑭" data-node-title="场内成交拥挤度与申购 / 赎回额度状态" data-node-sub="VOLUME &amp; SUBSCRIPTION / REDEMPTION · 交易量与申赎跟踪">
+  <!-- ⑮ 场内交易量与申赎状态对比表 -->
+  <details class="etp-fold etp-node-fold etf-page-node" id="etfVolumeCard" data-etf-node data-node-idx="⑮" data-node-title="场内成交拥挤度与申购 / 赎回额度状态" data-node-sub="VOLUME &amp; SUBSCRIPTION / REDEMPTION · 交易量与申赎跟踪">
     <summary></summary>
     <div class="etp-fold-body etf-page-node-body">
       <div class="liq-table-wrap">
@@ -248,6 +250,7 @@
 <script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
 <script src="/etf-node.js"></script>
+<script src="/etf-diff.js"></script>
 <script src="/site-forecast.js"></script>
 <script src="/etf.js"></script>
 <script src="/etf-peers.js"></script>

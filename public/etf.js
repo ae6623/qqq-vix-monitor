@@ -71,7 +71,7 @@
     });
   }
 
-  function renderForecast(fc, rv, etfs, fcV2) {
+  function renderForecast(fc, rv, etfs, fcV2, updatedAt) {
     const main = $('etfForecastMain');
     const rvBox = $('etfReviewBox');
     if (!fc) return;
@@ -186,7 +186,7 @@
         </div>`;
       }).join('');
       const wasOpen = !!rvBox.querySelector('.etf-rv-collapse[open]');
-      const reviewSummary = window.EtfNode ? window.EtfNode.summaryHtml('④', '每日复盘', {
+      const reviewSummary = window.EtfNode ? window.EtfNode.summaryHtml('⑤', '每日复盘', {
 
         pillHtml: `<span class="etf-rv-date">${esc(rv.cnDate || '--')}</span>`,
         subHtml: `<div class="etp-node-sub etf-rv-meta"><span class="etf-rv-kpis">${kpis.join('')}</span><span class="etf-rv-desc">依据前晚 ${esc(rv.usDate || '--')} QQQ <em class="${toneCls(rv.usChgPct)}">${fmtS(rv.usChgPct)}</em> · 实时预判取收盘前最后盘中快照 vs 实收</span></div>`,
@@ -202,7 +202,7 @@
       `;
     } else if (rvBox) {
       const wasOpen = !!rvBox.querySelector('.etf-rv-collapse[open]');
-      const reviewSummary = window.EtfNode ? window.EtfNode.summaryHtml('④', '每日复盘', {
+      const reviewSummary = window.EtfNode ? window.EtfNode.summaryHtml('⑤', '每日复盘', {
 
         pillHtml: '<span class="etf-rv-date">--</span>',
         subHtml: '<div class="etp-node-sub etf-rv-meta"><span class="etf-rv-desc">暂无复盘数据</span></div>',
@@ -213,6 +213,15 @@
           <div class="etp-fold-body etf-page-node-body">${subCardsHtml}</div>
         </details>
       `;
+    }
+    const diffBox = $('etfDiffBox');
+    if (diffBox && window.EtfDiff) {
+      window.EtfDiff.render(diffBox, {
+        forecast: fc,
+        forecastV2: fcV2,
+        etfs: etfs || [],
+        updatedAt,
+      });
     }
   }
 
@@ -1454,7 +1463,7 @@
     }
     renderTicker(data.etfs || [], data.forecast?.live);
     renderVerdict(data.verdict);
-    renderForecast(data.forecast, data.review, data.etfs || [], data.forecastV2);
+    renderForecast(data.forecast, data.review, data.etfs || [], data.forecastV2, data.updatedAt);
     renderKill5d(data.analytics);
     renderAnalytics(data.analytics);
     renderResearch(data.research);
