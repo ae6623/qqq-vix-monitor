@@ -334,6 +334,10 @@ html[data-pack="v5"] .mt-theme-node {
   background: var(--mt-bg-2);
   overflow: hidden;
 }
+.mt-stage { position: relative; min-width: 0; }
+.mt-brush { min-width: 0; }
+.mt-chart-wrap.cz-can-pan .mt-hit { cursor: grab; }
+.mt-chart-wrap.is-cz-panning .mt-hit { cursor: grabbing; }
 .mt-svg {
   display: block;
   width: 100%;
@@ -393,6 +397,20 @@ html[data-pack="v5"] .mt-theme-node {
 }
 .mt-anno-down { fill: var(--mt-anno-down); }
 .mt-anno-up { fill: var(--mt-anno-up); }
+.mt-anno.mt-c-qqq-current { fill: var(--mt-qqq-current); }
+.mt-anno.mt-c-qqq-history { fill: var(--mt-qqq-history); }
+.mt-anno.mt-c-spx-current { fill: var(--mt-spx-current); }
+.mt-anno.mt-c-spx-history { fill: var(--mt-spx-history); }
+.mt-leader {
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+  fill: none;
+  opacity: 0.85;
+}
+.mt-leader.mt-c-qqq-current { stroke: var(--mt-qqq-current); }
+.mt-leader.mt-c-qqq-history { stroke: var(--mt-qqq-history); }
+.mt-leader.mt-c-spx-current { stroke: var(--mt-spx-current); }
+.mt-leader.mt-c-spx-history { stroke: var(--mt-spx-history); }
 .mt-anno-sub {
   font-size: 10px;
   font-weight: 600;
@@ -420,7 +438,38 @@ html[data-pack="v5"] .mt-theme-node {
   color: var(--mt-muted);
   overflow-wrap: anywhere;
   min-height: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
 }
+.mt-rd-empty { color: var(--mt-muted); }
+.mt-rd-day {
+  font-weight: 800;
+  color: var(--mt-text);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--mt-chip-bg);
+}
+.mt-rd-sep { color: var(--mt-muted); opacity: 0.6; }
+.mt-rd-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px;
+  padding: 1px 2px;
+}
+.mt-rd-name { font-weight: 800; }
+.mt-rd-name.mt-c-qqq-current { color: var(--mt-qqq-current); }
+.mt-rd-name.mt-c-qqq-history { color: var(--mt-qqq-history); }
+.mt-rd-name.mt-c-spx-current { color: var(--mt-spx-current); }
+.mt-rd-name.mt-c-spx-history { color: var(--mt-spx-history); }
+.mt-rd-date { color: var(--mt-muted); }
+.mt-rd-pt { font-weight: 700; color: var(--mt-text); }
+.mt-rd-norm { color: var(--mt-muted); }
+.mt-rd-dd.up { color: var(--mt-up); }
+.mt-rd-dd.down { color: var(--mt-down); }
+.mt-rd-dd.flat { color: var(--mt-muted); }
 
 .mt-stats {
   display: grid;

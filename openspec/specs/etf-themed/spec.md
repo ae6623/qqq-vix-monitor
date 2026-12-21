@@ -101,7 +101,8 @@
 
 - 旧页 `/etf`（节点 ⑥）与 5 个主题页必须共用 `/etf-midterm.css` + `/etf-midterm.js`（`window.EtfMidterm`），主题页加载顺序为 `etf-midterm.css` 在 `site-forecast.css` 之后、`etf-midterm.js` 在 `site-module-fold.js` 之后；禁止为某个主题复制图表渲染或样式。
 - 主题页由 `EtfMidterm.mountTheme()` 注入唯一宿主 `#etfMidtermThemeBox.mt-theme-box.etp-chart-scope`，位置在 `#etfForecastModule` 外层折叠节点（`details.site-fold-node`）之后（无外层节点时紧跟 `#etfForecastModule`），不改交付包 DOM；宿主带 `.etp-chart-scope` 以继承 `etf-peers.css` 的 `--etp-*` 五套主题 token（同时在 `etf-midterm.css` 内按 `html[data-theme]` / `html[data-pack]` 映射 `--mt-*` 语义变量）；`.mt-theme-node` 直接以非折叠卡片渲染（不走 `EtfNode` 编号节点）。
-- 主题页数据读取 `/api/etf-midterm`，刷新按钮经公共刷新联动 `EtfMidterm.refresh(true)`；SVG 标注（`.mt-label/.mt-anno/.mt-anno-sub`）带 `--mt-bg-2` 描边光晕保证浅色/深色主题下可读，桌面 1440×900 / 手机 390×844 零 console error、零横向溢出。
+- 主题页与旧页同源：默认选中 QQQ + 标普 500（`localStorage['__etf_midterm_ui_v2']`），所有已选标的都显示 2018 回撤/修复两行标注与 2026 末端价格标签且防重叠，悬停读数条 `.mt-rd-*` 颜色高亮；缩放工具栏与底部时间轴刷选带复用共享 `ChartZoom` 与 `UIKit.mountTimeBrush`，主题页宿主 `.etp-chart-scope` 同时提供 `--ui-chart-*` 主题映射，工具栏/刷选带配色随 V1–V5 主题变化，禁止为某个主题复制缩放/滑带/标注实现。
+- 主题页数据读取 `/api/etf-midterm`，刷新按钮经公共刷新联动 `EtfMidterm.refresh(true)`；SVG 标注（`.mt-label/.mt-anno/.mt-anno-sub`）带 `--mt-bg-2` 描边光晕保证浅色/深色主题下可读，桌面 1440×900 / 手机 390×844 零 console error、零横向溢出、标签/标注零重叠（含缩放与刷选后）。
 
 
 ## 链接与浅色主题约束

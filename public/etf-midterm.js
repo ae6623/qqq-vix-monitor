@@ -5,9 +5,10 @@
 
   const TITLE = '中期选举走势对比 2026 vs 2018';
   const DESC = '各自选举日收盘 = 100，按选后交易日对齐。';
-  const DEFAULT = ['qqq'];
+  const DEFAULT = ['qqq', 'spx'];
   const ALL = ['qqq', 'spx'];
   const THEMES = ['v1', 'v2', 'v3', 'v4', 'v5'];
+  const STATE_KEY = '__etf_midterm_ui_v2';
 
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -21,10 +22,11 @@
   let mode = 'full';
   let hoverKey = '';
   let reqId = 0;
+  let brushState = null;
 
   function readState() {
     try {
-      const saved = JSON.parse(localStorage.getItem('__etf_midterm_ui_v1') || '{}');
+      const saved = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
       if (Array.isArray(saved.sel)) {
         const next = saved.sel.filter((k) => ALL.includes(k));
         if (next.length) selected = new Set(next);
@@ -33,12 +35,12 @@
     } catch (e) { /* ignore */ }
   }
   function saveState() {
-    try { localStorage.setItem('__etf_midterm_ui_v1', JSON.stringify({ sel: Array.from(selected), mode })); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(STATE_KEY, JSON.stringify({ sel: Array.from(selected), mode })); } catch (e) { /* ignore */ }
   }
 
   function activeKeys() {
     const list = ALL.filter((k) => selected.has(k));
-    return list.length ? list : [DEFAULT[0]];
+    return list.length ? list : DEFAULT.slice();
   }
 
   function seriesFor(key, win) {
@@ -154,7 +156,7 @@
         <div class="mt-foot" id="etfMidtermFoot"></div>
       </div>`;
 
-    const summarySub = `各自选举日收盘 = 100 · 按选后交易日对齐 · 标普 500 / QQQ 多选（默认 QQQ）`;
+    const summarySub = `各自选举日收盘 = 100 · 按选后交易日对齐 · 标普 500 / QQQ 多选（默认 QQQ + 标普 500）`;
     if (!onTheme) {
       const prev = card.querySelector('#etfMidtermCard');
       const wasOpen = !!(prev && prev.open);
@@ -203,40 +205,120 @@
     const wrap = document.getElementById('etfMidtermChartWrap');
     if (!wrap || !data || !data.series) return;
     const model = buildChartModel();
-    const cs = getComputedStyle(wrap);
-    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-    const W = Math.max(300, Math.floor((wrap.clientWidth || 900) - padX));
-    wrap.innerHTML = renderChartSvg(model, W);
+    const maxIdx = Math.max(1, model.maxIdx);
+    const total = maxIdx + 1;
+    const bKey = `${model.keys.join('+')}|${mode}|${maxIdx}`;
+    const minSpan = Math.min(total, 6);
+    if (!brushState || brushState.key !== bKey) {
+      brushState = { key: bKey, s: 0, e: total - 1 };
+    } else {
+      brushState.s = Math.max(0, Math.min(total - minSpan, brushState.s));
+      brushState.e = Math.max(brushState.s + minSpan - 1, Math.min(total - 1, brushState.e));
+    }
+    const bs = brushState.s;
+    const be = brushState.e;
+    const baseCount = be - bs + 1;
+    const CZ = window.ChartZoom;
+    if (CZ) CZ.ensureBase(wrap, `${bKey}|${bs}-${be}`);
+    const czState = CZ ? CZ.state(wrap) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+    const xView = CZ ? CZ.view(baseCount, czState, 6) : { vs: 0, ve: baseCount - 1, span: baseCount, zoom: 1 };
+    const yZoom = CZ ? Math.max(1, Math.min(CZ.MAX_ZOOM, Number(czState.yZoom) || 1)) : 1;
+    const vStart = bs + xView.vs;
+    const vEnd = bs + xView.ve;
+    wrap._mtBaseCount = baseCount;
+
+    let stage = wrap.querySelector(':scope > .mt-stage');
+    if (!stage) {
+      wrap.innerHTML = '<div class="mt-stage"></div><div class="mt-brush"></div>';
+      stage = wrap.querySelector(':scope > .mt-stage');
+    }
+    const brushBox = wrap.querySelector(':scope > .mt-brush');
+    if (brushBox) {
+      if (total > minSpan && window.UIKit && typeof window.UIKit.mountTimeBrush === 'function') {
+        if (brushBox.dataset.mtBrushKey !== bKey) {
+          brushBox.innerHTML = '';
+          brushBox.dataset.mtBrushKey = bKey;
+          window.UIKit.mountTimeBrush(brushBox, {
+            dates: Array.from({ length: total }, (_, i) => `D+${i}`),
+            startIdx: bs,
+            endIdx: be,
+            minSpan,
+            onChange: (ns, ne) => {
+              if (!brushState || brushState.key !== bKey) return;
+              brushState.s = ns;
+              brushState.e = ne;
+              if (CZ) CZ.resetX(CZ.state(wrap));
+              paintChart();
+            },
+          });
+        }
+      } else if (brushBox.innerHTML) {
+        brushBox.innerHTML = '';
+        delete brushBox.dataset.mtBrushKey;
+      }
+    }
+
+    const W = Math.max(300, Math.floor(stage.clientWidth || 900));
+    const out = renderChartSvg(model, W, { vStart, vEnd, yZoom });
+    const toolbarHtml = CZ ? CZ.toolbar({ showX: true, showY: true }) : '';
+    stage.innerHTML = `${toolbarHtml}${out.html}`;
+    wrap._mtView = out.geom;
     hoverKey = '';
     updateReadout(null, model);
+    if (CZ) {
+      CZ.bind(wrap, {
+        svgSelector: 'svg.mt-svg',
+        hitSelector: '.mt-plot-hit',
+        getTotal: () => wrap._mtBaseCount || 0,
+        minPoints: 6,
+        onChange: () => paintChart(),
+      });
+    }
   }
 
-  function renderChartSvg(model, W) {
+  function renderChartSvg(model, W, view) {
     const compact = W < 560;
-    const H = compact ? 250 : 300;
     const padL = compact ? 32 : 42;
     const padR = compact ? 12 : 16;
     const padT = compact ? 26 : 30;
     const padB = compact ? 30 : 34;
+    const basePlotH = Math.max(80, (compact ? 250 : 300) - padT - padB);
+    const yZoom = view && view.yZoom > 1 ? view.yZoom : 1;
+    const plotH = Math.round(basePlotH * yZoom);
+    const H = padT + padB + plotH;
     const plotW = Math.max(60, W - padL - padR);
-    const plotH = Math.max(80, H - padT - padB);
     const maxIdx = Math.max(1, model.maxIdx);
+    const vStart = view ? Math.max(0, Math.min(maxIdx, view.vStart)) : 0;
+    const vEnd = view ? Math.max(vStart, Math.min(maxIdx, view.vEnd)) : maxIdx;
+    const spanV = Math.max(1, vEnd - vStart);
+    const vis = (ln) => ln.pts.filter((p) => p.i >= vStart && p.i <= vEnd);
     const vals = [];
-    for (const ln of model.lines) for (const p of ln.pts) if (Number.isFinite(p.norm)) vals.push(p.norm);
-    if (!vals.length) return '<div class="mt-empty">暂无走势数据</div>';
+    for (const ln of model.lines) for (const p of vis(ln)) if (Number.isFinite(p.norm)) vals.push(p.norm);
+    if (!vals.length) return { html: '<div class="mt-empty">暂无走势数据</div>', geom: null };
+    const isFull = vStart === 0 && vEnd === maxIdx;
     let lo = Math.floor((Math.min(...vals) - 1) / 2) * 2;
     let hi = Math.ceil((Math.max(...vals) + 1) / 2) * 2;
-    lo = Math.min(lo, 94);
-    hi = Math.max(hi, 104);
-    if (hi - lo < 8) { hi += 4; lo -= 4; }
-    const xOf = (i) => padL + (maxIdx ? (Math.min(i, maxIdx) / maxIdx) * plotW : 0);
+    if (isFull) {
+      lo = Math.min(lo, 94);
+      hi = Math.max(hi, 104);
+      if (hi - lo < 8) { hi += 4; lo -= 4; }
+    } else if (hi - lo < 6) {
+      hi += 2; lo -= 2;
+    }
+    const xOf = (i) => padL + ((i - vStart) / spanV) * plotW;
     const yOf = (v) => padT + (1 - ((v - lo) / (hi - lo))) * plotH;
+    const xMaxTicks = Math.max(2, Math.floor(plotW / (compact ? 56 : 84)));
+    const rawStep = Math.max(1, Math.ceil(spanV / xMaxTicks));
+    const niceStep = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90];
+    const xStep = niceStep.find((s) => s >= rawStep) || rawStep;
     const ticks = [];
-    const span = maxIdx;
-    const step = span <= 10 ? 2 : span <= 45 ? 10 : 15;
-    for (let i = 0; i <= span; i += step) ticks.push(i);
-    if (ticks[ticks.length - 1] !== span) ticks.push(span);
-    const yStep = hi - lo > 30 ? 8 : 5;
+    for (let i = Math.ceil(vStart / xStep) * xStep; i <= vEnd; i += xStep) ticks.push(i);
+    const minTickPx = compact ? 44 : 56;
+    if (!ticks.length) ticks.push(vStart);
+    if (ticks[0] > vStart && (xOf(ticks[0]) - xOf(vStart)) >= minTickPx) ticks.unshift(vStart);
+    if (ticks[ticks.length - 1] < vEnd && (xOf(vEnd) - xOf(ticks[ticks.length - 1])) >= minTickPx) ticks.push(vEnd);
+    const yRange = hi - lo;
+    const yStep = yRange > 30 ? 8 : yRange > 14 ? 5 : yRange > 6 ? 2 : 1;
     const yTicks = [];
     for (let v = Math.ceil(lo / yStep) * yStep; v <= hi; v += yStep) yTicks.push(v);
 
@@ -257,74 +339,174 @@
     for (const i of ticks) {
       const x = xOf(i).toFixed(1);
       parts.push(`<line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" class="mt-grid-v"/>`);
-      const anchor = i === 0 ? 'start' : i === span ? 'end' : 'middle';
+      const anchor = i === vStart ? 'start' : i === vEnd ? 'end' : 'middle';
       parts.push(`<text x="${x}" y="${H - 10}" text-anchor="${anchor}" class="mt-tick">D+${i}</text>`);
     }
+    parts.push(`<rect x="${padL}" y="${padT}" width="${plotW.toFixed(1)}" height="${plotH}" class="mt-plot-hit" fill="transparent"/>`);
 
     for (const ln of model.lines) {
-      if (!ln.pts.length) continue;
-      const pts = ln.pts;
+      const pts = vis(ln);
+      if (!pts.length) continue;
       const d = pts.map((p, idx) => `${idx ? 'L' : 'M'} ${xOf(p.i).toFixed(1)} ${yOf(p.norm).toFixed(1)}`).join(' ');
       parts.push(`<path d="${d}" class="mt-path ${lineColorClass(ln.key, ln.win)}"/>`);
       const last = pts[pts.length - 1];
       parts.push(`<circle cx="${xOf(last.i).toFixed(1)}" cy="${yOf(last.norm).toFixed(1)}" r="${compact ? 3.4 : 4.2}" class="mt-dot ${dotColorClass(ln.key, ln.win)}"/>`);
-      // 关键点：低点与修复点（仅历史线）
+      // 关键点：低点与修复点（仅历史线，落在当前可视区间才画）
       if (ln.win === 'history') {
         const w = ln.meta;
-        const lowPt = pts.find((p) => p.d === w.low.d);
-        if (lowPt) {
-          parts.push(`<circle cx="${xOf(lowPt.i).toFixed(1)}" cy="${yOf(lowPt.norm).toFixed(1)}" r="${compact ? 3.2 : 3.8}" class="mt-dot ${dotColorClass(ln.key, ln.win)}"/>`);
+        if (w.low) {
+          const lowPt = pts.find((p) => p.d === w.low.d);
+          if (lowPt) parts.push(`<circle cx="${xOf(lowPt.i).toFixed(1)}" cy="${yOf(lowPt.norm).toFixed(1)}" r="${compact ? 3.2 : 3.8}" class="mt-dot ${dotColorClass(ln.key, ln.win)}"/>`);
         }
         if (w.recovery) {
-          const recPt = pts.find((p) => p.d === w.recovery.d) || last;
-          parts.push(`<circle cx="${xOf(recPt.i).toFixed(1)}" cy="${yOf(recPt.norm).toFixed(1)}" r="${compact ? 3.2 : 3.8}" class="mt-dot ${dotColorClass(ln.key, ln.win)}"/>`);
+          const recPt = pts.find((p) => p.d === w.recovery.d);
+          if (recPt) parts.push(`<circle cx="${xOf(recPt.i).toFixed(1)}" cy="${yOf(recPt.norm).toFixed(1)}" r="${compact ? 3.2 : 3.8}" class="mt-dot ${dotColorClass(ln.key, ln.win)}"/>`);
         }
-      }
-      // 当前线末端标签
-      if (ln.win === 'current' && pts.length && ln.key === model.keys[0]) {
-        const w = ln.meta;
-        const lx = Math.min(W - padR - 4, xOf(last.i) + 8);
-        const ly = Math.max(padT + 12, yOf(last.norm) - 8);
-        const anchor = xOf(last.i) > W - 170 ? 'end' : 'start';
-        const textX = anchor === 'end' ? Math.min(W - padR, xOf(last.i) - 8) : lx;
-        parts.push(`<text x="${textX.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" class="mt-label ${lineColorClass(ln.key, ln.win)}">${esc(w.last.close.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))} 点 · ${esc(pct(w.last.vsBasePct))}</text>`);
       }
     }
 
-    // 历史线回撤/修复标注（主选标的）
-    const histMain = model.lines.find((ln) => ln.key === model.keys[0] && ln.win === 'history')
-      || model.lines.find((ln) => ln.win === 'history');
-    if (histMain) {
-      const w = histMain.meta;
-      const lowPt = histMain.pts.find((p) => p.d === w.low.d);
+    // 文本宽度估算（10.5px Inter + CJK），用于末端标签与标注块跨类避让
+    const estTextW = (s, fs) => {
+      let w = 0;
+      for (const ch of String(s)) {
+        const c = ch.charCodeAt(0);
+        w += c > 255 ? fs : c === 32 ? fs * 0.34 : fs * 0.64;
+      }
+      return w;
+    };
+    const boxHit = (p, q) => !(p.x1 <= q.x0 - 3 || q.x1 <= p.x0 - 3 || p.y1 <= q.y0 - 3 || q.y1 <= p.y0 - 3);
+
+    // 历史线回撤/修复标注（全部已选标的）：每块两行，按基线排序推开防重叠，触底整组上移
+    const lineGap = 15;
+    const needY = lineGap + 15 + 4;
+    const annos = [];
+    for (const hist of model.lines.filter((ln) => ln.win === 'history')) {
+      const w = hist.meta;
+      const pts = vis(hist);
+      const lowPt = pts.find((p) => p.d === w.low?.d);
       if (lowPt) {
         const lx = xOf(lowPt.i);
         const ly = yOf(lowPt.norm);
         const anchor = lx > W - 150 ? 'end' : lx < 90 ? 'start' : 'middle';
         const tx = anchor === 'end' ? Math.min(W - padR, lx - 6) : anchor === 'start' ? Math.max(padL, lx + 6) : lx;
-        const ty = Math.min(H - padB - 8, ly + (compact ? 22 : 20));
-        parts.push(`<text x="${tx.toFixed(1)}" y="${(ty - 10).toFixed(1)}" text-anchor="${anchor}" class="mt-anno mt-anno-down">回撤 ${esc(pct(w.low.drawdownPct))}</text>`);
-        parts.push(`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anchor}" class="mt-anno-sub">${esc(w.low.d)} · ${esc(num(w.low.close, 2))} 点</text>`);
+        annos.push({ cls: lineColorClass(hist.key, hist.win), x: tx, anchor, baseY: Math.min(H - padB - 4, ly + lineGap + 6), text: `回撤 ${pct(w.low.drawdownPct)}`, sub: `${w.low.d} · ${num(w.low.close, 2)} 点`, kind: 'down' });
       }
       if (w.recovery) {
-        const recPt = histMain.pts.find((p) => p.d === w.recovery.d) || histMain.pts[histMain.pts.length - 1];
-        const rx = xOf(recPt.i);
-        const ry = yOf(recPt.norm);
-        const anchor = rx > W - 165 ? 'end' : 'start';
-        const tx = anchor === 'end' ? Math.min(W - padR, rx - 3) : Math.max(padL, rx + 3);
-        parts.push(`<text x="${tx.toFixed(1)}" y="${Math.max(padT + 10, ry - 20).toFixed(1)}" text-anchor="${anchor}" class="mt-anno mt-anno-up">修复所有跌幅，共 ${esc(w.recovery.naturalDays)} 天</text>`);
-        parts.push(`<text x="${tx.toFixed(1)}" y="${Math.max(padT + 22, ry - 8).toFixed(1)}" text-anchor="${anchor}" class="mt-anno-sub">${esc(w.recovery.d)} · ${esc(num(w.recovery.close, 2))} 点</text>`);
+        const recPt = pts.find((p) => p.d === w.recovery.d);
+        if (recPt) {
+          const rx = xOf(recPt.i);
+          const ry = yOf(recPt.norm);
+          const anchor = rx > W - 165 ? 'end' : 'start';
+          const tx = anchor === 'end' ? Math.min(W - padR, rx - 3) : Math.max(padL, rx + 3);
+          annos.push({ cls: lineColorClass(hist.key, hist.win), x: tx, anchor, baseY: Math.max(padT + lineGap + 10, ry - lineGap - 7), text: `修复所有跌幅，共 ${w.recovery.naturalDays} 天`, sub: `${w.recovery.d} · ${num(w.recovery.close, 2)} 点`, kind: 'up' });
+        }
       }
     }
+    annos.sort((a, b) => a.baseY - b.baseY);
+    const overlapX = (a, b) => Math.abs(a.x - b.x) < 150 || (a.anchor === b.anchor && a.anchor !== 'middle');
+    for (let j = 1; j < annos.length; j++) {
+      const prev = annos[j - 1];
+      const cur = annos[j];
+      if (overlapX(prev, cur) && cur.baseY < prev.baseY + needY) cur.baseY = prev.baseY + needY;
+    }
+    const maxBaseY = H - padB - 4;
+    const minBaseY = lineGap + 12;
+    for (let j = annos.length - 1; j >= 0; j--) {
+      const cur = annos[j];
+      if (cur.baseY > maxBaseY) cur.baseY = maxBaseY;
+      if (j > 0) {
+        const prev = annos[j - 1];
+        if (overlapX(prev, cur) && prev.baseY > cur.baseY - needY) prev.baseY = Math.max(minBaseY, cur.baseY - needY);
+      }
+    }
+    for (const a of annos) {
+      a.w = Math.max(estTextW(a.text, 10.5), estTextW(a.sub, 10)) + 8;
+      a.x0 = a.anchor === 'end' ? a.x - a.w : a.anchor === 'start' ? a.x : a.x - a.w / 2;
+      a.x1 = a.x0 + a.w;
+      a.y0 = a.baseY - lineGap - 12;
+      a.y1 = a.baseY + 3;
+    }
+    for (const a of annos) {
+      const y = a.baseY;
+      parts.push(`<text x="${a.x.toFixed(1)}" y="${(y - lineGap).toFixed(1)}" text-anchor="${a.anchor}" class="mt-anno mt-anno-${a.kind} ${a.cls}">${esc(a.text)}</text>`);
+      parts.push(`<text x="${a.x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${a.anchor}" class="mt-anno-sub">${esc(a.sub)}</text>`);
+    }
 
-    // 悬停热区按交易日列
-    for (let i = 0; i <= span; i++) {
-      const x0 = padL + (span ? (i - 0.5) / span * plotW : 0);
-      const x1 = padL + (span ? (i + 0.5) / span * plotW : plotW);
-      parts.push(`<rect x="${Math.max(padL, x0).toFixed(1)}" y="${padT}" width="${Math.max(1, x1 - Math.max(padL, x0)).toFixed(1)}" height="${plotH}" class="mt-hit" data-mt-i="${i}" fill="transparent"/>`);
+    // 当前线末端标签（所有已选标的，含标普 500）：取各自可视区间末点，按 y 排序推开并避让标注块
+    const endLabels = [];
+    for (const ln of model.lines) {
+      if (ln.win !== 'current') continue;
+      const pts = vis(ln);
+      if (!pts.length) continue;
+      const last = pts[pts.length - 1];
+      endLabels.push({ ln, x: xOf(last.i), y: yOf(last.norm), w: ln.meta, last });
+    }
+    endLabels.sort((a, b) => a.y - b.y);
+    const gapY = compact ? 16 : 17;
+    const labelBox = (e, ty) => {
+      const x0 = e.anchorEnd ? e.tx - e.tw : e.tx;
+      return { x0, x1: x0 + e.tw, y0: ty - 12, y1: ty + 3 };
+    };
+    for (const e of endLabels) {
+      e.text = `${num(e.last.close, 2)} 点 · ${pct(((e.last.close / e.w.base) - 1) * 100)}`;
+      e.anchorEnd = e.x > W - 150;
+      e.tx = e.anchorEnd ? Math.min(W - padR, e.x - 8) : e.x + 8;
+      e.tw = estTextW(e.text, 10.5) + 6;
+      e.ty = Math.max(padT + 10, e.y + 3.5);
+    }
+    const maxLabelY = padT + plotH - 2;
+    for (let i = 0; i < endLabels.length; i++) {
+      const e = endLabels[i];
+      for (let guard = 0; guard < 12; guard++) {
+        const lb = labelBox(e, e.ty);
+        const blocker = annos.find((a) => boxHit(lb, a));
+        if (blocker) {
+          const minTy = i > 0 ? endLabels[i - 1].ty + gapY : padT + 10;
+          const cands = [blocker.y0 - 6, blocker.y1 + 16]
+            .filter((ty) => ty >= minTy && ty <= maxLabelY)
+            .sort((x, y) => Math.abs(x - e.ty) - Math.abs(y - e.ty));
+          const free = cands.find((ty) => !annos.some((a) => boxHit(labelBox(e, ty), a)));
+          e.ty = free != null ? free : blocker.y1 + 16;
+          continue;
+        }
+        if (i > 0 && e.ty < endLabels[i - 1].ty + gapY) { e.ty = endLabels[i - 1].ty + gapY; continue; }
+        break;
+      }
+    }
+    const minLabelY = padT + 10;
+    for (let pass = 0; pass < 4; pass++) {
+      let changed = false;
+      for (let j = endLabels.length - 1; j >= 0; j--) {
+        const e = endLabels[j];
+        const limit = j === endLabels.length - 1 ? maxLabelY : endLabels[j + 1].ty - gapY;
+        if (e.ty <= limit) continue;
+        let ty = limit;
+        for (let guard = 0; guard < 12 && ty >= minLabelY; guard++) {
+          const blocker = annos.find((a) => boxHit(labelBox(e, ty), a));
+          if (!blocker) break;
+          ty = blocker.y0 - 6;
+        }
+        if (ty >= minLabelY) { e.ty = ty; changed = true; }
+      }
+      if (!changed) break;
+    }
+    for (const e of endLabels) {
+      const ty = e.ty;
+      if (Math.abs(ty - (yOf(e.last.norm) + 3.5)) > 1) {
+        parts.push(`<line x1="${e.x.toFixed(1)}" y1="${yOf(e.last.norm).toFixed(1)}" x2="${(e.anchorEnd ? e.x - 4 : e.x + 4).toFixed(1)}" y2="${ty.toFixed(1)}" class="mt-leader ${lineColorClass(e.ln.key, e.ln.win)}"/>`);
+      }
+      parts.push(`<text x="${e.tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${e.anchorEnd ? 'end' : 'start'}" class="mt-label ${lineColorClass(e.ln.key, e.ln.win)}">${esc(e.text)}</text>`);
+    }
+
+    // 悬停热区按可视交易日列
+    for (let i = vStart; i <= vEnd; i++) {
+      const x0 = Math.max(padL, xOf(i - 0.5));
+      const x1 = Math.min(padL + plotW, xOf(i + 0.5));
+      if (x1 - x0 < 0.5) continue;
+      parts.push(`<rect x="${x0.toFixed(1)}" y="${padT}" width="${(x1 - x0).toFixed(1)}" height="${plotH}" class="mt-hit" data-mt-i="${i}" fill="transparent"/>`);
     }
     parts.push('</svg>');
-    return parts.join('');
+    return { html: parts.join(''), geom: { padL, padR, padT, padB, W, H, vStart, vEnd } };
   }
 
   function updateReadout(i, modelArg) {
@@ -333,19 +515,19 @@
     const model = modelArg || (data ? buildChartModel() : null);
     if (!model) { out.textContent = '悬停图表查看各交易日归一化点位'; return; }
     if (i == null) {
-      out.textContent = '悬停图表查看 D+n 归一化点位与回撤';
+      out.innerHTML = '<span class="mt-rd-empty">悬停图表查看 D+n 归一化点位与回撤</span>';
       return;
     }
-    const bits = [`D+${i}`];
+    const bits = [];
     for (const ln of model.lines) {
       const p = ln.pts.find((x) => x.i === i);
       if (!p) continue;
       const name = `${ln.key === 'qqq' ? 'QQQ' : '标普500'} ${ln.year}`;
       const w = ln.meta;
       const dd = p.close && w.high ? ((p.close / w.high.close) - 1) * 100 : null;
-      bits.push(`${name} ${p.d} ${num(p.close, 2)} 点（${p.norm.toFixed(2)}${dd != null ? `，回撤 ${pct(dd)}` : ''}）`);
+      bits.push(`<span class="mt-rd-item"><span class="mt-rd-name ${lineColorClass(ln.key, ln.win)}">${esc(name)}</span><span class="mt-rd-date">${esc(p.d)}</span><span class="mt-rd-pt">${esc(num(p.close, 2))} 点</span><span class="mt-rd-norm">${esc(p.norm.toFixed(2))}</span>${dd != null ? `<span class="mt-rd-dd ${toneCls(dd)}">回撤 ${esc(pct(dd))}</span>` : ''}</span>`);
     }
-    out.textContent = bits.join(' · ');
+    out.innerHTML = `<span class="mt-rd-day">D+${i}</span>${bits.join('<span class="mt-rd-sep">·</span>')}`;
   }
 
   function bind(host) {
@@ -387,17 +569,28 @@
             line.setAttribute('class', 'mt-hover-line');
             svg.appendChild(line);
           }
-          const W = svg.viewBox.baseVal.width, H = svg.viewBox.baseVal.height;
-          const padL = W < 560 ? 32 : 42;
-          const padR = W < 560 ? 12 : 16;
-          const padT = W < 560 ? 26 : 30;
-          const padB = W < 560 ? 30 : 34;
-          const maxIdx = Math.max(1, model.maxIdx);
-          const x = padL + (i / maxIdx) * (W - padL - padR);
-          line.setAttribute('x1', x.toFixed(1));
-          line.setAttribute('x2', x.toFixed(1));
-          line.setAttribute('y1', padT);
-          line.setAttribute('y2', H - padB);
+          const W = svg.viewBox.baseVal.width;
+          const wrapEl = host.querySelector('#etfMidtermChartWrap');
+          const g = wrapEl && wrapEl._mtView;
+          if (g) {
+            const spanV = Math.max(1, g.vEnd - g.vStart);
+            const x = g.padL + ((i - g.vStart) / spanV) * (g.W - g.padL - g.padR);
+            line.setAttribute('x1', x.toFixed(1));
+            line.setAttribute('x2', x.toFixed(1));
+            line.setAttribute('y1', g.padT);
+            line.setAttribute('y2', g.H - g.padB);
+          } else {
+            const padL = W < 560 ? 32 : 42;
+            const padR = W < 560 ? 12 : 16;
+            const padT = W < 560 ? 26 : 30;
+            const padB = W < 560 ? 30 : 34;
+            const maxIdx = Math.max(1, model.maxIdx);
+            const x = padL + (i / maxIdx) * (W - padL - padR);
+            line.setAttribute('x1', x.toFixed(1));
+            line.setAttribute('x2', x.toFixed(1));
+            line.setAttribute('y1', padT);
+            line.setAttribute('y2', svg.viewBox.baseVal.height - padB);
+          }
           line.style.display = '';
         }
       }
