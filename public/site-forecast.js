@@ -385,14 +385,19 @@
     const src = fc.sources || {};
     const qExt = src.qqqExtended || {};
     const nq = src.nq00y || {};
+    const qStaleHandoff = qExt.available && qExt.weight === 0 && Number(qExt.lagSec || 0) > 7200 && nq.available;
     const chips = [];
     if (qExt.available && qExt.extPrice != null) {
-      chips.push(`<span class="sfc-ver-chip">QQQ${esc(qExt.sessionLabel || '夜盘')} <b>$${Number(qExt.extPrice).toFixed(2)}</b> <em class="${toneCls(qExt.extDeltaPct)}">${esc(fmtS(qExt.extDeltaPct))}</em></span>`);
+      const handoffNote = qStaleHandoff ? ' <em>(已休市·期货接棒)</em>' : '';
+      chips.push(`<span class="sfc-ver-chip${qStaleHandoff ? ' muted' : ''}">QQQ${esc(qExt.sessionLabel || '夜盘')} <b>$${Number(qExt.extPrice).toFixed(2)}</b> <em class="${toneCls(qExt.extDeltaPct)}">${esc(fmtS(qExt.extDeltaPct))}</em>${handoffNote}</span>`);
     } else {
       chips.push('<span class="sfc-ver-chip muted">QQQ夜盘 <em>暂缺/休市</em></span>');
     }
     if (nq.available && nq.price != null) {
-      const postTxt = nq.postUsCloseDeltaPct != null ? ` <em>(盘后${fmtS(nq.postUsCloseDeltaPct)})</em>` : '';
+      const sameAsChg = nq.postUsCloseDeltaPct != null && nq.chgPct != null && Math.abs(nq.postUsCloseDeltaPct - nq.chgPct) < 0.015;
+      const postTxt = nq.postUsCloseDeltaPct != null
+        ? (sameAsChg ? ' <em>(较美股收盘)</em>' : ` <em>(较美股收盘${fmtS(nq.postUsCloseDeltaPct)})</em>`)
+        : '';
       chips.push(`<span class="sfc-ver-chip">NQ00Y <b>${esc(Number(nq.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</b> <em class="${toneCls(nq.chgPct)}">${esc(fmtS(nq.chgPct))}</em>${postTxt}</span>`);
     } else {
       chips.push('<span class="sfc-ver-chip muted">NQ00Y <em>数据暂缺</em></span>');
@@ -472,14 +477,19 @@
       const src = fc.sources || {};
       const qExt = src.qqqExtended || {};
       const nq = src.nq00y || {};
+      const preDelta = src.preLockedDeltaPct != null ? src.preLockedDeltaPct : src.fusedPostDeltaPct;
+      const qActive = qExt.available && qExt.extDeltaPct != null && (qExt.weight == null || qExt.weight > 0);
+      const nqActive = nq.available && nq.postUsCloseDeltaPct != null && (nq.weight == null || nq.weight > 0);
       const parts = [
         `${fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 预判 · ` : ''}隔夜 <b>${esc(fc.qqqDate || '--')}</b> QQQ <span class="sfc-num ${toneCls(fc.qqq1dPct)}">${esc(fmtS(fc.qqq1dPct))}</span>`,
       ];
-      if (qExt.available && qExt.extDeltaPct != null) {
+      if (qActive && nqActive) {
+        parts.push(`双擎夜盘 <span class="sfc-num ${toneCls(preDelta)}">${esc(fmtS(preDelta))}</span>（QQQ${esc(qExt.sessionLabel || '夜盘')} ${esc(fmtS(qExt.extDeltaPct))} / NQ00Y ${esc(fmtS(nq.postUsCloseDeltaPct))}）`);
+      } else if (nqActive) {
+        const staleHint = (qExt.available && qExt.extDeltaPct != null) ? `（QQQ${esc(qExt.sessionLabel || '夜盘')} ${esc(fmtS(qExt.extDeltaPct))} 已休市）` : '';
+        parts.push(`NQ00Y夜盘 <span class="sfc-num ${toneCls(nq.postUsCloseDeltaPct)}">${esc(fmtS(nq.postUsCloseDeltaPct))}</span>${staleHint}`);
+      } else if (qActive) {
         parts.push(`QQQ${esc(qExt.sessionLabel || '夜盘')} <span class="sfc-num ${toneCls(qExt.extDeltaPct)}">${esc(fmtS(qExt.extDeltaPct))}</span>`);
-      }
-      if (nq.available && nq.postUsCloseDeltaPct != null) {
-        parts.push(`NQ00Y盘后 <span class="sfc-num ${toneCls(nq.postUsCloseDeltaPct)}">${esc(fmtS(nq.postUsCloseDeltaPct))}</span>`);
       }
       if (fc.driverPrePct != null) {
         parts.push(`融合驱动 <span class="sfc-num ${toneCls(fc.driverPrePct)}">${esc(fmtS(fc.driverPrePct))}</span>`);
@@ -514,15 +524,20 @@
     if (live && Array.isArray(live.items)) {
       let liveBasis;
       if (isV2) {
+        const src = fc.sources || {};
+        const qExt = src.qqqExtended || {};
+        const qStale = qExt.available && qExt.weight === 0 && Number(qExt.lagSec || 0) > 7200 && live.nqPrice != null;
         const segs = [];
         if (live.qqqExtAvailable && live.qqqExtPrice != null) {
-          segs.push(`QQQ${esc(live.qqqExtSessionLabel || '夜盘')} $${Number(live.qqqExtPrice).toFixed(2)} <span class="sfc-num ${toneCls(live.qqqExtDeltaPct)}">${esc(fmtS(live.qqqExtDeltaPct))}</span>`);
+          segs.push(`QQQ${esc(live.qqqExtSessionLabel || '夜盘')} $${Number(live.qqqExtPrice).toFixed(2)} <span class="sfc-num ${toneCls(live.qqqExtDeltaPct)}">${esc(fmtS(live.qqqExtDeltaPct))}</span>${qStale ? '<em class="sfc-delta sfc-muted">已休市</em>' : ''}`);
         } else {
           segs.push('<span class="sfc-num">QQQ夜盘暂缺</span>');
         }
         if (live.nqPrice != null) {
           const nqNumTxt = Number(live.nqPrice).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-          segs.push(`NQ00Y ${esc(nqNumTxt)} <span class="sfc-num ${toneCls(live.nqChgPct)}">${esc(fmtS(live.nqChgPct))}</span>` + deltaTxt(live.nqDeltaPct, '盘后'));
+          const sameAsChg = live.nqDeltaPct != null && live.nqChgPct != null && Math.abs(live.nqDeltaPct - live.nqChgPct) < 0.015;
+          const postDeltaHtml = sameAsChg ? '<em class="sfc-delta sfc-muted">较美股收盘</em>' : deltaTxt(live.nqDeltaPct, '较美股收盘');
+          segs.push(`NQ00Y ${esc(nqNumTxt)} <span class="sfc-num ${toneCls(live.nqChgPct)}">${esc(fmtS(live.nqChgPct))}</span>` + postDeltaHtml);
         } else {
           segs.push('<span class="sfc-num">NQ00Y 数据暂缺</span>');
         }
