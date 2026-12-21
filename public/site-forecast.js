@@ -114,6 +114,7 @@
           price: priceOf(it.code, mid),
           range: histRange(v),
           halted: !!(v && (v.halted || v.anchor === 'halted')),
+          pendingResume: !!(v && !v.halted && (v.pendingResume || v.anchor === 'pending_resume')),
         });
       });
       const close = closeOf(it.code);
@@ -218,7 +219,7 @@
         const errTxt = errPp == null && errPx == null
           ? ''
           : ` · 误差 ${errPx != null ? `${errPx >= 0 ? '+' : ''}${fmtP(errPx)} ` : ''}(${errPp != null ? `${errPp >= 0 ? '+' : ''}${errPp.toFixed(2)}pp` : '—'})`;
-        const haltNote = p.halted ? ' · 停牌锁定' : '';
+        const haltNote = p.halted ? ' · 停牌锁定' : (p.pendingResume ? ' · 临停待10:30复牌' : '');
         return `<circle class="sfc-chart-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${s.color}" stroke-width="1.4"><title>${esc(`${dateTxt} ${p.hh}:00 ${s.it.shortName} 预测 ${fmtPx(p.price)}${fmtS(p.mid)}（${p.range}）${haltNote}${errTxt}`)}</title></circle>`;
       }).join('');
       const firstVisibleHour = vs < ascHours.length ? ascHours[vs] : '';
@@ -278,7 +279,7 @@
         }
         const pt = s.pts.find((p) => p.hh === slot);
         const predHtml = pt
-          ? `预测 <b class="${pt.halted ? '' : toneCls(pt.mid)}">${esc(`${fmtPx(pt.price)}${fmtS(pt.mid)}${pt.halted ? ' [停牌锁定]' : ''}`)}</b>`
+          ? `预测 <b class="${pt.halted ? '' : toneCls(pt.mid)}">${esc(`${fmtPx(pt.price)}${fmtS(pt.mid)}${pt.halted ? ' [停牌锁定]' : (pt.pendingResume ? ' [10:30复牌前]' : '')}`)}</b>`
           : '<span class="sfc-tip-missing">未采集</span>';
         const closeHtml = s.close != null ? ` · 收盘 <b class="${s.close >= 0 ? 'up' : 'down'}">${esc(`${fmtPx(s.closePrice)}${fmtS(s.close)}`)}</b>` : '';
         let errHtml = '';
@@ -403,8 +404,11 @@
       chips.push('<span class="sfc-ver-chip muted">NQ00Y <em>数据暂缺</em></span>');
     }
     const haltedCodes = Array.isArray(fc.haltedCodes) ? fc.haltedCodes : [];
+    const pendingResumeCodes = Array.isArray(fc.pendingResumeCodes) ? fc.pendingResumeCodes : [];
     if (haltedCodes.length) {
       chips.push(`<span class="sfc-ver-chip halt">停牌锁定 ${esc(haltedCodes.join('/'))}</span>`);
+    } else if (pendingResumeCodes.length) {
+      chips.push(`<span class="sfc-ver-chip warn">09:30-10:30临停 ${esc(pendingResumeCodes.join('/'))} <em>(待10:30复牌)</em></span>`);
     } else {
       chips.push('<span class="sfc-ver-chip ok">停牌监控 正常</span>');
     }
@@ -478,18 +482,26 @@
       const qExt = src.qqqExtended || {};
       const nq = src.nq00y || {};
       const preDelta = src.preLockedDeltaPct != null ? src.preLockedDeltaPct : src.fusedPostDeltaPct;
+      const isLockedDiff = src.preLockedDeltaPct != null && src.fusedPostDeltaPct != null
+        && Math.abs(src.preLockedDeltaPct - src.fusedPostDeltaPct) >= 0.02;
+      const lockLabel = isLockedDiff ? '(盘前定调)' : '';
       const qActive = qExt.available && qExt.extDeltaPct != null && (qExt.weight == null || qExt.weight > 0);
       const nqActive = nq.available && nq.postUsCloseDeltaPct != null && (nq.weight == null || nq.weight > 0);
       const parts = [
         `${fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 预判 · ` : ''}隔夜 <b>${esc(fc.qqqDate || '--')}</b> QQQ <span class="sfc-num ${toneCls(fc.qqq1dPct)}">${esc(fmtS(fc.qqq1dPct))}</span>`,
       ];
       if (qActive && nqActive) {
-        parts.push(`双擎夜盘 <span class="sfc-num ${toneCls(preDelta)}">${esc(fmtS(preDelta))}</span>（QQQ${esc(qExt.sessionLabel || '夜盘')} ${esc(fmtS(qExt.extDeltaPct))} / NQ00Y ${esc(fmtS(nq.postUsCloseDeltaPct))}）`);
+        const subDetail = isLockedDiff
+          ? `（盘中最新 ${esc(fmtS(src.fusedPostDeltaPct))}）`
+          : `（QQQ${esc(qExt.sessionLabel || '夜盘')} ${esc(fmtS(qExt.extDeltaPct))} / NQ00Y ${esc(fmtS(nq.postUsCloseDeltaPct))}）`;
+        parts.push(`双擎夜盘${lockLabel} <span class="sfc-num ${toneCls(preDelta)}">${esc(fmtS(preDelta))}</span>${subDetail}`);
       } else if (nqActive) {
+        const usedNq = preDelta != null ? preDelta : nq.postUsCloseDeltaPct;
         const staleHint = (qExt.available && qExt.extDeltaPct != null) ? `（QQQ${esc(qExt.sessionLabel || '夜盘')} ${esc(fmtS(qExt.extDeltaPct))} 已休市）` : '';
-        parts.push(`NQ00Y夜盘 <span class="sfc-num ${toneCls(nq.postUsCloseDeltaPct)}">${esc(fmtS(nq.postUsCloseDeltaPct))}</span>${staleHint}`);
+        parts.push(`NQ00Y夜盘${lockLabel} <span class="sfc-num ${toneCls(usedNq)}">${esc(fmtS(usedNq))}</span>${staleHint}`);
       } else if (qActive) {
-        parts.push(`QQQ${esc(qExt.sessionLabel || '夜盘')} <span class="sfc-num ${toneCls(qExt.extDeltaPct)}">${esc(fmtS(qExt.extDeltaPct))}</span>`);
+        const usedQ = preDelta != null ? preDelta : qExt.extDeltaPct;
+        parts.push(`QQQ${esc(qExt.sessionLabel || '夜盘')}${lockLabel} <span class="sfc-num ${toneCls(usedQ)}">${esc(fmtS(usedQ))}</span>`);
       }
       if (fc.driverPrePct != null) {
         parts.push(`融合驱动 <span class="sfc-num ${toneCls(fc.driverPrePct)}">${esc(fmtS(fc.driverPrePct))}</span>`);
@@ -506,7 +518,8 @@
       items: fc.items || [],
       cell: (it) => (isV2 && it.halted && it.haltType !== 'intraday_halt'
         ? renderHaltCell(it.adjEstPct, it.haltLabel, it.haltPrice, it.shadowEstPct)
-        : `<span class="sfc-num ${toneCls(it.adjEstPct)}">${esc(rangeTxt(it.estLowPct, it.estHighPct))}</span>`),
+        : `<span class="sfc-num ${toneCls(it.adjEstPct)}">${esc(rangeTxt(it.estLowPct, it.estHighPct))}</span>`
+          + (isV2 && it.pendingResume ? `<em class="sfc-delta sfc-muted">${esc(it.haltLabel || '10:30复牌')}</em>` : '')),
     });
     rows += mkRow({
       tagCls: 'close',
@@ -567,7 +580,9 @@
           : `<span class="sfc-num ${toneCls(it.adjLivePct)}">${esc(rangeTxt(it.liveLowPct, it.liveHighPct))}</span>`
             + (it.anchor === 'spot' && it.etfChgPct != null
               ? `<em class="sfc-delta sfc-muted">现 ${esc(fmtS(it.etfChgPct))}</em>` : '')
-            + (isV2 && it.resumedFromHalt ? '<em class="sfc-delta sfc-muted">已复牌</em>' : '')
+            + (isV2 && (it.pendingResume || it.anchor === 'pending_resume')
+              ? '<em class="sfc-delta sfc-muted">待10:30复牌</em>'
+              : (isV2 && it.resumedFromHalt ? '<em class="sfc-delta sfc-muted">已复牌</em>' : ''))
             + deltaTxt(it.deltaVsClose, live.phase === 'post' ? '预判误差' : '较收盘')),
       });
     }

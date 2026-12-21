@@ -97,7 +97,8 @@
         } else {
           const v2Open = v2.estLowPct != null && v2.estHighPct != null ? `${fmtS(v2.estLowPct)}~${fmtS(v2.estHighPct)}` : fmtS(v2.adjEstPct);
           const v2Close = v2.closeLowPct != null && v2.closeHighPct != null ? `${fmtS(v2.closeLowPct)}~${fmtS(v2.closeHighPct)}` : fmtS(v2.adjClosePct);
-          v2Line = `<p class="etf-fc-note"><b>V2 夜盘双擎：</b>开 <span class="${toneCls(v2.adjEstPct)}">${esc(v2Open)}</span> · 收 <span class="${toneCls(v2.adjClosePct)}">${esc(v2Close)}</span>（β=${esc(v2.beta)}）</p>`;
+          const pendingHint = v2.pendingResume ? ' · 10:30复牌' : '';
+          v2Line = `<p class="etf-fc-note"><b>V2 夜盘双擎：</b>开 <span class="${toneCls(v2.adjEstPct)}">${esc(v2Open)}</span> · 收 <span class="${toneCls(v2.adjClosePct)}">${esc(v2Close)}</span>（β=${esc(v2.beta)}${esc(pendingHint)}）</p>`;
         }
       }
       return `

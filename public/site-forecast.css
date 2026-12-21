@@ -575,6 +575,13 @@ html[data-pack="v5"] .sfc-module {
   font-weight: 600;
 }
 
+.sfc-ver-chip.warn {
+  color: var(--sfc-warn);
+  background: var(--sfc-warn-bg);
+  border-color: var(--sfc-warn-bd);
+  font-weight: 600;
+}
+
 .sfc-ver-chip.halt {
   color: var(--sfc-halt-fg);
   background: var(--sfc-halt-bg);
