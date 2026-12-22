@@ -50,6 +50,8 @@
 
 | [REQ-2026-12-22-非ETF-Tab模块重组](./REQ-2026-12-22-非ETF-Tab模块重组.md) | 非 ETF Tab 收敛为 8 个，新增 /flows、/liquidity 整合 fed/buybacks，抽取 market-panels 共享面板 | 已实现 |
 
+| [ANALYSIS-2026-12-22-纳指ETF预判V2与V1差异分析](./ANALYSIS-2026-12-22-纳指ETF预判V2与V1差异分析.md) | 基于线上最新 SQLite 备份同口径对比 V1/V2 预判：12-21 完整日 + 12-22 盘中 MAE/方向/区间命中、根因与改进建议 | 分析完成 |
+
 ## 发布记录
 
 | 文档 | 版本 | 状态 |
