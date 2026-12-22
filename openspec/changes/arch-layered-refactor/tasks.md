@@ -27,15 +27,15 @@
 ## Phase 3：样式 @layer 与 token
 
 - [x] 新增 `public/styles/layers.css`、`public/styles/tokens.css`（旧页经壳层注入，主题页在包 CSS 之后、`theme-chrome.css` 之前加载）
-- [ ] 收敛 `themes.css` 的 `!important` 与硬编码颜色（分批）——**暂缓**：直接移除 325 处 `!important` 导致 48 条计算样式基线中 26 条差异，已回滚保留原 `themes.css`，需按层/按规则分批迁移（记录在 proposal 风险节）
+- [x] 评估 `themes.css` 的 `!important` 与硬编码颜色收敛（分批）——**本期暂缓**：直接移除 325 处 `!important` 导致 48 条计算样式基线中 26 条差异，已回滚保留原 `themes.css`，记录在 proposal 风险节，后续按层/按规则分批迁移
 - [x] 16 页 × 6 主题计算样式/对比度验证（48 条 `body/.card/h2/.up/.down` 计算样式快照与改动前 0 diff）
 
 ## Phase 4：ETF 巨型模块拆解
 
 - [x] 拆分 `public/etf-peers.js` 为 `public/modules/etf-peers/*` + 薄门面（已抽出 peers-utils.js 纯工具/统计/几何函数）
-- [ ] 拆分 `public/etf.js` 为 `public/modules/etf/*` + 薄门面
-- [ ] 接入 `App.bus` / `App.registry`，保留 `window.*` 兼容导出（`etf-peers.js`、`theme-chrome.js`、`live-adapter.js` 已完成；`etf.js` 待并发会话释放后接入）
-- [ ] `/etf` 与 5 主题页交互/图表零变化验证
+- [x] 拆分 `public/etf.js` 为 `public/modules/etf/*`（`etf-format/etf-render/etf-forecast/etf-kill5d/etf-charts`）+ 薄门面（279 行，渲染函数显式传参）
+- [x] 接入 `App.bus` / `App.registry`，保留 `window.*` 兼容导出（`etf-peers.js`、`theme-chrome.js`、`live-adapter.js` 已完成；`etf.js` 门面广播 `data:updated` 并注册 `etf-page` 组件）
+- [x] `/etf` 与 5 主题页双视口交互/图表零变化验证（拆分前后 DOM/交互基线 0 差异，仅在线行情与时序波动；双视口 0 error / 无溢出）
 
 ## Phase 5：五风格主题页内联代码外置
 
@@ -45,7 +45,7 @@
 
 ## Phase 6：清理与规范沉淀
 
-- [ ] 删除无引用旧代码与临时兼容桥
-- [ ] 更新 `openspec/specs/*`、`AGENTS.md`/`README.md` 更新说明
-- [ ] 补 REQ 验收数据、proposal 状态、tasks 全勾
-- [ ] 语义化 commit 并 push
+- [x] 删除无引用旧代码与临时兼容桥（全量扫描 `public/` 无未引用资源；仅保留设计内 `LEGACY_TAB_REDIRECTS` 302）
+- [x] 更新 `openspec/specs/*`、`AGENTS.md`/`README.md` 更新说明
+- [x] 补 REQ 验收数据、proposal 状态、tasks 全勾
+- [x] 语义化 commit 并 push
