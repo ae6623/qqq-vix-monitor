@@ -20,10 +20,10 @@ const PAGE_SHELL = {
   'etf.html': {
     etfPeers: true,
     css: ['vol.css', 'liquidity.css', 'etf.css', 'site-forecast.css'],
-    postThemeCss: ['etf-diff.css', 'etf-midterm.css'],
+    postThemeCss: ['etf-diff.css', 'etf-review.css', 'etf-midterm.css'],
     preJs: ['etf-pack-cache.js'],
     omitJs: ['site-module-fold.js'],
-    js: ['etf-diff.js', 'site-forecast.js', 'modules/etf/etf-format.js', 'modules/etf/etf-render.js', 'modules/etf/etf-forecast.js', 'modules/etf/etf-kill5d.js', 'modules/etf/etf-charts.js', 'etf.js', 'modules/etf-peers/peers-utils.js', 'etf-peers.js', 'etf-midterm.js'],
+    js: ['etf-diff.js', 'site-forecast.js', 'etf-review.js', 'modules/etf/etf-format.js', 'modules/etf/etf-render.js', 'modules/etf/etf-forecast.js', 'modules/etf/etf-kill5d.js', 'modules/etf/etf-charts.js', 'etf.js', 'modules/etf-peers/peers-utils.js', 'etf-peers.js', 'etf-midterm.js'],
   },
   'index.html': {
     css: ['market-panels.css'],

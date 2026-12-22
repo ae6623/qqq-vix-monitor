@@ -1092,13 +1092,14 @@
     });
   }
 
-  function render(host, payload) {
+  function render(host, payload, opts) {
     if (!host) return;
     const data = payload || {};
     const fc = data.forecast;
     const fcV2 = data.forecastV2 || null;
     const etfs = Array.isArray(data.etfs) ? data.etfs : [];
     const hist = (data.review && data.review.compareHistory) || data.compareHistory || null;
+    const nodeIdx = (opts && opts.idx) || '④';
     if (!fc || !Array.isArray(fc.items) || !fc.items.length) {
       lastModel = null;
       host.innerHTML = '';
@@ -1117,7 +1118,7 @@
       : '';
     const summarySub = `平均偏差 V1 ${ppAbs(p.v1Avg)} · V2 ${ppAbs(p.v2Avg)} · 平均 |V2−V1| ${model.avgAbsDiff != null ? `${model.avgAbsDiff.toFixed(2)}pp` : '—'} · 区间命中 V1 ${model.v1In}/${model.v1InN} · V2 ${model.v2In}/${model.v2InN} · 行情 ${model.quoteClock || '—'}${histTag}`;
     const summary = window.EtfNode
-      ? window.EtfNode.summaryHtml('④', TITLE, {
+      ? window.EtfNode.summaryHtml(nodeIdx, TITLE, {
         pillHtml: `<span class="ed-pill ${pill.cls}">${esc(pill.text)}</span>`,
         subHtml: `<span class="etp-node-sub">${esc(summarySub)}</span>`,
       })
@@ -1217,5 +1218,33 @@
     });
   });
 
-  window.EtfDiff = { render, repaint: paintCharts };
+  function themeIdx() {
+    const fn = window.SiteForecast && window.SiteForecast.themePrefix;
+    const prefix = typeof fn === 'function' ? fn() : '';
+    if (!prefix) return '④';
+    return window.EtfNode ? window.EtfNode.formatIdx('3', prefix) : `${prefix}-3`;
+  }
+
+  function renderTheme(payload) {
+    if (!document.documentElement.dataset.pack) return;
+    let host = document.getElementById('etfDiffThemeBox');
+    if (!host) {
+      const root = document.getElementById('etfForecastModule');
+      if (!root) return;
+      host = document.createElement('div');
+      host.id = 'etfDiffThemeBox';
+      host.className = 'etf-diff-box etf-diff-theme-box';
+      const review = document.getElementById('etfReviewThemeBox');
+      if (review && review.parentNode === root) root.insertBefore(host, review);
+      else root.appendChild(host);
+    }
+    render(host, payload || window.__etfApiData, { idx: themeIdx() });
+  }
+
+  window.addEventListener('etf-api-data', (ev) => {
+    if (!document.documentElement.dataset.pack) return;
+    renderTheme(ev.detail || window.__etfApiData);
+  });
+
+  window.EtfDiff = { render, renderTheme, repaint: paintCharts };
 })();

@@ -675,23 +675,21 @@ html[data-pack="v5"] .sfc-module {
 }
 
 .sfc-dir {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 0;
 }
 
-.sfc-tier {
-  display: inline-block;
-  font-weight: 700;
-  padding: 1px 8px;
-  border-radius: 7px;
-  border: 1px solid;
-  font-size: 12px;
-  white-space: nowrap;
+.sfc-dir-arrow {
+  display: block;
+  width: 19px;
+  height: 19px;
 }
 
-.sfc-tier.up { color: var(--sfc-up); border-color: var(--sfc-up-bd); background: var(--sfc-up-bg); }
-.sfc-tier.down { color: var(--sfc-down); border-color: var(--sfc-down-bd); background: var(--sfc-down-bg); }
-.sfc-tier.warn { color: var(--sfc-warn); border-color: var(--sfc-warn-bd); background: var(--sfc-warn-bg); }
-.sfc-tier.sky { color: var(--sfc-sky); border-color: var(--sfc-sky-bd); background: var(--sfc-sky-bg); }
+.sfc-dir-up { color: var(--sfc-up); }
+.sfc-dir-down { color: var(--sfc-down); }
+.sfc-dir-down .sfc-dir-arrow { transform: rotate(180deg); }
 
 .sfc-val {
   display: flex;
@@ -991,7 +989,7 @@ html[data-pack="v5"] .sfc-module {
     padding: 12px 2px;
   }
   .sfc-scene { grid-column: 1; grid-row: 1; }
-  .sfc-dir { grid-column: 2; grid-row: 1; justify-self: end; }
+  .sfc-dir { grid-column: 2; grid-row: 1; justify-self: end; min-width: 24px; }
   .sfc-basis { grid-column: 1 / -1; grid-row: 2; }
   .sfc-val {
     grid-column: 1 / -1;

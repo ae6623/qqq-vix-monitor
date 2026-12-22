@@ -11,7 +11,39 @@
   const fmtS = (v) => (v == null || !Number.isFinite(v) ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`);
   const fmtP = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(3));
   const toneCls = (v) => (v == null || !Number.isFinite(v) ? '' : v > 0 ? 'up' : v < 0 ? 'down' : '');
-  const toneDirCls = (tone) => (tone === 'up' ? 'up' : tone === 'down' ? 'down' : 'warn');
+  const avgFinite = (items, field) => {
+    const vals = (Array.isArray(items) ? items : [])
+      .map((it) => (it && Number.isFinite(Number(it[field])) ? Number(it[field]) : null))
+      .filter((v) => v != null);
+    if (!vals.length) return null;
+    return vals.reduce((a, b) => a + b, 0) / vals.length;
+  };
+  const dirOf = (value, text, tone, fallback) => {
+    const num = Number(value);
+    if (Number.isFinite(num) && num !== 0) return num > 0 ? 'up' : 'down';
+    const txt = String(text || '');
+    const pctM = txt.match(/([+-]?\d+(?:\.\d+)?)\s*%/);
+    if (pctM) {
+      const pct = Number(pctM[1]);
+      if (Number.isFinite(pct) && pct !== 0) return pct > 0 ? 'up' : 'down';
+    }
+    if (/高开低走|冲高回落|跳水/.test(txt)) return 'down';
+    if (/低开高走|探底回升/.test(txt)) return 'up';
+    if (/跌|降|低开|低走|走弱|下行|下探|承压|偏空|看跌|回落/.test(txt)) return 'down';
+    if (/涨|升|高开|高走|走强|上行|反弹|拉升|偏多|看涨/.test(txt)) return 'up';
+    if (tone === 'up') return 'up';
+    if (tone === 'down') return 'down';
+    const fb = Number(fallback);
+    if (Number.isFinite(fb) && fb !== 0) return fb > 0 ? 'up' : 'down';
+    return 'up';
+  };
+  const dirArrowHtml = (dir) => {
+    const safe = dir === 'down' ? 'down' : 'up';
+    const label = safe === 'up' ? '看涨' : '看跌';
+    return `<span class="sfc-dir sfc-dir-${safe}" role="img" aria-label="${label}" title="${label}">`
+      + '<svg class="sfc-dir-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false">'
+      + '<path d="M8 2.2 13.2 7.6H9.8V13.8H6.2V7.6H2.8Z" fill="currentColor"/></svg></span>';
+  };
   const r2 = (v) => Math.round(v * 100) / 100;
   const r3 = (v) => Math.round(v * 1000) / 1000;
   const HIST_COLORS = { '513100': '#38bdf8', '513300': '#a78bfa', '159509': '#f5b942' };
@@ -473,11 +505,11 @@
       : fmtS(lo));
     const deltaTxt = (v, label) => (v != null
       ? `<em class="sfc-delta ${toneCls(v)}">${esc(label)} ${esc(fmtS(v))}</em>` : '');
-    const mkRow = ({ tagCls, scene, basis, dir, dirCls, items, cell }) => `
+    const mkRow = ({ tagCls, scene, basis, dir, items, cell }) => `
       <div class="sfc-row">
         <span class="sfc-scene"><span class="sfc-tag ${tagCls}">${esc(scene)}</span></span>
         <span class="sfc-basis">${basis}</span>
-        <span class="sfc-dir"><span class="sfc-tier ${dirCls}">${esc(dir || '--')}</span></span>
+        ${dirArrowHtml(dir)}
         ${items.map((it) => `<span class="sfc-val" data-fund="${esc(it.shortName || it.code || '')}">${cell(it)}</span>`).join('')}
       </div>`;
     const head = `
@@ -525,8 +557,7 @@
       tagCls: 'open',
       scene: '开盘预判',
       basis: qqqBasis,
-      dir: fc.direction,
-      dirCls: toneDirCls(fc.tone),
+      dir: dirOf(avgFinite(fc.items, 'adjEstPct'), fc.direction, fc.tone, fc.qqq1dPct),
       items: fc.items || [],
       cell: (it) => (isV2 && it.halted && it.haltType !== 'intraday_halt'
         ? renderHaltCell(it.adjEstPct, it.haltLabel, it.haltPrice, it.shadowEstPct)
@@ -537,8 +568,7 @@
       tagCls: 'close',
       scene: '收盘预判',
       basis: qqqBasis,
-      dir: fc.closeDirection || '震荡',
-      dirCls: 'warn',
+      dir: dirOf(avgFinite(fc.items, 'adjClosePct'), fc.closeDirection, null, avgFinite(fc.items, 'adjEstPct')),
       items: fc.items || [],
       cell: (it) => (isV2 && it.halted
         ? renderHaltCell(it.adjClosePct, it.haltLabel, it.haltPrice, it.shadowClosePct)
@@ -584,8 +614,7 @@
         tagCls: 'live',
         scene: '实时预判',
         basis: liveBasis,
-        dir: live.direction,
-        dirCls: live.tone === 'up' ? 'up' : live.tone === 'down' ? 'down' : 'sky',
+        dir: dirOf(avgFinite(live.items, 'adjLivePct'), live.direction, live.tone, live.spotAvgChgPct),
         items: live.items,
         cell: (it) => (isV2 && (it.halted || it.anchor === 'halted')
           ? renderHaltCell(it.adjLivePct, it.haltLabel, it.haltPrice, it.shadowLivePct)
@@ -870,19 +899,41 @@
     return null;
   }
 
-  function themeNodeConfig() {
+  function themePrefix() {
     const outer = themeRoot && themeRoot.closest ? themeRoot.closest('details.site-fold-node') : null;
     const badge = outer ? outer.querySelector(':scope > summary .etp-node-idx') : null;
-    const prefix = badge ? String(badge.textContent || '').trim() : '';
+    return badge ? String(badge.textContent || '').trim() : '';
+  }
+
+  function themeNodeConfig() {
+    const prefix = themePrefix();
     const fmt = (key) => (window.EtfNode ? window.EtfNode.formatIdx(key, prefix) : (prefix ? `${prefix}-${key}` : key));
     return { v1: { idx: fmt('1') }, v2: { idx: fmt('2') } };
+  }
+
+  function ensureThemeExtraHosts() {
+    if (!themeRoot) return;
+    let diff = $('etfDiffThemeBox');
+    if (!diff) {
+      diff = document.createElement('div');
+      diff.id = 'etfDiffThemeBox';
+      diff.className = 'etf-diff-box etf-diff-theme-box';
+      themeRoot.appendChild(diff);
+    }
+    let review = $('etfReviewThemeBox');
+    if (!review) {
+      review = document.createElement('div');
+      review.id = 'etfReviewThemeBox';
+      review.className = 'etf-review-box etf-review-theme-box';
+      if (diff.parentNode === themeRoot) themeRoot.insertBefore(review, diff.nextSibling);
+      else themeRoot.appendChild(review);
+    }
   }
 
   function renderTheme(data, widthOverride) {
     if (!themeRoot) return;
     lastData = data;
     window.__etfApiData = data;
-    try { window.dispatchEvent(new CustomEvent('etf-api-data', { detail: data })); } catch (e) {}
     const fc = data && data.forecast;
     if (!fc || !Array.isArray(fc.items)) {
       themeRoot.innerHTML = '<div class="sfc-empty">实时预判数据暂不可用，请稍后刷新。</div>';
@@ -902,6 +953,8 @@
     }
     themeRoot.classList.add('sfc-root');
     render(themeRoot, data, { width, nodes: themeNodeConfig() });
+    ensureThemeExtraHosts();
+    try { window.dispatchEvent(new CustomEvent('etf-api-data', { detail: data })); } catch (e) {}
   }
 
   async function refreshEtfForecast(force) {
@@ -956,6 +1009,6 @@
     }, { passive: true });
   }
 
-  window.SiteForecast = { render, mountTheme };
+  window.SiteForecast = { render, mountTheme, themePrefix };
   if (document.documentElement.dataset.pack) mountTheme();
 })();

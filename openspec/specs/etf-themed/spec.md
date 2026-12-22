@@ -55,7 +55,7 @@
 ## 实时预判模块（共享组件 `site-forecast.css` / `site-forecast.js`）
 
 - 旧默认页 `/etf?theme=default` 与 5 个主题页共用唯一实现 `public/site-forecast.{js,css}`（禁止恢复 `etf-themed/etf-forecast.{js,css}` 或另建 V2 副本文件）：旧页渲染进 `#etfForecastMain.sfc-root`（保留 `#etfReviewBox`/`#etfFcGrid`，分标的卡同步对照 V1/V2），主题页自动在 `main` 首位插入 `section#etfForecastModule.sfc-module.sfc-root`（位于主内容首个模块位），数据来自 `/api/etf` 的 `forecast`（V1）/ `forecastV2`（V2）/ `review` / `etfs`，在同一宿主内上下同构渲染 `V1` 经典版与 `V2` 夜盘双擎版（标注 `V1`/`V2` 徽标，停牌标的显示中性 `停牌锁定` 胶囊，各自独立绑定 `ChartZoom`）；交付包原有不完整预判区（V1/V5 `#sec-forecast`）隐藏。旧页与五主题页统一引导动效：主题页 `#etfForecastModule` 由外层 ① 徽标前缀派生内部 `①-1 经典预判模型` / `①-2 夜盘双擎升级版` 可折叠节点，首次加载按旧页同一时序 V1 折叠 900ms → V2 展开 1000ms → 平滑滚动定位到 ①-2，终态 V1 收起、V2 展开（reduced-motion 直接落终态并瞬时定位）；统一由 `site-forecast.js` 实现，禁止各主题页自写定时器或复制动效。
-- 结构沿用旧默认页并精简字段：三行预判（场景 `.sfc-scene` / 带日期依据 `.sfc-basis` / 方向档位 `.sfc-dir` / 三只 ETF 数值 `.sfc-val`），桌面 6 列、`≤880px` 隐藏表头降为两行分组列表（`data-fund` 显示基金简称）；不设 `min-width`、不使用 `overflow-x:auto`，任何视口都不出现横向滚动条。
+- 结构沿用旧默认页并精简字段：三行预判（场景 `.sfc-scene` / 带日期依据 `.sfc-basis` / 方向判断箭头 `.sfc-dir.sfc-dir-up|down` / 三只 ETF 数值 `.sfc-val`），方向列只显示红涨绿跌手写 SVG 箭头、无任何方向文字或中性胶囊（每行必为涨或跌），桌面 6 列、`≤880px` 隐藏表头降为两行分组列表（`data-fund` 显示基金简称）；不设 `min-width`、不使用 `overflow-x:auto`，任何视口都不出现横向滚动条。
 - 实时预判历史（`.sfc-history`）必须**始终**输出原生 `<details open>`：有数据时展示手写 SVG 折线图，无数据时保留折叠区并显示空态提示（「暂无历史记录，A 股交易日开盘后 10:00 起每半小时自动记录。」）；自动刷新重绘不隐藏。
 - 历史折线图口径（自包含 SVG，不依赖交付包脚本）：10:00→15:00 整点+半点（11 槽：服务端 `LIVE_HISTORY_SLOTS`、前端共享 `SITE_CONFIG.FORECAST_HISTORY_SLOTS`，均不含 `09`，半点槽位键为 `'10:30'` 等、标签 `HH:00`/`HH:30`，有收盘数据时追加「收盘」槽），三只 ETF 各色实线预测价 + 最后一段虚线实际收盘价（菱形收盘点 + 标签），缺失槽位不补点；误差正橙负蓝（`--sfc-err-up/--sfc-err-down`），线色区分 ETF、涨跌数值红涨绿跌。x 轴刻度两行：上行日期 `MM-DD`、下行 `HH:00`/`HH:30` 或 `收盘`；窄屏按 `plotW/36` 自适应抽稀刻度文字（首尾必显），悬停仍覆盖全部整点与半点；图例 `<em>`、圆点/收盘点 `<title>` 均含完整日期（如 `2026-12-17 收盘 国泰纳指 实际收盘 2.108 +1.20%`）。SVG `viewBox` 宽度跟随容器实际宽度（`W=Math.max(280, round(containerW-28))`，不得设 1400 等上限），桌面高约 320px、手机（容器 <560）约 236px，严禁宽屏下高度被等比放大；悬停/触摸自包含（缓存 `getBoundingClientRect`、`requestAnimationFrame` 合并、`.sfc-tip`）。
 - 日期标注（强制）：预判依据行 `.sfc-basis` 含 `YYYY-MM-DD`（`2026-12-18 预判 · 隔夜参考 2026-12-17 QQQ ...` / `2026-12-18 实时 · ...`）；历史 summary 显示历史日期，回退上一交易日时追加「（上一交易日）」并标注 `已记录 n/11`。
@@ -97,6 +97,12 @@
 - 主题配色按 `html[data-pack="v1".."v5"] .etp-module` 五套变量（V1/V3/V4 浅色、V2/V5 深色，V5 用更亮涨跌/溢价色）；溢价徽标与文字对比度须 ≥ 4.5；表格仅容器内横向滚动，桌面 1440×900 / 手机 390×844 页面无横向溢出。
 - `theme-chrome.js` 的 5 套 `PACKS[].subs` 必须包含 `['全市场对比', '#etfPeersModule']`，公共刷新联动 `refreshEtfPeers(true)`。
 
+## 主题页每日复盘与差异对照模块（`etf-review.{css,js}` / `etf-diff.{css,js}`）
+
+- 5 个主题页必须与默认页共用 `/etf-diff.css` + `/etf-diff.js`（`window.EtfDiff`）与 `/etf-review.css` + `/etf-review.js`（`window.EtfReview`）；加载顺序为 `etf-diff.css`、`etf-review.css` 在 `site-forecast.css` 之后、`etf-midterm.css` 之前；`etf-diff.js` 在 `etf-node.js` 之后、`site-forecast.js` 之前，`etf-review.js` 在 `ui-kit.js` 之后。禁止为某个主题复制复盘/差异渲染或样式。
+- `site-forecast.js` 的 `renderTheme()` 渲染后在 `#etfForecastModule` 内 V2 之后依次创建宿主 `#etfDiffThemeBox.etf-diff-box.etf-diff-theme-box`、`#etfReviewThemeBox.etf-review-box.etf-review-theme-box`，并在 `window` 派发 `etf-api-data`（detail 为 `/api/etf` 载荷）；两组件监听事件自动渲染，节点编号通过 `SiteForecast.themePrefix()` 读取外层 ① 徽标前缀派生为 `①-3`（差异对照）/ `①-4`（每日复盘），不新增顶层模块，不改变 ① 预判 / ② 全市场对比 / ③+ 主题专属顺序。
+- 差异对照渲染 `#etfDiffCard`（与旧页 ④ 同一组件：实时折线 / 区间泳道 / 偏差条 + 历史共同样本对照）；每日复盘渲染 `#etfReviewFold`（KPI 摘要、三标的复盘卡、V2 对照行、分标的开收盘区间预判 `#etfFcGrid`），默认折叠、展开后按真实宽度重绘、刷新保持展开状态；桌面 1440×900 / 手机 390×844 零 console error、零横向溢出。
+
 ## 中期选举走势对比模块（`etf-midterm.css` / `etf-midterm.js`）
 
 - 旧页 `/etf`（节点 ⑥）与 5 个主题页必须共用 `/etf-midterm.css` + `/etf-midterm.js`（`window.EtfMidterm`），主题页加载顺序为 `etf-midterm.css` 在 `site-forecast.css` 之后、`etf-midterm.js` 在 `site-module-fold.js` 之后；禁止为某个主题复制图表渲染或样式。
@@ -121,7 +127,7 @@
 ## V5 漏斗 / 每日复盘 / 图表（theme-ux-round2）
 
 - V5 Zone 2 必须使用动态 `#funnelBox`（手写 SVG 四层漏斗 + `#funnelTop/#funnelBot`），展示当前选中标的实时溢价与 1 年分位、5 日杀溢价概率/样本、2.5pp 压力位/收敛目标、扣费切换净优势；`renderAll` 与 `selectEtf` 必须联动刷新，禁止恢复静态装饰文案。
-- 每日复盘唯一数据源为 `/api/etf.review`：5 个主题页公共 `site-forecast.js` 渲染 KPI + 三标的卡片（旧默认页由 `etf.js` 渲染 `#etfReviewBox`）；`site-forecast.js` 拉取后必须写 `window.__etfApiData` 并派发 `etf-api-data` 事件；V5 `#nodeReview`（及隐藏区 `#fcReviewBox/#reviewTbody`）监听事件显示 `cnDate`、开盘/实时方向/区间命中与 MAE；V1–V4 交付包旧「昨日复盘 (12-16)」Tab 与 `#forecastReviewWrap` 由 `theme-chrome.js` 隐藏。
+- 每日复盘唯一数据源为 `/api/etf.review`：5 个主题页共用 `public/etf-review.js`（节点 `①-4`）渲染 KPI + 三标的卡片，旧默认页同样由 `EtfReview` 渲染 `#etfReviewBox`（编号 ⑤）；`site-forecast.js` 拉取后必须写 `window.__etfApiData` 并派发 `etf-api-data` 事件；V5 `#nodeReview`（及隐藏区 `#fcReviewBox/#reviewTbody`）监听事件显示 `cnDate`、开盘/实时方向/区间命中与 MAE；V1–V4 交付包旧「昨日复盘 (12-16)」Tab 与 `#forecastReviewWrap` 由 `theme-chrome.js` 隐藏。
 - 研究/回测/对比图表一律手写 SVG + 原生 `<title>`：旧页研究卡（`#etfResearchCard`）统一使用手写 SVG 横向条形图 `buildHBarChartSvg`（条件统计每维度 1/5/20 日 Δ 中位、回测方向/区间命中率与 MAE、杀溢价信号后 5 日均价/下跌占比、替代 ETF 溢价/成交额；左侧分组标签不截断且带 `n=` 样本数、零轴分正负、条末直标数值、宽度按 `#etfResearchBody.clientWidth` 实时计算使桌面双列 / 手机单列均 1:1 字号、文字用 `rs-hbar-*` 类跟随主题变量），禁止改回竖排分组柱状图；V5 `renderFactors()` 因子表上方同口径柱状图；`common-modules.js renderRollingStatsHtml()` 急降后 5 日均涨/下跌占比柱状图。缺失值不补 0，保留原有表格、ID 与文案。
 - 资金流：腾讯日 K 统一走 `newfqkline/get`，`lib/tencent-kline.js` 解析第 8/9 列换手率与成交额并派生 `sharesYi/amtYi`；`lib/etf-pack-feed.js` 只读导出 `flow_history`，`live-adapter.js` 映射 `flowHistory/flowSummary`；旧页 `activeSrCode` 默认 `513100` 使资金流柱状图首屏可见；V5 flow 页签用真实 `netAmtYi` 多线折线图，空数据才显示空态；不得用示例数据填充。
 - V5 星轨矩阵（`#constellation`）：桌面/平板保持 `1fr 144px 1fr` 三列与卡片内联 `grid-column/grid-row` 定位；`@media (max-width:640px)` 必须用 `!important` 重置 `.constellation > .node-card` 与 `.hub-core` 为 `grid-column:1; grid-row:auto`（内联样式优先级高于类选择器，不加 `!important` 会产生隐式第 3 列并让圆环叠住 01 卡），圆环 `order:-1` 置顶缩至约 124px，卡片 `min-width:0` 单列满宽，圆环与卡片零重叠、页面无横向溢出。
