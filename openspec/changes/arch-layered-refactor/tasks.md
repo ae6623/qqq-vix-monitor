@@ -19,9 +19,9 @@
 
 ## Phase 2：前端 Core 基建与 HTML 壳层
 
-- [ ] 新增 `public/core/app-runtime.js`、`public/core/dom-utils.js`、`public/core/api-client.js`
-- [ ] 新增 `server/html-shell.js`，旧页接入 `<!-- SHELL:HEAD -->` / `<!-- SHELL:SCRIPTS -->` 占位
-- [ ] 逐页验证输出与手写标签一致、双视口 0 error / 无溢出
+- [x] 新增 `public/core/app-runtime.js`、`public/core/dom-utils.js`、`public/core/api-client.js`
+- [x] 新增 `server/html-shell.js`，旧页接入 `<!-- SHELL:HEAD -->` / `<!-- SHELL:SCRIPTS -->` 占位
+- [x] 逐页验证输出与手写标签一致、双视口 0 error / 无溢出
 - [ ] 剥离旧页无关 CSS（先做计算样式基线）
 
 ## Phase 3：样式 @layer 与 token

@@ -5,6 +5,23 @@
 const path = require('path');
 const { getPackFeedsJson } = require('../../lib/etf-pack-feed');
 const { etagOf, send, serveFile } = require('../middleware');
+const { PAGE_SHELL, renderPage } = require('../html-shell');
+
+function serveShellPage(req, res, page) {
+  let html;
+  try {
+    html = renderPage(page);
+  } catch (e) {
+    return send(res, 404, 'not found', 'text/plain');
+  }
+  const etag = etagOf(html);
+  const inm = req && req.headers ? req.headers['if-none-match'] : '';
+  if (inm && String(inm).split(',').map((x) => x.trim()).includes(etag)) {
+    res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+    return res.end();
+  }
+  return send(res, 200, html, 'text/html; charset=utf-8', { ETag: etag, 'Cache-Control': 'no-cache' });
+}
 
 function createPagesRoutes(ctx) {
   const { PUBLIC_DIR } = ctx;
@@ -16,19 +33,19 @@ function createPagesRoutes(ctx) {
     }
 
     if (url.pathname === '/vol' || url.pathname === '/vol/') {
-      return serveFile(req, res, path.join(PUBLIC_DIR, 'vol.html'));
+      return serveShellPage(req, res, 'vol.html');
     }
 
     if (url.pathname === '/m5' || url.pathname === '/m5/') {
-      return serveFile(req, res, path.join(PUBLIC_DIR, 'index.html'));
+      return serveShellPage(req, res, 'index.html');
     }
 
     if (url.pathname === '/liquidity' || url.pathname === '/liquidity/') {
-      return serveFile(req, res, path.join(PUBLIC_DIR, 'liquidity.html'));
+      return serveShellPage(req, res, 'liquidity.html');
     }
 
     if (url.pathname === '/flows' || url.pathname === '/flows/') {
-      return serveFile(req, res, path.join(PUBLIC_DIR, 'flows.html'));
+      return serveShellPage(req, res, 'flows.html');
     }
 
     // 旧 Tab 路由兼容：保留 query，跳到新 Tab 对应折叠节点
@@ -48,15 +65,15 @@ function createPagesRoutes(ctx) {
     }
 
     if (url.pathname === '/leading' || url.pathname === '/leading/') {
-      return serveFile(req, res, path.join(PUBLIC_DIR, 'leading.html'));
+      return serveShellPage(req, res, 'leading.html');
     }
 
     if (url.pathname === '/commodities' || url.pathname === '/commodities/') {
-      return serveFile(req, res, path.join(PUBLIC_DIR, 'commodities.html'));
+      return serveShellPage(req, res, 'commodities.html');
     }
 
     if (url.pathname === '/etf' || url.pathname === '/etf/') {
-      return serveFile(req, res, path.join(PUBLIC_DIR, 'etf.html'));
+      return serveShellPage(req, res, 'etf.html');
     }
 
     const ETF_THEME_PAGES = {
@@ -87,7 +104,7 @@ function createPagesRoutes(ctx) {
     }
 
     if (url.pathname === '/lihuo' || url.pathname === '/lihuo/') {
-      return serveFile(req, res, path.join(PUBLIC_DIR, 'lihuo.html'));
+      return serveShellPage(req, res, 'lihuo.html');
     }
 
     let pathname = decodeURIComponent(url.pathname);
