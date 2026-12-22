@@ -34,7 +34,7 @@
 
 - [x] 拆分 `public/etf-peers.js` 为 `public/modules/etf-peers/*` + 薄门面（已抽出 peers-utils.js 纯工具/统计/几何函数）
 - [ ] 拆分 `public/etf.js` 为 `public/modules/etf/*` + 薄门面
-- [ ] 接入 `App.bus` / `App.registry`，保留 `window.*` 兼容导出
+- [ ] 接入 `App.bus` / `App.registry`，保留 `window.*` 兼容导出（`etf-peers.js`、`theme-chrome.js`、`live-adapter.js` 已完成；`etf.js` 待并发会话释放后接入）
 - [ ] `/etf` 与 5 主题页交互/图表零变化验证
 
 ## Phase 5：五风格主题页内联代码外置
