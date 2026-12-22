@@ -1,5 +1,5 @@
 // V1 / V2 预判与现价差异对照组件（共享：旧页 /etf，可扩展主题页）。
-// 数据只读 /api/etf 的 forecast / forecastV2 / etfs；图表为手写 SVG，配色只走 etf-diff.css 的 --ed-* token。
+// 数据只读 /api/etf 的 forecast / forecastV2 / etfs / review；图表为手写 SVG，配色只走 etf-diff.css 的 --ed-* token。
 (function () {
   'use strict';
 
@@ -311,6 +311,76 @@
     }).join('');
 
     return { kpis, chips };
+  }
+
+  function fmtHistRate(rate, hits, total) {
+    if (rate == null || !Number.isFinite(rate)) return '—';
+    return hits != null && total != null ? `${rate.toFixed(0)}%（${hits}/${total}）` : `${rate.toFixed(0)}%`;
+  }
+
+  function histScenarioHtml(label, data) {
+    if (!data || data.v1Mae == null || data.v2Mae == null) {
+      return `<div class="ed-hist-row"><span class="ed-hist-sc">${esc(label)}</span><span class="ed-hist-none">暂无同口径样本</span></div>`;
+    }
+    const winner = decideWinner(data.v1Mae, data.v2Mae);
+    const wTxt = winner === 'v1' ? 'V1 更准' : winner === 'v2' ? 'V2 更准' : '持平';
+    const wins = data.wins || {};
+    return `<div class="ed-hist-row">
+      <span class="ed-hist-sc"><b>${esc(label)}</b><small>${data.samples != null ? `${data.samples} 组样本` : ''}${wins.v1 != null ? ` · 胜 V1 ${wins.v1} / V2 ${wins.v2} / 平 ${wins.tie}` : ''}</small></span>
+      <span class="ed-hist-side ed-hist-v1"><em>V1</em><b>${ppAbs(data.v1Mae)}</b><small>方向 ${fmtHistRate(data.v1DirRate, data.v1DirHits, data.v1DirTotal)} · 区间 ${fmtHistRate(data.v1RangeRate, data.v1RangeHits, data.v1RangeTotal)}</small></span>
+      <span class="ed-hist-vs">vs</span>
+      <span class="ed-hist-side ed-hist-v2"><em>V2</em><b>${ppAbs(data.v2Mae)}</b><small>方向 ${fmtHistRate(data.v2DirRate, data.v2DirHits, data.v2DirTotal)} · 区间 ${fmtHistRate(data.v2RangeRate, data.v2RangeHits, data.v2RangeTotal)}</small></span>
+      <span class="ed-win ed-win-${winner}">${wTxt}</span>
+    </div>`;
+  }
+
+  function histDayCell(m) {
+    if (!m || m.v1Mae == null || m.v2Mae == null) return '<td><span class="ed-na">—</span></td>';
+    return `<td><span class="ed-hist-cell"><b><i class="ed-hv1">V1</i> ${m.v1Mae.toFixed(2)} <i class="ed-hsep">/</i> <i class="ed-hv2">V2</i> ${m.v2Mae.toFixed(2)}</b><span class="ed-win ed-win-${m.winner}">${winnerLabel(m.winner)}</span></span></td>`;
+  }
+
+  function renderHistoryHtml(hist) {
+    const head = `<div class="ed-group-head">
+      <span class="ed-group-tag ed-tag-hist">历史累计对照（已收盘日同口径交集）</span>
+      <span class="ed-group-note">仅统计 V1/V2 共同有快照的已收盘交易日，按各自盘前快照/收盘前最新快照评估</span>
+    </div>`;
+    if (!hist) {
+      return `<div class="ed-group ed-hist-group">${head}<div class="ed-hist-empty">暂无历史对比数据</div></div>`;
+    }
+    const n = Number(hist.overlapDays) || 0;
+    const suff = !!hist.sufficient;
+    const badge = `<span class="ed-hist-badge ${suff ? 'ready' : 'accum'}">${suff ? '样本充足' : '样本累积中'} · 共同样本 ${n} 日${suff ? '' : '（&lt;20 日仅供参考）'}</span>`;
+    const rows = [
+      histScenarioHtml('开盘预判', hist.open),
+      histScenarioHtml('收盘预判', hist.close),
+      histScenarioHtml('实时预判', hist.realtime),
+    ].join('');
+    const daily = Array.isArray(hist.daily) ? hist.daily : [];
+    let dailyHtml = '';
+    if (daily.length >= 2) {
+      const rowsHtml = daily.map((d) => `<tr>
+        <td><b>${esc(d.date)}</b></td>
+        ${histDayCell(d.open)}
+        ${histDayCell(d.close)}
+        ${histDayCell(d.realtime)}
+      </tr>`).join('');
+      dailyHtml = `<details class="ed-hist-daily">
+        <summary>按日回溯（最近 ${daily.length} 个共同交易日 · 新→旧）</summary>
+        <div class="ed-hist-table-wrap">
+          <table class="ed-hist-table" aria-label="V1 / V2 共同交易日逐日回溯">
+            <thead><tr><th>交易日</th><th>开盘偏差（V1 / V2）</th><th>收盘偏差（V1 / V2）</th><th>实时偏差（V1 / V2）</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+        <div class="ed-hist-daily-note">偏差为当日各标的平均绝对误差（pp），四舍五入到 0.01pp 较小者胜，相等记平；V2 缺少盘前快照的交易日对应场景记「—」，不伪造历史。</div>
+      </details>`;
+    }
+    return `<div class="ed-group ed-hist-group">
+      ${head}
+      <div class="ed-hist-badge-row">${badge}</div>
+      <div class="ed-hist-rows">${rows}</div>
+      ${dailyHtml}
+    </div>`;
   }
 
   function renderTableHtml(model) {
@@ -1011,6 +1081,7 @@
     const fc = data.forecast;
     const fcV2 = data.forecastV2 || null;
     const etfs = Array.isArray(data.etfs) ? data.etfs : [];
+    const hist = (data.review && data.review.compareHistory) || data.compareHistory || null;
     if (!fc || !Array.isArray(fc.items) || !fc.items.length) {
       lastModel = null;
       host.innerHTML = '';
@@ -1024,7 +1095,10 @@
 
     const pill = winnerPill(model.primaryWinner);
     const p = model.primary;
-    const summarySub = `平均偏差 V1 ${ppAbs(p.v1Avg)} · V2 ${ppAbs(p.v2Avg)} · 平均 |V2−V1| ${model.avgAbsDiff != null ? `${model.avgAbsDiff.toFixed(2)}pp` : '—'} · 区间命中 V1 ${model.v1In}/${model.v1InN} · V2 ${model.v2In}/${model.v2InN} · 行情 ${model.quoteClock || '—'}`;
+    const histTag = hist && Number(hist.overlapDays) > 0
+      ? ` · 历史共同样本 ${Number(hist.overlapDays)} 日${hist.sufficient ? '' : '（累积中）'}`
+      : '';
+    const summarySub = `平均偏差 V1 ${ppAbs(p.v1Avg)} · V2 ${ppAbs(p.v2Avg)} · 平均 |V2−V1| ${model.avgAbsDiff != null ? `${model.avgAbsDiff.toFixed(2)}pp` : '—'} · 区间命中 V1 ${model.v1In}/${model.v1InN} · V2 ${model.v2In}/${model.v2InN} · 行情 ${model.quoteClock || '—'}${histTag}`;
     const summary = window.EtfNode
       ? window.EtfNode.summaryHtml('④', TITLE, {
         pillHtml: `<span class="ed-pill ${pill.cls}">${esc(pill.text)}</span>`,
@@ -1033,6 +1107,7 @@
       : `<span class="etp-node-title">${esc(TITLE)}</span>`;
 
     const { kpis, chips } = renderSummaryHtml(model);
+    const historyHtml = renderHistoryHtml(hist);
     const table = renderTableHtml(model);
     const quoteFoot = [
       model.quoteClock ? `现价行情时间 ${esc(model.quoteClock)} 北京时间${model.srcName ? `（${esc(model.srcName)}）` : ''}` : '现价行情时间 —',
@@ -1057,8 +1132,15 @@
               <div class="ed-chart-wrap" id="etfDiffLiveWrap"><div class="ed-chart-empty">展开并绘制实时折线…</div></div>
               <div class="ed-block-note ed-live-note">V1 取自 forecast.liveHistory、V2 取自 forecastV2.liveHistory；各点位直标版本、价格与涨跌幅（价格按现价与前收基准换算，红涨绿跌）；每行右上直标最新 V1 / V2 及与现价的绝对偏差，右侧菱形标出当前现价涨跌幅；悬停可查看名称、版本价格 / 涨跌与 V2−V1 差。</div>
             </div>
-            ${kpis}
-            <div class="ed-scenarios" aria-label="分场景胜负摘要">${chips}</div>
+            <div class="ed-group ed-now-group">
+              <div class="ed-group-head">
+                <span class="ed-group-tag ed-tag-now">即时贴近度（盘中动态）</span>
+                <span class="ed-group-note">按当前现价距离计算，仅反映此刻，非历史胜率</span>
+              </div>
+              ${kpis}
+              <div class="ed-scenarios" aria-label="分场景即时胜负摘要">${chips}</div>
+            </div>
+            ${historyHtml}
             <div class="ed-block">
               <div class="ed-block-head">
                 <h3>三场景差异对照表（V1 / V2 / 现价）</h3>
@@ -1092,8 +1174,8 @@
             </div>
             <div class="ed-footnote">
               <b>口径：</b>V2−V1 = V2 预判中枢 − V1 预判中枢（pp，正红负绿）；偏差 = |预判中枢 − 现价涨跌幅|（pp），四舍五入到 0.01pp 相等记「持平」；区间命中 = 现价涨跌幅位于预判区间内；预判中枢优先取模型调整值，缺失时取区间中点。<br>
-              <b>「谁更准」：</b>为当前时点的即时贴近度对照，主判定优先按盘中实时预判行的平均绝对偏差（无实时快照时退回收盘预判并在场景标签中标注「主判定」），不是历史统计胜率；历史命中见每日复盘。V2 停牌锁定期间按锁定值展示并标注。<br>
-              <b>数据：</b>${quoteFoot} · 实时折线取 forecast / forecastV2 的 liveHistory 与 live.items，区间与偏差对照取 forecast / forecastV2 / etfs，随 15 分钟快照刷新。
+              <b>「谁更准」：</b>上方分为两组——「即时贴近度」按当前现价距离计算（主判定优先盘中实时预判行，无实时快照时退回收盘预判并在场景标签中标注「主判定」），不是历史胜率；「历史累计对照」读取 review.compareHistory，仅按 V1/V2 共同有快照的已收盘交易日交集计算，共同样本 &lt;20 日标「样本累积中」仅供参考。<br>
+              <b>数据：</b>${quoteFoot} · 实时折线取 forecast / forecastV2 的 liveHistory 与 live.items，区间与偏差对照取 forecast / forecastV2 / etfs，历史对照取 review.compareHistory，随 15 分钟快照刷新。
             </div>
           </div>
         </div>

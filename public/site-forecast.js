@@ -477,6 +477,8 @@
       </div>`;
     const fcTradeDate = (fc.snapshot && fc.snapshot.tradeDate) || '';
     let qqqBasis = `${fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 预判 · ` : ''}隔夜参考 <b>${esc(fc.qqqDate || '--')}</b> QQQ <span class="sfc-num ${toneCls(fc.qqq1dPct)}">${esc(fmtS(fc.qqq1dPct))}</span>`;
+    if (!isV2 && fc.qqqStale) qqqBasis += ' <span class="sfc-data-hint is-stale">· QQQ 基准日线滞后</span>';
+    else if (!isV2 && fc.qqqDailyBackfilled) qqqBasis += ' <span class="sfc-data-hint is-backfill">· 已补齐最新美股收盘基准</span>';
     if (isV2) {
       const src = fc.sources || {};
       const qExt = src.qqqExtended || {};

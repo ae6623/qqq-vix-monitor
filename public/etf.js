@@ -148,11 +148,34 @@
       }
       const cards = rv.items.map((x) => {
         const rt = x.realtime || null;
+        const v2 = x.v2 || null;
         const t = rt ? fmtTime(rt.capturedAt) : '';
         const closePriceTxt = x.actualClosePrice != null ? `¥${Number(x.actualClosePrice).toFixed(3)}` : '';
         const openPriceTxt = x.actualOpenPrice != null ? `¥${Number(x.actualOpenPrice).toFixed(3)}` : '';
         const rate = x.tot5 > 0 ? `${x.win5}/${x.tot5}` : '--';
         const hitTxt = x.hit === true ? '开盘命中' : x.hit === false ? '开盘偏离' : '开盘—';
+        const v2OpenErr = v2 && v2.open ? v2.open.absErr : null;
+        const v2RtErr = v2 && v2.realtime ? v2.realtime.absErr : null;
+        const cmpBadge = (v1Err, v2Err) => {
+          if (v1Err == null || v2Err == null) return '';
+          const a = Math.round(v1Err * 100), b = Math.round(v2Err * 100);
+          const winner = a < b ? 'v1' : b < a ? 'v2' : 'tie';
+          const text = winner === 'v1' ? 'V1 更准' : winner === 'v2' ? 'V2 更准' : '持平';
+          return `<span class="etf-rv-win etf-rv-win-${winner}">${text}</span>`;
+        };
+        const v2OpenTxt = v2 && v2.open
+          ? `<span class="etf-rv-v2-m"><i>V2 开盘</i><b>${v2.open.absErr != null ? `${v2.open.absErr.toFixed(2)}pp` : '—'}</b>${stateTag(`方向${v2.open.dirHit === true ? '命中' : v2.open.dirHit === false ? '偏离' : '—'}`, v2.open.dirHit)}${stateTag(`区间${v2.open.rangeHit === true ? '命中' : v2.open.rangeHit === false ? '偏离' : '—'}`, v2.open.rangeHit)}${cmpBadge(x.openAbsErr, v2OpenErr)}</span>`
+          : `<span class="etf-rv-v2-m is-empty"><i>V2 开盘</i><span class="rv-miss">${v2 ? '无 V2 盘前快照' : '无 V2 快照'}</span></span>`;
+        const v2CloseTxt = v2 && v2.close
+          ? `<span class="etf-rv-v2-m"><i>V2 收盘</i><b>${v2.close.absErr != null ? `${v2.close.absErr.toFixed(2)}pp` : '—'}</b>${stateTag(`方向${v2.close.dirHit === true ? '命中' : v2.close.dirHit === false ? '偏离' : '—'}`, v2.close.dirHit)}</span>`
+          : `<span class="etf-rv-v2-m is-empty"><i>V2 收盘</i><span class="rv-miss">${v2 ? '无 V2 盘前快照' : '无 V2 快照'}</span></span>`;
+        const v2RtTxt = v2 && v2.realtime
+          ? `<span class="etf-rv-v2-m"><i>V2 实时</i><b>${v2.realtime.absErr != null ? `${v2.realtime.absErr.toFixed(2)}pp` : '—'}</b>${stateTag(`方向${v2.realtime.dirHit === true ? '命中' : v2.realtime.dirHit === false ? '偏离' : '—'}`, v2.realtime.dirHit)}${cmpBadge(rt && rt.absErr, v2RtErr)}</span>`
+          : `<span class="etf-rv-v2-m is-empty"><i>V2 实时</i><span class="rv-miss">${v2 ? '无 V2 实时快照' : '无 V2 快照'}</span></span>`;
+        const v2Row = `<div class="etf-rv-v2-row${v2 && v2.available ? '' : ' is-empty'}">
+          <span class="etf-rv-v2-tag">V2 夜盘双擎${v2 && v2.tot5 > 0 ? ` · 近5日 ${v2.win5}/${v2.tot5}` : ''}</span>
+          ${v2OpenTxt}${v2CloseTxt}${v2RtTxt}
+        </div>`;
         let liveHtml;
         if (rt) {
           const loHi = rt.predLowPct === rt.predHighPct ? fmtS(rt.predLowPct) : `${fmtS(rt.predLowPct)}~${fmtS(rt.predHighPct)}`;
@@ -183,14 +206,27 @@
             <div class="etf-rv-m"><span>近5日方向</span><b>${esc(rate)}</b></div>
           </div>
           ${liveHtml}
+          ${v2Row}
           ${extra.length ? `<div class="etf-rv-extra">${esc(extra.join(' · '))}</div>` : ''}
         </div>`;
       }).join('');
+      const v2Sum = rv.v2 || null;
+      const v2SumKpis = [];
+      if (v2Sum && v2Sum.available) {
+        const vo = v2Sum.open || {}, vc = v2Sum.close || {}, vr = v2Sum.realtime || {};
+        if (vo.available) v2SumKpis.push(`开盘 ${vo.dirHitCount}/${vo.dirTotalCount}${vo.avgAbsErr != null ? ` · MAE ${vo.avgAbsErr.toFixed(2)}pp` : ''}`);
+        if (vc.available) v2SumKpis.push(`收盘 ${vc.dirHitCount}/${vc.dirTotalCount}${vc.avgAbsErr != null ? ` · MAE ${vc.avgAbsErr.toFixed(2)}pp` : ''}`);
+        if (vr.available) v2SumKpis.push(`实时 ${vr.dirHitCount}/${vr.dirTotalCount}${vr.avgAbsErr != null ? ` · MAE ${vr.avgAbsErr.toFixed(2)}pp` : ''}`);
+        if (v2Sum.win5 && v2Sum.win5.totalCount > 0) v2SumKpis.push(`近5日方向 ${v2Sum.win5.hitCount}/${v2Sum.win5.totalCount}`);
+      }
+      const v2MetaHtml = v2Sum && v2Sum.available
+        ? `<span class="etf-rv-v2desc">V2 对照：${esc(v2SumKpis.join(' · ') || '同口径样本累积中')}</span>`
+        : '<span class="etf-rv-v2desc is-empty">V2 对照：暂无同口径快照</span>';
       const wasOpen = !!rvBox.querySelector('.etf-rv-collapse[open]');
       const reviewSummary = window.EtfNode ? window.EtfNode.summaryHtml('⑤', '每日复盘', {
 
         pillHtml: `<span class="etf-rv-date">${esc(rv.cnDate || '--')}</span>`,
-        subHtml: `<div class="etp-node-sub etf-rv-meta"><span class="etf-rv-kpis">${kpis.join('')}</span><span class="etf-rv-desc">依据前晚 ${esc(rv.usDate || '--')} QQQ <em class="${toneCls(rv.usChgPct)}">${fmtS(rv.usChgPct)}</em> · 实时预判取收盘前最后盘中快照 vs 实收</span></div>`,
+        subHtml: `<div class="etp-node-sub etf-rv-meta"><span class="etf-rv-kpis">${kpis.join('')}</span><span class="etf-rv-desc">依据前晚 ${esc(rv.usDate || '--')} QQQ <em class="${toneCls(rv.usChgPct)}">${fmtS(rv.usChgPct)}</em> · 实时预判取收盘前最后盘中快照 vs 实收</span><span class="etf-rv-kpis etf-rv-v2kpis">${v2MetaHtml}</span></div>`,
       }) : '每日复盘';
       rvBox.innerHTML = `
         <details class="etp-fold etp-node-fold etf-page-node etf-rv-collapse" id="etfReviewFold"${wasOpen ? ' open' : ''}>
@@ -221,6 +257,7 @@
         forecast: fc,
         forecastV2: fcV2,
         etfs: etfs || [],
+        review: rv || null,
         updatedAt,
       });
     }

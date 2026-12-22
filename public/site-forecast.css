@@ -665,6 +665,15 @@ html[data-pack="v5"] .sfc-module {
   color: var(--sfc-text);
 }
 
+.sfc-data-hint {
+  font-weight: 700;
+  color: var(--sfc-warn);
+}
+
+.sfc-data-hint.is-backfill {
+  color: var(--sfc-accent, var(--sfc-text));
+}
+
 .sfc-dir {
   min-width: 0;
 }
