@@ -2,8 +2,7 @@
  * 类名 etp- 前缀隔离；配色按 html[data-pack="v1".."v5"] 与旧页浅色主题 data-theme 适配。 */
 
 .etp-module,
-.etp-chart-scope,
-.site-fold-node {
+.etp-chart-scope {
   --etp-bg: #111318;
   --etp-bg-2: #171a21;
   --etp-border: rgba(255, 255, 255, 0.09);
@@ -72,8 +71,7 @@ html[data-pack="v1"] .etp-module {
 }
 
 html[data-pack="v1"] .etp-module,
-html[data-pack="v1"] .etp-chart-scope,
-html[data-pack="v1"] .site-fold-node {
+html[data-pack="v1"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #fafafa;
   --etp-border: var(--v1-border, #8b92a0);
@@ -104,8 +102,7 @@ html[data-pack="v1"] .site-fold-node {
 }
 
 html[data-pack="v2"] .etp-module,
-html[data-pack="v2"] .etp-chart-scope,
-html[data-pack="v2"] .site-fold-node {
+html[data-pack="v2"] .etp-chart-scope {
   --etp-bg: #111318;
   --etp-bg-2: #171a21;
   --etp-border: rgba(255, 255, 255, 0.09);
@@ -127,8 +124,7 @@ html[data-pack="v3"] .etp-module {
 }
 
 html[data-pack="v3"] .etp-module,
-html[data-pack="v3"] .etp-chart-scope,
-html[data-pack="v3"] .site-fold-node {
+html[data-pack="v3"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #faf8f4;
   --etp-border: #e2ddd2;
@@ -159,8 +155,7 @@ html[data-pack="v3"] .site-fold-node {
 }
 
 html[data-pack="v4"] .etp-module,
-html[data-pack="v4"] .etp-chart-scope,
-html[data-pack="v4"] .site-fold-node {
+html[data-pack="v4"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #f8faf6;
   --etp-border: #111510;
@@ -192,8 +187,7 @@ html[data-pack="v4"] .site-fold-node {
 }
 
 html[data-pack="v5"] .etp-module,
-html[data-pack="v5"] .etp-chart-scope,
-html[data-pack="v5"] .site-fold-node {
+html[data-pack="v5"] .etp-chart-scope {
   --etp-bg: rgba(15, 23, 40, 0.88);
   --etp-bg-2: rgba(10, 17, 32, 0.72);
   --etp-border: rgba(245, 158, 11, 0.38);
@@ -222,22 +216,10 @@ html[data-pack="v5"] .site-fold-node {
 }
 
 /* ===== 旧页赛博 HUD 主题（cyberhud）节点配色 ===== */
-html[data-theme="cyberhud"] .site-fold-node {
-  --etp-bg: #0d1526;
-  --etp-bg-2: #0b1323;
-  --etp-border: rgba(148, 163, 184, 0.24);
-  --etp-border-soft: rgba(148, 163, 184, 0.14);
-  --etp-text: #eef3fc;
-  --etp-muted: #a7b4c9;
-  --etp-accent: #fbbf24;
-  --etp-accent-bg: rgba(245, 158, 11, 0.14);
-  --etp-radius: 12px;
-}
 
 /* ===== 旧页浅色主题覆盖（editorial / briefing / tqqq） ===== */
 html[data-theme="editorial"] .etp-module,
-html[data-theme="editorial"] .etp-chart-scope,
-html[data-theme="editorial"] .site-fold-node {
+html[data-theme="editorial"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #fafafa;
   --etp-border: #8b92a0;
@@ -272,8 +254,7 @@ html[data-theme="briefing"] .etp-module {
 }
 
 html[data-theme="briefing"] .etp-module,
-html[data-theme="briefing"] .etp-chart-scope,
-html[data-theme="briefing"] .site-fold-node {
+html[data-theme="briefing"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #faf8f4;
   --etp-border: #e2ddd2;
@@ -304,8 +285,7 @@ html[data-theme="briefing"] .site-fold-node {
 }
 
 html[data-theme="tqqq"] .etp-module,
-html[data-theme="tqqq"] .etp-chart-scope,
-html[data-theme="tqqq"] .site-fold-node {
+html[data-theme="tqqq"] .etp-chart-scope {
   --etp-bg: #ffffff;
   --etp-bg-2: #f8faf6;
   --etp-border: #111510;
@@ -1810,56 +1790,6 @@ html[data-pack="v3"] .etp-title {
   text-align: center;
 }
 
-/* ===== 全站顶层模块节点（site-module-fold.js 生成：旧页 + 五风格主题页） ===== */
-.site-fold-node.etp-fold {
-  margin: 0;
-}
-/* V1 主内容无 flex gap：节点按原 sfc/etp 模块边距内缩留白 */
-html[data-pack="v1"] .main-wrap > .site-fold-node.etp-fold {
-  margin: 20px 28px 0;
-}
-@media (max-width: 720px) {
-  html[data-pack="v1"] .main-wrap > .site-fold-node.etp-fold {
-    margin: 14px 12px 0;
-  }
-}
-.site-fold-node > summary {
-  padding: 10px 14px;
-}
-.site-fold-body {
-  padding: 12px 14px 14px;
-  min-width: 0;
-}
-/* 原顶层 section.card 的卡片外框统一由节点容器承担（含主题里带 !important 的卡片声明） */
-.site-fold-node .site-fold-body > .site-fold-inner {
-  background: transparent !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  min-width: 0;
-}
-.site-fold-body .site-fold-dup,
-.site-fold-body .site-fold-head-empty {
-  display: none !important;
-}
-.site-fold-body .site-fold-head-keep {
-  justify-content: flex-end !important;
-  margin-bottom: 10px;
-  padding: 0 !important;
-  border-bottom: 0 !important;
-}
-@media (max-width: 720px) {
-  .site-fold-node > summary {
-    padding: 9px 11px;
-  }
-  .site-fold-body {
-    padding: 10px 11px 12px;
-  }
-}
-
 /* ===== 响应式 ===== */
 @media (max-width: 720px) {
   html[data-pack="v1"] .etp-module {
@@ -2328,190 +2258,6 @@ html[data-pack="v1"] .main-wrap > .site-fold-node.etp-fold {
   margin-bottom: 10px;
   min-width: 0;
 }
-/* 共享折叠区：原生 <details class="etp-fold">（多标的追赶+两两组合、逐日预测列表/区间图、更多预测统计） */
-.etp-fold {
-  margin: 0 0 10px;
-  border: 1px solid var(--etp-border-soft);
-  border-radius: var(--etp-radius);
-  background: var(--etp-bg);
-  min-width: 0;
-  max-width: 100%;
-}
-.etp-fold > summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  cursor: pointer;
-  padding: 8px 10px;
-  font-size: 11.5px;
-  font-weight: 800;
-  line-height: 1.45;
-  color: var(--etp-text);
-  overflow-wrap: anywhere;
-  list-style: none;
-}
-.etp-fold > summary::-webkit-details-marker {
-  display: none;
-}
-.etp-fold > summary:hover {
-  color: var(--etp-accent);
-}
-.etp-fold > summary:hover .wk-card-title {
-  color: var(--etp-accent);
-}
-.etp-fold > summary:focus-visible {
-  outline: 2px solid var(--etp-accent);
-  outline-offset: -2px;
-  border-radius: var(--etp-radius);
-}
-.etp-fold[open] > summary {
-  border-bottom: 1px solid var(--etp-border-soft);
-}
-.etp-fold-hint {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 7px;
-  border: 1px solid var(--etp-border-soft);
-  border-radius: 999px;
-  background: var(--etp-accent-bg);
-  color: var(--etp-accent);
-  font-size: 10px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.etp-fold-caret {
-  display: inline-block;
-  margin-left: auto;
-  font-size: 10px;
-  color: var(--etp-accent);
-  transition: transform 0.15s ease;
-}
-.etp-fold[open] > summary .etp-fold-caret {
-  transform: rotate(180deg);
-}
-.etp-fold-when-open {
-  display: none;
-}
-.etp-fold[open] > summary .etp-fold-when-closed {
-  display: none;
-}
-.etp-fold[open] > summary .etp-fold-when-open {
-  display: inline;
-}
-.etp-fold-body {
-  padding: 8px 10px;
-  min-width: 0;
-}
-/* 编号模块节点：收起 = 虚线中性卡，展开 = 强调色实线 + 左强调条 + 浅强调标题栏 */
-.etp-node-fold {
-  border-style: dashed;
-  background: var(--etp-bg-2);
-}
-.etp-node-fold[open] {
-  border-style: solid;
-  border-color: var(--etp-accent);
-  background: var(--etp-bg);
-  box-shadow: inset 3px 0 0 var(--etp-accent);
-}
-.etp-node-fold > summary {
-  align-items: center;
-  gap: 5px 8px;
-  padding: 9px 12px;
-  line-height: 1.4;
-}
-.etp-node-fold > summary:hover {
-  background: var(--etp-accent-bg);
-}
-.etp-node-fold > summary:hover .etp-node-title {
-  color: var(--etp-accent);
-}
-.etp-node-fold[open] > summary {
-  border-bottom: 1px solid var(--etp-accent);
-  border-radius: var(--etp-radius) var(--etp-radius) 0 0;
-  background: var(--etp-accent-bg);
-}
-.etp-node-idx {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 20px;
-  padding: 0 5px;
-  border: 1px solid var(--etp-border);
-  border-radius: 999px;
-  background: var(--etp-bg);
-  color: var(--etp-muted);
-  font-size: 10.5px;
-  font-weight: 800;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.etp-node-fold[open] > summary .etp-node-idx {
-  border-color: var(--etp-accent);
-  background: var(--etp-accent);
-  color: var(--etp-bg);
-}
-.etp-node-title {
-  font-size: 12.5px;
-  font-weight: 800;
-  color: var(--etp-text);
-  letter-spacing: 0.01em;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.etp-node-sub {
-  flex: 1 0 100%;
-  order: 9;
-  font-size: 10.5px;
-  font-weight: 500;
-  line-height: 1.5;
-  color: var(--etp-muted);
-  overflow-wrap: anywhere;
-}
-.etp-node-fold > summary .etp-fold-hint {
-  background: var(--etp-bg);
-  border-color: var(--etp-border);
-  color: var(--etp-muted);
-}
-.etp-node-fold[open] > summary .etp-fold-hint {
-  background: var(--etp-bg);
-  border-color: var(--etp-accent);
-  color: var(--etp-accent);
-}
-.etp-node-fold > summary .etp-fold-caret {
-  color: var(--etp-muted);
-}
-.etp-node-fold[open] > summary .etp-fold-caret {
-  color: var(--etp-accent);
-}
-/* 静态常显节点（经典预判模型）：与展开节点同一视觉，不含折叠提示与箭头 */
-.etp-node-static {
-  border-style: solid;
-  border-color: var(--etp-accent);
-  background: var(--etp-bg);
-  box-shadow: inset 3px 0 0 var(--etp-accent);
-}
-.etp-node-static > .etp-node-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 5px 8px;
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--etp-accent);
-  border-radius: var(--etp-radius) var(--etp-radius) 0 0;
-  background: var(--etp-accent-bg);
-  color: var(--etp-text);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.etp-node-static > .etp-node-head .etp-node-idx {
-  border-color: var(--etp-accent);
-  background: var(--etp-accent);
-  color: var(--etp-bg);
-}
 /* 旧页 /etf 全页节点（①–⑬） */
 .etf-page-node.etp-fold {
   margin: 0;
@@ -2595,18 +2341,6 @@ html[data-pack="v1"] .main-wrap > .site-fold-node.etp-fold {
 }
 .sfc-node-body {
   padding: 12px 14px;
-}
-.etp-node-fold {
-  transition: border-color 0.45s ease, background-color 0.45s ease, box-shadow 0.45s ease;
-}
-.etp-node-fold > summary {
-  transition: background-color 0.45s ease, border-color 0.45s ease;
-}
-.etp-node-fold > summary .etp-node-idx,
-.etp-node-fold > summary .etp-node-title,
-.etp-node-fold > summary .etp-fold-hint,
-.etp-node-fold > summary .etp-fold-caret {
-  transition: background-color 0.45s ease, border-color 0.45s ease, color 0.45s ease;
 }
 .sfc-node-subline {
   display: flex;

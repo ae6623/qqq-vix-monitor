@@ -11,12 +11,14 @@ const fs = require('fs');
 const ANALYTICS_CDN = '<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>';
 
 const BASE_CSS = ['styles/layers.css', 'styles/tokens.css', 'styles.css', 'components.css', 'ui-chart.css', 'pin-banner.css', 'page-rail.css'];
-const THEME_CSS = ['themes.css', 'site-header.css', 'site-settings.css', 'site-footer.css', 'etf-peers.css'];
+const THEME_CSS = ['themes.css', 'site-header.css', 'site-settings.css', 'site-footer.css', 'site-fold.css'];
+const ETF_CSS = ['etf-peers.css'];
 const BASE_JS = ['core/app-runtime.js', 'core/dom-utils.js', 'core/api-client.js', 'chart-zoom.js', 'ui-kit.js', 'site-config.js', 'site-header.js', 'site-settings.js', 'site-footer.js',
   'site-analytics.js', 'pin-banner.js', 'page-rail.js', 'nav.js', 'etf-node.js', 'site-module-fold.js'];
 
 const PAGE_SHELL = {
   'etf.html': {
+    etfPeers: true,
     css: ['vol.css', 'liquidity.css', 'etf.css', 'site-forecast.css'],
     postThemeCss: ['etf-diff.css', 'etf-midterm.css'],
     preJs: ['etf-pack-cache.js'],
@@ -68,7 +70,7 @@ function buildHead(page) {
   const prefix = cfg.prefix || '/';
   const base = BASE_CSS.map((f) => linkTag(f, prefix));
   const pageCss = cfg.css.map((f) => linkTag(f, prefix));
-  const theme = THEME_CSS.map((f) => linkTag(f, prefix));
+  const theme = THEME_CSS.concat(cfg.etfPeers ? ETF_CSS : []).map((f) => linkTag(f, prefix));
   const post = (cfg.postThemeCss || []).map((f) => linkTag(f, prefix));
   return `${base.join('\n')}\n${pageCss.join('\n')}\n${ANALYTICS_CDN}\n\n${theme.concat(post).join('\n')}`;
 }

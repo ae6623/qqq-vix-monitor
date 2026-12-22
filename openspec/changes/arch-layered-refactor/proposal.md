@@ -17,7 +17,7 @@
 3. **接口零语义改动**：每个缓存路由的 key 生成函数逐字搬移；`createCachedJsonRoute` 仅封装原样板，不改状态码、`Content-Type`、`Cache-Control`、错误体。
 4. **前端 Core 基建**：`public/core/app-runtime.js`（事件总线 + 组件注册表）、`public/core/dom-utils.js`（`$`/`esc`/`fmt*`/`toneCls` 唯一实现，挂回 `UIKit`）、`public/core/api-client.js`（fetch 去重/缓存/force）；旧页逐步接入，保留全部既有全局 API。
 5. **HTML 壳层注入**：`server/html-shell.js` 按页面清单生成公共 `<link>`/`<script>`，旧页 HTML 保留 `<!-- SHELL:HEAD -->` / `<!-- SHELL:SCRIPTS -->` 占位；输出与当前手写标签逐项一致。
-6. **样式**：`public/styles/layers.css` + `tokens.css` 分层 token，`themes.css` 的 `!important` 分批收敛，以计算样式对比防回归。
+6. **样式**：`public/styles/layers.css` + `tokens.css` 分层 token，`themes.css` 的 `!important` 分批收敛，以计算样式对比防回归；`etf-peers.css` 中全站折叠节点样式与 token 拆出为 `public/site-fold.css` 单一来源，非 ETF 旧页不再加载 `etf-peers.css`。
 7. **ETF 模块拆分**：按职责拆子模块，薄门面保留 `window.EtfStackChart` / `window.refreshEtfPeers` / `window.repaintEtfPeers` / `window.setEtfPeersPrefix` 兼容导出；算法/几何/防重叠原样搬移。
 8. **主题页**：内联 `<style>`/`<script>` 外置为同目录同步文件，保持加载位置与执行时序；共享层迁入 `App.bus`/`App.api`。
 

@@ -1,0 +1,520 @@
+/* 全站顶层模块折叠节点（site-module-fold.js 生成：旧页 + 五风格主题页）共享样式与 token 单一来源。
+ * 自 etf-peers.css 拆出，供全部 16 页加载；etf- 模块专属样式仍在 etf-peers.css。 */
+
+.site-fold-node {
+  --etp-bg: #111318;
+  --etp-bg-2: #171a21;
+  --etp-border: rgba(255, 255, 255, 0.09);
+  --etp-border-soft: rgba(255, 255, 255, 0.06);
+  --etp-text: #f3f5f8;
+  --etp-muted: #8b93a1;
+  --etp-accent: #38bdf8;
+  --etp-accent-bg: rgba(56, 189, 248, 0.14);
+  --etp-radius: 8px;
+  --etp-shadow: none;
+  --etp-up: #f87171;
+  --etp-up-bg: rgba(248, 113, 113, 0.15);
+  --etp-down: #34d399;
+  --etp-down-bg: rgba(52, 211, 153, 0.15);
+  --etp-warn: #f5b942;
+  --etp-warn-bg: rgba(245, 185, 66, 0.15);
+  --etp-danger: #f87171;
+  --etp-danger-bg: rgba(248, 113, 113, 0.15);
+  --etp-ok: #34d399;
+  --etp-ok-bg: rgba(52, 211, 153, 0.14);
+  --etp-chip-bg: rgba(148, 163, 184, 0.14);
+  --etp-th-bg: rgba(148, 163, 184, 0.08);
+  --etp-row-hover: rgba(148, 163, 184, 0.07);
+  --etp-core: #38bdf8;
+  --etp-core-bg: rgba(56, 189, 248, 0.13);
+  --etp-core-row-bg: rgba(56, 189, 248, 0.10);
+  --etp-core-row-hover: rgba(56, 189, 248, 0.17);
+  --etp-core-row-edge: #38bdf8;
+}
+
+html[data-pack="v1"] .site-fold-node {
+  --etp-bg: #ffffff;
+  --etp-bg-2: #fafafa;
+  --etp-border: var(--v1-border, #8b92a0);
+  --etp-border-soft: #c2c7d0;
+  --etp-text: #1a1a1a;
+  --etp-muted: #555963;
+  --etp-accent: #4758e0;
+  --etp-accent-bg: rgba(71, 88, 224, 0.08);
+  --etp-radius: 6px;
+  --etp-up: #cf1322;
+  --etp-up-bg: rgba(207, 19, 34, 0.09);
+  --etp-down: #147a50;
+  --etp-down-bg: rgba(20, 122, 80, 0.1);
+  --etp-warn: #a15c07;
+  --etp-warn-bg: rgba(212, 136, 6, 0.11);
+  --etp-danger: #cf1322;
+  --etp-danger-bg: rgba(207, 19, 34, 0.09);
+  --etp-ok: #188a5b;
+  --etp-ok-bg: rgba(24, 138, 91, 0.1);
+  --etp-chip-bg: #f1f2f6;
+  --etp-th-bg: #f6f7f9;
+  --etp-row-hover: #f7f8fb;
+  --etp-core: #1d5fa8;
+  --etp-core-bg: rgba(29, 95, 168, 0.1);
+  --etp-core-row-bg: rgba(71, 88, 224, 0.07);
+  --etp-core-row-hover: rgba(71, 88, 224, 0.13);
+  --etp-core-row-edge: #1d5fa8;
+}
+
+html[data-pack="v2"] .site-fold-node {
+  --etp-bg: #111318;
+  --etp-bg-2: #171a21;
+  --etp-border: rgba(255, 255, 255, 0.09);
+  --etp-border-soft: rgba(255, 255, 255, 0.06);
+  --etp-text: #f3f5f8;
+  --etp-muted: #8b93a1;
+  --etp-accent: #60a5fa;
+  --etp-accent-bg: rgba(96, 165, 250, 0.14);
+  --etp-radius: 6px;
+  --etp-core: #60a5fa;
+  --etp-core-bg: rgba(96, 165, 250, 0.14);
+  --etp-core-row-bg: rgba(96, 165, 250, 0.12);
+  --etp-core-row-hover: rgba(96, 165, 250, 0.19);
+  --etp-core-row-edge: #60a5fa;
+}
+
+html[data-pack="v3"] .site-fold-node {
+  --etp-bg: #ffffff;
+  --etp-bg-2: #faf8f4;
+  --etp-border: #e2ddd2;
+  --etp-border-soft: #f0ece4;
+  --etp-text: #14213d;
+  --etp-muted: #475467;
+  --etp-accent: #23468c;
+  --etp-accent-bg: rgba(35, 70, 140, 0.07);
+  --etp-radius: 3px;
+  --etp-up: #b4232b;
+  --etp-up-bg: rgba(180, 35, 43, 0.09);
+  --etp-down: #1d6f42;
+  --etp-down-bg: rgba(29, 111, 66, 0.1);
+  --etp-warn: #a15c07;
+  --etp-warn-bg: rgba(161, 92, 7, 0.1);
+  --etp-danger: #b4232b;
+  --etp-danger-bg: rgba(180, 35, 43, 0.09);
+  --etp-ok: #1d6f42;
+  --etp-ok-bg: rgba(29, 111, 66, 0.1);
+  --etp-chip-bg: #f1eee7;
+  --etp-th-bg: #f7f4ed;
+  --etp-row-hover: #fbf9f4;
+  --etp-core: #23468c;
+  --etp-core-bg: rgba(35, 70, 140, 0.09);
+  --etp-core-row-bg: rgba(35, 70, 140, 0.07);
+  --etp-core-row-hover: rgba(35, 70, 140, 0.12);
+  --etp-core-row-edge: #23468c;
+}
+
+html[data-pack="v4"] .site-fold-node {
+  --etp-bg: #ffffff;
+  --etp-bg-2: #f8faf6;
+  --etp-border: #111510;
+  --etp-border-soft: #d5dbd1;
+  --etp-text: #111510;
+  --etp-muted: #4c554c;
+  --etp-accent: #111510;
+  --etp-accent-bg: rgba(17, 21, 16, 0.08);
+  --etp-radius: 6px;
+  --etp-shadow: 3px 3px 0 #111510;
+  --etp-up: #b32633;
+  --etp-up-bg: rgba(217, 67, 79, 0.1);
+  --etp-down: #087a52;
+  --etp-down-bg: rgba(8, 122, 82, 0.1);
+  --etp-warn: #111510;
+  --etp-warn-bg: #edf0ea;
+  --etp-danger: #b32633;
+  --etp-danger-bg: rgba(217, 67, 79, 0.1);
+  --etp-ok: #087a52;
+  --etp-ok-bg: rgba(8, 122, 82, 0.1);
+  --etp-chip-bg: #f0f3ec;
+  --etp-th-bg: #eef2ea;
+  --etp-row-hover: #f7faf5;
+  --etp-core: #ffffff;
+  --etp-core-bg: #111510;
+  --etp-core-row-bg: rgba(17, 21, 16, 0.06);
+  --etp-core-row-hover: rgba(17, 21, 16, 0.10);
+  --etp-core-row-edge: #111510;
+}
+
+html[data-pack="v5"] .site-fold-node {
+  --etp-bg: rgba(15, 23, 40, 0.88);
+  --etp-bg-2: rgba(10, 17, 32, 0.72);
+  --etp-border: rgba(245, 158, 11, 0.38);
+  --etp-border-soft: rgba(148, 163, 184, 0.12);
+  --etp-text: #eef3fc;
+  --etp-muted: #b6c2d4;
+  --etp-accent: #f59e0b;
+  --etp-accent-bg: rgba(245, 158, 11, 0.14);
+  --etp-radius: 14px;
+  --etp-shadow: 0 0 30px -16px rgba(245, 158, 11, 0.35);
+  --etp-core: #f59e0b;
+  --etp-core-bg: rgba(245, 158, 11, 0.14);
+  --etp-core-row-bg: rgba(245, 158, 11, 0.10);
+  --etp-core-row-hover: rgba(245, 158, 11, 0.18);
+  --etp-core-row-edge: #f59e0b;
+  --etp-up: #fca5a5;
+  --etp-up-bg: rgba(248, 113, 113, 0.16);
+  --etp-down: #6ee7b7;
+  --etp-down-bg: rgba(52, 211, 153, 0.16);
+  --etp-warn: #fcd34d;
+  --etp-warn-bg: rgba(245, 158, 11, 0.16);
+  --etp-danger: #fca5a5;
+  --etp-danger-bg: rgba(248, 113, 113, 0.16);
+  --etp-ok: #6ee7b7;
+  --etp-ok-bg: rgba(52, 211, 153, 0.15);
+}
+
+html[data-theme="cyberhud"] .site-fold-node {
+  --etp-bg: #0d1526;
+  --etp-bg-2: #0b1323;
+  --etp-border: rgba(148, 163, 184, 0.24);
+  --etp-border-soft: rgba(148, 163, 184, 0.14);
+  --etp-text: #eef3fc;
+  --etp-muted: #a7b4c9;
+  --etp-accent: #fbbf24;
+  --etp-accent-bg: rgba(245, 158, 11, 0.14);
+  --etp-radius: 12px;
+}
+
+html[data-theme="editorial"] .site-fold-node {
+  --etp-bg: #ffffff;
+  --etp-bg-2: #fafafa;
+  --etp-border: #8b92a0;
+  --etp-border-soft: #c2c7d0;
+  --etp-text: #1a1a1a;
+  --etp-muted: #555963;
+  --etp-accent: #4758e0;
+  --etp-accent-bg: rgba(71, 88, 224, 0.08);
+  --etp-radius: 6px;
+  --etp-up: #cf1322;
+  --etp-up-bg: rgba(207, 19, 34, 0.09);
+  --etp-down: #147a50;
+  --etp-down-bg: rgba(20, 122, 80, 0.1);
+  --etp-warn: #a15c07;
+  --etp-warn-bg: rgba(212, 136, 6, 0.11);
+  --etp-danger: #cf1322;
+  --etp-danger-bg: rgba(207, 19, 34, 0.09);
+  --etp-ok: #188a5b;
+  --etp-ok-bg: rgba(24, 138, 91, 0.1);
+  --etp-chip-bg: #f1f2f6;
+  --etp-th-bg: #f6f7f9;
+  --etp-row-hover: #f7f8fb;
+  --etp-core: #1d5fa8;
+  --etp-core-bg: rgba(29, 95, 168, 0.1);
+  --etp-core-row-bg: rgba(71, 88, 224, 0.07);
+  --etp-core-row-hover: rgba(71, 88, 224, 0.13);
+  --etp-core-row-edge: #1d5fa8;
+}
+
+html[data-theme="briefing"] .site-fold-node {
+  --etp-bg: #ffffff;
+  --etp-bg-2: #faf8f4;
+  --etp-border: #e2ddd2;
+  --etp-border-soft: #f0ece4;
+  --etp-text: #14213d;
+  --etp-muted: #475467;
+  --etp-accent: #23468c;
+  --etp-accent-bg: rgba(35, 70, 140, 0.07);
+  --etp-radius: 3px;
+  --etp-up: #b4232b;
+  --etp-up-bg: rgba(180, 35, 43, 0.09);
+  --etp-down: #1d6f42;
+  --etp-down-bg: rgba(29, 111, 66, 0.1);
+  --etp-warn: #a15c07;
+  --etp-warn-bg: rgba(161, 92, 7, 0.1);
+  --etp-danger: #b4232b;
+  --etp-danger-bg: rgba(180, 35, 43, 0.09);
+  --etp-ok: #1d6f42;
+  --etp-ok-bg: rgba(29, 111, 66, 0.1);
+  --etp-chip-bg: #f1eee7;
+  --etp-th-bg: #f7f4ed;
+  --etp-row-hover: #fbf9f4;
+  --etp-core: #23468c;
+  --etp-core-bg: rgba(35, 70, 140, 0.09);
+  --etp-core-row-bg: rgba(35, 70, 140, 0.07);
+  --etp-core-row-hover: rgba(35, 70, 140, 0.12);
+  --etp-core-row-edge: #23468c;
+}
+
+html[data-theme="tqqq"] .site-fold-node {
+  --etp-bg: #ffffff;
+  --etp-bg-2: #f8faf6;
+  --etp-border: #111510;
+  --etp-border-soft: #d5dbd1;
+  --etp-text: #111510;
+  --etp-muted: #4c554c;
+  --etp-accent: #111510;
+  --etp-accent-bg: rgba(17, 21, 16, 0.08);
+  --etp-radius: 6px;
+  --etp-shadow: 3px 3px 0 #111510;
+  --etp-up: #b32633;
+  --etp-up-bg: rgba(217, 67, 79, 0.1);
+  --etp-down: #087a52;
+  --etp-down-bg: rgba(8, 122, 82, 0.1);
+  --etp-warn: #111510;
+  --etp-warn-bg: #edf0ea;
+  --etp-danger: #b32633;
+  --etp-danger-bg: rgba(217, 67, 79, 0.1);
+  --etp-ok: #087a52;
+  --etp-ok-bg: rgba(8, 122, 82, 0.1);
+  --etp-chip-bg: #f0f3ec;
+  --etp-th-bg: #eef2ea;
+  --etp-row-hover: #f7faf5;
+  --etp-core: #ffffff;
+  --etp-core-bg: #111510;
+  --etp-core-row-bg: rgba(17, 21, 16, 0.06);
+  --etp-core-row-hover: rgba(17, 21, 16, 0.10);
+  --etp-core-row-edge: #111510;
+}
+
+/* ===== 全站顶层模块节点（site-module-fold.js 生成：旧页 + 五风格主题页） ===== */
+.site-fold-node.etp-fold {
+  margin: 0;
+}
+/* V1 主内容无 flex gap：节点按原 sfc/etp 模块边距内缩留白 */
+html[data-pack="v1"] .main-wrap > .site-fold-node.etp-fold {
+  margin: 20px 28px 0;
+}
+@media (max-width: 720px) {
+  html[data-pack="v1"] .main-wrap > .site-fold-node.etp-fold {
+    margin: 14px 12px 0;
+  }
+}
+.site-fold-node > summary {
+  padding: 10px 14px;
+}
+.site-fold-body {
+  padding: 12px 14px 14px;
+  min-width: 0;
+}
+/* 原顶层 section.card 的卡片外框统一由节点容器承担（含主题里带 !important 的卡片声明） */
+.site-fold-node .site-fold-body > .site-fold-inner {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-width: 0;
+}
+.site-fold-body .site-fold-dup,
+.site-fold-body .site-fold-head-empty {
+  display: none !important;
+}
+.site-fold-body .site-fold-head-keep {
+  justify-content: flex-end !important;
+  margin-bottom: 10px;
+  padding: 0 !important;
+  border-bottom: 0 !important;
+}
+@media (max-width: 720px) {
+  .site-fold-node > summary {
+    padding: 9px 11px;
+  }
+  .site-fold-body {
+    padding: 10px 11px 12px;
+  }
+}
+
+/* 共享折叠区：原生 <details class="etp-fold">（多标的追赶+两两组合、逐日预测列表/区间图、更多预测统计） */
+.etp-fold {
+  margin: 0 0 10px;
+  border: 1px solid var(--etp-border-soft);
+  border-radius: var(--etp-radius);
+  background: var(--etp-bg);
+  min-width: 0;
+  max-width: 100%;
+}
+.etp-fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  cursor: pointer;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.45;
+  color: var(--etp-text);
+  overflow-wrap: anywhere;
+  list-style: none;
+}
+.etp-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.etp-fold > summary:hover {
+  color: var(--etp-accent);
+}
+.etp-fold > summary:hover .wk-card-title {
+  color: var(--etp-accent);
+}
+.etp-fold > summary:focus-visible {
+  outline: 2px solid var(--etp-accent);
+  outline-offset: -2px;
+  border-radius: var(--etp-radius);
+}
+.etp-fold[open] > summary {
+  border-bottom: 1px solid var(--etp-border-soft);
+}
+.etp-fold-hint {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--etp-border-soft);
+  border-radius: 999px;
+  background: var(--etp-accent-bg);
+  color: var(--etp-accent);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.etp-fold-caret {
+  display: inline-block;
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--etp-accent);
+  transition: transform 0.15s ease;
+}
+.etp-fold[open] > summary .etp-fold-caret {
+  transform: rotate(180deg);
+}
+.etp-fold-when-open {
+  display: none;
+}
+.etp-fold[open] > summary .etp-fold-when-closed {
+  display: none;
+}
+.etp-fold[open] > summary .etp-fold-when-open {
+  display: inline;
+}
+.etp-fold-body {
+  padding: 8px 10px;
+  min-width: 0;
+}
+/* 编号模块节点：收起 = 虚线中性卡，展开 = 强调色实线 + 左强调条 + 浅强调标题栏 */
+.etp-node-fold {
+  border-style: dashed;
+  background: var(--etp-bg-2);
+}
+.etp-node-fold[open] {
+  border-style: solid;
+  border-color: var(--etp-accent);
+  background: var(--etp-bg);
+  box-shadow: inset 3px 0 0 var(--etp-accent);
+}
+.etp-node-fold > summary {
+  align-items: center;
+  gap: 5px 8px;
+  padding: 9px 12px;
+  line-height: 1.4;
+}
+.etp-node-fold > summary:hover {
+  background: var(--etp-accent-bg);
+}
+.etp-node-fold > summary:hover .etp-node-title {
+  color: var(--etp-accent);
+}
+.etp-node-fold[open] > summary {
+  border-bottom: 1px solid var(--etp-accent);
+  border-radius: var(--etp-radius) var(--etp-radius) 0 0;
+  background: var(--etp-accent-bg);
+}
+.etp-node-idx {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--etp-border);
+  border-radius: 999px;
+  background: var(--etp-bg);
+  color: var(--etp-muted);
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.etp-node-fold[open] > summary .etp-node-idx {
+  border-color: var(--etp-accent);
+  background: var(--etp-accent);
+  color: var(--etp-bg);
+}
+.etp-node-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--etp-text);
+  letter-spacing: 0.01em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.etp-node-sub {
+  flex: 1 0 100%;
+  order: 9;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--etp-muted);
+  overflow-wrap: anywhere;
+}
+.etp-node-fold > summary .etp-fold-hint {
+  background: var(--etp-bg);
+  border-color: var(--etp-border);
+  color: var(--etp-muted);
+}
+.etp-node-fold[open] > summary .etp-fold-hint {
+  background: var(--etp-bg);
+  border-color: var(--etp-accent);
+  color: var(--etp-accent);
+}
+.etp-node-fold > summary .etp-fold-caret {
+  color: var(--etp-muted);
+}
+.etp-node-fold[open] > summary .etp-fold-caret {
+  color: var(--etp-accent);
+}
+/* 静态常显节点（经典预判模型）：与展开节点同一视觉，不含折叠提示与箭头 */
+.etp-node-static {
+  border-style: solid;
+  border-color: var(--etp-accent);
+  background: var(--etp-bg);
+  box-shadow: inset 3px 0 0 var(--etp-accent);
+}
+.etp-node-static > .etp-node-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--etp-accent);
+  border-radius: var(--etp-radius) var(--etp-radius) 0 0;
+  background: var(--etp-accent-bg);
+  color: var(--etp-text);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.etp-node-static > .etp-node-head .etp-node-idx {
+  border-color: var(--etp-accent);
+  background: var(--etp-accent);
+  color: var(--etp-bg);
+}
+
+.etp-node-fold {
+  transition: border-color 0.45s ease, background-color 0.45s ease, box-shadow 0.45s ease;
+}
+.etp-node-fold > summary {
+  transition: background-color 0.45s ease, border-color 0.45s ease;
+}
+.etp-node-fold > summary .etp-node-idx,
+.etp-node-fold > summary .etp-node-title,
+.etp-node-fold > summary .etp-fold-hint,
+.etp-node-fold > summary .etp-fold-caret {
+  transition: background-color 0.45s ease, border-color 0.45s ease, color 0.45s ease;
+}
