@@ -186,7 +186,7 @@ rm data/dashboard.db && node server.js
 - **① 浏览器层**：11 个旧页（`html[data-theme]` + `themes.css`）与 5 个五风格主题页（`public/etf-themed/v1..v5.html`），共 16 页；全部加载同一套共享配置与组件。
 - **② 共享配置与组件层**：`site-config.js`（含 `ANALYTICS_MODULES` 点分模块映射）、`site-header.css`、`site-settings.{js,css}`、`site-footer.{js,css}`、`site-analytics.js`、`site-forecast.{js,css}`、`pin-banner.{js,css}`、`page-rail.{js,css}`、`site-chart.{js,css}`、`themes.css`、`ui-kit.js`，单一来源，禁止逐页复制常量或重复实现。
 - **③ 数据入口**：旧页 / 主题页走 `/api/*` JSON；五风格主题页同时通过 `/data/public_etf.json | public_vol.json | public_m5.json` 数据桥读取同一份缓存（只读，不触发上游）；全站埋点以 `POST /api/analytics/collect` 批量上报（`sendBeacon`/`fetch keepalive`）。
-- **④ server.js**：Node.js 原生 `http`，零框架、CommonJS；负责路由、静态文件、API 聚合、限流、自然刻度定时调度、配置读写 / 备份 / 自重启回滚、埋点采集与统计接口。
+- **④ 服务端分层**：Node.js 原生 `http`，零框架、CommonJS；`server.js` 仅做入口装配、重启握手与监听；`server/routes/*` 按运维 / 波动率-M5 / 市场数据 / 页面分组路由（保持原匹配顺序），`server/middleware.js` 提供响应、ETag、静态文件与 JSON 缓存路由工厂，`server/scheduler.js` 编排启动预热与定时刷新，`server/html-shell.js` 为旧页注入公共 `<link>`/`<script>`；`lib/m5-state.js` 独立承载 M5 状态构建与抓取解析；自然刻度定时调度、配置读写 / 备份 / 自重启回滚、埋点采集与统计接口均按原契约保留。
 - **⑤ 业务模块层**：`lib/*` 按职责分为波动率与情绪、纳指先行与 ETF、宏观与机构、利率与大宗、基础设施（含 `lib/analytics.js` 埋点内存缓存与 30 秒异步落库）五组（见图中模块清单）。
 - **⑥ 持久化与上游**：SQLite `data/dashboard.db`（`kv` / `daily_closes` / `daily_meta` / `analytics_*` 7 张埋点表）、`data/state-cache.json`、只读基线 `data/seed/`；外部数据源全部经 `lib/api-cache.js` 访问。
 
@@ -197,11 +197,11 @@ rm data/dashboard.db && node server.js
 **一次数据请求（前后端交互）**：
 
 1. 浏览器（页面 JS / 共享组件 / 主题页 `theme-chrome`）发起 `GET /api/*`（可带 `?refresh=1`；`token` / `sharecode` 随请求）。
-2. `server.js` 路由调用 `lib/api-cache.js` 的 `cache.get(key, ttl, loader, { force, token })`，**禁止在请求处理函数内直连上游**。
+2. `server/routes/*` 路由调用 `lib/api-cache.js` 的 `cache.get(key, ttl, loader, { force, token })`（或经 `server/middleware.js` 的 `createCachedJsonRoute` 封装），**禁止在请求处理函数内直连上游**。
 3. 依次查 L1 内存（µs）→ L2 SQLite（ms）；命中直接返回，过期先返回旧值并后台刷新（stale-while-revalidate）。
 4. 未命中 / 过期 / `force` → 调用对应 `lib/*` 模块的 `loader()`；同一 key 并发请求共享一个 Promise（single-flight）。
 5. `lib/*` 采集并派生（快照 / 预判 / 全市场对比 / Mag7 均线等），需要时访问上游（腾讯日 K 走共享串行队列）；上游失败则保留旧数据并标记 `stale: true`，不抛 500。
-6. 结果写回 L1 + L2（`at` 写入真实时间戳），再经 `server.js` 以 JSON 返回；页面渲染 KPI / 表格 / `SiteChart`，`SitePinBanner` 读 `/api/state`。
+6. 结果写回 L1 + L2（`at` 写入真实时间戳），再经 `server/middleware.js` 以 JSON 返回；页面渲染 KPI / 表格 / `SiteChart`，`SitePinBanner` 读 `/api/state`。
 7. 五风格主题页不直连上游：`/data/public_*.json` → `lib/etf-pack-feed.js` 直接读取同一份缓存快照 → `live-adapter.js` 注入交付包；`EtfPackCache` 用 `sessionStorage` 缓存 5 分钟并在旧页空闲时预取。
 8. 埋点链路独立于行情缓存：`SiteAnalytics` 队列满 30 条或 4 秒（离开页面用 `sendBeacon`）→ `POST /api/analytics/collect` 只写 `lib/analytics.js` 内存桶 → 每 30 秒交换快照单事务批量 upsert 到 SQLite `analytics_*` 7 张表（失败并回内存）→ `GET /api/analytics/count` 汇总累计 PV/UV、近 5 分钟在线、模块 CTR 与主题排行供共享页脚渲染，`GET /api/analytics/summary` 支持按日时间序列、页面流转与明细查询。
 
@@ -210,7 +210,7 @@ rm data/dashboard.db && node server.js
 | 工作流 | 触发 | 流程 |
 |---|---|---|
 | 手动刷新 | 旧页 `#refreshBtn` / 主题页 `#tcRefreshBtn` | 旧页 `load(true)` → `/api/…?refresh=1` 强制回源；主题页 `refreshAll()` → 交付包刷新 / `loadLiveEtfData` → `refreshEtfForecast(true)` → `refreshEtfPeers(true)` → `EtfPackCache.fetchApi({force:true})` → 行情轮播 |
-| 定时调度与预热 | `lib/schedule.js` | `scheduleAligned(refreshEtf, 15min)` 自 09:00 起整点对齐刷新并写 SQLite slot；启动预热分阶段恢复 SQLite / 各模块快照，**不带 `force`** 回源避免 Yahoo 429；埋点 30 秒 `setInterval` 异步刷库 + 进程退出同步兜底 |
+| 定时调度与预热 | `server/scheduler.js` + `lib/schedule.js` | `scheduleAligned(refreshEtf, 15min)` 自 09:00 起整点对齐刷新并写 SQLite slot；启动预热分阶段恢复 SQLite / 各模块快照，**不带 `force`** 回源避免 Yahoo 429；埋点 30 秒 `setInterval` 异步刷库 + 进程退出同步兜底 |
 | 埋点采集与统计 | 全站 16 页 `SiteAnalytics` | 自动 PV（含 theme/prev/referer）+ 捕获阶段点击（归属最近模块）+ `IntersectionObserver` 曝光（点分模块名）+ `copy` 事件（含复制内容）→ 批量 `POST /api/analytics/collect` → 内存缓存 30 秒异步刷 SQLite（失败回缓存，保留 180 天）→ `/api/analytics/count` 驱动页脚 PV/UV/在线/最受欢迎模块（CTR）/最受欢迎主题（排除 `default`） |
 | 主题切换 | `#themeSelect` / `#tcThemeSelect` | 旧页 `applyTheme` 写 `html[data-theme]` + `localStorage[THEME_KEY]` 并重映射 `/etf` 链接；主题页直接 `location.href = /etf/<theme>`；`PACK_THEME_PATHS` 统一映射五风格路由 |
 | 配置保存与重启 | 设置面板 `#cfgBtn` | 先备份当前配置（保留 2 份历史）→ 写 SQLite + `.env`；含需重启项时 `POST /api/restart` 启动新进程并校验 `/api/health`，失败自动回滚 |
@@ -220,7 +220,7 @@ rm data/dashboard.db && node server.js
 
 ![前端组件交互](./docs/assets/component-interaction.svg)
 
-- **装配顺序**：旧页 `ui-kit.js → site-config.js → site-header.js → site-settings.js → site-footer.js → site-analytics.js → pin-banner.js → page-rail.js → nav.js → 页面.js`；主题页先加载 `etf-pack-cache.js` → 交付包数据/适配/图表 → `site-config.js` → 共享组件脚本（`site-header.js → site-settings.js → site-footer.js → site-analytics.js → pin-banner.js → page-rail.js`）→ `theme-chrome.js` → `site-forecast.js` → `etf-peers.js`。
+- **装配顺序**：旧页公共资源由 `server/html-shell.js` 按页面清单注入——样式 `styles/layers.css → styles/tokens.css → styles.css → components.css → ui-chart.css → pin-banner.css → page-rail.css → 页面 CSS → themes.css → site-header.css → site-settings.css → site-footer.css → site-fold.css`（仅 `/etf` 追加 `etf-peers.css`，再 `etf-diff.css`、`etf-midterm.css`）；脚本 `core/app-runtime.js → core/dom-utils.js → core/api-client.js → chart-zoom.js → ui-kit.js → site-config.js → site-header.js → site-settings.js → site-footer.js → site-analytics.js → pin-banner.js → page-rail.js → nav.js → etf-node.js → site-module-fold.js → 页面.js`（`/etf` 前置 `etf-pack-cache.js`、跳过 `site-module-fold.js`，页面段为 `etf-diff.js → site-forecast.js → etf.js → modules/etf-peers/peers-utils.js → etf-peers.js → etf-midterm.js`）。主题页样式 `etf-themed/packs/<pack>.css → pack-overrides.css → styles/layers.css → styles/tokens.css → theme-chrome.css → 共享组件 CSS → site-fold.css → etf-peers.css`，脚本 `etf-pack-cache.js → core/app-runtime.js → core/dom-utils.js → core/api-client.js → etf-themed/data.js → bundled-live-data.js → live-adapter.js → chart-zoom.js → site-chart.js → common-modules.js → theme-sync.js → etf-themed/packs/<pack>.js → site-config.js → 共享组件脚本 → theme-chrome.js → etf-node.js → site-forecast.js → ui-kit.js → modules/etf-peers/peers-utils.js → etf-peers.js → site-module-fold.js → etf-midterm.js`；完整清单见 `openspec/specs/components/spec.md`。
 - **配置单一来源**：`SITE_CONFIG` 向 `SiteHeader`（`THEMES` / `TABS` / 主题）、`SiteFooter`（`APP_VERSION` + `FOOTER_DISCLAIMER`）、`SiteAnalytics`（`ANALYTICS_MODULES` 点分模块映射 `主题.一级.二级.三级…`，层级无限扩展、大模块跨主题统一、靠后细分层可主题差异）、`SitePageRail`（`RAILS`）、导航与主题路由（`PACK_THEME_PATHS` / `PACKS`）下发配置；新增页面 / 主题只改配置或 CSS 变量，不改共享组件逻辑。
 - **主题页壳层**：`theme-chrome.js` 复用 `SiteHeader` DOM/CSS 注入 `.tc-shell-head`，依次挂载 `SitePageRail`、`SitePinBanner`、`SiteFooter`，通过 `ResizeObserver` 回写 `--tc-h`；交付包自带重复头部 / 侧栏 / 导航由 `theme-chrome.css` 隐藏。
 - **页面事件**：主题下拉切换换肤 / 跳主题页；刷新按钮调用页面 `load(true)` 或 `refreshAll()`；设置弹窗读写 `/api/config` 并触发 `/api/restart`；图表 hover 经 rAF 合并、尺寸变化由 `ResizeObserver` 重建；Meg7 / 指标表格行点击复用 `UIKit.renderDetailChart`（MA5 / MA20 / MA200）；`SiteAnalytics` 在捕获阶段统一记录点击 / 复制 / 曝光，点击与曝光按最近模块容器归属，页脚 `SiteFooter` 读取 `/api/analytics/count` 渲染版本号、访问统计（当前在线高亮）、最受欢迎的模块（点击率最高）与最受欢迎的主题（排除默认、不显示数字）。
@@ -239,8 +239,8 @@ rm data/dashboard.db && node server.js
 | `/liquidity` | `liquidity.html` + `liquidity.js` + `fed.js` + `buybacks.js` | `/api/liquidity`、`/api/fed`、`/api/buybacks` | `liquidity.js`、`fed.js`、`buybacks.js` |
 | `/commodities` | `commodities.html` + `commodities.js` | `/api/commodities` | `commodities.js` |
 | `/lihuo` | `lihuo.html` + `lihuo.js` | `/api/lihuo` | `lihuo.js` |
-| 旧路由 302 | `/institutional` → `/flows#cftc`、`/cta` → `/flows`、`/fed` → `/liquidity#fed`、`/buybacks` → `/liquidity#buybacks` | 同上 | `server.js` 兼容重定向 |
-| 全站公共 | `site-header` / `site-settings` / `site-footer` / `site-analytics` / `site-forecast` / `pin-banner` / `page-rail` / `site-chart` / `ui-kit` / `market-panels` | `/api/state`（置顶条）、`/api/analytics/collect`、`/api/analytics/summary`、`/api/analytics/count`、`/api/config*`、`/api/restart`、`/api/health`、`/api/cache/stats` | `api-cache.js`、`analytics.js`、`config.js`、`rate-limit.js`、`schedule.js`、`seed.js` |
+| 旧路由 302 | `/institutional` → `/flows#cftc`、`/cta` → `/flows`、`/fed` → `/liquidity#fed`、`/buybacks` → `/liquidity#buybacks` | 同上 | `server/routes/pages.js` 兼容重定向 |
+| 全站公共 | `core/app-runtime` / `core/dom-utils` / `core/api-client` / `site-header` / `site-settings` / `site-footer` / `site-analytics` / `site-forecast` / `pin-banner` / `page-rail` / `site-chart` / `ui-kit` / `market-panels` | `/api/state`（置顶条）、`/api/analytics/collect`、`/api/analytics/summary`、`/api/analytics/count`、`/api/config*`、`/api/restart`、`/api/health`、`/api/cache/stats` | `server/routes/*`、`server/middleware.js`、`server/scheduler.js`、`server/html-shell.js`、`api-cache.js`、`analytics.js`、`config.js`、`rate-limit.js`、`schedule.js`、`seed.js` |
 
 ### 缓存分层
 
@@ -346,9 +346,14 @@ rm data/dashboard.db && node server.js
 
 ```
 .
-├── server.js                # HTTP 服务 + 路由
-├── lib/                     # 各模块采集、派生与缓存（含 analytics.js 埋点内存缓存与 30s 刷库）
-├── public/                  # 11 个旧页 + etf-themed/ 5 个主题页 + 共享组件（site-*/pin-banner/page-rail/ui-kit/nav）
+├── server.js                # HTTP 服务入口（装配、重启握手、监听）
+├── server/                  # 服务端分层：middleware.js / routes/* / scheduler.js / html-shell.js
+├── lib/                     # 各模块采集、派生与缓存（m5-state.js 承载 M5 状态；analytics.js 埋点内存缓存与 30s 刷库）
+├── public/                  # 11 个旧页 + etf-themed/ 5 个主题页（packs/* 外置）
+│   ├── core/                # App 运行时（bus/registry）、DOM 工具、API 客户端
+│   ├── modules/etf-peers/   # ETF 对比模块纯工具子模块
+│   ├── styles/              # layers.css / tokens.css 语义分层
+│   └── …                    # 共享组件（site-* / site-fold.css / pin-banner / page-rail / ui-kit / nav）
 ├── scripts/vol-monitor.js   # 命令行监控（一次性 / 循环）
 ├── data/
 │   └── seed/                # 种子基线（真实数据快照，随仓库分发）
