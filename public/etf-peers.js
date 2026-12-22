@@ -3911,6 +3911,9 @@
       lastSig = sig;
       lastData = data;
       render(data);
+      if (window.App && window.App.bus) {
+        window.App.bus.emit('data:updated', { endpoint: '/api/etf', source: 'etf-peers', force: !!force });
+      }
     } catch (e) {
       if (!lastData) root.innerHTML = '<div class="etp-empty">全市场纳指 ETF 数据暂不可用，请稍后刷新。</div>';
     }
@@ -4103,6 +4106,13 @@
 
   window.EtfStackChart = { render: renderOutlookPointSvg, bindHover: bindOutlookPointHover, coreColors: CORE_COLORS };
   window.refreshEtfPeers = refreshEtfPeers;
+  if (window.App && window.App.registry) {
+    window.App.registry.register('etf-peers', {
+      repaint(reason) {
+        if (reason === 'data:updated' || reason === 'theme:changed' || reason === 'viewport:resized') window.repaintEtfPeers();
+      },
+    });
+  }
   refreshEtfPeers(false);
   window.setInterval(() => {
     if (document.visibilityState === 'visible') refreshEtfPeers(false);
