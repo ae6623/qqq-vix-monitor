@@ -202,6 +202,12 @@
     if (document.visibilityState === 'visible') loadTicker(false);
   }, 60000);
 
+  if (window.App && window.App.bus) {
+    window.App.bus.on('theme:changed', () => {
+      try { if (typeof window.repaintEtfPeers === 'function') window.repaintEtfPeers(); } catch { /* ignore */ }
+    });
+  }
+
   // ===== 公共刷新：驱动交付包刷新 + 实时预判模块刷新 =====
   const refreshBtn = header.querySelector('#tcRefreshBtn');
   const refreshLabel = refreshBtn ? refreshBtn.querySelector('.refresh-label') : null;
@@ -213,6 +219,7 @@
   const refreshAll = async () => {
     if (refreshing) return;
     refreshing = true;
+    if (window.App && window.App.bus) window.App.bus.emit('app:refresh', { force: true, source: 'theme-chrome' });
     if (refreshBtn) {
       refreshBtn.disabled = true;
       refreshBtn.classList.add('tc-refreshing');
@@ -236,6 +243,7 @@
         await window.refreshEtfPeers(true, shared);
       }
       await loadTicker(false);
+      if (window.App && window.App.bus) window.App.bus.emit('data:updated', { source: 'theme-chrome' });
     } catch (e) {}
     window.setTimeout(() => {
       refreshing = false;

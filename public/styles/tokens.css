@@ -1,0 +1,34 @@
+/* 全站语义 token 单一来源（别名层，向后兼容现有 --bg/--text/--rose 等变量与 --tc- / --etp- / --sfc- 组件变量）。
+ * 颜色值不在本文件重复定义，全部指向既有主题变量；默认暗色 + 五主题由 styles.css / themes.css 提供。 */
+
+:root,
+html[data-theme] {
+  /* 语义颜色 */
+  --c-up: var(--rose, #f87171);
+  --c-down: var(--emerald, #34d399);
+  --c-bg: var(--bg);
+  --c-surface: var(--card-solid, var(--bg-2));
+  --c-surface-2: var(--bg-2);
+  --c-text: var(--text);
+  --c-muted: var(--muted);
+  --c-muted-2: var(--muted-2);
+  --c-border: var(--line);
+  --c-border-strong: var(--line-strong);
+  --c-accent: var(--sky);
+  --c-warn: var(--amber);
+  --c-danger: var(--rose);
+  --c-ok: var(--emerald);
+
+  /* 语义间距/圆角/字体 */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: var(--radius, 18px);
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

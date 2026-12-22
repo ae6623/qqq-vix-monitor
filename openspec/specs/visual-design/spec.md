@@ -10,6 +10,7 @@
 - **五套主题 token 必须走 CSS 变量**：
   - 默认暗色 + 旧页主题层：`public/themes.css` 的 `html[data-theme]`；
   - 五风格主题页：`public/etf-themed/theme-chrome.css` 的 `html[data-pack="v1".."v5"]` 的 `--tc-*`；
+  - 语义别名层（全站 16 页）：`public/styles/tokens.css` 的 `--c-up/--c-down/--c-bg/--c-surface/--c-text/--c-muted/--c-border/--c-accent/--c-warn/--c-danger/--c-ok`（只引用既有主题变量，不重复定义色值）与间距 `--s-1..6`、圆角 `--r-sm/md/lg`、字体 `--font-sans/--font-mono`；级联层顺序在 `public/styles/layers.css`；
   - ETF 模块隔离变量：`site-forecast.css`（`--sfc-*`）、`etf-peers.css`（`--etp-*`）。
   - 禁止在组件 JS 中写死主题色（档位色等业务语义色除外，且必须同时保证浅色主题可读）。
 - **对比度门槛**：正文/表头/按钮/涨跌数字与背景对比度 ≥ 4.5（WCAG AA）。浅色三主题（V1/V3/V4）禁止出现深底浅字或浅底浅字残留；警告色在浅色主题统一深琥珀（`#8a5300` 一类），不要用亮黄；V4 例外：所有警告/强调改为黑/白/中性灰（无黄色）。

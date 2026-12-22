@@ -1,0 +1,3 @@
+/* 全局层叠顺序声明（零构建、原生 CSS Cascade Layers）。
+ * 现有样式表暂保持未分层（未分层规则优先于任何 @layer），后续迁移按层归位。 */
+@layer reset, tokens, base, components, modules, pages, themes, overrides;

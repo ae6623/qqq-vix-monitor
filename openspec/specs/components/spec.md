@@ -26,39 +26,58 @@
 | 全站折线缩放 | `public/chart-zoom.js` + `public/ui-chart.css` | 全部 16 页折线图 | `window.ChartZoom` 是横/纵轴缩放唯一实现：`state/ensureBase/view/applyX/stepX/stepY/applyYFactor/resetX/resetY/resetAll/fmt/toolbar/mountBar/bind/sync/destroy`；宿主 `_czState = {xZoom,xCenter,yZoom,baseKey}`；档位 `[1,1.5,2,3,4,6,8]`；输入：滚轮/ctrl+滚轮横轴、Shift+滚轮纵轴、鼠标拖动平移、双击重置横轴、触屏双指捏合/单指平移、工具栏 `[data-cz-x="in|out|reset"]`/`[data-cz-y="in|out|reset"]` 与 `[data-cz-val="x|y"]`（纵轴兼容 `data-ui-zoom`/`.ui-zoom-val`），事件用 `AbortController` 持久绑定；`baseKey` 变化重置横轴，纵轴保留；纵轴画布按 `H = T + B + max(minPlot, baseH−T−B)×yZoom` 自适应加高，全量 y 值域不裁切；横轴按可见区间重算 y 范围/刻度/标记/tooltip；`public/ui-chart.css` 提供工具栏换行、提示省略、平移光标与 ≤640px 隐藏提示；禁止各图/各页复制手势或按钮逻辑，样式不新增第二套工具栏类。 |
 | 分标的堆积折线对照图 | `public/etf-peers.js` + `public/etf-peers.css` | 5 主题页 `#etpWeekOutlookPoint`（价格模式）与旧页 `#etfKillPremiumChart`（溢价模式） | `window.EtfStackChart = { render, bindHover, coreColors }` 是「核心 3 只纵向堆叠面板 + 共享日期轴 + 逐点直标数值两行（`.wk-pt-plabel` / `.wk-pt-clabel`）+ 历史预测淡虚线 + 日期列 tooltip（rAF 合并、点击固定）」的唯一实现：模型支持 `.val/.chg`（回退 `.price/.chgPct`）、`mode:'premium'`（数值 `xx.xx%`、变动 `±x.xxpp`）、`domId/title/legend/ariaLabel/rowHint`、`archives[{baseDate,anchor,points}]`、`actualByDate/actualChgByDate/currentByDate`；`rowHit + onRowClick(code)` 模式按「标的行 × 日期列」拆分 `.wk-pt-rowhit[data-row-code][data-pt-idx]` 热区并点击触发回调（不固定 tooltip）；悬停事件按宿主用 `WeakMap` 独立 `AbortController`，同页可多图共存；`--etp-*` token 作用域为 `.etp-module, .etp-chart-scope`（含五风格与旧页浅色主题）；禁止在页面里复制第二套堆积面板 SVG/悬停实现。 |
 | 跨 Tab 复用面板 | `public/market-panels.js` + `market-panels.css` | `/leading`（风格因子 `#leadStyle`）、`/vol`（金融与 AI 动态 `#volNews`）、`/flows`（CFTC 持仓 `#cftc`） | `window.MarketPanels = { mountStyle, mountNews, mountCftc }`：唯一面板实现，分别挂载 `#instFactorTable` / `#instNewsTabs + #instNewsList` / `#instCotTable + #cotAsOfChip`，数据统一来自 `/api/institutional`（`factors` / `news` / `cot`），行点击展开共享 `UIKit.renderDetailChart`（沿用 `instOverlayQQQ` localStorage 与 QQQ 叠加），禁止在各页复制渲染/交互逻辑。 |
+| 前端运行时 | `public/core/app-runtime.js` | 全部 16 页 + 五主题页 | `window.App = { bus, registry }`：轻量事件总线 `on/once/off/emit` 与组件注册表 `register/get/has/list/repaint`；统一事件契约 `app:refresh`（手动/定时刷新广播）、`data:updated`（数据刷新完成，载荷 `{ endpoint, mode, meta }` 或 `{ source }`）、`node:expanded`、`theme:changed`、`viewport:resized`；`emit('site:*')` 同步派发同名 DOM `CustomEvent` 兼容旧监听方；订阅回调异常隔离不中断其他订阅者。新增跨模块协作优先走 `App.bus`，禁止再建第二套事件总线。 |
+| 前端 DOM/格式化工具 | `public/core/dom-utils.js` | 全部 16 页 + 五主题页 | `window.AppDom = { $, esc, fmtNum, pctStr, signedStr, toneCls, pad2, fmtDate, fmtTime, ... }` 唯一实现并挂回 `window.UIKit` 兼容；页面脚本禁止再复制同名工具函数（新代码直接用 `AppDom` 或 `UIKit`）。 |
+| 前端 API 客户端 | `public/core/api-client.js` | 全部 16 页 + 五主题页 | `window.AppApi = { getJson, createCachedClient, clear, ... }`：`getJson(url, { refresh, timeoutMs, signal })` 统一 `fetch` JSON、`refresh=true` 追加 `refresh=1`、in-flight 去重（同 URL 复用 Promise）与 `AbortController` 超时；`createCachedClient({ keyPrefix, ttlMs })` 提供 `peek/on/set/fetch/clear` sessionStorage 缓存；新代码与迁移模块统一走 `AppApi`，禁止重复写 fetch 去重样板。 |
+| 样式分层与语义 token | `public/styles/layers.css` + `public/styles/tokens.css` | 全部 16 页（旧页经壳层注入，主题页在包 CSS 之后、`theme-chrome.css` 之前加载） | `layers.css` 声明级联层顺序 `@layer reset, tokens, base, components, modules, pages, themes, overrides;`；`tokens.css` 是语义别名层唯一来源（`--c-up/--c-down/--c-bg/--c-surface/--c-surface-2/--c-text/--c-muted/--c-muted-2/--c-border/--c-border-strong/--c-accent/--c-warn/--c-danger/--c-ok`、间距 `--s-1..6`、圆角 `--r-sm/md/lg`、字体 `--font-sans/--font-mono`），颜色值只引用既有主题变量（`--rose/--emerald/--bg/--text/...`），不重复定义颜色；新组件优先用语义 token，禁止新增重复颜色常量。`themes.css` 既有 `!important` 暂保留，需按计算样式基线分批迁移。 |
+| 服务端 HTML 壳层 | `server/html-shell.js` | 8 个旧页 HTML（`public/*.html`） | `PAGE_SHELL` 单一声明每页 `css/postThemeCss/preJs/omitJs/js`；`BASE_CSS = ['styles/layers.css','styles/tokens.css','styles.css','components.css','ui-chart.css','pin-banner.css','page-rail.css']`、`THEME_CSS = ['themes.css','site-header.css','site-settings.css','site-footer.css','etf-peers.css']`、`BASE_JS = ['core/app-runtime.js','core/dom-utils.js','core/api-client.js','chart-zoom.js','ui-kit.js','site-config.js','site-header.js','site-settings.js','site-footer.js','site-analytics.js','pin-banner.js','page-rail.js','nav.js','etf-node.js','site-module-fold.js']`；旧页 HTML 只保留 `<!-- SHELL:HEAD -->` / `<!-- SHELL:SCRIPTS -->` 占位与页面私有资源，新增/调整公共资源只改本清单，禁止逐页手写重复标签。 |
+| ETF 纯工具子模块 | `public/modules/etf-peers/peers-utils.js` | `etf-peers.js`、五主题页 | `window.EtfPeersUtils`：自 `etf-peers.js` 原样抽出的纯工具/统计/几何函数（`linReg/normCdf/nextCnTradingDates/sigmaROf/robustDiffStats/hash32/seededNormal/medianOfArr/estimateTextW/scaleForValues/...` 与 `CN_HOLIDAYS/WEEKDAY_CN`），算法零改动；`etf-peers.js` 顶部解构引用，须在其之前加载。 |
+| 主题页交付包外置 | `public/etf-themed/packs/v{1..5}-*.{css,js}` | 5 个主题页 HTML | 原页内联 `<style>`/`<script>` 原样外置为同目录同步文件，HTML 在原先内联位置以 `<link>`/`<script>` 引用，保持样式与执行时序不变；主题页扩展仍只放 `theme-chrome.*` / `etf-peers.*` / 共享组件，不修改 packs 内既有渲染逻辑。 |
 | 通用 UI 工具与共享图表样式 | `public/ui-kit.js` + `public/ui-chart.css` | 全部 16 页 | `UIKit.$ / esc / fmtNum / pctStr / toneCls` 等；跑马灯实现已迁到 `SitePinBanner.mountMarquee`，`UIKit.mountPinMarquee` 仅保留兼容委托；`renderDetailChart(container, item, opts)` 支持 `opts.maLines = [{key,label,color,strokeColor?,width?,opacity?,tipColor?}]` 自定义均线（图例/路径/tooltip 统一按 `maDefs` 渲染，未传时保持默认 MA20/MA60）；Mag7 展开图使用 `m5/m20/m200` 均线；`renderCompareChart(container, rawSeries, opts)` 支持 hist 归一化模式与对齐原始值模式（`dates` + series `values`、`normalize:false`、`includeZero:false`、`yFormat/valueFormat/tooltipTitle/tooltipRow`）、末端标签（`endLabels/endLabelOf/labelFontSize`）、内建底部时间轴滑块（`mountTimeBrush`，`onBrushChange(d0,d1,s,e,total)`）、纵轴缩放（`zoomable` 生成 `.ui-chart-tools`/`[data-ui-zoom="in|out|reset"]`/`.ui-zoom-val` `×N`，状态存容器 `_uiCompareState.yZoom`，支持 `opts.yZoom`/`onZoomChange`；始终使用可见区间全量 y 范围（含 `includeZero` 与 padding），画布高度按 `H = round(T + B + (baseH − T − B) × yZoom)` 自适应增高，SVG viewBox 与渲染高度同步变化，折线纵向拉开且不被裁切，不改日期范围；返回对象含 `height`）与通用标记（`opts.markers = [{date, value|seriesKey, text|label|icon, kind?, tip?, color?, spanTo?}]`：绘制 `.ui-chart-marker` 圆点/文本/`<title>`、贯穿绘图区的日期竖线 `.ui-chart-marker-line`（`x = 标记点 x`，`y1 = 绘图区顶`、`y2 = 绘图区底`）以及可选 `spanTo` 对应 `.ui-chart-marker-span` 竖直价差连线（从 `value` 连到 `spanTo`，夹紧在绘图区内；默认 `opacity:0`，悬停标记时显示；`spanTo` 有效即渲染连线，不因像素距离小省略）；标记层必须位于 `.ui-chart-hit` 命中层之后以支持悬停提示与连线，按已放置矩形做防重叠上下错位并钳制在绘图区内，颜色走 `--ui-chart-marker-color` 变量，kind 生成 `.ui-chart-marker-{kind}` 供模块用 token 映射）、预测区与预测系列（`opts.forecastFrom` + `opts.forecastLabel` 在绘图区绘制 `.ui-chart-forecast-band` 浅灰背景与顶部 `.ui-chart-forecast-label` 标签；系列 `noEndLabel:true` 跳过末端标签，`role:'forecast'` 供模块 tooltip 输出 `[预测]` 行，`dash/width/opacity` 原样渲染虚线），并导出 `resolveCompareWindow(dates, { rangeMonths, startIdx, endIdx })` 供模块复用日期窗口计算；`public/ui-chart.css` 是 `.ui-chart-*`/`.ui-zoom*`/`.ui-brush*`/`.liq-range`/`.ui-chart-marker*`/`.ui-chart-forecast-*` 唯一来源（`components.css` 与 `liquidity.css` 不再重复定义），模块只映射 `--ui-chart-*` token。 |
 
 ## 2. 加载顺序（强制）
 
-旧页（`public/*.html`）：
+旧页（`public/*.html`）：公共 `<link>`/`<script>` 由 `server/html-shell.js` 注入 `<!-- SHELL:HEAD -->` / `<!-- SHELL:SCRIPTS -->` 占位，输出顺序固定为：
 ```html
+<link rel="stylesheet" href="/styles/layers.css">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/components.css">
 <link rel="stylesheet" href="/ui-chart.css">
 <link rel="stylesheet" href="/pin-banner.css">
 <link rel="stylesheet" href="/page-rail.css">
+<!-- 页面私有 css（PAGE_SHELL[page].css） -->
 <link rel="stylesheet" href="/themes.css">
 <link rel="stylesheet" href="/site-header.css">
 <link rel="stylesheet" href="/site-settings.css">
 <link rel="stylesheet" href="/site-footer.css">
 <link rel="stylesheet" href="/etf-peers.css">
+<!-- 可选 postThemeCss -->
 ...
-<script src="/ui-kit.js"></script>
+<script src="/core/app-runtime.js"></script>
+<script src="/core/dom-utils.js"></script>
+<script src="/core/api-client.js"></script>
 <script src="/chart-zoom.js"></script>
+<script src="/ui-kit.js"></script>
 <script src="/site-config.js"></script>
 <script src="/site-header.js"></script>
 <script src="/site-settings.js"></script>
 <script src="/site-footer.js"></script>
 <script src="/site-analytics.js"></script>
-<script src="/page-rail.js"></script>
 <script src="/pin-banner.js"></script>
+<script src="/page-rail.js"></script>
 <script src="/nav.js"></script>
 <script src="/etf-node.js"></script>
 <script src="/site-module-fold.js"></script>
+<!-- 页面私有 js（可选 preJs + PAGE_SHELL[page].js） -->
 ```
 
 五风格主题页（`public/etf-themed/*.html`）：
 ```html
+<link rel="stylesheet" href="/etf-themed/packs/<pack>.css">
 <link rel="stylesheet" href="/etf-themed/pack-overrides.css">
+<link rel="stylesheet" href="/styles/layers.css">
+<link rel="stylesheet" href="/styles/tokens.css">
 <link rel="stylesheet" href="/etf-themed/theme-chrome.css">
 <link rel="stylesheet" href="/site-header.css">
 <link rel="stylesheet" href="/site-settings.css">
@@ -70,6 +89,17 @@
 <link rel="stylesheet" href="/site-forecast.css">
 ...
 <script src="/etf-pack-cache.js"></script>
+<script src="/core/app-runtime.js"></script>
+<script src="/core/dom-utils.js"></script>
+<script src="/core/api-client.js"></script>
+<script src="/etf-themed/data.js"></script>
+<script src="/etf-themed/bundled-live-data.js"></script>
+<script src="/etf-themed/live-adapter.js"></script>
+<script src="/chart-zoom.js"></script>
+<script src="/site-chart.js"></script>
+<script src="/etf-themed/common-modules.js"></script>
+<script src="/etf-themed/theme-sync.js"></script>
+<script src="/etf-themed/packs/<pack>.js"></script>
 <script src="/site-config.js"></script>
 <script src="/site-header.js"></script>
 <script src="/site-settings.js"></script>
@@ -81,9 +111,10 @@
 <script src="/etf-node.js"></script>
 <script src="/site-forecast.js"></script>
 <script src="/ui-kit.js"></script>
-<script src="/chart-zoom.js"></script>
+<script src="/modules/etf-peers/peers-utils.js"></script>
 <script src="/etf-peers.js"></script>
 <script src="/site-module-fold.js"></script>
+<script src="/etf-midterm.js"></script>
 ```
 
 旧页 `public/etf.html` 额外在 `etf.css` 后加载 `/site-forecast.css`，在 `etf-peers.css` 后加载 `/etf-diff.css` 与 `/etf-midterm.css`，在 `/etf.js` 前依次加载 `/etf-node.js`、`/etf-diff.js` 与 `/site-forecast.js`，在 `/etf-peers.js` 之后加载 `/etf-midterm.js`；五主题页同样在 `/site-forecast.js` 前加载 `/etf-node.js`，否则 `EtfNode` 未定义时节点 summary 会退化为无提示/无箭头的旧结构；五主题页在 `/etf-peers.js` 之后加载 `/site-module-fold.js`，使脚本执行时动态预判/对比模块已同步插入 DOM；五主题页 `/etf-midterm.css` 位于 `/site-forecast.css` 之后、`/etf-peers.css` 之前，`/etf-midterm.js` 位于 `/site-module-fold.js` 之后（依赖 `etf-peers.css` 的 `.etp-chart-scope` token 与 `EtfNode`）。

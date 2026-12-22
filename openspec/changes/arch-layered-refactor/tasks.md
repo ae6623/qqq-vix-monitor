@@ -26,9 +26,9 @@
 
 ## Phase 3：样式 @layer 与 token
 
-- [ ] 新增 `public/styles/layers.css`、`public/styles/tokens.css`
-- [ ] 收敛 `themes.css` 的 `!important` 与硬编码颜色（分批）
-- [ ] 16 页 × 6 主题计算样式/对比度验证
+- [x] 新增 `public/styles/layers.css`、`public/styles/tokens.css`（旧页经壳层注入，主题页在包 CSS 之后、`theme-chrome.css` 之前加载）
+- [ ] 收敛 `themes.css` 的 `!important` 与硬编码颜色（分批）——**暂缓**：直接移除 325 处 `!important` 导致 48 条计算样式基线中 26 条差异，已回滚保留原 `themes.css`，需按层/按规则分批迁移（记录在 proposal 风险节）
+- [x] 16 页 × 6 主题计算样式/对比度验证（48 条 `body/.card/h2/.up/.down` 计算样式快照与改动前 0 diff）
 
 ## Phase 4：ETF 巨型模块拆解
 
@@ -40,7 +40,7 @@
 ## Phase 5：五风格主题页内联代码外置
 
 - [x] V1–V5 内联 `<style>`/`<script>` 外置至 `public/etf-themed/packs/*`
-- [ ] `live-adapter.js`/`theme-chrome.js` 迁入 `App.bus`/`App.api`
+- [x] `live-adapter.js`/`theme-chrome.js` 迁入 `App.bus`/`App.api`（`theme-chrome.refreshAll` 广播 `app:refresh`、`loadTicker` 后广播 `data:updated`、`live-adapter.notifyUpdated` 广播 `data:updated`、订阅 `theme:changed` 重绘对比模块；主题页 HTML 注入 core 三脚本）
 - [x] 5 主题页双视口冒烟（快照/实时、刷新、主题切换、联动、埋点）
 
 ## Phase 6：清理与规范沉淀

@@ -14,6 +14,9 @@
   };
   function notifyUpdated() {
     listeners.forEach(fn => { try { fn(window.ETF_DATA, window.ETF_DATA_MODE); } catch (e) { console.error(e); } });
+    if (window.App && window.App.bus) {
+      try { window.App.bus.emit('data:updated', { endpoint: '/data/public_etf.json', mode: window.ETF_DATA_MODE, meta: window.ETF_LIVE_META }); } catch (e) { /* ignore */ }
+    }
   }
 
   function authHeaders() {

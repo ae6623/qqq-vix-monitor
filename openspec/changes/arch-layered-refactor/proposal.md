@@ -33,5 +33,5 @@
 
 - 风险：路由顺序变化导致匹配差异 → 用 `scripts/arch-baseline.js` 在改动前后比对 24 接口 + 3 桥接的字段/类型/状态码/ETag 行为；路由分发保持原顺序。
 - 风险：脚本时序变化 → 所有拆分保持同步 `<script>` 顺序与 `window.*` 全局导出；逐页 Playwright 冒烟。
-- 风险：CSS 层叠变化 → 计算样式基线对比后再动 `!important`。
+- 风险：CSS 层叠变化 → 计算样式基线对比后再动 `!important`。实验证明一次性移除 `themes.css` 325 处 `!important` 会造成 48 条基线中 26 条差异，因此本期保留 `themes.css` 原样，仅引入 `layers.css`/`tokens.css` 并在后续按规则分批迁移（每批必须计算样式 0 diff）。
 - 回滚：每个 Phase 独立 commit，可单独 revert，无数据/算法迁移。

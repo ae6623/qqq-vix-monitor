@@ -19,6 +19,7 @@
 
 ## 2. 服务端规则
 
+- 分层结构（强制）：`server.js` 仅保留入口装配、重启握手与监听；`dispatch(req,res)` 按 `ops-api` → `vol-m5-api` → `market-api` → `pages` 顺序分发（保持原路由匹配顺序）；HTTP/缓存辅助统一在 `server/middleware.js`（`send/readJsonBody/etagOf/serveFile/createCachedJsonRoute`）；运维接口在 `server/routes/ops-api.js`，波动率与 M5 接口在 `server/routes/vol-m5-api.js`，市场数据接口在 `server/routes/market-api.js`（模块级 JSON 缓存 key 指纹逐字保留），页面/旧路由兼容/主题页/数据桥接/静态兜底在 `server/routes/pages.js`；M5 状态构建与抓取解析在 `lib/m5-state.js`；启动预热与定时刷新在 `server/scheduler.js`；旧页公共 head/scripts 注入在 `server/html-shell.js`。新增路由必须挂到对应 `server/routes/*.js`，不得回写 `server.js` 单文件。
 - **所有上游请求必须走缓存层**；请求处理函数禁止直接调用采集函数。
 - 新增数据源必须在 `openspec/specs/data-and-cache/spec.md` 的 TTL 表登记，TTL 与调度周期一致。
 - 上游失败返回旧快照并标 `stale: true`，不抛 500；错误信息短（主机名+错误码），不透传长 URL/HTML。
@@ -31,7 +32,9 @@
 - DOM 查询统一 `const $ = (id) => document.getElementById(id)`；用户输入/上游文本插入 HTML 前必须 `esc()`。
 - 外部 JSON 与状态字段做空值/`Number.isFinite` 防护；异步竞态用签名或 in-flight 去重，避免旧响应覆盖新状态。
 - 图表 hover 必须 `requestAnimationFrame` 合并，缓存 `getBoundingClientRect` 并在 resize/重绘失效。
-- 共享组件与配置只用 `public/site-config.js`、`public/pin-banner.{js,css}` 等单一来源，禁止复制；新增公共脚本要更新全部旧页与主题页。
+- 共享组件与配置只用 `public/site-config.js`、`public/pin-banner.{js,css}` 等单一来源，禁止复制；新增公共脚本/样式只改 `server/html-shell.js` 的 `BASE_CSS/THEME_CSS/BASE_JS` 或 `PAGE_SHELL`（旧页）与主题页清单（主题页），不得逐页手写重复标签。
+- 前端公共基建（强制）：`window.App`（`bus` 事件 `app:refresh`/`data:updated`/`node:expanded`/`theme:changed`/`viewport:resized` + `registry`）、`window.AppDom`（`$`/`esc`/`fmt*`/`toneCls` 唯一实现，挂回 `UIKit`）、`window.AppApi`（`getJson` fetch 去重 + 超时、`createCachedClient`）；新代码与迁移模块统一使用，禁止再复制第二套工具/事件总线/fetch 样板。
+- 样式分层：`public/styles/layers.css` 声明 `@layer reset, tokens, base, components, modules, pages, themes, overrides`，`public/styles/tokens.css` 是语义别名层唯一来源（`--c-*`/`--s-*`/`--r-*`/`--font-*`，颜色只引用既有主题变量不重复定义）；新样式优先用语义 token；`themes.css` 既有 `!important` 迁移前必须用计算样式基线验证零 diff。
 - 首屏壳层就绪门：全部 16 页加载 `site-header.css` 的 `html:not(.site-ready) body` 隐藏规则（3 秒 failsafe），共享 `etf-node.js` 在 `DOMContentLoaded` 标记 `html.site-ready`；禁止各页自行添加隐藏/显示脚本或内联样式。
 - 主题页扩展只加独立文件（`theme-chrome`、`etf-peers`）与共享组件（`site-forecast`、`site-chart` 等）并注入 DOM，不改交付包原有渲染逻辑。
 - 主题/视觉改动必须同时检查默认暗色与浅色主题（V1/V3/V4）以及深色 V2/V5；保留 A 股涨红跌绿语义。
