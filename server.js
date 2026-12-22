@@ -1263,9 +1263,13 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (url.pathname === '/api/db/backup') {
+  if (url.pathname === '/api/db/backup' || url.pathname.startsWith('/api/db/backup/')) {
     if (req.method !== 'GET') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
-    const a = dbBackup.auth(req, url);
+    let pathToken = '';
+    if (url.pathname.startsWith('/api/db/backup/')) {
+      try { pathToken = decodeURIComponent(url.pathname.slice('/api/db/backup/'.length)); } catch { pathToken = ''; }
+    }
+    const a = dbBackup.auth(req, url, pathToken);
     if (!a.ok) return send(res, a.status, JSON.stringify({ error: a.error }));
     let backup = null;
     try {

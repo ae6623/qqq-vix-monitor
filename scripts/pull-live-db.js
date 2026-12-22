@@ -34,9 +34,14 @@ function stamp() {
 
 async function main() {
   const out = arg('out', path.join(DATA_DIR, 'backup-live', `dashboard-${stamp()}.db`));
-  const url = BASE + '/api/db/backup';
+  const url = BASE + '/api/db/backup/' + encodeURIComponent(TOKEN);
   const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.sqlite3' },
+    headers: {
+      Authorization: `Bearer ${TOKEN}`,
+      'X-DB-Backup-Token': TOKEN,
+      Cookie: `db_backup_token=${encodeURIComponent(TOKEN)}`,
+      Accept: 'application/vnd.sqlite3',
+    },
   });
   if (!res.ok) {
     let msg = '';
