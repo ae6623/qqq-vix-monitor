@@ -13,6 +13,7 @@ const rateLimit = require('./lib/rate-limit');
 const analytics = require('./lib/analytics');
 const seed = require('./lib/seed');
 const config = require('./lib/config');
+const dbBackup = require('./lib/db-backup');
 const { getLiquidity } = require('./lib/liquidity');
 const { getCta } = require('./lib/cta');
 const { getLeading } = require('./lib/leading');
@@ -1259,6 +1260,38 @@ const server = http.createServer(async (req, res) => {
     const oldPid = process.pid;
     send(res, 200, JSON.stringify({ ok: true, restarting: true, pid: oldPid }));
     res.on('finish', () => scheduleRestart({ reason: 'manual' }));
+    return;
+  }
+
+  if (url.pathname === '/api/db/backup') {
+    if (req.method !== 'GET') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+    const a = dbBackup.auth(req, url);
+    if (!a.ok) return send(res, a.status, JSON.stringify({ error: a.error }));
+    let backup = null;
+    try {
+      backup = dbBackup.exportBackup();
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.sqlite3',
+        'Content-Length': String(backup.size),
+        'Content-Disposition': `attachment; filename="${backup.filename}"`,
+        'Cache-Control': 'no-store',
+        'X-DB-Backup-Sha256': backup.sha256,
+        'X-DB-Backup-Mode': backup.mode,
+        'X-DB-Backup-Integrity': backup.integrity,
+      });
+      const stream = fs.createReadStream(backup.file);
+      const done = () => { try { if (backup) backup.cleanup(); } catch { /* ignore */ } };
+      stream.on('close', done);
+      stream.on('error', (e) => {
+        console.error('[db-backup] 读取失败:', e && (e.message || e));
+        try { res.destroy(); } catch { /* ignore */ }
+        done();
+      });
+      stream.pipe(res);
+    } catch (e) {
+      if (backup) { try { backup.cleanup(); } catch { /* ignore */ } }
+      return send(res, 500, JSON.stringify({ error: String(e && e.message ? e.message : e) }));
+    }
     return;
   }
 
