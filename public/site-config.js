@@ -9,6 +9,19 @@
   const THEME_KEY = '__dashboard_theme';
   const DEFAULT_THEME = 'cyberhud';
 
+  // 纳指 ETF 实时预判历史槽位（整点 + 半点）单一来源；整点沿用旧键 '10'..'15' 兼容历史 KV
+  const FORECAST_HISTORY_SLOTS = ['10', '10:30', '11', '11:30', '12', '12:30', '13', '13:30', '14', '14:30', '15'];
+  const forecastSlotMinutes = (slot) => {
+    const m = /^(\d{1,2})(?::(\d{2}))?$/.exec(String(slot == null ? '' : slot).trim());
+    if (!m) return -1;
+    return Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0);
+  };
+  const forecastSlotLabel = (slot) => {
+    const mins = forecastSlotMinutes(slot);
+    if (mins < 0) return String(slot == null ? '' : slot);
+    return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+  };
+
   const THEMES = [
     { id: 'default', name: '默认暗色', hint: '原始星空布局' },
     { id: 'editorial', name: 'V1 研究年鉴', hint: '白底年报风 · 细线分栏' },
@@ -315,6 +328,9 @@
     FOOTER_NOTICE,
     THEME_KEY,
     DEFAULT_THEME,
+    FORECAST_HISTORY_SLOTS,
+    forecastSlotMinutes,
+    forecastSlotLabel,
     THEMES,
     PACK_THEME_PATHS,
     TABS,

@@ -16,7 +16,10 @@
   const r3 = (v) => Math.round(v * 1000) / 1000;
   const HIST_COLORS = { '513100': '#38bdf8', '513300': '#a78bfa', '159509': '#f5b942' };
   const HIST_PALETTE = ['#38bdf8', '#a78bfa', '#f5b942', '#f87171', '#34d399'];
-  const DEFAULT_HOURS = ['10', '11', '12', '13', '14', '15'];
+  const SITE_CFG = window.SITE_CONFIG;
+  const DEFAULT_HOURS = SITE_CFG.FORECAST_HISTORY_SLOTS;
+  const slotMinutes = (s) => SITE_CFG.forecastSlotMinutes(s);
+  const slotLabel = (s) => SITE_CFG.forecastSlotLabel(s);
 
   function histMidOf(it) {
     if (!it) return null;
@@ -149,15 +152,26 @@
     const zeroSvg = lo < 0 && hi > 0
       ? `<line class="sfc-chart-zero" x1="${mL}" y1="${yOf(0).toFixed(1)}" x2="${W - mR}" y2="${yOf(0).toFixed(1)}"/>`
       : '';
-    const xTicksSvg = visibleIdxList.map((idx) => {
+    const xTickPositions = [];
+    const maxXTickLabels = Math.max(2, Math.floor(plotW / 36) + 1);
+    const xTickStep = Math.max(1, Math.ceil((visibleIdxList.length - 1) / (maxXTickLabels - 1)));
+    for (let i = 0; i < visibleIdxList.length; i += xTickStep) xTickPositions.push(i);
+    const lastVisPos = visibleIdxList.length - 1;
+    if (xTickPositions[xTickPositions.length - 1] !== lastVisPos) {
+      if (lastVisPos - xTickPositions[xTickPositions.length - 1] < xTickStep && xTickPositions.length > 1) xTickPositions.pop();
+      xTickPositions.push(lastVisPos);
+    }
+    const xTickPosSet = new Set(xTickPositions);
+    const xTicksSvg = visibleIdxList.map((idx, pos) => {
       const slot = slots[idx];
       const x = xOfIdx(idx).toFixed(1);
       const isClose = slot === '收盘';
-      const timeTxt = isClose ? '收盘' : `${slot}:00`;
-      const dateLine = dateMD ? `<tspan class="sfc-xtick-date" x="${x}" dy="0">${esc(dateMD)}</tspan>` : '';
-      const timeLine = `<tspan class="sfc-xtick-time" x="${x}" dy="${dateMD ? 12 : 0}">${esc(timeTxt)}</tspan>`;
+      const showLabel = xTickPosSet.has(pos);
+      const timeTxt = isClose ? '收盘' : slotLabel(slot);
+      const dateLine = dateMD && showLabel ? `<tspan class="sfc-xtick-date" x="${x}" dy="0">${esc(dateMD)}</tspan>` : '';
+      const timeLine = showLabel ? `<tspan class="sfc-xtick-time" x="${x}" dy="${dateMD ? 12 : 0}">${esc(timeTxt)}</tspan>` : '';
       return `<line class="sfc-chart-vgrid" x1="${x}" y1="${mT}" x2="${x}" y2="${mT + plotH}"/>`
-        + `<text class="sfc-chart-xtick${isClose ? ' sfc-chart-xtick-close' : ''}" x="${x}" y="${H - 22}" text-anchor="middle">${dateLine}${timeLine}</text>`;
+        + (showLabel ? `<text class="sfc-chart-xtick${isClose ? ' sfc-chart-xtick-close' : ''}" x="${x}" y="${H - 22}" text-anchor="middle">${dateLine}${timeLine}</text>` : '');
     }).join('');
     const closeLabelY = new Map();
     if (closeVisible) {
@@ -220,17 +234,13 @@
           ? ''
           : ` · 误差 ${errPx != null ? `${errPx >= 0 ? '+' : ''}${fmtP(errPx)} ` : ''}(${errPp != null ? `${errPp >= 0 ? '+' : ''}${errPp.toFixed(2)}pp` : '—'})`;
         const haltNote = p.halted ? ' · 停牌锁定' : (p.pendingResume ? ' · 临停待10:30复牌' : '');
-        return `<circle class="sfc-chart-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${s.color}" stroke-width="1.4"><title>${esc(`${dateTxt} ${p.hh}:00 ${s.it.shortName} 预测 ${fmtPx(p.price)}${fmtS(p.mid)}（${p.range}）${haltNote}${errTxt}`)}</title></circle>`;
+        return `<circle class="sfc-chart-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.4" fill="${s.color}" stroke-width="1.4"><title>${esc(`${dateTxt} ${slotLabel(p.hh)} ${s.it.shortName} 预测 ${fmtPx(p.price)}${fmtS(p.mid)}（${p.range}）${haltNote}${errTxt}`)}</title></circle>`;
       }).join('');
-      const firstVisibleHour = vs < ascHours.length ? ascHours[vs] : '';
       const labels = coords.map((p) => {
         if (compact || p.price == null) return '';
         const ly = pointLabelY.get(`${s.it.code}|${p.hh}`);
         if (ly == null) return '';
-        const atEdge = p.hh === firstVisibleHour;
-        const lx = atEdge ? p.x + 3 : p.x;
-        const anchor = atEdge ? 'start' : 'middle';
-        return `<text class="sfc-chart-pt-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" fill="${s.color}">${esc(fmtP(p.price))}${pctLabel(p.mid)}</text>`;
+        return `<text class="sfc-chart-pt-label" x="${p.x.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" fill="${s.color}">${esc(fmtP(p.price))}${pctLabel(p.mid)}</text>`;
       }).join('');
       return `<g class="sfc-chart-series" data-code="${esc(s.it.code)}">${line}${dots}${labels}</g>`;
     }).join('');
@@ -242,7 +252,7 @@
       const offPrice = hasCloseVal && latest && s.closePrice != null && latest.price != null ? r3(s.closePrice - latest.price) : null;
       const offCls = off == null ? '' : off >= 0 ? 'sfc-err-up' : 'sfc-err-down';
       const offTxt = off == null ? '' : `误差 ${offPrice != null ? `${offPrice >= 0 ? '+' : ''}${fmtP(offPrice)} ` : ''}(${off >= 0 ? '+' : ''}${off.toFixed(2)}pp)`;
-      const whenTxt = latest ? `${dateTxt} ${latest.hh}:00` : (dateTxt || '暂无预测');
+      const whenTxt = latest ? `${dateTxt} ${slotLabel(latest.hh)}` : (dateTxt || '暂无预测');
       return `<span class="sfc-legend-item"><i style="background:${s.color}"></i><span class="sfc-legend-name">${esc(s.it.shortName)}</span>`
         + (latest
           ? `<b class="${toneCls(latest.mid)}">预测 ${esc(`${fmtPx(latest.price)}${fmtS(latest.mid)}`)}</b><em>${esc(whenTxt)}</em>`
@@ -259,15 +269,15 @@
       + '<span>误差 <b class="sfc-err-up-txt">+ 橙</b> / <b class="sfc-err-down-txt">− 蓝</b></span>'
       + '<span>线色区分 ETF · 价格旁括号为涨跌幅（红涨绿跌） · 悬停查看预测 / 收盘 / 误差</span></div>';
     const note = hasClose
-      ? `实线/圆点 = 每小时实时预判中枢（预测价）；最后一小段虚线与菱形 = ${dateTxt ? `${dateTxt} ` : ''}实际收盘价（从最新预测点连到收盘）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；涨跌数值红涨绿跌，误差 = 收盘 − 预测（价差与 pp，正值橙 / 负值蓝）；横轴按 10:00 → 15:00 正序并标日期，缺失小时不补点。`
-      : `实线/圆点 = 实时预判中枢（预测价）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；横轴按 10:00 → 15:00 正序并标日期，缺失小时不补点，折线仅连接已采集时点。`;
+      ? `实线/圆点 = 盘中实时预判中枢（预测价，整点与半点各取首次采集）；最后一小段虚线与菱形 = ${dateTxt ? `${dateTxt} ` : ''}实际收盘价（从最新预测点连到收盘）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；涨跌数值红涨绿跌，误差 = 收盘 − 预测（价差与 pp，正值橙 / 负值蓝）；横轴按 10:00 → 15:00 正序（含 :30 半点）并标日期，缺失时点不补点。`
+      : `实线/圆点 = 盘中实时预判中枢（预测价，整点与半点各取首次采集）；价格 = 前收盘 ×（1 + 涨跌幅），预测涨跌取区间低点与高点均值；横轴按 10:00 → 15:00 正序（含 :30 半点）并标日期，缺失时点不补点，折线仅连接已采集时点。`;
     const tipForIndex = (i) => {
       const slot = slots[i] || '';
       const isClose = slot === '收盘';
       const hourItem = isClose ? null : byHour.get(slot);
       const title = isClose
         ? `${dateTxt} 收盘 · 各 ETF 实际收盘与误差`
-        : `${dateTxt} ${slot}:00${hourItem ? ' · 实时预判中枢 vs 收盘' : ' · 未采集'}`;
+        : `${dateTxt} ${slotLabel(slot)}${hourItem ? ' · 实时预判中枢 vs 收盘' : ' · 未采集'}`;
       const rows = rawSeries.map((s) => {
         if (isClose) {
           if (s.close == null) return '';
@@ -370,7 +380,7 @@
         ${keyHtml}
         ${toolbarHtml}
         <div class="sfc-chart-box">
-          <svg class="sfc-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="实时预判预测价与实际收盘价折线图${dateTxt ? `（${dateTxt}）` : ''}，实线为预测价、虚线为实际收盘价，10:00 至 15:00 正序">
+          <svg class="sfc-chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="实时预判预测价与实际收盘价折线图${dateTxt ? `（${dateTxt}）` : ''}，实线为预测价、虚线为实际收盘价，10:00 至 15:00（含半点）正序">
             ${gridSvg}${zeroSvg}${xTicksSvg}${closeSvg}${seriesSvg}
             <line class="sfc-chart-guide" x1="0" y1="${mT}" x2="0" y2="${mT + plotH}" opacity="0"/>
             <rect class="sfc-chart-hit" x="${mL - 8}" y="${mT}" width="${plotW + 16}" height="${plotH}" fill="transparent" style="cursor:crosshair"/>
@@ -597,7 +607,7 @@
     const verLabel = isV2 ? 'V2' : 'V1';
     const hist = fc.liveHistory || {};
     const ascHours = (Array.isArray(hist.hours) && hist.hours.length ? hist.hours : DEFAULT_HOURS)
-      .slice().sort((a, b) => Number(a) - Number(b)).filter((h) => h !== '09');
+      .slice().sort((a, b) => slotMinutes(a) - slotMinutes(b)).filter((h) => h !== '09');
     const histItems = Array.isArray(hist.items) ? hist.items : [];
     const histDate = hist.tradeDate || (fc.snapshot && fc.snapshot.tradeDate) || '';
     const histPrev = !!(hist.isPreviousDay || hist.fallback);
@@ -654,7 +664,7 @@
               <span class="sfc-hist-arrow" aria-hidden="true"></span>
               <span class="sfc-hist-title">实时预判历史（${verLabel}）</span>
               <span class="sfc-hist-date">${esc(histDate || '--')}${histPrev ? '（上一交易日）' : ''}</span>
-              <span class="sfc-hist-range">10点–15点</span>
+              <span class="sfc-hist-range">10:00–15:00（含半点）</span>
               <span class="sfc-hist-count">${esc(countTxt)} · <span class="sfc-hist-when-closed">点击展开</span><span class="sfc-hist-when-open">点击收起</span></span>
             </summary>
             ${chart.html}
@@ -668,10 +678,10 @@
             <span class="sfc-hist-arrow" aria-hidden="true"></span>
             <span class="sfc-hist-title">实时预判历史（${verLabel}）</span>
             <span class="sfc-hist-date">${esc(histDate || '--')}</span>
-            <span class="sfc-hist-range">10点–15点</span>
+            <span class="sfc-hist-range">10:00–15:00（含半点）</span>
             <span class="sfc-hist-count">已记录 0/${ascHours.length} · 暂无历史</span>
           </summary>
-          <div class="sfc-hist-empty">暂无 ${verLabel} 盘中历史记录，A 股交易日开盘后 10:00 起自动记录。</div>
+          <div class="sfc-hist-empty">暂无 ${verLabel} 盘中历史记录，A 股交易日开盘后 10:00 起每半小时自动记录。</div>
         </details>`;
     }
 

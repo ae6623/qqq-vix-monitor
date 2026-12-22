@@ -20,6 +20,9 @@
     const n = Number(v);
     return Number.isFinite(n) ? n : NaN;
   };
+  const SITE_CFG = window.SITE_CONFIG;
+  const slotMinutes = (s) => SITE_CFG.forecastSlotMinutes(s);
+  const slotLabel = (s) => SITE_CFG.forecastSlotLabel(s);
   const round2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
   const signedNum = (v) => (Math.abs(v) < 0.005 ? 0 : v);
   const pctText = (v) => {
@@ -506,7 +509,7 @@
     const h1 = (fc && fc.liveHistory) || {};
     const h2 = (fcV2 && fcV2.liveHistory) || {};
     const rawHours = [...(Array.isArray(h1.hours) ? h1.hours : []), ...(Array.isArray(h2.hours) ? h2.hours : [])];
-    const hours = Array.from(new Set(rawHours.map((x) => String(x)))).filter((h) => h !== '09').sort((a, b) => Number(a) - Number(b));
+    const hours = Array.from(new Set(rawHours.map((x) => String(x)))).filter((h) => h !== '09').sort((a, b) => slotMinutes(a) - slotMinutes(b));
     const byHour1 = new Map((Array.isArray(h1.items) ? h1.items : []).map((x) => [String(x.hour), x]));
     const byHour2 = new Map((Array.isArray(h2.items) ? h2.items : []).map((x) => [String(x.hour), x]));
     const codes = [];
@@ -573,7 +576,7 @@
   function livePointDesc(row, h) {
     const p = row.pts.find((x) => x.h === h);
     if (!p) return '';
-    const parts = [`${row.code} ${row.name} · ${h}:00`];
+    const parts = [`${row.code} ${row.name} · ${slotLabel(h)}`];
     parts.push(`V1 ${p.v1 != null ? livePctText(row, p.v1) : '—'}${p.v1Halted ? '（停牌锁定）' : ''}`);
     parts.push(`V2 ${p.v2 != null ? livePctText(row, p.v2) : '—'}${p.v2Halted ? '（停牌锁定）' : ''}`);
     if (p.v1 != null && p.v2 != null) parts.push(`V2−V1 ${signedPp(round2(p.v2 - p.v1))}`);
@@ -584,7 +587,7 @@
 
   function renderLiveChart(live, W) {
     if (!live || !live.rows.length || !live.hours.length) {
-      return '<div class="ed-chart-empty">暂无盘中实时预判历史（10:00 起自动记录），当前仅展示表格与区间/偏差图。</div>';
+      return '<div class="ed-chart-empty">暂无盘中实时预判历史（10:00 起每半小时自动记录），当前仅展示表格与区间/偏差图。</div>';
     }
     const compact = W < 720;
     const padL = compact ? 50 : 58;
@@ -673,17 +676,17 @@
       parts.push(lineOf('v1', 'ed-live-line-v1'), lineOf('v2', 'ed-live-line-v2'));
       row.pts.forEach((p) => {
         const cx = xOf(hourIdx.get(p.h)).toFixed(1);
-        if (p.v1 != null) parts.push(`<circle cx="${cx}" cy="${yOf(p.v1).toFixed(1)}" r="3.4" class="ed-live-dot-v1"><title>${esc(`${row.code} ${row.name} ${p.h}:00 V1 ${livePctText(row, p.v1)}${p.v1Halted ? '（停牌锁定）' : ''}`)}</title></circle>`);
+        if (p.v1 != null) parts.push(`<circle cx="${cx}" cy="${yOf(p.v1).toFixed(1)}" r="3.4" class="ed-live-dot-v1"><title>${esc(`${row.code} ${row.name} ${slotLabel(p.h)} V1 ${livePctText(row, p.v1)}${p.v1Halted ? '（停牌锁定）' : ''}`)}</title></circle>`);
         if (p.v2 != null) {
           const cy = Number(yOf(p.v2).toFixed(1));
-          parts.push(`<path d="M ${cx} ${(cy - 4).toFixed(1)} L ${Number(cx) + 4} ${cy.toFixed(1)} L ${cx} ${(cy + 4).toFixed(1)} L ${Number(cx) - 4} ${cy.toFixed(1)} Z" class="ed-live-dot-v2"><title>${esc(`${row.code} ${row.name} ${p.h}:00 V2 ${livePctText(row, p.v2)}${p.v2Halted ? '（停牌锁定）' : ''}`)}</title></path>`);
+          parts.push(`<path d="M ${cx} ${(cy - 4).toFixed(1)} L ${Number(cx) + 4} ${cy.toFixed(1)} L ${cx} ${(cy + 4).toFixed(1)} L ${Number(cx) - 4} ${cy.toFixed(1)} Z" class="ed-live-dot-v2"><title>${esc(`${row.code} ${row.name} ${slotLabel(p.h)} V2 ${livePctText(row, p.v2)}${p.v2Halted ? '（停牌锁定）' : ''}`)}</title></path>`);
         }
       });
       // 时间刻度
       live.hours.forEach((h, i) => {
         parts.push(`<line x1="${xOf(i).toFixed(1)}" y1="${plotTop}" x2="${xOf(i).toFixed(1)}" y2="${plotBottom}" class="ed-svg-grid" opacity="0.45"/>`);
         if (!compact || i === 0 || i === slots - 1 || i === Math.floor(slots / 2)) {
-          parts.push(`<text x="${xOf(i).toFixed(1)}" y="${H - 12}" text-anchor="middle" class="ed-svg-tick">${esc(`${h}:00`)}</text>`);
+          parts.push(`<text x="${xOf(i).toFixed(1)}" y="${H - 12}" text-anchor="middle" class="ed-svg-tick">${esc(slotLabel(h))}</text>`);
         }
       });
       // 各点位直标版本 / 价格 / 涨跌幅（版本色 + 涨跌红绿），自动避让不重叠
@@ -693,9 +696,20 @@
       const labelsSvg = [];
       const fits = (r) => r.x >= 2 && r.x + r.w <= W - 2 && r.y >= yMin && r.y + r.h <= yMax
         && !placed.some((q) => rectsHit(r, q));
+      const labelStep = compact ? 1 : (slots > 6 ? 2 : 1);
+      const compactLabelIdx = new Set();
+      if (compact) {
+        const n = Math.min(slots, slots <= 5 ? slots : 4);
+        for (let k = 0; k < n; k++) {
+          compactLabelIdx.add(Math.round(k * (slots - 1) / Math.max(1, n - 1)));
+        }
+      }
       live.hours.forEach((h, i) => {
         const p = row.pts[i];
         if (!p) return;
+        if (compact) {
+          if (!compactLabelIdx.has(i)) return;
+        } else if (labelStep > 1 && i % labelStep !== 0 && i !== slots - 1) return;
         const px = xOf(i);
         const entries = [];
         const collect = (key, pct, halted) => {
@@ -717,19 +731,22 @@
             const lineGap = 13;
             const th = 25;
             const cx0 = Math.max(padL + tw / 2 + 1, Math.min(W - padR - tw / 2 - 1, px));
-            const cand = [
-              [cx0, ent.py - 18], [cx0, ent.py + 20],
-              [cx0, ent.py - 32], [cx0, ent.py + 34],
-              [cx0 - tw * 0.55, ent.py - 18], [cx0 + tw * 0.55, ent.py - 18],
-              [cx0 - tw * 0.55, ent.py + 20], [cx0 + tw * 0.55, ent.py + 20],
-            ];
+            const baseLo = yMin + 10;
+            const baseHi = yMax - th;
+            const ideal = Math.max(baseLo, Math.min(baseHi, ent.py - 18));
+            const ys = [ideal];
+            for (let by = baseLo; by <= baseHi; by += 4) ys.push(by);
+            ys.sort((a, b) => Math.abs(a - ideal) - Math.abs(b - ideal));
+            const xs = [cx0, Math.max(tw / 2 + 2, cx0 - tw * 0.55), Math.min(W - 2 - tw / 2, cx0 + tw * 0.55)];
             let chosen = null;
-            for (const [cx, baseY] of cand) {
-              const rect = { x: cx - tw / 2, y: baseY - 10, w: tw, h: th };
-              if (fits(rect)) { chosen = { cx, baseY, rect }; break; }
+            outer: for (const cx of xs) {
+              for (const baseY of ys) {
+                const rect = { x: cx - tw / 2, y: baseY - 10, w: tw, h: th };
+                if (fits(rect)) { chosen = { cx, baseY, rect }; break outer; }
+              }
             }
             if (!chosen) {
-              const baseY = ent.py - 18;
+              const baseY = ideal;
               chosen = { cx: cx0, baseY, rect: { x: cx0 - tw / 2, y: baseY - 10, w: tw, h: th } };
             }
             placed.push(chosen.rect);
@@ -1126,11 +1143,11 @@
                   <span class="ed-lg"><i class="ed-sw ed-sw-line-v1"></i>V1 实时点位（实线 + 圆点）</span>
                   <span class="ed-lg"><i class="ed-sw ed-sw-line-v2"></i>V2 实时点位（虚线 + 菱形）</span>
                   <span class="ed-lg"><i class="ed-sw ed-sw-spot"></i>现价涨跌幅</span>
-                  <span class="ed-us">按标的分面板 · 纵轴为该标的预判/现价涨跌幅（%）· 各点位直标价格与涨跌 · 红涨绿跌 · 10:00 → 15:00</span>
+                  <span class="ed-us">按标的分面板 · 纵轴为该标的预判/现价涨跌幅（%）· 各点位直标价格与涨跌 · 红涨绿跌 · 10:00 → 15:00（整点 / 半点）</span>
                 </span>
               </div>
               <div class="ed-chart-wrap" id="etfDiffLiveWrap"><div class="ed-chart-empty">展开并绘制实时折线…</div></div>
-              <div class="ed-block-note ed-live-note">V1 取自 forecast.liveHistory、V2 取自 forecastV2.liveHistory；各点位直标版本、价格与涨跌幅（价格按现价与前收基准换算，红涨绿跌）；每行右上直标最新 V1 / V2 及与现价的绝对偏差，右侧菱形标出当前现价涨跌幅；悬停可查看名称、版本价格 / 涨跌与 V2−V1 差。</div>
+              <div class="ed-block-note ed-live-note">V1 取自 forecast.liveHistory、V2 取自 forecastV2.liveHistory；整点与半点均采集（每半小时首个快照冻结），密集点位自动抽稀价格标注，悬停每个点位仍可查看版本价格 / 涨跌与 V2−V1 差；每行右上直标最新 V1 / V2 及与现价的绝对偏差，右侧菱形标出当前现价涨跌幅。</div>
             </div>
             <div class="ed-group ed-now-group">
               <div class="ed-group-head">
