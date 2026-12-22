@@ -1541,8 +1541,24 @@ const server = http.createServer(async (req, res) => {
     return serveFile(req, res, path.join(PUBLIC_DIR, 'liquidity.html'));
   }
 
-  if (url.pathname === '/cta' || url.pathname === '/cta/') {
-    return serveFile(req, res, path.join(PUBLIC_DIR, 'cta.html'));
+  if (url.pathname === '/flows' || url.pathname === '/flows/') {
+    return serveFile(req, res, path.join(PUBLIC_DIR, 'flows.html'));
+  }
+
+  // 旧 Tab 路由兼容：保留 query，跳到新 Tab 对应折叠节点
+  const LEGACY_TAB_REDIRECTS = {
+    '/cta': '/flows',
+    '/cta/': '/flows',
+    '/institutional': '/flows#cftc',
+    '/institutional/': '/flows#cftc',
+    '/fed': '/liquidity#fed',
+    '/fed/': '/liquidity#fed',
+    '/buybacks': '/liquidity#buybacks',
+    '/buybacks/': '/liquidity#buybacks',
+  };
+  if (LEGACY_TAB_REDIRECTS[url.pathname]) {
+    res.writeHead(302, { Location: LEGACY_TAB_REDIRECTS[url.pathname] + (url.search || ''), 'Cache-Control': 'no-store' });
+    return res.end();
   }
 
   if (url.pathname === '/leading' || url.pathname === '/leading/') {
@@ -1551,18 +1567,6 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/commodities' || url.pathname === '/commodities/') {
     return serveFile(req, res, path.join(PUBLIC_DIR, 'commodities.html'));
-  }
-
-  if (url.pathname === '/fed' || url.pathname === '/fed/') {
-    return serveFile(req, res, path.join(PUBLIC_DIR, 'fed.html'));
-  }
-
-  if (url.pathname === '/institutional' || url.pathname === '/institutional/') {
-    return serveFile(req, res, path.join(PUBLIC_DIR, 'institutional.html'));
-  }
-
-  if (url.pathname === '/buybacks' || url.pathname === '/buybacks/') {
-    return serveFile(req, res, path.join(PUBLIC_DIR, 'buybacks.html'));
   }
 
   if (url.pathname === '/etf' || url.pathname === '/etf/') {
