@@ -39,9 +39,9 @@
 
 ## Phase 5：五风格主题页内联代码外置
 
-- [ ] V1–V5 内联 `<style>`/`<script>` 外置至 `public/etf-themed/packs/*`
+- [x] V1–V5 内联 `<style>`/`<script>` 外置至 `public/etf-themed/packs/*`
 - [ ] `live-adapter.js`/`theme-chrome.js` 迁入 `App.bus`/`App.api`
-- [ ] 5 主题页双视口冒烟（快照/实时、刷新、主题切换、联动、埋点）
+- [x] 5 主题页双视口冒烟（快照/实时、刷新、主题切换、联动、埋点）
 
 ## Phase 6：清理与规范沉淀
 
