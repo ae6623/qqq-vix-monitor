@@ -21,7 +21,7 @@ const PAGE_SHELL = {
     postThemeCss: ['etf-diff.css', 'etf-midterm.css'],
     preJs: ['etf-pack-cache.js'],
     omitJs: ['site-module-fold.js'],
-    js: ['etf-diff.js', 'site-forecast.js', 'etf.js', 'etf-peers.js', 'etf-midterm.js'],
+    js: ['etf-diff.js', 'site-forecast.js', 'etf.js', 'modules/etf-peers/peers-utils.js', 'etf-peers.js', 'etf-midterm.js'],
   },
   'index.html': {
     css: ['market-panels.css'],

@@ -32,7 +32,7 @@
 
 ## Phase 4：ETF 巨型模块拆解
 
-- [ ] 拆分 `public/etf-peers.js` 为 `public/modules/etf-peers/*` + 薄门面
+- [x] 拆分 `public/etf-peers.js` 为 `public/modules/etf-peers/*` + 薄门面（已抽出 peers-utils.js 纯工具/统计/几何函数）
 - [ ] 拆分 `public/etf.js` 为 `public/modules/etf/*` + 薄门面
 - [ ] 接入 `App.bus` / `App.registry`，保留 `window.*` 兼容导出
 - [ ] `/etf` 与 5 主题页交互/图表零变化验证
