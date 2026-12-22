@@ -11,6 +11,18 @@ let mag7RangeMonths = 12;
 let overlayQQQ = true;
 try { overlayQQQ = localStorage.getItem('leadingOverlayQQQ') !== '0'; } catch { /* 隐私模式默认开 */ }
 
+const stylePanel = window.MarketPanels ? window.MarketPanels.mountStyle('leadStyle') : null;
+
+async function loadStyle(force) {
+  if (!stylePanel) return;
+  try {
+    const r = await fetch('/api/institutional' + (force ? '?refresh=1' : ''), { cache: 'no-store' });
+    const s = await r.json();
+    if (!r.ok || s.error) throw new Error(s.error || 'HTTP ' + r.status);
+    stylePanel.render(s);
+  } catch { /* 风格因子面板失败不影响主页面 */ }
+}
+
 function renderVerdict(s) {
   const sc = s.verdict?.score;
   renderVerdictCard({
@@ -189,11 +201,11 @@ function insertMag7Detail() {
 }
 
 function insertDetail() {
-  document.querySelectorAll('.liq-detail-row').forEach((el) => el.remove());
+  document.querySelectorAll('#leadIndTable .liq-detail-row').forEach((el) => el.remove());
   if (!selectedKey || !snapshot) return;
   const item = (snapshot.indicators || []).find((x) => x.key === selectedKey);
   if (!item) return;
-  const tr = document.querySelector(`tr.liq-row[data-key="${selectedKey}"]`);
+  const tr = document.querySelector(`#leadIndTable tr.liq-row[data-key="${selectedKey}"]`);
   if (!tr) return;
   const ranges = [[3, '3M'], [6, '6M'], [12, '1Y'], [0, '全部']]
     .map(([r, label]) => `<button type="button" data-dr="${r}" class="${detailRangeMonths === r ? 'on' : ''}">${label}</button>`).join('');
@@ -284,7 +296,7 @@ document.addEventListener('click', (e) => {
     if (snapshot) drawSemiCompareChart(snapshot);
     return;
   }
-  const drb = e.target.closest('.liq-range button[data-dr]');
+  const drb = e.target.closest('#leadBreadth .liq-range button[data-dr]');
   if (drb) {
     detailRangeMonths = Number(drb.dataset.dr);
     insertDetail();
@@ -307,10 +319,10 @@ document.addEventListener('click', (e) => {
     insertMag7Detail();
     return;
   }
-  const tr = e.target.closest('tr.liq-row');
+  const tr = e.target.closest('#leadIndTable tr.liq-row');
   if (tr) {
     selectedKey = selectedKey === tr.dataset.key ? null : tr.dataset.key;
-    document.querySelectorAll('tr.liq-row').forEach((row) => row.classList.toggle('selected', row.dataset.key === selectedKey));
+    document.querySelectorAll('#leadIndTable tr.liq-row').forEach((row) => row.classList.toggle('selected', row.dataset.key === selectedKey));
     insertDetail();
   }
 });
@@ -318,6 +330,7 @@ document.addEventListener('click', (e) => {
 $('refreshBtn').addEventListener('click', () => {
   $('refreshBtn').classList.add('spin');
   load(true).finally(() => $('refreshBtn').classList.remove('spin'));
+  loadStyle(true);
 });
 
 const qqqToggleEl = $('qqqToggle');
@@ -331,6 +344,7 @@ qqqToggleEl?.addEventListener('click', () => {
   syncQqqToggle();
   insertDetail();
   insertMag7Detail();
+  if (stylePanel) stylePanel.setOverlay(overlayQQQ);
 });
 
 document.addEventListener('keydown', (e) => {
@@ -342,4 +356,5 @@ document.addEventListener('keydown', (e) => {
 });
 
 load(false);
-setInterval(() => load(false), 10 * 60 * 1000);
+loadStyle(false);
+setInterval(() => { load(false); loadStyle(false); }, 10 * 60 * 1000);

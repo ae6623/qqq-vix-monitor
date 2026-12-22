@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/ui-chart.css">
 <link rel="stylesheet" href="/pin-banner.css">
 <link rel="stylesheet" href="/page-rail.css">
+<link rel="stylesheet" href="/market-panels.css">
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 
 <link rel="stylesheet" href="./themes.css">
@@ -65,6 +66,19 @@
       <div class="pulse-stats-wrap">
         <div class="pulse-stats" id="m5VolStats"></div>
       </div>
+    </div>
+  </section>
+
+  <section class="card vol-alerts-summary" id="m5VolAlerts" data-fold-title="波动率核心告警摘要" data-fold-sub="盘前风控警报：当前触发与最近记录，决定灯号与仓位档位">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">VOLATILITY ALERTS · 盘前风控告警</div>
+        <h2>波动率核心告警摘要</h2>
+      </div>
+      <a class="m5-alerts-link" href="/vol#volAlerts">查看全部告警 →</a>
+    </div>
+    <div class="alert-now" id="m5AlertNow">
+      <div class="alert-none">加载中…</div>
     </div>
   </section>
 

@@ -12,6 +12,18 @@ const cls = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const RATING_CN = { 'extreme fear': '极度恐惧', fear: '恐惧', neutral: '中性', greed: '贪婪', 'extreme greed': '极度贪婪' };
+
+const newsPanel = window.MarketPanels ? window.MarketPanels.mountNews('volNews') : null;
+
+async function loadNews(force) {
+  if (!newsPanel) return;
+  try {
+    const r = await fetch('/api/institutional' + (force ? '?refresh=1' : ''), { cache: 'no-store' });
+    const s = await r.json();
+    if (!r.ok || s.error) throw new Error(s.error || 'HTTP ' + r.status);
+    newsPanel.render(s);
+  } catch { /* 新闻面板失败不影响主页面 */ }
+}
 const TERM_CN = {
   contango: '正价差（常态）',
   backwardation: '倒挂（避险）',
@@ -596,6 +608,7 @@ async function loadVol(force) {
 $('refreshBtn').addEventListener('click', () => {
   loadVol(true);
   loadFearGreed(true);
+  loadNews(true);
 });
 
 let overlayRows = null;
@@ -867,6 +880,7 @@ async function boot() {
     loadFearGreed(false).catch(() => {}).then(() => LB.set(45)),
     loadOverlay(overlayDays).catch(() => {}).then(() => LB.set(72)),
     loadVol(false).catch(() => {}).then(() => LB.set(92)),
+    loadNews(false).catch(() => {}),
   ];
 
   // 并行跑，但最多等 15 秒，超时也收掉加载条，避免永远卡着

@@ -691,6 +691,35 @@ async function loadPulse() {
   if (vs) renderPulseVol(vs);
 }
 
+async function loadVolAlerts() {
+  const box = $('m5AlertNow');
+  if (!box) return;
+  try {
+    const r = await fetch('/api/vol/alerts?limit=12', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    const alerts = Array.isArray(d.alerts) ? d.alerts.slice(-6).reverse() : [];
+    if (!alerts.length) {
+      box.innerHTML = '<div class="alert-none">当前无波动率告警：VIX 涨幅、绝对水平、期限结构、放量反弹均未触发</div>';
+      return;
+    }
+    box.innerHTML = alerts.map((a) => {
+      const lv = a.level === 'critical' ? 'critical' : a.level === 'warning' ? 'warning' : 'info';
+      const icon = lv === 'critical' ? '!!' : lv === 'warning' ? '!' : 'i';
+      const at = a.at ? new Date(a.at).toLocaleString('zh-CN', { hour12: false }) : '';
+      return `<div class="m5-alert-row ${lv}">
+        <div class="m5-alert-icon">${icon}</div>
+        <div>
+          <div class="m5-alert-title">${esc(a.title || '')}</div>
+          <div class="m5-alert-detail">${esc(a.detail || '')}${at ? ` · ${esc(at)}` : ''}</div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch {
+    box.innerHTML = '<div class="alert-none">告警数据暂不可用</div>';
+  }
+}
+
 async function load(force) {
   const btn = $('refreshBtn');
   btn.classList.add('loading');
@@ -718,7 +747,7 @@ async function load(force) {
   }
 }
 
-$('refreshBtn').addEventListener('click', () => { load(true); loadPulse(); });
+$('refreshBtn').addEventListener('click', () => { load(true); loadPulse(); loadVolAlerts(); });
 
 let resizeTimer = null;
 window.addEventListener('resize', () => {
@@ -737,5 +766,6 @@ document.addEventListener('site:moduleexpand', (e) => {
 
 load(false);
 loadPulse();
+loadVolAlerts();
 // 每 30 分钟强制回源一次，拉 QQQ 最新价（?refresh=1 忽略 raw 缓存直连上游）
-setInterval(() => { load(true); loadPulse(); }, 30 * 60 * 1000);
+setInterval(() => { load(true); loadPulse(); loadVolAlerts(); }, 30 * 60 * 1000);

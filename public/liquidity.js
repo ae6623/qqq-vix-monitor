@@ -1,4 +1,5 @@
 'use strict';
+(function () {
 
 const $ = (id) => document.getElementById(id);
 
@@ -1073,11 +1074,11 @@ function allRows(s) {
 }
 
 function insertDetail() {
-  document.querySelectorAll('.liq-detail-row').forEach((el) => el.remove());
+  document.querySelectorAll('tbody:not(#fedTable) > tr.liq-detail-row').forEach((el) => el.remove());
   if (!selectedKey || !snapshot) return;
   const row = allRows(snapshot).find((r) => r.key === selectedKey);
   if (!row) return;
-  const tr = document.querySelector(`tr.liq-row[data-key="${selectedKey}"]`);
+  const tr = document.querySelector(`tbody:not(#fedTable) > tr.liq-row[data-key="${selectedKey}"]`);
   if (!tr) return;
   tr.insertAdjacentHTML('afterend', detailHtml(row));
   const host = tr.nextElementSibling?.querySelector('[data-liq-chart-host]');
@@ -1104,7 +1105,7 @@ function renderChartInto(host, row) {
 
 function selectRow(key) {
   selectedKey = selectedKey === key ? null : key;
-  document.querySelectorAll('tr.liq-row').forEach((tr) => {
+  document.querySelectorAll('tbody:not(#fedTable) > tr.liq-row').forEach((tr) => {
     tr.classList.toggle('selected', tr.dataset.key === selectedKey);
   });
   insertDetail();
@@ -1151,14 +1152,14 @@ async function load(force) {
 }
 
 document.addEventListener('click', (e) => {
-  const rb = e.target.closest('.liq-range button');
+  const rb = e.target.closest('.liq-range button[data-r]');
   if (rb) {
     rangeMonths = Number(rb.dataset.r);
     insertDetail();
     return;
   }
   const tr = e.target.closest('tr.liq-row');
-  if (tr) selectRow(tr.dataset.key);
+  if (tr && !tr.closest('#fedTable')) selectRow(tr.dataset.key);
 });
 
 $('refreshBtn').addEventListener('click', () => {
@@ -1180,3 +1181,5 @@ qqqToggleEl?.addEventListener('click', () => {
 
 load(false);
 setInterval(() => load(false), 10 * 60 * 1000);
+
+})();

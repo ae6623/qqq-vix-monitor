@@ -5,6 +5,7 @@
   const esc = (s) => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+  const MERGED = !!document.getElementById('liqLens');
   let state = null;
   let tfDays = 365;
   let showQqq = true;
@@ -564,18 +565,20 @@
 
   function renderAll(data) {
     state = data;
-    const livePill = $('livePill');
-    const liveText = $('liveText');
-    if (data.stale) {
-      livePill.className = 'live-pill stale';
-      liveText.textContent = '缓存回退';
-    } else {
-      livePill.className = 'live-pill ok';
-      liveText.textContent = data.cached ? '缓存命中' : '实时';
-    }
-    if (data.updatedAt) {
-      const d = new Date(data.updatedAt);
-      $('asof').textContent = window.SiteHeader.formatAsof(d);
+    if (!MERGED) {
+      const livePill = $('livePill');
+      const liveText = $('liveText');
+      if (data.stale) {
+        livePill.className = 'live-pill stale';
+        liveText.textContent = '缓存回退';
+      } else {
+        livePill.className = 'live-pill ok';
+        liveText.textContent = data.cached ? '缓存命中' : '实时';
+      }
+      if (data.updatedAt) {
+        const d = new Date(data.updatedAt);
+        $('asof').textContent = window.SiteHeader.formatAsof(d);
+      }
     }
     const errBanner = $('errBanner');
     if (Array.isArray(data.errors) && data.errors.length) {
@@ -608,7 +611,7 @@
       const errBanner = $('errBanner');
       errBanner.hidden = false;
       errBanner.textContent = '加载失败：' + (e.message || e);
-      $('liveText').textContent = '异常';
+      if (!MERGED) $('liveText').textContent = '异常';
     } finally {
       btn.disabled = false;
     }

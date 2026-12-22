@@ -48,6 +48,8 @@
 
 | [REQ-2026-12-22-线上DB备份下载](./REQ-2026-12-22-线上DB备份下载.md) | 新增 DB_BACKUP_TOKEN 与 /api/db/backup 线上 SQLite 一致性备份下载及 pull-live-db 脚本 | 已实现 |
 
+| [REQ-2026-12-22-非ETF-Tab模块重组](./REQ-2026-12-22-非ETF-Tab模块重组.md) | 非 ETF Tab 收敛为 8 个，新增 /flows、/liquidity 整合 fed/buybacks，抽取 market-panels 共享面板 | 已实现 |
+
 ## 发布记录
 
 | 文档 | 版本 | 状态 |

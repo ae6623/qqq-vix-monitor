@@ -1,4 +1,5 @@
 'use strict';
+(function () {
 
 const { $, fmtNum, pctStr, toneCls, renderVerdictCard, renderDetailChart, bindCrosshair } = window.UIKit;
 
@@ -6,6 +7,7 @@ let snapshot = null;
 let selectedKey = null;
 let compareRangeMonths = 6;
 let detailRangeMonths = 12;
+const MERGED = !!document.getElementById('liqLens');
 let overlayQQQ = true;
 try { overlayQQQ = localStorage.getItem('fedOverlayQQQ') !== '0'; } catch { /* 忽略 */ }
 
@@ -260,11 +262,11 @@ function renderTable(s) {
 }
 
 function insertDetail() {
-  document.querySelectorAll('.liq-detail-row').forEach((el) => el.remove());
+  document.querySelectorAll('#fedTable tr.liq-detail-row').forEach((el) => el.remove());
   if (!selectedKey || !snapshot) return;
   const item = (snapshot.indicators || []).find((x) => x.key === selectedKey);
   if (!item) return;
-  const tr = document.querySelector(`tr.liq-row[data-key="${selectedKey}"]`);
+  const tr = document.querySelector(`#fedTable tr.liq-row[data-key="${selectedKey}"]`);
   if (!tr) return;
   const ranges = [[3, '3M'], [6, '6M'], [12, '1Y'], [0, '全部']]
     .map(([r, label]) => `<button type="button" data-dr="${r}" class="${detailRangeMonths === r ? 'on' : ''}">${label}</button>`).join('');
@@ -313,13 +315,15 @@ function render(s) {
   if (selectedKey && !(s.indicators || []).some((x) => x.key === selectedKey)) selectedKey = null;
   insertDetail();
 
-  const stale = s.stale;
-  $('livePill').classList.toggle('stale', !!stale);
-  $('liveText').textContent = stale ? '缓存数据' : 'LIVE · 30 分钟更新';
-  $('asof').textContent = stale
-    ? '缓存 · ' + window.SiteHeader.formatAsof(s.generatedAt)
-    : '美联储快照 · 数据截至 ' + (s.asOf || '--') + ' · ' + window.SiteHeader.formatAsof(s.generatedAt);
-  $('footTime').textContent = '快照生成于 ' + new Date(s.generatedAt).toLocaleString('zh-CN', { hour12: false });
+  if (!MERGED) {
+    const stale = s.stale;
+    $('livePill').classList.toggle('stale', !!stale);
+    $('liveText').textContent = stale ? '缓存数据' : 'LIVE · 30 分钟更新';
+    $('asof').textContent = stale
+      ? '缓存 · ' + window.SiteHeader.formatAsof(s.generatedAt)
+      : '美联储快照 · 数据截至 ' + (s.asOf || '--') + ' · ' + window.SiteHeader.formatAsof(s.generatedAt);
+    $('footTime').textContent = '快照生成于 ' + new Date(s.generatedAt).toLocaleString('zh-CN', { hour12: false });
+  }
 }
 
 async function load(force) {
@@ -329,9 +333,11 @@ async function load(force) {
     if (!r.ok || s.error) throw new Error(s.error || 'HTTP ' + r.status);
     render(s);
   } catch (e) {
-    $('livePill').classList.add('stale');
-    $('liveText').textContent = '连接失败';
-    $('asof').textContent = String(e.message || e);
+    if (!MERGED) {
+      $('livePill').classList.add('stale');
+      $('liveText').textContent = '连接失败';
+      $('asof').textContent = String(e.message || e);
+    }
   }
 }
 
@@ -349,10 +355,10 @@ document.addEventListener('click', (e) => {
     insertDetail();
     return;
   }
-  const tr = e.target.closest('tr.liq-row');
+  const tr = e.target.closest('#fedTable tr.liq-row');
   if (tr) {
     selectedKey = selectedKey === tr.dataset.key ? null : tr.dataset.key;
-    document.querySelectorAll('tr.liq-row').forEach((row) => row.classList.toggle('selected', row.dataset.key === selectedKey));
+    document.querySelectorAll('#fedTable tr.liq-row').forEach((row) => row.classList.toggle('selected', row.dataset.key === selectedKey));
     insertDetail();
   }
 });
@@ -384,3 +390,5 @@ qqqToggleEl?.addEventListener('click', () => {
 
 load(false);
 setInterval(() => load(false), 10 * 60 * 1000);
+
+})();

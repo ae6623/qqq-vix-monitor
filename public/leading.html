@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/vol.css">
 <link rel="stylesheet" href="/liquidity.css">
 <link rel="stylesheet" href="/leading.css">
+<link rel="stylesheet" href="/market-panels.css">
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 
 <link rel="stylesheet" href="/themes.css">
@@ -146,15 +147,36 @@
     <div class="liq-split">点击任意一行展开历史走势、20/60/120 日均线与 QQQ 累计涨跌叠加对比。</div>
   </section>
 
+  <!-- 5. 机构风格与 Smart Money 因子轮动（迁自原机构页，属于股市内部结构） -->
+  <section id="leadStyle" class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">SMART MONEY FACTORS · 进攻/防御 · 动量 · 质量 · AI 主题</div>
+        <h2>机构风格与 Smart Money 因子轮动</h2>
+      </div>
+    </div>
+    <div class="liq-table-wrap">
+      <table class="liq-table inst-factor-table">
+        <thead>
+          <tr><th>因子 / 比值</th><th>类别</th><th>最新</th><th>5日 / 20日</th><th>趋势站位</th><th>含义</th></tr>
+        </thead>
+        <tbody id="instFactorTable">
+          <tr><td colspan="6" class="liq-loading">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="liq-split">点击任意因子展开可滑动历史走势与 QQQ 累计涨跌叠加对比。</div>
+  </section>
+
   <footer class="foot">
     <div class="foot-grid">
       <div>
         <h3>计算口径</h3>
-        <p>QQQ 趋势预判由四维先行指标合成（每维 +1 / 0 / −1，合计 −4 ~ +4）：① 半导体先锋（SOXX 趋势分与相对 QQQ 20 日超额）；② 内部广度与风险偏好（QQQE/QQQ 等权比、XLY/XLP、IWM）；③ 跨市场先行（HYG/LQD、铜金比、BTC）；④ 权重动量与实际利率（Mag7 站上 MA20 家数与 FRED DFII10 20 日变化）。SOXL 3x 波动损耗 = SOXL 20 日实测涨跌 − 3 × SOXX 20 日涨跌，用于衡量高波动震荡市中的杠杆磨损。半导体模块同步展示 MU（美光）与 NVDA（英伟达）指标卡及联动口径：60 日同日收益率 Pearson 相关系数（与 SOXX / SOXL）和 5/20 日相对 SOXX 超额收益；归一化折线叠加 MU / NVDA。科技七巨头模块纳入美光 MU 共 8 只，④ 维度按 8 只口径计数（≥6 只站上 MA20 判共振、≤2 只判掉队）。</p>
+        <p>QQQ 趋势预判由四维先行指标合成（每维 +1 / 0 / −1，合计 −4 ~ +4）：① 半导体先锋（SOXX 趋势分与相对 QQQ 20 日超额）；② 内部广度与风险偏好（QQQE/QQQ 等权比、XLY/XLP、IWM）；③ 跨市场先行（HYG/LQD、铜金比、BTC）；④ 权重动量与实际利率（Mag7 站上 MA20 家数与 FRED DFII10 20 日变化）。SOXL 3x 波动损耗 = SOXL 20 日实测涨跌 − 3 × SOXX 20 日涨跌，用于衡量高波动震荡市中的杠杆磨损。半导体模块同步展示 MU（美光）与 NVDA（英伟达）指标卡及联动口径：60 日同日收益率 Pearson 相关系数（与 SOXX / SOXL）和 5/20 日相对 SOXX 超额收益；归一化折线叠加 MU / NVDA。科技七巨头模块纳入美光 MU 共 8 只，④ 维度按 8 只口径计数（≥6 只站上 MA20 判共振、≤2 只判掉队）。风格因子比值（XLK/XLU、SPLV/SPHB、MTUM/SPY、QUAL/SPY、RSP/SPY、HYG/IEF）与 AIQ 采用日线收盘按同日配对计算。</p>
       </div>
       <div>
         <h3>数据来源</h3>
-        <p>Yahoo Finance 日线：QQQ、SOXX、SOXL、SMH、MU、QQQE、IWM、XLY、XLP、TLT、HYG、LQD、HG=F、GC=F、BTC-USD 及 Mag7+MU（NVDA/MSFT/AAPL/AMZN/META/GOOGL/TSLA/MU）；FRED DFII10（10Y TIPS 实际利率）。30 分钟周期缓存刷新。</p>
+        <p>Yahoo Finance 日线：QQQ、SOXX、SOXL、SMH、MU、QQQE、IWM、XLY、XLP、TLT、HYG、LQD、HG=F、GC=F、BTC-USD 及 Mag7+MU（NVDA/MSFT/AAPL/AMZN/META/GOOGL/TSLA/MU）；FRED DFII10（10Y TIPS 实际利率）；风格因子来自 Yahoo Finance 2 年日线。30 分钟周期缓存刷新。</p>
       </div>
       <div>
         <h3>风险提示</h3>
@@ -184,6 +206,7 @@
 <script src="/nav.js"></script>
 <script src="/etf-node.js"></script>
 <script src="/site-module-fold.js"></script>
+<script src="/market-panels.js"></script>
 <script src="/leading.js"></script>
 </body>
 </html>

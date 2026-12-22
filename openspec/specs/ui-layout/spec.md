@@ -2,15 +2,17 @@
 
 ## 目的
 
-固定纳指监控页（`/leading`）、机构页（`/institutional`）、波动率页（`/vol`）、M5+ 策略页（`/m5`）、全球流动性页（`/liquidity`）、CTA 动量页（`/cta`）、大宗页（`/commodities`）、美联储页（`/fed`）与美债回购页（`/buybacks`）的区块顺序、信息层级与图表悬停行为，避免后续改动再次把主次颠倒或退化成"只有数字没有语义"。
+固定 7 个非 ETF 旧页（`/m5` 策略与风控、`/vol` 波动率与情绪、`/leading` 纳指先行与结构、`/flows` 资金流与仓位、`/liquidity` 美元流动性与利率、`/commodities` 宏观大宗定价、`/lihuo` 九紫离火）与 5 个五风格主题页的区块顺序、信息层级与图表悬停行为，避免后续改动再次把主次颠倒或退化成"只有数字没有语义"。
 
 ## 导航（强制）
 
-十一页共用同一条顶部导航（由 `public/nav.js` 单一配置源渲染），顺序固定：
+全站共用同一条顶部导航（由 `public/nav.js` 读取 `public/site-config.js` 单一配置源渲染），共 8 个 Tab，顺序固定（2026-12-22 分析师视角 Tab 重组）：
 
 ```
-纳指ETF（/etf） → 纳指监控（/leading） → 机构（/institutional） → 波动率（/vol） → M5+ 策略（/m5） → 全球流动性（/liquidity） → CTA 动量（/cta） → 大宗（/commodities） → 美联储（/fed） → 美债回购（/buybacks） → 九紫离火（/lihuo）
+纳指ETF（/etf） → 策略与风控（/m5） → 波动率与情绪（/vol） → 纳指先行与结构（/leading） → 资金流与仓位（/flows） → 美元流动性与利率（/liquidity） → 宏观大宗定价（/commodities） → 九紫离火（/lihuo）
 ```
+
+**旧路由兼容（强制）**：`/institutional` → 302 `/flows#cftc`、`/cta` → 302 `/flows`、`/fed` → 302 `/liquidity#fed`、`/buybacks` → 302 `/liquidity#buybacks`（均保留 query）；旧独立页面 `institutional.html/js/css`、`cta.html`、`fed.html`、`buybacks.html` 已删除，禁止恢复第二套实现。模块归属：`/m5` 顶部新增「波动率核心告警摘要」`#m5VolAlerts`（`/api/vol/alerts`）；`/vol` 底部新增「最新金融与 AI 动态」`#volNews`（`/api/institutional.news`）；`/leading` 内部广度之后新增「机构风格与 Smart Money 因子」`#leadStyle`（`/api/institutional.factors`）；`/flows` 含 CTA 趋势总览/跨资产温度/品种信号与 CFTC 持仓 `#cftc`；`/liquidity` 在原有 7 个流动性节点之后增加 `#fed`（美联储路径与双重使命）与 `#buybacks`（美债回购与长端托底）两个折叠节点，hash 自动展开。
 
 **首页自动跳转（强制）**：根路径 `/` 由服务端 `302` 跳转到 `/etf`（保留 `?sharecode=` 等查询参数），前端 `nav.js` 再按已保存主题把 `/etf` 落到对应主题页或默认旧页；波动率页仅通过 `/vol` 访问，Tab 链接、页内锚点与模块下拉均指向 `/vol`。
 
@@ -406,5 +408,5 @@ await page.$$eval('.light', els => els.map(e => ({
 
 ## 其他旧页 Top 模块编号折叠
 
-- 10 个非 ETF 旧页（`/m5`、`/vol`、`/institutional`、`/liquidity`、`/cta`、`/commodities`、`/fed`、`/buybacks`、`/leading`、`/lihuo`）的 `main.wrap > section` 由共享 `public/site-module-fold.js` 自动包装为 `.etp-fold.etp-node-fold.site-fold-node` 编号折叠节点；Tab 首次打开时首个模块默认展开并自动展开第二个模块，其余默认收起；折叠/展开统一使用 `EtfNode.animateFold` 默认动效，展开后用 `site:moduleexpand` 同步重绘隐藏图表；用户展开某模块后，下个兄弟模块默认自动展开，父模块展开后其第一个子模块也自动展开；用户收起模块后，同层下个兄弟模块自动展开（自动目标不再级联）。
+- 7 个非 ETF 旧页（`/m5`、`/vol`、`/leading`、`/flows`、`/liquidity`、`/commodities`、`/lihuo`）的 `main.wrap > section` 由共享 `public/site-module-fold.js` 自动包装为 `.etp-fold.etp-node-fold.site-fold-node` 编号折叠节点；Tab 首次打开时首个模块默认展开并自动展开第二个模块，其余默认收起；折叠/展开统一使用 `EtfNode.animateFold` 默认动效，展开后用 `site:moduleexpand` 同步重绘隐藏图表；用户展开某模块后，下个兄弟模块默认自动展开，父模块展开后其第一个子模块也自动展开；用户收起模块后，同层下个兄弟模块自动展开（自动目标不再级联）。
 - 模块编号按 DOM 顺序 `①…` 生成，标题优先读取 `data-fold-title` 否则取 section 首个 `h2`；单卡 section 隐藏 body 内重复原副标题/标题块并保留右侧控件，容器型 section 保留子卡片标题；`#globalGlossary` 词典不参与模块折叠；页面 hash 锚点指向折叠内模块时自动展开并滚动。

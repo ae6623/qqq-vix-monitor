@@ -257,7 +257,7 @@ function detailHtml(item) {
 }
 
 function insertDetail() {
-  document.querySelectorAll('.liq-detail-row').forEach((el) => el.remove());
+  document.querySelectorAll('tr.liq-row[data-key] + tr.liq-detail-row').forEach((el) => el.remove());
   if (!selectedKey || !snapshot) return;
   const item = (snapshot.items || []).find((x) => x.key === selectedKey);
   if (!item) return;
@@ -279,7 +279,7 @@ function insertDetail() {
 
 function selectRow(key) {
   selectedKey = selectedKey === key ? null : key;
-  document.querySelectorAll('tr.liq-row').forEach((tr) => {
+  document.querySelectorAll('#ctaTable tr.liq-row[data-key]').forEach((tr) => {
     tr.classList.toggle('selected', tr.dataset.key === selectedKey);
   });
   insertDetail();
@@ -324,7 +324,7 @@ document.addEventListener('click', (e) => {
     insertDetail();
     return;
   }
-  const tr = e.target.closest('tr.liq-row');
+  const tr = e.target.closest('#ctaTable tr.liq-row[data-key]');
   if (tr) selectRow(tr.dataset.key);
 });
 
