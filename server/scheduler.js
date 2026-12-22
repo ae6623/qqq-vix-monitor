@@ -1,0 +1,155 @@
+'use strict';
+
+/* 启动预热与定时刷新编排（原样搬移自 server.js）：TTL、延迟、顺序与日志保持 100% 不变。 */
+
+const path = require('path');
+const apiCache = require('../lib/api-cache');
+const { collect: collectVol, DATA_DIR: VOL_DIR, loadDaily: volLoadDaily } = require('../lib/vol-core');
+const { logAlerts: volLogAlerts } = require('../lib/vol-alerts');
+const { getLiquidity } = require('../lib/liquidity');
+const { getCta } = require('../lib/cta');
+const { getLeading } = require('../lib/leading');
+const { getCommodities } = require('../lib/commodities');
+const { getFed } = require('../lib/fed');
+const { getInstitutional } = require('../lib/institutional');
+const { getBuybacks, warmupBuybacks } = require('../lib/buybacks');
+const { getEtf, warmupEtf, TTL_MS: ETF_REFRESH_MS } = require('../lib/etf');
+const { getEtfMidterm, warmupEtfMidterm } = require('../lib/etf-midterm');
+const { getPackFeedsJson } = require('../lib/etf-pack-feed');
+const { scheduleAligned } = require('../lib/schedule');
+const { getLihuo, warmupLihuo } = require('../lib/lihuo');
+const { getVolState, getFearGreed, getOverlay, stats: cacheStats, warmup: cacheWarmup } = apiCache;
+
+function startScheduler({ DATA_DIR, warmFromDisk }) {
+  /* ---------------- 启动即构建缓存 ---------------- */
+  // 0. M5+ 页：先把上次落盘的状态灌进内存，首访不等网络
+  warmFromDisk();
+
+  // 1. 先把库里已有的数据灌进内存（毫秒级，不碰网络）
+  cacheWarmup()
+    .then(() => {
+      const st = cacheStats();
+      console.log(`[cache] 预热完成 vol=${st.vol.has ? 'yes' : 'no'} fng=${st.fng.has ? 'yes' : 'no'} db=${st.db.mode}`);
+    })
+    .catch((e) => console.warn('[cache] 预热失败:', e.message));
+
+  // 2. 波动率快照：启动 3 秒后刷一次，之后每 30 分钟一次
+  const VOL_REFRESH_MS = 30 * 60 * 1000;
+  function refreshVol() {
+    return getVolState({ force: true })
+      .then((s) => {
+        const fired = volLogAlerts(s);
+        if (fired && fired.length) console.log(`[vol] 触发 ${fired.length} 条告警`);
+      })
+      .catch((e) => console.warn('[vol] 刷新失败:', e.message));
+  }
+  setTimeout(refreshVol, 3000);
+  setInterval(refreshVol, VOL_REFRESH_MS);
+
+  // 3. 情绪指数：启动 1 秒后刷一次，之后每 10 分钟一次
+  const FNG_REFRESH_MS = 10 * 60 * 1000;
+  function refreshFng() {
+    return getFearGreed({ force: true }).catch(() => {});
+  }
+  setTimeout(refreshFng, 1000);
+  setInterval(refreshFng, FNG_REFRESH_MS);
+
+  // 4. 日线叠加图：启动即从库构建（warmup 已做），12 小时后再回源补最新日线
+  const OVERLAY_REFRESH_MS = 12 * 3600 * 1000;
+  function refreshOverlay() {
+    // 日线按天变，12 小时内库里就是最新的，不需要 force
+    return Promise.all([126, 252].map((d) => getOverlay(d).catch(() => {})));
+  }
+  setTimeout(refreshOverlay, 30000);
+  setInterval(refreshOverlay, OVERLAY_REFRESH_MS);
+
+  // 5. 全球流动性：启动 5 秒后刷一次，之后每 30 分钟一次
+  const LIQ_REFRESH_MS = 30 * 60 * 1000;
+  function refreshLiquidity() {
+    return getLiquidity({ force: true }).catch((e) => console.warn('[liquidity] 刷新失败:', e.message));
+  }
+  setTimeout(refreshLiquidity, 5000);
+  setInterval(refreshLiquidity, LIQ_REFRESH_MS);
+
+  // 6. CTA 监控：启动 6 秒后刷一次，之后每 30 分钟一次
+  const CTA_REFRESH_MS = 30 * 60 * 1000;
+  function refreshCta() {
+    return getCta({ force: true }).catch((e) => console.warn('[cta] 刷新失败:', e.message));
+  }
+  setTimeout(refreshCta, 6000);
+  setInterval(refreshCta, CTA_REFRESH_MS);
+
+  // 7. 纳指监控：启动 7 秒后刷一次，之后每 30 分钟一次
+  const LEADING_REFRESH_MS = 30 * 60 * 1000;
+  function refreshLeading() {
+    return getLeading({ force: true }).catch((e) => console.warn('[leading] 刷新失败:', e.message));
+  }
+  setTimeout(refreshLeading, 7000);
+  setInterval(refreshLeading, LEADING_REFRESH_MS);
+
+  // 8. 大宗与纳指叠加：启动 8 秒后刷一次，之后每 30 分钟一次
+  const COMM_REFRESH_MS = 30 * 60 * 1000;
+  function refreshCommodities() {
+    return getCommodities({ force: true }).catch((e) => console.warn('[commodities] 刷新失败:', e.message));
+  }
+  setTimeout(refreshCommodities, 8000);
+  setInterval(refreshCommodities, COMM_REFRESH_MS);
+
+  // 9. 美联储降息/加息监控：启动 9 秒后刷一次，之后每 30 分钟一次
+  const FED_REFRESH_MS = 30 * 60 * 1000;
+  function refreshFed() {
+    return getFed({ force: true }).catch((e) => console.warn('[fed] 刷新失败:', e.message));
+  }
+  setTimeout(refreshFed, 9000);
+  setInterval(refreshFed, FED_REFRESH_MS);
+
+  // 10. 机构持仓与金融/AI动态：启动 10 秒后刷一次，之后每 30 分钟一次
+  const INST_REFRESH_MS = 30 * 60 * 1000;
+  function refreshInst() {
+    return getInstitutional({ force: true }).catch((e) => console.warn('[institutional] 刷新失败:', e.message));
+  }
+  setTimeout(refreshInst, 10000);
+  setInterval(refreshInst, INST_REFRESH_MS);
+
+  // 11. 美债回购长端监控：启动即从 SQLite 预热内存（0ms），无缓存时立即后台采集，之后每 30 分钟一次
+  const BUYBACKS_REFRESH_MS = 30 * 60 * 1000;
+  function refreshBuybacks() {
+    return getBuybacks({ force: true }).catch((e) => console.warn('[buybacks] 刷新失败:', e.message));
+  }
+  const bbWarmed = warmupBuybacks();
+  console.log(`[cache] 美债回购 SQLite 预热=${bbWarmed ? 'yes' : 'no'}`);
+  setTimeout(refreshBuybacks, bbWarmed ? 11000 : 1000);
+  setInterval(refreshBuybacks, BUYBACKS_REFRESH_MS);
+
+  // 12. 纳指 ETF 监控（513100/513300/159509）：启动即从 SQLite 预热，之后按整点刻度每 15 分钟一次
+  // 每个 :00/:15/:30/:45 刻度全量刷新：09:00 更新开盘/收盘/实时预判，之后每 15 分钟更新实时预判
+  function refreshEtf() {
+    return getEtf({ force: true }).catch((e) => console.warn('[etf] 刷新失败:', e.message));
+  }
+  const etfWarmed = warmupEtf();
+  console.log(`[cache] 纳指ETF SQLite 预热=${etfWarmed ? 'yes' : 'no'}`);
+  try {
+    const preFeeds = getPackFeedsJson();
+    console.log(`[cache] 主题页 feeds 预热=${preFeeds ? 'yes' : 'no'}`);
+  } catch (e) { /* ignore */ }
+  setTimeout(refreshEtf, etfWarmed ? 12000 : 1500);
+  scheduleAligned(refreshEtf, ETF_REFRESH_MS);
+
+  // 12b. 中期选举走势对比日线（标普 500 / QQQ 2018+）：启动读缓存，12 小时刷新一次
+  const etfMidtermWarmed = warmupEtfMidterm();
+  console.log(`[cache] 中期选举走势 SQLite 预热=${etfMidtermWarmed ? 'yes' : 'no'}`);
+  setTimeout(() => getEtfMidterm({ force: false }).catch((e) => console.warn('[etf-midterm] 刷新失败:', e.message)), etfMidtermWarmed ? 20000 : 2500);
+  setInterval(() => getEtfMidterm({ force: true }).catch((e) => console.warn('[etf-midterm] 刷新失败:', e.message)), 12 * 3600 * 1000);
+
+  // 13. 九紫离火监控（水命专属）：启动即从 SQLite 预热，之后每 30 分钟一次
+  const LIHUO_REFRESH_MS = 30 * 60 * 1000;
+  function refreshLihuo() {
+    return getLihuo({ force: true }).catch((e) => console.warn('[lihuo] 刷新失败:', e.message));
+  }
+  const lihuoWarmed = warmupLihuo();
+  console.log(`[cache] 九紫离火 SQLite 预热=${lihuoWarmed ? 'yes' : 'no'}`);
+  setTimeout(refreshLihuo, lihuoWarmed ? 13000 : 2000);
+  setInterval(refreshLihuo, LIHUO_REFRESH_MS);
+}
+
+module.exports = { startScheduler };

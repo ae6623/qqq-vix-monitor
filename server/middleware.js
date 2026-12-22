@@ -1,0 +1,96 @@
+'use strict';
+
+/* 服务端中间件：通用响应/ETag/静态文件/JSON 读取 + 缓存 JSON 路由工厂（原样搬移自 server.js）。 */
+
+const fs = require('fs');
+const path = require('path');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+};
+
+function etagOf(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return `W/"${str.length.toString(16)}-${h.toString(16)}"`;
+}
+
+function send(res, status, body, type, extraHeaders) {
+  res.writeHead(status, {
+    'Content-Type': type || 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...(extraHeaders || {}),
+  });
+  res.end(body);
+}
+
+function serveFile(req, res, filePath) {
+  fs.stat(filePath, (err, st) => {
+    if (err || !st.isFile()) return send(res, 404, 'not found', 'text/plain');
+    const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+    const inm = req && req.headers ? req.headers['if-none-match'] : '';
+    if (inm && String(inm).split(',').map((x) => x.trim()).includes(etag)) {
+      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+      return res.end();
+    }
+    fs.readFile(filePath, (err2, data) => {
+      if (err2) return send(res, 404, 'not found', 'text/plain');
+      const ext = path.extname(filePath).toLowerCase();
+      send(res, 200, data, MIME[ext] || 'application/octet-stream', { ETag: etag, 'Cache-Control': 'no-cache' });
+    });
+  });
+}
+
+function readJsonBody(req, maxBytes = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', (c) => {
+      total += c.length;
+      if (total > maxBytes) {
+        reject(new Error('请求体过大'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      try {
+        const obj = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        resolve(obj && typeof obj === 'object' ? obj : {});
+      } catch {
+        reject(new Error('请求体不是合法 JSON'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+/* 统一数据接口 JSON 缓存工厂：保持原样板的状态码、响应头、错误体与 key 指纹口径。 */
+function createCachedJsonRoute({ fetcher, cacheKey, send: sendFn }) {
+  let cache = { key: '', body: '' };
+  return async (url, res) => {
+    try {
+      const force = url.searchParams.get('refresh') === '1';
+      const out = await fetcher({ force });
+      const key = cacheKey(out);
+      if (cache.key !== key) cache = { key, body: JSON.stringify(out) };
+      return sendFn(res, 200, cache.body);
+    } catch (e) {
+      return sendFn(res, 500, JSON.stringify({ error: String(e.message || e) }));
+    }
+  };
+}
+
+module.exports = { MIME, etagOf, send, serveFile, readJsonBody, createCachedJsonRoute };
