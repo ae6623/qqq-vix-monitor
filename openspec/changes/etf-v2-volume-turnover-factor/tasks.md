@@ -20,4 +20,4 @@
 ## 4. 文档与收尾
 - [x] 更新 `openspec/specs/data-and-cache/spec.md` 与 `openspec/specs/components/spec.md`
 - [x] 更新 `README.md` / `AGENTS.md` 单行摘要、`docs/CHANGELOG.md`、`docs/README.md`
-- [ ] `git status` 检查无运行时产物，语义化 commit 并 push main
+- [x] `git status` 检查无运行时产物，语义化 commit 并 push main
