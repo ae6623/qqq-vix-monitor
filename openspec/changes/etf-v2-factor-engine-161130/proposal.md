@@ -17,7 +17,7 @@
 ### 2.1 三层解耦（配置 / 纯函数 / 通用引擎）
 
 - `lib/etf-v2-factors.config.js`：唯一配置源。`engineVersion: 'v2-factor-engine-1.0'`、全局边界 `bounds`、`factors[]`（`id/name/group/enabled/scenes/mode/baseWeight/regimeWeights/betaByCode/clip/minTurnoverYi/momentumWeight15m/params`）。新增因子仅追加配置 + 注册纯函数，不改引擎与前端。
-- `lib/etf-v2-factors.js`：纯函数注册表 `registerFactor/getFactor/listFactors/unregisterFactor`，内置因子返回统一 `{ available, rawValue, signalPct, confidence, reason, meta }`；另提供纯函数 `resolveLof16130Context` / `appendLof16130Sample` 处理 161130 可用性、15 分钟采样与短期动量。
+- `lib/etf-v2-factors.js`：纯函数注册表 `registerFactor/getFactor/listFactors/unregisterFactor`，内置因子返回统一 `{ available, rawValue, signalPct, confidence, reason, meta }`；另提供纯函数 `resolveLof161130Context` / `appendLof161130Sample` 处理 161130 可用性、15 分钟采样与短期动量。
 - `lib/etf-v2-engine.js`：通用合成引擎。输入上下文（V1 无关），按配置执行：剪裁 `clip` → `regimeWeights` 状态权重（覆盖语义：命中第一个真值状态键即取该绝对权重，否则 `baseWeight`）→ 乘置信度得 `weightEff` → 加权求和 → 连续性溢价/OU 因子（无分段阈值跳变）→ 动态区间半宽 `f(sigma20, 因子分歧度, sqrt(剩余交易时间))` → 输出 `factorBreakdown`。完整保留 `pendingResume` / `halted` / NQ00Y 跨 CME 交易日三层锚点 / 盘前锁定 / 91 分钟临停有效进度逻辑。
 
 ### 2.2 因子清单（内置）
@@ -37,7 +37,7 @@
 ### 2.3 161130 数据与可用性
 
 - 复用现有全市场行情采集（`lib/etf-peers.js` 东财 ulist / 腾讯兜底，随 15 分钟快照缓存，无新增未缓存上游请求），从 `nasdaqEtfs.items` 取 `161130`。
-- 新增 `etf-v2-lof16130-samples-v1`（kv，保留 3 天）保存 15 分钟采样点以计算 `delta15mPct`；TTL/存储登记到 `data-and-cache/spec.md`。
+- 新增 `etf-v2-lof161130-samples-v1`（kv，保留 3 天）保存 15 分钟采样点以计算 `delta15mPct`；TTL/存储登记到 `data-and-cache/spec.md`。
 - 停牌/零成交（`volLots===0` 或无有效成交额）/成交额低于 `minTurnoverYi=0.05亿`/行情日期非交易日/行情陈旧 → `available:false, weightEff:0`，绝不注入 0% 伪信号；非交易时段（盘前/午休/盘后/非交易日）权重严格为 0。
 
 ### 2.4 接口与前端

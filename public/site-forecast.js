@@ -445,7 +445,7 @@
     } else {
       chips.push('<span class="sfc-ver-chip muted">NQ00Y <em>数据暂缺</em></span>');
     }
-    const lof = src.lof16130 || {};
+    const lof = src.lof161130 || {};
     if (lof.price != null) {
       const lofOff = !lof.available;
       const lofCls = lofOff ? (lof.status === 'halted' || lof.status === 'zero_volume' ? ' halt' : ' muted') : '';
@@ -848,7 +848,7 @@
     }
 
     const metaTxt = isV2
-      ? `V2 口径（${fc.engineVersion || '因子化引擎'}）：${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 60日收缩 Beta + 汇率 + OU 溢价回归 + 161130 场内均价锚（${esc(fc.sources?.lof16130?.reason || '不可用时权重为 0')}）；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
+      ? `V2 口径（${fc.engineVersion || '因子化引擎'}）：${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 60日收缩 Beta + 汇率 + OU 溢价回归 + 161130 场内均价锚（${esc(fc.sources?.lof161130?.reason || '不可用时权重为 0')}）；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
       : `当前时段：${fc.windowLabel || '--'} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
     const node = panelEl._sfcNode && window.EtfNode ? panelEl._sfcNode : null;
     let html;

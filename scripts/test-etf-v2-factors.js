@@ -71,7 +71,7 @@ function baseInput(over = {}) {
     phaseLabel: '盘中',
     progress: 0.5,
     spotAnchored: true,
-    lof16130: mkLof(),
+    lof161130: mkLof(),
     ...over,
   };
 }
@@ -127,7 +127,7 @@ test('161130 可用性：正常交易可用 + 15 分钟动量 + 流动性置信�
     { bjtMin: 570, chgPct: 0.8, price: 1.5 },
     { bjtMin: 585, chgPct: 1.2, price: 1.51 },
   ];
-  const ctx = factors.resolveLof16130Context({
+  const ctx = factors.resolveLof161130Context({
     quote: q.quote, samples, bjtDate: q.bjtDate, bjtMin: q.bjtMin, phase: 'am', tradedToday: true,
     nowMs: q.nowMs, factorCfg: factors.findLofFactorCfg(),
   });
@@ -158,7 +158,7 @@ test('161130 边界：停牌/零成交/非交易/低成交额/陈旧日期 全�
   ];
   for (const [label, ov, expectStatus] of cases) {
     const phase = ov.phase || 'am';
-    const ctx = factors.resolveLof16130Context({
+    const ctx = factors.resolveLof161130Context({
       quote: ov.quote === undefined ? q.quote : ov.quote,
       samples: [],
       bjtDate: ov.bjtDate || q.bjtDate,
@@ -174,33 +174,33 @@ test('161130 边界：停牌/零成交/非交易/低成交额/陈旧日期 全�
   }
   // 引擎层：停牌 / 零成交 / 非交易时段 权重严格 0
   const haltedLof = mkLof({ available: false, status: 'halted', confidence: 0, reason: '停牌' });
-  const rHalt = engine.computeForecastV2Model(baseInput({ lof16130: haltedLof }));
+  const rHalt = engine.computeForecastV2Model(baseInput({ lof161130: haltedLof }));
   for (const e of rHalt.items[0].factorBreakdown.open.filter((x) => x.id === 'lof_161130_anchor')) {
     assert.equal(e.weightEff, 0, 'halted weightEff');
     assert.equal(e.contributionPct, 0, 'halted contribution');
   }
   const zeroLof = mkLof({ available: false, status: 'zero_volume', confidence: 0, reason: '零成交' });
-  const rZero = engine.computeForecastV2Model(baseInput({ lof16130: zeroLof }));
+  const rZero = engine.computeForecastV2Model(baseInput({ lof161130: zeroLof }));
   assert.equal(rZero.items[0].factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor').weightEff, 0);
   const rPre = engine.computeForecastV2Model(baseInput({
     phase: 'pre', phaseLabel: '盘前', progress: 0, spotAnchored: false,
-    lof16130: mkLof({ available: false, status: 'off_session', confidence: 0, reason: '非交易时段' }),
+    lof161130: mkLof({ available: false, status: 'off_session', confidence: 0, reason: '非交易时段' }),
   }));
   assert.equal(rPre.items[0].factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor').weightEff, 0);
 });
 
-test('appendLof16130Sample：同日追加去重、trim 与保留 3 天', () => {
+test('appendLof161130Sample：同日追加去重、trim 与保留 3 天', () => {
   let m = {};
-  m = factors.appendLof16130Sample(m, '2026-12-23', { bjtMin: 570, ts: 1, price: 1.5, chgPct: 1.0 }, { keepDays: 3, maxSamplesPerDay: 2 });
-  m = factors.appendLof16130Sample(m, '2026-12-23', { bjtMin: 570, ts: 2, price: 1.51, chgPct: 1.1 }, { keepDays: 3, maxSamplesPerDay: 2 });
+  m = factors.appendLof161130Sample(m, '2026-12-23', { bjtMin: 570, ts: 1, price: 1.5, chgPct: 1.0 }, { keepDays: 3, maxSamplesPerDay: 2 });
+  m = factors.appendLof161130Sample(m, '2026-12-23', { bjtMin: 570, ts: 2, price: 1.51, chgPct: 1.1 }, { keepDays: 3, maxSamplesPerDay: 2 });
   assert.equal(m['2026-12-23'].length, 1);
   assert.equal(m['2026-12-23'][0].chgPct, 1.1);
-  m = factors.appendLof16130Sample(m, '2026-12-23', { bjtMin: 585, ts: 3, price: 1.52, chgPct: 1.2 }, { keepDays: 3, maxSamplesPerDay: 2 });
-  m = factors.appendLof16130Sample(m, '2026-12-23', { bjtMin: 600, ts: 4, price: 1.53, chgPct: 1.3 }, { keepDays: 3, maxSamplesPerDay: 2 });
+  m = factors.appendLof161130Sample(m, '2026-12-23', { bjtMin: 585, ts: 3, price: 1.52, chgPct: 1.2 }, { keepDays: 3, maxSamplesPerDay: 2 });
+  m = factors.appendLof161130Sample(m, '2026-12-23', { bjtMin: 600, ts: 4, price: 1.53, chgPct: 1.3 }, { keepDays: 3, maxSamplesPerDay: 2 });
   assert.equal(m['2026-12-23'].length, 2);
   assert.equal(m['2026-12-23'][0].bjtMin, 585);
-  m = factors.appendLof16130Sample(m, '2026-12-19', { bjtMin: 570, ts: 5, price: 1.5, chgPct: 0.5 }, { keepDays: 3, maxSamplesPerDay: 2 });
-  m = factors.appendLof16130Sample(m, '2026-12-23', { bjtMin: 615, ts: 6, price: 1.54, chgPct: 1.4 }, { keepDays: 3, maxSamplesPerDay: 2 });
+  m = factors.appendLof161130Sample(m, '2026-12-19', { bjtMin: 570, ts: 5, price: 1.5, chgPct: 0.5 }, { keepDays: 3, maxSamplesPerDay: 2 });
+  m = factors.appendLof161130Sample(m, '2026-12-23', { bjtMin: 615, ts: 6, price: 1.54, chgPct: 1.4 }, { keepDays: 3, maxSamplesPerDay: 2 });
   assert.equal(m['2026-12-19'], undefined);
   assert.deepEqual(Object.keys(m), ['2026-12-23']);
 });
@@ -214,7 +214,7 @@ test('161130 权重边界：常规 0.22、核心早盘临停 0.35（×置信度�
     assert.equal(e.weightBase, 0.22);
     near(e.weightEff, 0.22 * 0.8, 1e-4, 'normal weightEff');
     const beta = lofCfg.betaByCode[it.code];
-    const expectSig = (r.sources.lof16130.chgPct - r.driverPrePct + 0.20 * r.sources.lof16130.delta15mPct) * beta;
+    const expectSig = (r.sources.lof161130.chgPct - r.driverPrePct + 0.20 * r.sources.lof161130.delta15mPct) * beta;
     near(e.signalPct, Math.round(expectSig * 10000) / 10000, 1e-3, `signal beta ${it.code}`);
   }
   // 核心三只全部 09:30-10:30 临停 pendingResume → 权重 0.35
@@ -235,19 +235,19 @@ test('161130 权重边界：常规 0.22、核心早盘临停 0.35（×置信度�
 
 test('161130 裁剪 ±2.5% + 跨标的 β + 15 分钟动量权重 0.20', () => {
   // chgPct 8% - driver 1.49% + 0.2*0.2=0.04 => 6.55% → clip 2.5
-  const rUp = engine.computeForecastV2Model(baseInput({ lof16130: mkLof({ chgPct: 8, delta15mPct: 0.2 }) }));
+  const rUp = engine.computeForecastV2Model(baseInput({ lof161130: mkLof({ chgPct: 8, delta15mPct: 0.2 }) }));
   const eUp513 = rUp.items[0].factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor');
   const eUp159 = rUp.items[2].factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor');
   assert.equal(eUp513.clipped, true);
   near(eUp513.signalPct, 2.5, 1e-4, '513100 clip +2.5');
   near(eUp159.signalPct, 2.5 * 1.15, 1e-4, '159509 clip 2.5 * beta1.15');
-  const rDn = engine.computeForecastV2Model(baseInput({ lof16130: mkLof({ chgPct: -8, delta15mPct: -0.2 }) }));
+  const rDn = engine.computeForecastV2Model(baseInput({ lof161130: mkLof({ chgPct: -8, delta15mPct: -0.2 }) }));
   const eDn = rDn.items[0].factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor');
   assert.equal(eDn.clipped, true);
   near(eDn.signalPct, -2.5, 1e-4, 'clip -2.5');
   // 动量差异：delta15m 0.5 vs 0.0 应带来 0.1pp 信号差（weight 0.20）
-  const a = engine.computeForecastV2Model(baseInput({ lof16130: mkLof({ chgPct: 1.5, delta15mPct: 0.5 }) }));
-  const b = engine.computeForecastV2Model(baseInput({ lof16130: mkLof({ chgPct: 1.5, delta15mPct: 0 }) }));
+  const a = engine.computeForecastV2Model(baseInput({ lof161130: mkLof({ chgPct: 1.5, delta15mPct: 0.5 }) }));
+  const b = engine.computeForecastV2Model(baseInput({ lof161130: mkLof({ chgPct: 1.5, delta15mPct: 0 }) }));
   const sa = a.items[0].factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor').signalPct;
   const sb = b.items[0].factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor').signalPct;
   near(sa - sb, 0.20 * 0.5, 1e-3, 'momentum 15m weight');
@@ -289,7 +289,7 @@ test('引擎输出：schemaVersion 4、旧字段/存储兼容字段完整、三�
   assert.equal(r.version, 'v2');
   assert.equal(r.schemaVersion, 4);
   assert.equal(r.engineVersion, 'v2-factor-engine-1.0');
-  assert.ok(r.sources.qqqExtended && r.sources.nq00y && r.sources.lof16130);
+  assert.ok(r.sources.qqqExtended && r.sources.nq00y && r.sources.lof161130);
   assert.ok('fusedPostDeltaPct' in r.sources && 'fusedRawPostDeltaPct' in r.sources && 'preLockedDeltaPct' in r.sources && 'intradayDeltaPct' in r.sources);
   for (const it of r.items) {
     for (const f of ['beta', 'premiumPct', 'rawEstPct', 'estLowPct', 'estHighPct', 'adjEstPct', 'closeLowPct', 'closeHighPct', 'adjClosePct', 'sigma20Pct', 'action', 'note']) {
