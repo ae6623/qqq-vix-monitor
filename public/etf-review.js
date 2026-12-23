@@ -33,12 +33,13 @@
       if (v2) {
         if (v2.halted) {
           const pxTxt = v2.haltPrice != null ? ` ¥${Number(v2.haltPrice).toFixed(3)}` : '';
-          v2Line = `<p class="etf-fc-note"><b>V2 夜盘双擎：</b>${esc(`${v2.haltLabel || '停牌锁定'}${pxTxt}`)}（${fmtS(v2.adjClosePct)}，理论参考 ${fmtS(v2.shadowClosePct)}）</p>`;
+          v2Line = `<p class="etf-fc-note"><b>V2 溢价走廊：</b>${esc(`${v2.haltLabel || '停牌锁定'}${pxTxt}`)}（${fmtS(v2.adjClosePct)}，理论参考 ${fmtS(v2.shadowClosePct)}）</p>`;
         } else {
           const v2Open = v2.estLowPct != null && v2.estHighPct != null ? `${fmtS(v2.estLowPct)}~${fmtS(v2.estHighPct)}` : fmtS(v2.adjEstPct);
           const v2Close = v2.closeLowPct != null && v2.closeHighPct != null ? `${fmtS(v2.closeLowPct)}~${fmtS(v2.closeHighPct)}` : fmtS(v2.adjClosePct);
           const pendingHint = v2.pendingResume ? ' · 10:30复牌' : '';
-          v2Line = `<p class="etf-fc-note"><b>V2 夜盘双擎：</b>开 <span class="${toneCls(v2.adjEstPct)}">${esc(v2Open)}</span> · 收 <span class="${toneCls(v2.adjClosePct)}">${esc(v2Close)}</span>（β=${esc(v2.beta)}${esc(pendingHint)}）</p>`;
+          const alertHint = v2.premiumAlert && v2.premiumAlert.level === 'ceiling' ? ` · ${v2.premiumAlert.label}` : '';
+          v2Line = `<p class="etf-fc-note"><b>V2 溢价走廊：</b>开 <span class="${toneCls(v2.adjEstPct)}">${esc(v2Open)}</span> · 收 <span class="${toneCls(v2.adjClosePct)}">${esc(v2Close)}</span>（β_eff=${esc(v2.effectiveBeta ?? v2.beta)}${esc(pendingHint)}${esc(alertHint)}）</p>`;
         }
       }
       return `
@@ -108,7 +109,7 @@
         ? `<span class="etf-rv-v2-m"><i>V2 实时</i><b>${v2.realtime.absErr != null ? `${v2.realtime.absErr.toFixed(2)}pp` : '—'}</b>${stateTag(`方向${v2.realtime.dirHit === true ? '命中' : v2.realtime.dirHit === false ? '偏离' : '—'}`, v2.realtime.dirHit)}${cmpBadge(rt && rt.absErr, v2RtErr)}</span>`
         : `<span class="etf-rv-v2-m is-empty"><i>V2 实时</i><span class="rv-miss">${v2 ? '无 V2 实时快照' : '无 V2 快照'}</span></span>`;
       const v2Row = `<div class="etf-rv-v2-row${v2 && v2.available ? '' : ' is-empty'}">
-        <span class="etf-rv-v2-tag">V2 夜盘双擎${v2 && v2.tot5 > 0 ? ` · 近5日 ${v2.win5}/${v2.tot5}` : ''}</span>
+        <span class="etf-rv-v2-tag">V2 溢价走廊${v2 && v2.tot5 > 0 ? ` · 近5日 ${v2.win5}/${v2.tot5}` : ''}</span>
         ${v2OpenTxt}${v2CloseTxt}${v2RtTxt}
       </div>`;
       let liveHtml;

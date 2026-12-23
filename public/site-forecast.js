@@ -463,14 +463,21 @@
     if (haltedCodes.length) {
       chips.push(`<span class="sfc-ver-chip halt">停牌锁定 ${esc(haltedCodes.join('/'))}</span>`);
     } else if (pendingResumeCodes.length) {
-      chips.push(`<span class="sfc-ver-chip warn">09:30-10:30临停 ${esc(pendingResumeCodes.join('/'))} <em>(待10:30复牌)</em></span>`);
+      chips.push(`<span class="sfc-ver-chip warn">09:30-10:34临停 ${esc(pendingResumeCodes.join('/'))} <em>(待10:30后复牌)</em></span>`);
     } else {
       chips.push('<span class="sfc-ver-chip ok">停牌监控 正常</span>');
+    }
+    const alertSeen = new Set();
+    for (const it of [...(fc.items || []), ...(fc.live?.items || [])]) {
+      const al = it && it.premiumAlert;
+      if (!al || al.level !== 'ceiling' || alertSeen.has(it.code)) continue;
+      alertSeen.add(it.code);
+      chips.push(`<span class="sfc-ver-chip corridor-warn" title="${esc(al.message || '')}">${esc(`${it.code} ${al.label}`)}</span>`);
     }
     return chips;
   }
 
-  const V2_DESC = '因子化引擎：QQQ 夜盘 + NQ00Y + 161130 场内均价 + 停牌锁定（贡献拆解见面板内）';
+  const V2_DESC = '溢价走廊专版：高溢价钝化 Beta + 溢价走廊回归 + 国泰-华夏价差 + 161130 均价锚 + 停牌锁定（贡献拆解见面板内）';
 
   function factorStatusLabel(status, locked) {
     if (locked) return '锁定';
@@ -602,7 +609,7 @@
     if (ver === 'v2') {
       return `<div class="sfc-ver-bar">`
         + `<span class="sfc-ver-badge v2">V2</span>`
-        + `<strong class="sfc-ver-title">夜盘双擎升级版</strong>`
+        + `<strong class="sfc-ver-title">溢价走廊专版</strong>`
         + `<span class="sfc-ver-desc">${esc(V2_DESC)}</span>`
         + `<span class="sfc-ver-chips">${buildV2Chips(fc).join('')}</span>`
         + `</div>`;
@@ -617,7 +624,7 @@
   function buildVerNodeTitle(fc, ver) {
     if (ver === 'v2') {
       return {
-        title: '夜盘双擎升级版',
+        title: '溢价走廊专版',
         pillHtml: '<span class="sfc-ver-badge v2">V2</span>',
         subHtml: `<span class="etp-node-sub sfc-node-subline"><span class="sfc-ver-desc">${esc(V2_DESC)}</span><span class="sfc-ver-chips">${buildV2Chips(fc).join('')}</span></span>`,
       };
@@ -637,6 +644,12 @@
     return `<span class="sfc-num halted">${esc(fmtS(pctVal != null ? pctVal : 0))}</span>`
       + `<span class="sfc-halt-pill">${esc(`${haltLabel || '停牌锁定'}${pxTxt}`)}</span>`
       + shadowHtml;
+  }
+
+  function corridorPill(it) {
+    const al = it && it.premiumAlert;
+    if (!al || al.level !== 'ceiling') return '';
+    return `<span class="sfc-corridor-pill" title="${esc(al.message || '')}">${esc(al.label || '触天花板·防杀溢价')}</span>`;
   }
 
   function buildTableHtml(fc, ver) {
@@ -703,7 +716,8 @@
       cell: (it) => (isV2 && it.halted && it.haltType !== 'intraday_halt'
         ? renderHaltCell(it.adjEstPct, it.haltLabel, it.haltPrice, it.shadowEstPct)
         : `<span class="sfc-num ${toneCls(it.adjEstPct)}">${esc(rangeTxt(it.estLowPct, it.estHighPct))}</span>`
-          + (isV2 && it.pendingResume ? `<em class="sfc-delta sfc-muted">${esc(it.haltLabel || '10:30复牌')}</em>` : '')),
+          + (isV2 && it.pendingResume ? `<em class="sfc-delta sfc-muted">${esc(it.haltLabel || '10:30复牌')}</em>` : '')
+          + (isV2 ? corridorPill(it) : '')),
     });
     rows += mkRow({
       tagCls: 'close',
@@ -714,7 +728,8 @@
       cell: (it) => (isV2 && it.halted
         ? renderHaltCell(it.adjClosePct, it.haltLabel, it.haltPrice, it.shadowClosePct)
         : `<span class="sfc-num ${toneCls(it.adjClosePct)}">${esc(rangeTxt(it.closeLowPct, it.closeHighPct))}</span>`
-          + deltaTxt(it.adjClosePct != null && it.adjEstPct != null ? it.adjClosePct - it.adjEstPct : null, '较开盘')),
+          + deltaTxt(it.adjClosePct != null && it.adjEstPct != null ? it.adjClosePct - it.adjEstPct : null, '较开盘')
+          + (isV2 ? corridorPill(it) : '')),
     });
     const live = fc.live;
     if (live && Array.isArray(live.items)) {
@@ -765,7 +780,8 @@
             + (isV2 && (it.pendingResume || it.anchor === 'pending_resume')
               ? '<em class="sfc-delta sfc-muted">待10:30复牌</em>'
               : (isV2 && it.resumedFromHalt ? '<em class="sfc-delta sfc-muted">已复牌</em>' : ''))
-            + deltaTxt(it.deltaVsClose, live.phase === 'post' ? '预判误差' : '较收盘')),
+            + deltaTxt(it.deltaVsClose, live.phase === 'post' ? '预判误差' : '较收盘')
+            + (isV2 ? corridorPill(it) : '')),
       });
     }
     return `<div class="sfc-strip"><div class="sfc-table">${head}${rows}</div></div>`;
@@ -859,7 +875,7 @@
     }
 
     const metaTxt = isV2
-      ? `V2 口径（${fc.engineVersion || '因子化引擎'}）：${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 60日收缩 Beta + 汇率 + OU 溢价回归 + 161130 场内均价锚（${esc(fc.sources?.lof161130?.reason || '不可用时权重为 0')}）；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
+      ? `V2 口径（${fc.engineVersion || '因子化引擎'}）：${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 高溢价钝化 Beta + 溢价走廊回归（国泰 20%→18% / 华夏 18%→15.8% / 纳指科技 38%→35.5%，下跌日杀溢价 ×0.35）+ 国泰-华夏价差走廊（中枢 2.45pp）+ 161130 均价锚（${esc(fc.sources?.lof161130?.reason || '不可用时权重为 0')}）；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
       : `当前时段：${fc.windowLabel || '--'} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
     const node = panelEl._sfcNode && window.EtfNode ? panelEl._sfcNode : null;
     let html;
@@ -1366,7 +1382,7 @@
         <h3>V1 / V2 实时预判算法说明</h3>
         <span>只读展示 · 不改变预判计算</span>
       </div>
-      <p class="sfc-algo-lead">V1 是「隔夜 QQQ 基准 + NQ=F 增量修正 + 场内实价进度锚定」的单擎模型；V2 是「QQQ 夜盘 / NQ00Y 双擎融合 + 因子化配置引擎」的多因子模型。下方以 <code>/api/etf</code> 最近一次采集的整点实时预判快照做逐时点实例。</p>
+      <p class="sfc-algo-lead">V1 是「隔夜 QQQ 基准 + NQ=F 增量修正 + 场内实价进度锚定」的单擎模型；V2 是「QQQ 夜盘 / NQ00Y 双擎融合 + 溢价走廊与杀溢价回归」的多因子模型。下方以 <code>/api/etf</code> 最近一次采集的整点实时预判快照做逐时点实例。</p>
       <div class="sfc-algo-grid">
         <div class="sfc-algo-card">
           <div class="sfc-algo-card-head"><span class="sfc-algo-ver sfc-algo-v1">V1</span><b>单擎 · NQ=F 增量修正</b></div>
@@ -1377,11 +1393,12 @@
           </ol>
         </div>
         <div class="sfc-algo-card">
-          <div class="sfc-algo-card-head"><span class="sfc-algo-ver sfc-algo-v2">V2</span><b>因子化引擎 · 双擎融合</b></div>
+          <div class="sfc-algo-card-head"><span class="sfc-algo-ver sfc-algo-v2">V2</span><b>溢价走廊专版 · 双擎融合</b></div>
           <ol class="sfc-algo-steps">
-            <li><b>双擎融合</b>：QQQ 夜盘涨跌（qqq_regular）与 NQ00Y 当月连续增量（overseas_dual_ext）按新鲜度（滞后越短权重越高，超 2 小时归零）与流动性加权取融合增量 fusedDeltaPct；尖刺差 &gt; 0.8% 且低量时裁剪，逆势小增量噪声 × 0.55。</li>
-            <li><b>因子合成</b>：基础 QQQ + 海外双擎 + 汇率 fx_usdcny + 溢价结构 premium_structure_ou（60 日 Z 分位裁剪）+ 溢价历史轨迹 premium_history_regime（同类次日漂移 + 5 日斜率过热/超跌回归 + live 盘中 IOPV 超调，独立权重与裁剪）+ 超跌修复 oversold_rebound + 161130 场内均价锚 lof_161130_anchor（常规权重 0.22、核心早盘临停 0.35）+ 盘中海外漂移 + 盘口微倾 + 现价锚；每项 <code>贡献 = 信号 × 有效权重(regime × 置信度)</code>，各场景合计与中值闭合。</li>
-            <li><b>动态区间与锁定</b>：半宽由 20 日波动率 σ 与三标的分歧度计算，随交易进度 × √(1 − progress) 收敛；停牌锁定停牌价、临停待复牌单独处理；实时半宽下限 0.24pp、上限 2.00pp；完整因子贡献见上方 ② 面板内「因子贡献拆解」。</li>
+            <li><b>双擎融合</b>：QQQ 夜盘涨跌（qqq_regular）与 NQ00Y 当月连续增量（overseas_dual_ext）按新鲜度（滞后越短权重越高，超 2 小时归零）与流动性加权取融合增量 fusedDeltaPct；尖刺差 &gt; 0.8% 且低量时裁剪，逆势小增量噪声 × 0.55、强隔夜同向低量 × 0.60；全口径驱动 <code>D_pre = r_QQQ,reg + Δext,damped + 0.85·r_FX</code>，基准传导 <code>r_base = β_eff·D_pre</code>。</li>
+            <li><b>溢价走廊因子</b>：高溢价钝化 Beta high_premium_beta（国泰/华夏警示线 18%/16%、纳指科技 35%，上涨/下跌切换非对称有效 β 0.72/0.62 等，纠正「涨不动、跌抗跌」）；溢价走廊回归 premium_corridor_reversion（硬天花板国泰 20%→18%、华夏 18%→15.8%、纳指科技 38%→35.5%，下跌日 <code>D_pre &lt; -0.5%</code> 杀溢价 ×0.35 防重复看空；警示区温和压制、健康扩张区与底部修复区温和正贡献）；国泰-华夏价差 peer_spread_100_300（中枢 2.45pp、区间 [1.50, 3.50]，&lt;1.5pp 偏多国泰/偏空华夏，&gt;3.5pp 反向，纳指科技置 0）。旧 premium_structure_ou / premium_history_regime 默认关闭避免双计。</li>
+            <li><b>其余因子与约束</b>：基础 QQQ + 海外双擎 + 汇率 fx_usdcny（×β）+ 超跌修复 oversold_rebound + 161130 均价锚 lof_161130_anchor（自身 20 日均额流动性置信度，常规权重 0.34、核心早盘临停 0.45）+ 盘中海外漂移 + 盘口微倾 + 现价锚；IOPV 缺失时严格回退静态 navPremiumPct / closeIopvPremHist 末值，严禁读取 dynamicPremiumPct；微观结构组 contribution 封顶；每项 <code>贡献 = 信号 × 有效权重(regime × 置信度)</code>，各场景合计与中值闭合。</li>
+            <li><b>动态区间与锁定</b>：半宽由 20 日波动率 σ 与三标的分歧度计算，随交易进度 × √(1 − progress) 收敛；停牌锁定停牌价、09:30–10:34 临停待复牌正常预判、10:35+ 真停牌锁定；实时溢价触及天花板时输出「触 XX% 天花板·防杀溢价」警示胶囊；完整因子贡献见上方 ② 面板内「因子贡献拆解」。</li>
           </ol>
         </div>
       </div>

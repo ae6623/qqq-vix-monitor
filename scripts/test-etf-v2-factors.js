@@ -29,11 +29,26 @@ function mkHist(step) {
 }
 function mkEtfs() {
   return [
-    { code: '513100', shortName: '国泰纳指', premiumPct: 8, chgPct: 1.2, volRatio: 1.2, hist: mkHist(0.5) },
-    { code: '513300', shortName: '华夏纳指', premiumPct: 6, chgPct: 1.1, volRatio: 1.1, hist: mkHist(0.4) },
-    { code: '159509', shortName: '纳指科技', premiumPct: 20, chgPct: 1.5, volRatio: 1.3, hist: mkHist(0.8) },
+    { code: '513100', shortName: '国泰纳指', premiumPct: 8, iopvSource: 'eastmoney', quality: { iopvSource: 'eastmoney' }, chgPct: 1.2, volRatio: 1.2, hist: mkHist(0.5) },
+    { code: '513300', shortName: '华夏纳指', premiumPct: 6, iopvSource: 'eastmoney', quality: { iopvSource: 'eastmoney' }, chgPct: 1.1, volRatio: 1.1, hist: mkHist(0.4) },
+    { code: '159509', shortName: '纳指科技', premiumPct: 20, iopvSource: 'eastmoney', quality: { iopvSource: 'eastmoney' }, chgPct: 1.5, volRatio: 1.3, hist: mkHist(0.8) },
   ];
 }
+const LEGACY_IDS = ['premium_structure_ou', 'premium_history_regime'];
+const CORRIDOR_IDS = ['high_premium_beta', 'premium_corridor_reversion', 'peer_spread_100_300'];
+const legacyConfig = {
+  ENGINE_VERSION: cfgMod.ENGINE_VERSION,
+  BOUNDS: cfgMod.BOUNDS,
+  ENGINE_PARAMS: cfgMod.ENGINE_PARAMS,
+  GROUP_CAPS: cfgMod.GROUP_CAPS,
+  premiumCorridors: cfgMod.premiumCorridors,
+  peerSpreadCorridor: cfgMod.peerSpreadCorridor,
+  FACTORS: cfgMod.FACTORS.map((f) => {
+    if (LEGACY_IDS.includes(f.id)) return { ...f, enabled: true };
+    if (CORRIDOR_IDS.includes(f.id)) return { ...f, enabled: false };
+    return f;
+  }),
+};
 function mkLof(over = {}) {
   return {
     available: true,
@@ -92,16 +107,30 @@ function makeQuote(over = {}) {
 }
 
 // ===== 配置与注册表 =====
-test('配置单一来源：engineVersion/bounds/10 个内置因子字段完整', () => {
+test('配置单一来源：engineVersion/bounds/13 个内置因子与溢价走廊字段完整', () => {
   assert.equal(cfgMod.ENGINE_VERSION, 'v2-factor-engine-1.0');
   assert.ok(cfgMod.BOUNDS && cfgMod.BOUNDS.openHalfMin === 0.35 && cfgMod.BOUNDS.closeHalfMin === 0.42);
-  assert.equal(cfgMod.FACTORS.length, 10);
+  assert.equal(cfgMod.FACTORS.length, 13);
   const ids = cfgMod.FACTORS.map((f) => f.id);
-  for (const id of ['qqq_regular_base', 'overseas_dual_ext', 'fx_usdcny', 'premium_structure_ou', 'premium_history_regime', 'oversold_rebound',
+  for (const id of ['qqq_regular_base', 'overseas_dual_ext', 'fx_usdcny', 'high_premium_beta',
+    'premium_corridor_reversion', 'peer_spread_100_300', 'premium_structure_ou', 'premium_history_regime', 'oversold_rebound',
     'lof_161130_anchor', 'intraday_overseas_drift', 'intraday_micro_tilt', 'spot_price_anchor']) {
     assert.ok(ids.includes(id), `缺少因子 ${id}`);
     assert.ok(typeof factors.getFactor(id) === 'function', `因子 ${id} 未注册`);
   }
+  assert.equal(cfgMod.FACTORS.find((f) => f.id === 'premium_structure_ou').enabled, false, '旧溢价结构默认关闭防双计');
+  assert.equal(cfgMod.FACTORS.find((f) => f.id === 'premium_history_regime').enabled, false, '旧历史因子默认关闭防双计');
+  assert.deepEqual(cfgMod.premiumCorridors['513100'], {
+    median: 13.6, expandLo: 14.0, warnLine: 18.0, ceiling: 20.0, targetAfterKill: 18.0,
+    killStrength1d: 0.45, highPremBetaUp: 0.72, highPremBetaDown: 0.62, breachDropProbPct: 80,
+  });
+  assert.equal(cfgMod.premiumCorridors['513300'].ceiling, 18.0);
+  assert.equal(cfgMod.premiumCorridors['513300'].targetAfterKill, 15.8);
+  assert.equal(cfgMod.premiumCorridors['159509'].ceiling, 38.0);
+  assert.deepEqual(cfgMod.peerSpreadCorridor, {
+    pair: ['513100', '513300'], fairSpreadPp: 2.45, loBandPp: 1.50, hiBandPp: 3.50,
+    reversionSpeed1d: 0.22, maxAdjPp: 0.45,
+  });
   const lof = cfgMod.FACTORS.find((f) => f.id === 'lof_161130_anchor');
   assert.deepEqual(lof.betaByCode, { '513100': 1.0, '513300': 1.0, '159509': 1.15 });
   assert.equal(lof.clip.min, -2.5);
@@ -419,11 +448,13 @@ function mkPricedInput({ hist, etfOver = {}, analyticsOver = {}, inputOver = {} 
     kill5d: { asOfDate: '2026-12-23', premiumPercentile120d: 100 },
     ...analyticsOver,
   };
-  return baseInput({
+  const input = baseInput({
     etfs: [etf, ...mkEtfs().slice(1)],
     analytics: { fx: { chg1dPct: 0.1 }, items: [an] },
     ...inputOver,
   });
+  if (!inputOver.factorConfig) input.factorConfig = legacyConfig;
+  return input;
 }
 const negDriver = {
   qqqExtended: { available: false },
@@ -675,6 +706,7 @@ test('P1 结构因子：暂停申购下跌不再加罚，downAmp 钳位上限 0.
       qqq1dPct: -2,
       qqqExtended: { available: false },
       nq00y: { available: true, postUsCloseDeltaPct: -3, quoteAt: 2000 },
+      factorConfig: legacyConfig,
     }));
     return r.items[0].factorBreakdown;
   };
@@ -695,6 +727,7 @@ test('P1 结构因子：开盘趋势弹性带 0.50pp 死区，弱驱动不误触
     qqq1dPct,
     qqqExtended: { available: false },
     nq00y: { available: false },
+    factorConfig: legacyConfig,
   })).items[0].factorBreakdown.open.find((x) => x.id === 'premium_structure_ou');
   const a = mk(0.2);
   const b = mk(0.45);
@@ -710,7 +743,9 @@ test('P1 组上限：microstructure 超限等比缩放 contributionPct/weightEff
     ENGINE_VERSION: baseCfg.ENGINE_VERSION,
     BOUNDS: baseCfg.BOUNDS,
     ENGINE_PARAMS: baseCfg.ENGINE_PARAMS,
-    FACTORS: baseCfg.FACTORS,
+    premiumCorridors: baseCfg.premiumCorridors,
+    peerSpreadCorridor: baseCfg.peerSpreadCorridor,
+    FACTORS: legacyConfig.FACTORS,
     GROUP_CAPS: {
       ...baseCfg.GROUP_CAPS,
       microstructure: { open: [-0.2, 0.2], close: [-0.2, 0.2], live: [-0.2, 0.2] },
@@ -830,6 +865,168 @@ test('P2 停牌边界：10:30（bjtMin=630）三只核心 ETF 均判 pendingResu
   const late = etfMod.detectEtfHalt(input(635));
   assert.equal(late.halted, true);
   assert.equal(late.pendingResume, false);
+});
+
+// ===== 溢价走廊与杀溢价回归专版 =====
+const corridorEntry = (entries) => entries.find((x) => x.id === 'premium_corridor_reversion');
+const highBetaEntry = (entries) => entries.find((x) => x.id === 'high_premium_beta');
+const peerEntry = (entries) => entries.find((x) => x.id === 'peer_spread_100_300');
+function mkEtfPrem(code, prem, over = {}) {
+  const base = mkEtfs().find((e) => e.code === code);
+  return { ...base, premiumPct: prem, iopvSource: 'eastmoney', quality: { iopvSource: 'eastmoney' }, ...over };
+}
+function corridorInput({ p513100, p513300, p159509 = 27.5, driver = 1.0, fx = 0, etfOver513100 = {}, etfOver513300 = {}, ...inputOver } = {}) {
+  return baseInput({
+    etfs: [
+      mkEtfPrem('513100', p513100, etfOver513100),
+      mkEtfPrem('513300', p513300, etfOver513300),
+      mkEtfPrem('159509', p159509),
+    ],
+    analytics: { fx: { chg1dPct: fx }, items: [] },
+    qqqDate: '2026-12-22',
+    qqq1dPct: driver,
+    qqqExtended: { available: false },
+    nq00y: { available: false },
+    ...inputOver,
+  });
+}
+
+test('走廊因子：国泰 20.5% 触天花板向 18% 杀回，华夏 18.6% 触天花板向 15.8% 杀回', () => {
+  const r = engine.computeForecastV2Model(corridorInput({ p513100: 20.5, p513300: 18.6 }));
+  const e100 = corridorEntry(r.items.find((x) => x.code === '513100').factorBreakdown.open);
+  assert.equal(e100.meta.zone, 'ceiling');
+  near(e100.signalPct, -0.45 * (20.5 - 18.0), 1e-4, '国泰 kill');
+  near(e100.meta.rawKillPp, -1.125, 1e-4);
+  assert.equal(e100.meta.downDayDampMult, 1);
+  const e300 = corridorEntry(r.items.find((x) => x.code === '513300').factorBreakdown.open);
+  assert.equal(e300.meta.zone, 'ceiling');
+  near(e300.signalPct, -0.50 * (18.6 - 15.8), 1e-4, '华夏 kill');
+  near(e300.signalPct, -1.4, 1e-4);
+  assert.equal(e300.meta.targetPremiumPct, 15.8);
+  const e159 = corridorEntry(r.items.find((x) => x.code === '159509').factorBreakdown.open);
+  assert.equal(e159.meta.zone, 'neutral');
+  // 天花板杀溢价下限/上限裁剪
+  const rExtreme = engine.computeForecastV2Model(corridorInput({ p513100: 25, p513300: 20 }));
+  const eMax = corridorEntry(rExtreme.items.find((x) => x.code === '513100').factorBreakdown.open);
+  near(eMax.signalPct, -1.6, 1e-4, 'kill clip max 1.60');
+  near(eMax.meta.rawKillPp, -1.6, 1e-4);
+});
+
+test('走廊因子：高溢价钝化 Beta 上涨滞涨、下跌抗跌，天板杀溢价在下跌日 ×0.35 不双杀', () => {
+  const up = engine.computeForecastV2Model(corridorInput({ p513100: 20.5, p513300: 18.05, driver: 1.2 }));
+  const itUp = up.items.find((x) => x.code === '513100');
+  assert.equal(itUp.effectiveBeta, 0.72);
+  near(highBetaEntry(itUp.factorBreakdown.open).signalPct, (0.72 - 1.0) * 1.2, 1e-4, '上涨滞涨负超额');
+  assert.equal(highBetaEntry(itUp.factorBreakdown.open).meta.highPremium, true);
+  near(corridorEntry(itUp.factorBreakdown.open).signalPct, -0.45 * (20.5 - 18.0), 1e-4, '上涨日满权重杀溢价');
+
+  const down = engine.computeForecastV2Model(corridorInput({ p513100: 20.5, p513300: 18.05, driver: -1.3 }));
+  const itDown = down.items.find((x) => x.code === '513100');
+  assert.equal(itDown.effectiveBeta, 0.62);
+  near(highBetaEntry(itDown.factorBreakdown.open).signalPct, (0.62 - 1.0) * -1.3, 1e-4, '下跌抗跌正超额');
+  const eKill = corridorEntry(itDown.factorBreakdown.open);
+  near(eKill.meta.downDayDampMult, 0.35, 1e-9, '下跌日防重复看空阻尼');
+  near(eKill.signalPct, -0.45 * (20.5 - 18.0) * 0.35, 1e-4);
+  assert.ok(itDown.rawEstPct > -1.3, '高溢价下跌主基准抗跌，不叠加成暴跌');
+  assert.ok(itDown.note.includes('不再叠加双杀看空'), '文案不得再提示双杀');
+
+  const mid = engine.computeForecastV2Model(corridorInput({ p513100: 20.5, p513300: 18.05, driver: -0.2 }));
+  near(corridorEntry(mid.items.find((x) => x.code === '513100').factorBreakdown.open).meta.downDayDampMult, 1, 1e-9, '平盘/上涨日满权重');
+  const trans = engine.computeForecastV2Model(corridorInput({ p513100: 20.5, p513300: 18.05, driver: -0.4 }));
+  const transMul = corridorEntry(trans.items.find((x) => x.code === '513100').factorBreakdown.open).meta.downDayDampMult;
+  assert.ok(transMul > 0.35 && transMul < 1, '下跌阻尼在 -0.3~-0.5 区间连续过渡');
+});
+
+test('走廊因子：警示区温和压制且上涨日收盘较开盘回吐；扩张区与底部修复区温和正贡献', () => {
+  const warn = engine.computeForecastV2Model(corridorInput({ p513100: 19.0, p513300: 16.55, driver: 1.0 }));
+  const it = warn.items.find((x) => x.code === '513100');
+  const eOpen = corridorEntry(it.factorBreakdown.open);
+  const eClose = corridorEntry(it.factorBreakdown.close);
+  assert.equal(eOpen.meta.zone, 'warn');
+  near(eOpen.signalPct, -(0.20 + 0.30 * 0.5) * 0.4, 1e-4, '开盘仅释放 40%');
+  near(eClose.signalPct, -(0.20 + 0.30 * 0.5), 1e-4, '收盘完整回吐');
+  assert.ok(eClose.signalPct < eOpen.signalPct, '收盘较开盘多回吐');
+  assert.ok(eOpen.signalPct < 0 && eOpen.signalPct >= -0.50 - 1e-9);
+  assert.ok(eClose.signalPct >= -0.50 - 1e-9 && eClose.signalPct <= -0.20 + 1e-9);
+
+  const expand = engine.computeForecastV2Model(corridorInput({ p513100: 15.5, p513300: 13.05, driver: 1.2 }));
+  const eExpand = corridorEntry(expand.items.find((x) => x.code === '513100').factorBreakdown.open);
+  assert.equal(eExpand.meta.zone, 'expand');
+  near(eExpand.signalPct, 0.55, 1e-4, '强驱动扩张上限');
+  assert.ok(eExpand.signalPct >= 0.25 - 1e-9 && eExpand.signalPct <= 0.55 + 1e-9);
+
+  const repair = engine.computeForecastV2Model(corridorInput({ p513100: 9.0, p513300: 6.5, driver: 0.2 }));
+  const eRepair = corridorEntry(repair.items.find((x) => x.code === '513100').factorBreakdown.open);
+  assert.equal(eRepair.meta.zone, 'repair');
+  assert.ok(eRepair.signalPct >= 0.20 - 1e-9 && eRepair.signalPct <= 0.40 + 1e-9);
+});
+
+test('走廊因子：beta 贡献闭合（基础因子 = β_eff·D_pre，高溢价钝化 Beta 独立列示）', () => {
+  const r = engine.computeForecastV2Model(corridorInput({ p513100: 19.0, p513300: 16.55, driver: 1.0 }));
+  const it = r.items.find((x) => x.code === '513100');
+  const entries = it.factorBreakdown.open;
+  const baseIds = ['qqq_regular_base', 'overseas_dual_ext', 'fx_usdcny'];
+  const baseSum = entries.filter((e) => baseIds.includes(e.id)).reduce((s, e) => s + e.contributionPct, 0);
+  const hb = highBetaEntry(entries);
+  near(baseSum + hb.contributionPct, it.effectiveBeta * 1.0, 0.011, '基础 + 钝化 Beta = β_eff·D_pre');
+  near(sumContrib(entries), it.adjEstPct, 0.011, 'open 合计闭合');
+  assert.ok(highBetaEntry(it.factorBreakdown.open) && corridorEntry(it.factorBreakdown.open) && peerEntry(it.factorBreakdown.open));
+});
+
+test('价差因子：国泰-华夏价差 <1.5pp 偏多国泰/偏空华夏，>3.5pp 反向，159509 置 0', () => {
+  const low = engine.computeForecastV2Model(corridorInput({ p513100: 11.5, p513300: 10.5 }));
+  const e100 = peerEntry(low.items.find((x) => x.code === '513100').factorBreakdown.open);
+  const e300 = peerEntry(low.items.find((x) => x.code === '513300').factorBreakdown.open);
+  const e159 = peerEntry(low.items.find((x) => x.code === '159509').factorBreakdown.open);
+  near(e100.meta.spreadPp, 1.0, 1e-9);
+  near(e100.signalPct, Math.min(0.45, 0.22 * (2.45 - 1.0)), 1e-4, '国泰 +δ');
+  near(e300.signalPct, -Math.min(0.45, 0.22 * (2.45 - 1.0)), 1e-4, '华夏 -δ');
+  assert.equal(e159.signalPct, 0);
+  assert.equal(e159.meta.excluded, true);
+
+  const high = engine.computeForecastV2Model(corridorInput({ p513100: 17.0, p513300: 12.0 }));
+  const h100 = peerEntry(high.items.find((x) => x.code === '513100').factorBreakdown.open);
+  const h300 = peerEntry(high.items.find((x) => x.code === '513300').factorBreakdown.open);
+  near(h100.signalPct, -0.45, 1e-4, '高架差上限 -0.45');
+  near(h300.signalPct, 0.45, 1e-4, '华夏补涨 +0.45');
+  assert.equal(h100.meta.zone, 'highSpread');
+});
+
+test('走廊因子：严格正交 IOPV 缺失不读 dynamicPremiumPct，不触发高溢价双计；实时天花板警示胶囊', () => {
+  const input = corridorInput({
+    p513100: 12.0,
+    p513300: 10.0,
+    etfOver513100: {
+      premiumPct: null,
+      iopvSource: 'nav_fallback',
+      quality: { iopvSource: 'nav_fallback' },
+      navPremiumPct: 12.0,
+    },
+  });
+  input.analytics.items = [{ code: '513100', fair: { dynamicPremiumPct: 25.0 } }];
+  const r = engine.computeForecastV2Model(input);
+  const it = r.items.find((x) => x.code === '513100');
+  assert.equal(it.iopvAvailable, false);
+  near(it.premiumPct, 12.0, 1e-9);
+  near(it.fairDynamicPremiumPct, 25.0, 1e-9);
+  near(highBetaEntry(it.factorBreakdown.open).signalPct, 0, 1e-9);
+  assert.equal(highBetaEntry(it.factorBreakdown.open).status, 'inactive');
+  assert.equal(corridorEntry(it.factorBreakdown.open).meta.zone, 'neutral');
+
+  const breach = engine.computeForecastV2Model(corridorInput({ p513100: 20.5, p513300: 18.6, p159509: 38.5 }));
+  const b100 = breach.items.find((x) => x.code === '513100');
+  assert.equal(b100.premiumAlert.level, 'ceiling');
+  assert.equal(b100.premiumAlert.label, '触20%天花板·防杀溢价');
+  assert.ok(b100.premiumAlert.message.includes('历史回落概率 80%'));
+  const b300 = breach.items.find((x) => x.code === '513300');
+  assert.equal(b300.premiumAlert.label, '触18%天花板·防杀溢价');
+  assert.ok(b300.premiumAlert.message.includes('历史回落概率 100%'));
+  const b159 = breach.items.find((x) => x.code === '159509');
+  assert.equal(b159.premiumAlert.label, '触38%天花板·防杀溢价');
+  assert.ok(b159.premiumAlert.message.includes('历史回落概率 63%'));
+  const live100 = breach.live.items.find((x) => x.code === '513100');
+  assert.equal(live100.premiumAlert.level, 'ceiling');
+  assert.equal(live100.effectiveBeta, 0.72);
 });
 
 // ===== 汇总 =====

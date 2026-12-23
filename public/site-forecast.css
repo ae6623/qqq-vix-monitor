@@ -589,6 +589,13 @@ html[data-pack="v5"] .sfc-module {
   font-weight: 700;
 }
 
+.sfc-ver-chip.corridor-warn {
+  color: var(--sfc-warn);
+  background: var(--sfc-warn-bg);
+  border-color: var(--sfc-warn-bd);
+  font-weight: 700;
+}
+
 /* ===== 预判表（无横向滚动） ===== */
 .sfc-strip {
   padding-bottom: 8px;
@@ -727,6 +734,18 @@ html[data-pack="v5"] .sfc-module {
   color: var(--sfc-halt-fg);
   background: var(--sfc-halt-bg);
   border: 1px solid var(--sfc-halt-bd);
+  white-space: nowrap;
+}
+
+.sfc-corridor-pill {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 5px;
+  color: var(--sfc-warn);
+  background: var(--sfc-warn-bg);
+  border: 1px solid var(--sfc-warn-bd);
   white-space: nowrap;
 }
 
