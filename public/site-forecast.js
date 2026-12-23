@@ -1262,7 +1262,7 @@
     const takeParts = [];
     if (maxDiff) takeParts.push(`V1 与 V2 对 ${esc(code)} 的预判中值在 ${esc(maxDiff.label)} 相差最大，为 ${maxDiff.d.toFixed(2)} 个百分点`);
     if (avgW1 != null && avgW2 != null) takeParts.push(`平均区间宽度 V1 ${avgW1.toFixed(2)}pp、V2 ${avgW2.toFixed(2)}pp`);
-    takeParts.push('V1 只用 NQ=F 增量与实价进度修正，V2 额外融合 QQQ 夜盘 / NQ00Y 双擎与 10 个因子并给出动态区间，二者同时展示便于对照而非互相替代');
+    takeParts.push('V1 只用 NQ=F 增量与实价进度修正，V2 额外融合 QQQ 夜盘 / NQ00Y 双擎、溢价走廊与量价成交额等 11 个可加因子 + 现价锚并给出动态区间，二者同时展示便于对照而非互相替代');
 
 
     const fNum = (v, digits) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(digits == null ? 2 : digits)}`);
@@ -1345,8 +1345,51 @@
         ? `进度 ${fPlain(ec.sessionProgress, 2)} → 已走 ${fPlain(rawElapsed, 0)} 分钟；早盘临停 ${haltMin} 分钟 → itemProgress = (${fPlain(rawElapsed, 0)} − ${haltMin}) / (240 − ${haltMin}) = ${fPlain(p, 4)}`
         : `已走进度 itemProgress = progress = ${fPlain(p, 4)}`;
       const baseTerm = (Number.isFinite(beta) && Number.isFinite(qqq) && Number.isFinite(fused))
-        ? `；按常规权重，基础项 β × QQQ = ${fPlain(beta, 2)} × (${fPct(qqq)}) = ${fPct(beta * qqq)}，双擎项 β × 融合增量 = ${fPlain(beta, 2)} × (${fPct(fused)}) = ${fPct(beta * fused)}`
+        ? `；基础项 β × QQQ = ${fPlain(beta, 2)} × (${fPct(qqq)}) = ${fPct(beta * qqq)}，双擎项 β × 融合增量 = ${fPlain(beta, 2)} × (${fPct(fused)}) = ${fPct(beta * fused)}`
         : '';
+      const fcItem = (fcV2.items || []).find((x) => x && x.code === code) || (fcV2.items || [])[0] || null;
+      const curVolEntry = fcItem && fcItem.factorBreakdown && Array.isArray(fcItem.factorBreakdown.open)
+        ? fcItem.factorBreakdown.open.find((x) => x && x.id === 'volume_turnover_regime')
+        : null;
+      const curVolFallback = curVolEntry ? {
+        available: curVolEntry.available !== false,
+        status: curVolEntry.status || null,
+        layer: 'A',
+        reason: curVolEntry.reason || '',
+        signalPct: curVolEntry.signalPct ?? null,
+        weightBase: curVolEntry.weightBase ?? null,
+        weightEff: curVolEntry.weightEff ?? null,
+        contributionPct: curVolEntry.contributionPct ?? null,
+        meta: curVolEntry.meta || null,
+      } : null;
+      const volFromCurrent = !c.volume && curVolFallback;
+      const vol = c.volume || curVolFallback;
+      const vm = vol && vol.meta ? vol.meta : null;
+      const volSourceTxt = volFromCurrent
+        ? `当前 /api/etf 开盘因子拆解（${esc(code)}，历史快照未含量价入参时的只读回退）：`
+        : '';
+      let volLine;
+      if (vol && vol.available && vm) {
+        if (vm.layer === 'A') {
+          const quadTxt = vm.quad === 'shrink_up' ? '缩量上涨'
+            : vm.quad === 'scale_up' ? '放量大涨'
+              : vm.quad === 'scale_down' ? '放量大跌'
+                : vm.quad === 'shrink_down' ? '缩量下跌' : '量价平稳';
+          volLine = `volume_turnover_regime（Layer A 昨日量价）：昨额 ${fPlain(vm.amtPrev, 2)} 亿 / 5 日均 ${fPlain(vm.ma5, 2)} / 10 日 ${fPlain(vm.ma10, 2)} / 20 日 ${fPlain(vm.ma20, 2)} → r20 = ${fPlain(vm.r20, 2)}x，${quadTxt} s_quad = ${fNum(vm.sQuad, 2)}pp${vm.sCrowd ? `，天量拥挤 ${fNum(vm.sCrowd, 2)}pp` : ''}，MA5/MA20 = ${fPlain(vm.trend5v20, 2)} → s_trend = ${fNum(vm.sTrend, 2)}pp；合成信号 ${fPct(vol.signalPct)} × 有效权重 ${fPlain(vol.weightEff, 2)} = <b>${fNum(vol.contributionPct, 4)}pp</b>。`;
+        } else {
+          const pctTxt = vm.paceProgress != null ? (vm.paceProgress * 100).toFixed(1) + '%' : '—';
+          const branchTxt = vm.branch === 'expand_breakout' ? '未触天花板放量真突破'
+            : vm.branch === 'distribute_at_ceiling' ? '触天花板放量派发预警'
+              : vm.branch === 'panic_absorption' ? '急跌放量承接'
+                : vm.branch === 'shrink_up_fade' ? '缩量虚涨负修'
+                  : vm.branch === 'shrink_down_support' ? '缩量微跌托底' : '量价均衡';
+          volLine = `volume_turnover_regime（Layer B 盘中 U 型拟合）：当前成交额 ${fPlain(vm.turnoverYi, 2)} 亿，pace 进度 ${pctTxt}（${vm.paceMode === 'resumed_180' ? '复牌 180 分钟' : '常规 240 分钟'}）→ 预计全天 ${fPlain(vm.estFullDayYi, 2)} 亿，同进度均额 ${fPlain(vm.expectedAmtNowYi, 2)} 亿，paceRatio = ${fPlain(vm.paceRatio, 2)}x${vm.burst15m != null ? `，burst15m = ${fPlain(vm.burst15m, 2)}x` : ''}（${branchTxt}，${vm.touchedCeiling ? '已触溢价天花板' : '未触天花板'}）；原始 ${fNum(vm.rawLivePp, 2)}pp → 时间收敛 ×${fPlain(vm.timeDecay, 2)} = 信号 ${fPct(vol.signalPct)} × 权重 ${fPlain(vol.weightEff, 2)} = <b>${fNum(vol.contributionPct, 4)}pp</b>。`;
+        }
+      } else if (vol) {
+        volLine = `volume_turnover_regime：${esc(vol.reason || '不可用')}（状态 ${esc(vol.status || 'unavailable')}，贡献 0）。`;
+      } else {
+        volLine = 'volume_turnover_regime：该时点快照未记录量价因子输入（旧快照），贡献见实时拆解面板。';
+      }
       let target = null;
       if (spot != null && mid != null && w != null && Number.isFinite(w) && w > 0 && w < 1) {
         target = (mid - w * spot) / (1 - w);
@@ -1354,7 +1397,7 @@
       const targetR = target == null ? null : Math.round(target * 100) / 100;
       const checkMid = (targetR != null && spot != null && w != null) ? (1 - w) * targetR + w * spot : null;
       const anchorLine = targetR != null
-        ? `历史整点快照未存逐因子贡献，以快照结果反推锚前因子合成目标 T ≈ ${fPct(targetR)}：liveMid = (1 − ${fPlain(w, 4)}) × (${fPct(targetR)}) + ${fPlain(w, 4)} × (${fPct(spot)}) = ${fPct(checkMid)} ≈ ${fPct(mid)}。`
+        ? `以快照结果反推锚前因子合成目标 T ≈ ${fPct(targetR)}：liveMid = (1 − ${fPlain(w, 4)}) × (${fPct(targetR)}) + ${fPlain(w, 4)} × (${fPct(spot)}) = ${fPct(checkMid)} ≈ ${fPct(mid)}。`
         : `liveMid = 快照值 ${fPct(mid)}。`;
       const lo = out.liveLowPct;
       const hi = out.liveHighPct;
@@ -1363,7 +1406,8 @@
         <div class="sfc-algo-card-head"><span class="sfc-algo-ver sfc-algo-v2">V2</span><b>代入示例 · ${esc(r.label)} 快照（采集 ${esc(bjtClock(e.capturedAt))}）</b><span class="sfc-algo-calc-sub">${esc(pname)}</span></div>
         <ol class="sfc-algo-steps">
           <li><b>双擎与因子输入</b>：隔夜 QQQ ${fPct(qqq)}；双擎融合增量 fusedDeltaPct = ${fPct(fused)}（QQQ 夜盘 + NQ00Y 融合）；β = ${fPlain(beta, 2)}；溢价 ${fPlain(prem, 2)}%（Z60 ${fNum(z, 2)}）；量比 ${fPlain(vr, 2)}；ETF 实价 ${fPct(spot)}。</li>
-          <li><b>因子合计口径</b>：9 个可加因子各自「贡献 = 信号 × 有效权重」后求和，再由第 10 个因子现价锚按权重向实价收敛${baseTerm}。</li>
+          <li><b>因子合计口径</b>：当前 11 个可加因子各自「贡献 = 信号 × 有效权重（状态权重 × 置信度）」后求和，再由现价锚按权重向实价收敛（微观结构组与 volume_flow 组各自贡献封顶）${baseTerm}。</li>
+          <li><b>量价因子代入</b>：${volSourceTxt}${volLine}</li>
           <li><b>停牌后的有效进度</b>：${progressLine}。</li>
           <li><b>现价锚权重</b>：w = itemProgress^0.85 = ${fPlain(p, 4)}^0.85 = ${fPlain(w, 4)}。</li>
           <li><b>现价锚定</b>：${anchorLine}</li>
@@ -1401,7 +1445,7 @@
           <ol class="sfc-algo-steps">
             <li><b>双擎融合</b>：QQQ 夜盘涨跌（qqq_regular）与 NQ00Y 当月连续增量（overseas_dual_ext）按新鲜度（滞后越短权重越高，超 2 小时归零）与流动性加权取融合增量 fusedDeltaPct；尖刺差 &gt; 0.8% 且低量时裁剪，逆势小增量噪声 × 0.55、强隔夜同向低量 × 0.60；全口径驱动 <code>D_pre = r_QQQ,reg + Δext,damped + 0.85·r_FX</code>，基准传导 <code>r_base = β_eff·D_pre</code>。</li>
             <li><b>溢价走廊因子</b>：高溢价钝化 Beta high_premium_beta（国泰/华夏警示线 18%/16%、纳指科技 35%，上涨/下跌切换非对称有效 β 0.72/0.62 等，纠正「涨不动、跌抗跌」）；溢价走廊回归 premium_corridor_reversion（硬天花板国泰 20%→18%、华夏 18%→15.8%、纳指科技 38%→35.5%，下跌日 <code>D_pre &lt; -0.5%</code> 杀溢价 ×0.35 防重复看空；警示区温和压制、健康扩张区与底部修复区温和正贡献）；国泰-华夏价差 peer_spread_100_300（中枢 2.45pp、区间 [1.50, 3.50]，&lt;1.5pp 偏多国泰/偏空华夏，&gt;3.5pp 反向，纳指科技置 0）。旧 premium_structure_ou / premium_history_regime 默认关闭避免双计。</li>
-            <li><b>量价成交额因子</b>：volume_turnover_regime（独立分组 volume_flow）—— Layer A 昨日量价四象限（缩量上涨负修、放量大涨微压、放量大跌强正修、缩量下跌正修，天量拥挤 r20≥1.8x 追加负惩罚、MA5/20 中期量能趋势微调，严格截断 T-1 无前视）；Layer B 盘中 U 型成交进度拟合（常规 240 分钟 / 早盘 10:30 复牌 180 分钟两套进度曲线，<code>paceRatio = 预计全天成交额 / (0.25·MA5 + 0.25·MA10 + 0.50·MA20)</code> 与 15 分钟边际增量 <code>burst15m</code>，未触天花板放量突破正确认 / 触溢价天花板放量派发负修 / 缩量虚涨负修 / 缩量微跌正托底；停牌、临停、非盘中、刚开盘 pace&lt;5%、零成交严格归零）；volume_flow 组 contribution 封顶。</li>
+            <li><b>量价成交额因子</b>：volume_turnover_regime（独立分组 volume_flow，baseWeight 0.55，场景权重 open/close/live = 0.55/0.50/0.60，clip [-0.80,+0.75]，minHistoryDays=21）—— Layer A 昨日量价四象限（截断 T-1：<code>r20 = 昨额 / MA20</code>；缩量上涨 <code>ret&gt;+0.5% &amp;&amp; r20&lt;0.85</code> → <code>-clip(0.35+0.50×(0.85-r20),0.25,0.60)</code>；放量大涨 <code>ret&gt;+0.5% &amp;&amp; r20≥1.25</code> → <code>-clip(0.18+0.28×(r20-1.25),0.15,0.45)</code>；放量大跌 <code>ret&lt;-0.5% &amp;&amp; r20≥1.25</code> → <code>+clip(0.25+0.35×(r20-1.25),0.20,0.65)</code>；缩量下跌 <code>ret&lt;-0.5% &amp;&amp; r20&lt;0.85</code> → <code>+clip(0.22+0.40×(0.85-r20),0.18,0.55)</code>；天量拥挤 <code>r20≥1.80 &amp;&amp; ret≥-0.5%</code> 追加 <code>-0.30×min(1,(r20-1.80)/0.70+0.50)</code>；量能趋势 <code>s_trend = clip(0.25×(MA5/MA20-1),-0.18,0.22)</code>；合成 <code>s_daily = clip(s_quad+s_crowd+s_trend,-0.80,+0.75)</code>）；Layer B 盘中 U 型成交进度拟合（常规 240 分钟节点 0/0.22/0.55/0.80/1.00；早盘 10:30 临停复牌 180 分钟节点 0/0.32/0.48/0.78/1.00；<code>estFullDay = 成交额/max(0.05,F)</code>，<code>refAmt = 0.25·MA5+0.25·MA10+0.50·MA20</code>，<code>paceRatio = estFullDay/refAmt</code>，<code>burst15m = ΔAmt15m/max(0.01,refAmt·ΔF)</code>；放量 <code>paceRatio≥1.25 或 burst15m≥1.60</code> 时未触溢价天花板上涨正确认 <code>+clip(0.25×(paceRatio-1),0.10,0.45)</code> / 触天花板上涨派发负修 <code>-clip(0.28×(paceRatio-1),0.12,0.50)</code> / 急跌承接 <code>+clip(0.22×(paceRatio-1),0.08,0.40)</code>；缩量 <code>paceRatio&lt;0.72</code> 时虚涨负修 <code>-clip(0.40×(0.72-paceRatio)+0.10,0.10,0.40)</code> / 微跌托底 <code>+clip(0.30×(0.72-paceRatio)+0.08,0.08,0.30)</code>；<code>signal = clip(s_live,-0.65,+0.60)×sqrt(max(0.15,1-itemProgress))</code>；停牌、临停、非盘中、刚开盘 pace&lt;5%、零成交严格归零）；volume_flow 组 contribution 封顶 open [-0.60,0.55] / close [-0.55,0.55] / live [-0.50,0.50]。</li>
             <li><b>其余因子与约束</b>：基础 QQQ + 海外双擎 + 汇率 fx_usdcny（×β）+ 超跌修复 oversold_rebound + 161130 均价锚 lof_161130_anchor（自身 20 日均额流动性置信度，常规权重 0.34、核心早盘临停 0.45）+ 盘中海外漂移 + 盘口微倾 + 现价锚；IOPV 缺失时严格回退静态 navPremiumPct / closeIopvPremHist 末值，严禁读取 dynamicPremiumPct；微观结构组与 volume_flow 组 contribution 封顶；每项 <code>贡献 = 信号 × 有效权重(regime × 置信度)</code>，各场景合计与中值闭合。</li>
             <li><b>动态区间与锁定</b>：半宽由 20 日波动率 σ 与三标的分歧度计算，随交易进度 × √(1 − progress) 收敛；停牌锁定停牌价、09:30–10:34 临停待复牌正常预判、10:35+ 真停牌锁定；实时溢价触及天花板时输出「触 XX% 天花板·防杀溢价」警示胶囊；完整因子贡献见上方 ② 面板内「因子贡献拆解」。</li>
           </ol>
