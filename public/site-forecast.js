@@ -477,7 +477,7 @@
     return chips;
   }
 
-  const V2_DESC = '溢价走廊专版：高溢价钝化 Beta + 溢价走廊回归 + 国泰-华夏价差 + 161130 均价锚 + 停牌锁定（贡献拆解见面板内）';
+  const V2_DESC = '溢价走廊专版：高溢价钝化 Beta + 溢价走廊回归 + 成交额区间与盘中 U 型量价拟合 + 国泰-华夏价差 + 161130 均价锚 + 停牌锁定（贡献拆解见面板内）';
 
   function factorStatusLabel(status, locked) {
     if (locked) return '锁定';
@@ -488,6 +488,9 @@
       clipped: '已裁剪',
       halted: '停牌',
       zero_volume: '零成交',
+      zero_turnover: '零成交额',
+      insufficient_history: '量额历史不足',
+      early_session: '刚开盘',
       off_session: '非交易',
       low_turnover: '低成交',
       stale: '陈旧',
@@ -505,7 +508,8 @@
     if (status === 'active') return 'is-ok';
     if (status === 'inactive') return 'is-muted';
     if (status === 'damped' || status === 'clipped' || status === 'pending_resume') return 'is-warn';
-    if (status === 'halted' || status === 'zero_volume' || status === 'low_turnover' || status === 'stale'
+    if (status === 'halted' || status === 'zero_volume' || status === 'zero_turnover' || status === 'low_turnover'
+      || status === 'stale' || status === 'insufficient_history' || status === 'early_session'
       || status === 'missing' || status === 'error' || status === 'unregistered') return 'is-bad';
     return 'is-muted';
   }
@@ -875,7 +879,7 @@
     }
 
     const metaTxt = isV2
-      ? `V2 口径（${fc.engineVersion || '因子化引擎'}）：${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 高溢价钝化 Beta + 溢价走廊回归（国泰 20%→18% / 华夏 18%→15.8% / 纳指科技 38%→35.5%，下跌日杀溢价 ×0.35）+ 国泰-华夏价差走廊（中枢 2.45pp）+ 161130 均价锚（${esc(fc.sources?.lof161130?.reason || '不可用时权重为 0')}）；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
+      ? `V2 口径（${fc.engineVersion || '因子化引擎'}）：${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 高溢价钝化 Beta + 溢价走廊回归（国泰 20%→18% / 华夏 18%→15.8% / 纳指科技 38%→35.5%，下跌日杀溢价 ×0.35）+ 成交额区间与盘中 U 型量价拟合（5/10/20 日均额四象限 + 15 分钟进度拟合）+ 国泰-华夏价差走廊（中枢 2.45pp）+ 161130 均价锚（${esc(fc.sources?.lof161130?.reason || '不可用时权重为 0')}）；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
       : `当前时段：${fc.windowLabel || '--'} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
     const node = panelEl._sfcNode && window.EtfNode ? panelEl._sfcNode : null;
     let html;
@@ -1397,7 +1401,8 @@
           <ol class="sfc-algo-steps">
             <li><b>双擎融合</b>：QQQ 夜盘涨跌（qqq_regular）与 NQ00Y 当月连续增量（overseas_dual_ext）按新鲜度（滞后越短权重越高，超 2 小时归零）与流动性加权取融合增量 fusedDeltaPct；尖刺差 &gt; 0.8% 且低量时裁剪，逆势小增量噪声 × 0.55、强隔夜同向低量 × 0.60；全口径驱动 <code>D_pre = r_QQQ,reg + Δext,damped + 0.85·r_FX</code>，基准传导 <code>r_base = β_eff·D_pre</code>。</li>
             <li><b>溢价走廊因子</b>：高溢价钝化 Beta high_premium_beta（国泰/华夏警示线 18%/16%、纳指科技 35%，上涨/下跌切换非对称有效 β 0.72/0.62 等，纠正「涨不动、跌抗跌」）；溢价走廊回归 premium_corridor_reversion（硬天花板国泰 20%→18%、华夏 18%→15.8%、纳指科技 38%→35.5%，下跌日 <code>D_pre &lt; -0.5%</code> 杀溢价 ×0.35 防重复看空；警示区温和压制、健康扩张区与底部修复区温和正贡献）；国泰-华夏价差 peer_spread_100_300（中枢 2.45pp、区间 [1.50, 3.50]，&lt;1.5pp 偏多国泰/偏空华夏，&gt;3.5pp 反向，纳指科技置 0）。旧 premium_structure_ou / premium_history_regime 默认关闭避免双计。</li>
-            <li><b>其余因子与约束</b>：基础 QQQ + 海外双擎 + 汇率 fx_usdcny（×β）+ 超跌修复 oversold_rebound + 161130 均价锚 lof_161130_anchor（自身 20 日均额流动性置信度，常规权重 0.34、核心早盘临停 0.45）+ 盘中海外漂移 + 盘口微倾 + 现价锚；IOPV 缺失时严格回退静态 navPremiumPct / closeIopvPremHist 末值，严禁读取 dynamicPremiumPct；微观结构组 contribution 封顶；每项 <code>贡献 = 信号 × 有效权重(regime × 置信度)</code>，各场景合计与中值闭合。</li>
+            <li><b>量价成交额因子</b>：volume_turnover_regime（独立分组 volume_flow）—— Layer A 昨日量价四象限（缩量上涨负修、放量大涨微压、放量大跌强正修、缩量下跌正修，天量拥挤 r20≥1.8x 追加负惩罚、MA5/20 中期量能趋势微调，严格截断 T-1 无前视）；Layer B 盘中 U 型成交进度拟合（常规 240 分钟 / 早盘 10:30 复牌 180 分钟两套进度曲线，<code>paceRatio = 预计全天成交额 / (0.25·MA5 + 0.25·MA10 + 0.50·MA20)</code> 与 15 分钟边际增量 <code>burst15m</code>，未触天花板放量突破正确认 / 触溢价天花板放量派发负修 / 缩量虚涨负修 / 缩量微跌正托底；停牌、临停、非盘中、刚开盘 pace&lt;5%、零成交严格归零）；volume_flow 组 contribution 封顶。</li>
+            <li><b>其余因子与约束</b>：基础 QQQ + 海外双擎 + 汇率 fx_usdcny（×β）+ 超跌修复 oversold_rebound + 161130 均价锚 lof_161130_anchor（自身 20 日均额流动性置信度，常规权重 0.34、核心早盘临停 0.45）+ 盘中海外漂移 + 盘口微倾 + 现价锚；IOPV 缺失时严格回退静态 navPremiumPct / closeIopvPremHist 末值，严禁读取 dynamicPremiumPct；微观结构组与 volume_flow 组 contribution 封顶；每项 <code>贡献 = 信号 × 有效权重(regime × 置信度)</code>，各场景合计与中值闭合。</li>
             <li><b>动态区间与锁定</b>：半宽由 20 日波动率 σ 与三标的分歧度计算，随交易进度 × √(1 − progress) 收敛；停牌锁定停牌价、09:30–10:34 临停待复牌正常预判、10:35+ 真停牌锁定；实时溢价触及天花板时输出「触 XX% 天花板·防杀溢价」警示胶囊；完整因子贡献见上方 ② 面板内「因子贡献拆解」。</li>
           </ol>
         </div>

@@ -151,11 +151,53 @@ function buildLof(basePayload, date, bjtMin, phase, tradedToday) {
   });
 }
 
+/**
+ * 回放用盘中量额上下文：备份无逐 15m 成交额采样，按快照成交额倍率近似（仅 live 场景生效）；
+ * open/close 仅使用 T-1 日线成交额（etf.hist[].amtYi），严格无前视。
+ */
+function buildReplayVolumeByCode(etfs, date, phase, bjtMin, progress, snapshot) {
+  const out = {};
+  for (const e of etfs) {
+    const snapItem = snapshot && Array.isArray(snapshot.items)
+      ? snapshot.items.find((x) => x && x.code === e.code)
+      : null;
+    const hist = Array.isArray(e.hist) ? e.hist : [];
+    let ma20 = 0;
+    let n = 0;
+    for (let i = hist.length - 1; i >= 0 && n < 20; i--) {
+      const h = hist[i];
+      if (!h || h.d >= date || !(Number(h.amtYi) > 0)) continue;
+      ma20 += Number(h.amtYi);
+      n++;
+    }
+    ma20 = n ? ma20 / n : 0;
+    const liveWindow = phase === 'am' || phase === 'pm';
+    const snapPace = liveWindow && snapshot && Array.isArray(snapshot.live?.items)
+      ? null
+      : null;
+    // 用量额倍数近似：优先快照里已落盘的实时成交额，否则按当前进度 × MA20 × 1.0 中性值
+    const turnoverYi = Number.isFinite(e.turnoverYi)
+      ? Number(e.turnoverYi)
+      : (liveWindow && ma20 > 0 ? r2(ma20 * Math.max(0.05, progress)) : null);
+    out[e.code] = {
+      turnoverYi,
+      prev15mTurnoverYi: null,
+      prev15mBjtMin: null,
+      pendingResume: !!(snapItem && snapItem.pendingResume),
+      halted: !!(snapItem && snapItem.halted),
+      resumedFromHalt: !!(snapItem && snapItem.resumedFromHalt),
+      haltMinutesToday: snapItem && Number.isFinite(snapItem.haltMinutesToday) ? snapItem.haltMinutesToday : null,
+      bjtMin,
+    };
+  }
+  return out;
+}
+
 function runNew(basePayload, opts) {
   const {
     date, phase, progress, bjtMin, qqq1dPct, snapshot, etfs, lockPreAnchor = true,
     preAnchorDamped = true, preAnchorDeltaPct = null, lof161130 = null, spotAnchored = false,
-    qqqExtended = null, nq00y = null,
+    qqqExtended = null, nq00y = null, includeVolume = true,
   } = opts;
   const analytics = clone(basePayload.analytics);
   const preDelta = Number.isFinite(preAnchorDeltaPct)
@@ -180,7 +222,9 @@ function runNew(basePayload, opts) {
     phaseLabel: phase,
     progress,
     spotAnchored,
+    bjtMin,
     lof161130,
+    volumeByCode: includeVolume ? buildReplayVolumeByCode(etfs, date, phase, bjtMin, progress, snapshot) : null,
     bjtDate: date,
   });
 }

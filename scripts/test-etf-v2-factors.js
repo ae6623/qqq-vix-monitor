@@ -107,13 +107,13 @@ function makeQuote(over = {}) {
 }
 
 // ===== 配置与注册表 =====
-test('配置单一来源：engineVersion/bounds/13 个内置因子与溢价走廊字段完整', () => {
+test('配置单一来源：engineVersion/bounds/14 个内置因子与溢价走廊字段完整', () => {
   assert.equal(cfgMod.ENGINE_VERSION, 'v2-factor-engine-1.0');
   assert.ok(cfgMod.BOUNDS && cfgMod.BOUNDS.openHalfMin === 0.35 && cfgMod.BOUNDS.closeHalfMin === 0.42);
-  assert.equal(cfgMod.FACTORS.length, 13);
+  assert.equal(cfgMod.FACTORS.length, 14);
   const ids = cfgMod.FACTORS.map((f) => f.id);
   for (const id of ['qqq_regular_base', 'overseas_dual_ext', 'fx_usdcny', 'high_premium_beta',
-    'premium_corridor_reversion', 'peer_spread_100_300', 'premium_structure_ou', 'premium_history_regime', 'oversold_rebound',
+    'premium_corridor_reversion', 'volume_turnover_regime', 'peer_spread_100_300', 'premium_structure_ou', 'premium_history_regime', 'oversold_rebound',
     'lof_161130_anchor', 'intraday_overseas_drift', 'intraday_micro_tilt', 'spot_price_anchor']) {
     assert.ok(ids.includes(id), `缺少因子 ${id}`);
     assert.ok(typeof factors.getFactor(id) === 'function', `因子 ${id} 未注册`);
@@ -1027,6 +1027,251 @@ test('走廊因子：严格正交 IOPV 缺失不读 dynamicPremiumPct，不触�
   const live100 = breach.live.items.find((x) => x.code === '513100');
   assert.equal(live100.premiumAlert.level, 'ceiling');
   assert.equal(live100.effectiveBeta, 0.72);
+});
+
+// ===== 成交额区间与盘中 U 型量价拟合因子 =====
+test('配置：volume_flow 组上限与 volume_turnover_regime 字段完整', () => {
+  assert.deepEqual(cfgMod.GROUP_CAPS.volume_flow, {
+    open: [-0.60, 0.55], close: [-0.55, 0.55], live: [-0.50, 0.50],
+  });
+  const f = cfgMod.FACTORS.find((x) => x.id === 'volume_turnover_regime');
+  assert.ok(f, '因子已注册到配置');
+  assert.equal(f.group, 'volume_flow');
+  assert.equal(f.capGroup, 'volume_flow');
+  assert.equal(f.enabled, true);
+  assert.deepEqual(f.scenes, ['open', 'close', 'live']);
+  assert.equal(f.baseWeight, 0.55);
+  assert.deepEqual(f.regimeWeights, { open: 0.55, close: 0.50, live: 0.60 });
+  assert.deepEqual(f.thresholds, {
+    shrinkRatio: 0.85, expandRatio: 1.25, crowdRatio: 1.80, liveShrinkRatio: 0.72, liveBurst15m: 1.60,
+  });
+  assert.deepEqual(f.clip, [-0.80, 0.75]);
+  assert.equal(f.minHistoryDays, 21);
+  assert.ok(typeof factors.getFactor('volume_turnover_regime') === 'function');
+});
+
+function mkVolDate(i) {
+  const ms = Date.parse('2026-09-01T00:00:00Z') + i * 86400000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+function mkVolHist({ days = 30, baseAmt = 3, lastAmt = 3, lastRetPct = 0 } = {}) {
+  const out = [];
+  let v = 100;
+  for (let i = 0; i < days; i++) {
+    if (i > 0) v *= 1 + (i === days - 1 ? lastRetPct / 100 : 0);
+    out.push({ d: mkVolDate(i), v: Math.round(v * 1000) / 1000, amtYi: i === days - 1 ? lastAmt : baseAmt });
+  }
+  return out;
+}
+
+test('Layer A 日度场景：缩量上涨/放量大跌/缩量下跌/天量拥挤方向符合 321 日实证', () => {
+  const sharpe = (lastAmt, lastRetPct, baseAmt = 2.5) => {
+    const hist = mkVolHist({ days: 30, baseAmt, lastAmt, lastRetPct });
+    const daily = factors.resolveVolumeDailyHistory(hist, '2026-12-23', 21);
+    assert.equal(daily.available, true);
+    return factors.computeVolumeDailySignal(daily, cfgMod.FACTORS.find((f) => f.id === 'volume_turnover_regime').thresholds, cfgMod.FACTORS.find((f) => f.id === 'volume_turnover_regime').params);
+  };
+  // 缩量上涨：ret>0.5%, r20<0.85 → 负修正
+  const shrinkUp = sharpe(1.2, 1.0, 2.5);
+  assert.equal(shrinkUp.quad, 'shrink_up');
+  assert.ok(shrinkUp.sQuad <= -0.25 && shrinkUp.sQuad >= -0.60, `shrink_up ${shrinkUp.sQuad}`);
+  assert.ok(shrinkUp.signalPct < 0);
+  // 放量大跌：ret<-0.5%, r20>=1.25 → 强正修正
+  const scaleDown = sharpe(6, -1.5, 2.5);
+  assert.equal(scaleDown.quad, 'scale_down');
+  assert.ok(scaleDown.sQuad >= 0.20 && scaleDown.sQuad <= 0.65);
+  assert.ok(scaleDown.signalPct > 0.25);
+  // 缩量下跌：ret<-0.5%, r20<0.85 → 正修正
+  const shrinkDown = sharpe(1.2, -1.0, 2.5);
+  assert.equal(shrinkDown.quad, 'shrink_down');
+  assert.ok(shrinkDown.sQuad >= 0.18 && shrinkDown.sQuad <= 0.55);
+  assert.ok(shrinkDown.signalPct > 0);
+  // 天量拥挤：r20>=1.8 且非恐慌跌 → 追加负惩罚
+  const crowd = sharpe(5.5, 0.2, 2.5);
+  assert.ok(crowd.sCrowd < -0.14, `sCrowd ${crowd.sCrowd}`);
+  // 放量大涨：ret>0.5%, r20>=1.25 → 微负
+  const scaleUp = sharpe(5.2, 1.0, 2.5);
+  assert.equal(scaleUp.quad, 'scale_up');
+  assert.ok(scaleUp.sQuad <= -0.15 && scaleUp.sQuad >= -0.45);
+});
+
+test('Layer A 引擎：传入历史即产生 volume_turnover_regime 拆解行与白话依据，不改 V1', () => {
+  // 30 日历史，前 29 日成交额 2.5 亿，昨日（尾部）1.2 亿且较前日 +1.5% → 缩量上涨
+  const hist = mkVolHist({ days: 30, baseAmt: 2.5, lastAmt: 1.2, lastRetPct: 1.5 });
+  const etfs = mkEtfs().map((e, i) => (i === 0 ? { ...e, hist } : e));
+  const r = engine.computeForecastV2Model(baseInput({ etfs }));
+  const e = r.items.find((x) => x.code === '513100').factorBreakdown.open.find((x) => x.id === 'volume_turnover_regime');
+  assert.ok(e, 'volume_turnover_regime 行存在');
+  assert.equal(e.available, true);
+  assert.equal(e.status, 'active');
+  assert.equal(e.meta.layer, 'A');
+  assert.equal(e.meta.quad, 'shrink_up');
+  assert.ok(e.reason.includes('昨额') && e.reason.includes('缩量上涨'), e.reason);
+  assert.equal(e.weightBase, 0.55);
+  near(e.weightEff, 0.55, 1e-4);
+  assert.ok(e.contributionPct < 0);
+  // 历史不足 21 日 → 不可用
+  const short = mkVolHist({ days: 12, baseAmt: 2.5, lastAmt: 1.2, lastRetPct: 1.5 });
+  const rShort = engine.computeForecastV2Model(baseInput({ etfs: mkEtfs().map((e2, i) => (i === 0 ? { ...e2, hist: short } : e2)) }));
+  const es = rShort.items.find((x) => x.code === '513100').factorBreakdown.open.find((x) => x.id === 'volume_turnover_regime');
+  assert.equal(es.available, false);
+  assert.equal(es.signalPct, 0);
+});
+
+test('Layer B paceCurve：常规 240 分钟与早盘临停复牌 180 分钟节点与单调性', () => {
+  // 常规日：09:30=0, 10:00=0.22, 11:30=0.55, 13:00=0.55（午休）, 14:30=0.80, 15:00=1.00
+  near(factors.paceCurve(570, false).progress, 0, 1e-9);
+  near(factors.paceCurve(600, false).progress, 0.22, 1e-9);
+  near(factors.paceCurve(690, false).progress, 0.55, 1e-9);
+  near(factors.paceCurve(780, false).progress, 0.55, 1e-9);
+  near(factors.paceCurve(870, false).progress, 0.80, 1e-9);
+  near(factors.paceCurve(900, false).progress, 1.00, 1e-9);
+  assert.equal(factors.paceCurve(600, false).mode, 'normal_240');
+  // 复牌日：10:30=0, 10:35 约 0.0533, 11:00=0.32, 11:30=0.48, 13:30 约 0.6167, 14:30=0.78, 15:00=1
+  near(factors.paceCurve(630, true).progress, 0, 1e-9);
+  near(factors.paceCurve(660, true).progress, 0.32, 1e-9);
+  near(factors.paceCurve(690, true).progress, 0.48, 1e-9);
+  near(factors.paceCurve(810, true).progress, 0.48 + 0.30 * 30 / 90, 1e-9);
+  near(factors.paceCurve(870, true).progress, 0.78, 1e-9);
+  near(factors.paceCurve(900, true).progress, 1.00, 1e-9);
+  assert.equal(factors.paceCurve(660, true).mode, 'resumed_180');
+  // 单调不减
+  for (let m = 570; m <= 900; m += 5) {
+    assert.ok(factors.paceCurve(m + 5, false).progress >= factors.paceCurve(m, false).progress);
+    if (m >= 630) assert.ok(factors.paceCurve(m + 5, true).progress >= factors.paceCurve(m, true).progress);
+  }
+});
+
+function mkVolEtfs(histOverride) {
+  return mkEtfs().map((e, i) => {
+    const hist = histOverride || Array.from({ length: 30 }, (_, k) => ({
+      d: '2026-11-' + String((k % 28) + 1).padStart(2, '0'), v: 100 + k * 0.4, amtYi: 3,
+    })).map((r, k, arr) => ({ ...r, d: '2026-11-' + String(k + 1).padStart(2, '0') })).slice(0, 30).map((r, k) => ({ ...r, d: k === 29 ? '2026-12-22' : (k === 28 ? '2026-12-21' : r.d), amtYi: k === 29 ? 2.5 : 3 }));
+    return { ...e, hist };
+  });
+}
+
+function mkVolInput({ code = '513100', prem = 8, spot = 0.8, turnoverYi = 4.0, prev15mTurnoverYi = null, bjtMin = 600, phase = 'am', progress = 0.125, extraVolume = {} } = {}) {
+  const hist = mkVolHist({ days: 30, baseAmt: 3, lastAmt: 3, lastRetPct: 0.2 });
+  const etfs = mkEtfs().map((e) => ({
+    ...e,
+    premiumPct: prem,
+    iopvSource: 'eastmoney',
+    quality: { iopvSource: 'eastmoney' },
+    chgPct: spot,
+    turnoverYi,
+    hist,
+  }));
+  const volumeByCode = {};
+  for (const e of etfs) {
+    volumeByCode[e.code] = {
+      turnoverYi, prev15mTurnoverYi, prev15mBjtMin: prev15mTurnoverYi != null ? bjtMin - 15 : null,
+      pendingResume: false, halted: false, resumedFromHalt: false, haltMinutesToday: null, bjtMin,
+      ...(e.code === code ? extraVolume : {}),
+    };
+  }
+  return baseInput({
+    etfs, volumeByCode, phase, phaseLabel: phase, progress, bjtMin,
+    qqq1dPct: 0.2, qqqExtended: { available: false }, nq00y: { available: false },
+    preAnchorDeltaPct: 0, lockPreAnchor: false, spotAnchored: true,
+  });
+}
+
+test('Layer B 引擎：盘中触天花板放量派发负修 vs 未触天花板放量突破正确认（同量额反方向）', () => {
+  // 未触天花板（513100 prem 8% < 20%），放量上涨 → 正
+  const rNormal = engine.computeForecastV2Model(mkVolInput({ prem: 8, spot: 0.8, turnoverYi: 4.5, bjtMin: 600, progress: 0.125 }));
+  const eNormal = rNormal.live.items.find((x) => x.code === '513100').factorBreakdown.find((x) => x.id === 'volume_turnover_regime');
+  assert.equal(eNormal.available, true);
+  assert.equal(eNormal.meta.layer, 'B');
+  assert.equal(eNormal.meta.branch, 'expand_breakout');
+  assert.ok(eNormal.signalPct > 0.10, `un-ceiling breakout should be positive: ${eNormal.signalPct}`);
+  assert.equal(eNormal.meta.touchedCeiling, false);
+  assert.ok(eNormal.reason.includes('放量真突破'), eNormal.reason);
+  // 同量额但已触天花板（prem 20.5% ≥ 20%）→ 派发负修
+  const rCeil = engine.computeForecastV2Model(mkVolInput({ prem: 20.5, spot: 0.8, turnoverYi: 4.5, bjtMin: 600, progress: 0.125 }));
+  assert.equal(rCeil.items.find((x) => x.code === '513100').premiumPct, 20.5, 'fixture 溢价应保留 20.5%');
+  const eCeil = rCeil.live.items.find((x) => x.code === '513100').factorBreakdown.find((x) => x.id === 'volume_turnover_regime');
+  assert.equal(eCeil.meta.branch, 'distribute_at_ceiling');
+  assert.equal(eCeil.meta.touchedCeiling, true);
+  assert.ok(eCeil.signalPct < -0.10, `ceiling distribution should be negative: ${eCeil.signalPct}`);
+  assert.ok(eCeil.reason.includes('放量派发'), eCeil.reason);
+  assert.ok(eNormal.signalPct * eCeil.signalPct < 0, '同量额在触/未触天花板必须反号');
+  // 缩量虚涨（paceRatio < 0.72，上涨）→ 负修
+  const rShrinkUp = engine.computeForecastV2Model(mkVolInput({ prem: 8, spot: 1.0, turnoverYi: 0.25, bjtMin: 600, progress: 0.125 }));
+  const eShrinkUp = rShrinkUp.live.items.find((x) => x.code === '513100').factorBreakdown.find((x) => x.id === 'volume_turnover_regime');
+  assert.equal(eShrinkUp.meta.branch, 'shrink_up_fade');
+  assert.ok(eShrinkUp.signalPct < -0.08);
+  // 缩量微跌 → 正托底
+  const rShrinkDn = engine.computeForecastV2Model(mkVolInput({ prem: 8, spot: -0.6, turnoverYi: 0.25, bjtMin: 600, progress: 0.125 }));
+  const eShrinkDn = rShrinkDn.live.items.find((x) => x.code === '513100').factorBreakdown.find((x) => x.id === 'volume_turnover_regime');
+  assert.equal(eShrinkDn.meta.branch, 'shrink_down_support');
+  assert.ok(eShrinkDn.signalPct > 0.05);
+  // 15m 边际加速度触发放量分支（paceRatio < 1.25 但 burst15m >= 1.60）
+  const rBurst = engine.computeForecastV2Model(mkVolInput({ prem: 8, spot: 0.8, turnoverYi: 0.8, prev15mTurnoverYi: 0.1, bjtMin: 600, progress: 0.125 }));
+  const eBurst = rBurst.live.items.find((x) => x.code === '513100').factorBreakdown.find((x) => x.id === 'volume_turnover_regime');
+  assert.ok(eBurst.meta.burst15m > 1.6, `burst15m ${eBurst.meta.burst15m}`);
+  assert.equal(eBurst.meta.branch, 'expand_breakout');
+});
+
+test('Layer B 安全门控：pendingResume/halted/非盘中/刚开盘 pace<0.05/零成交 强制归零且不可用', () => {
+  const getLive = (input, code = '513100') => engine.computeForecastV2Model(input).live.items.find((x) => x.code === code).factorBreakdown.find((x) => x.id === 'volume_turnover_regime');
+  const cases = [
+    ['pendingResume', mkVolInput({ extraVolume: { pendingResume: true } }), 'pending_resume'],
+    ['halted', mkVolInput({ extraVolume: { halted: true } }), 'halted'],
+    ['off_session', mkVolInput({ phase: 'pre', progress: 0, bjtMin: 540 }), 'off_session'],
+    ['early_session', mkVolInput({ bjtMin: 575, progress: 5 / 240 }), 'early_session'],
+    ['zero_turnover', mkVolInput({ turnoverYi: 0 }), 'zero_turnover'],
+    ['missing_turnover', mkVolInput({ turnoverYi: null }), 'zero_turnover'],
+  ];
+  for (const [label, input, expectStatus] of cases) {
+    const e = getLive(input);
+    assert.equal(e.available, false, label);
+    assert.equal(e.status, expectStatus, label);
+    assert.equal(e.signalPct, 0, `${label} signalPct`);
+    assert.equal(e.weightEff, 0, `${label} weightEff`);
+    assert.equal(e.contributionPct, 0, `${label} contribution`);
+  }
+});
+
+test('Layer B 复牌日引擎：resumedFromHalt 走 180 分钟 U 型曲线（10:35 进度约 5.3%）', () => {
+  const input = mkVolInput({
+    prem: 8, spot: 0.8, turnoverYi: 1.8, bjtMin: 635, progress: 65 / 180,
+    extraVolume: { resumedFromHalt: true, haltMinutesToday: 60 },
+  });
+  const r = engine.computeForecastV2Model(input);
+  const e = r.live.items.find((x) => x.code === '513100').factorBreakdown.find((x) => x.id === 'volume_turnover_regime');
+  assert.equal(e.available, true);
+  assert.equal(e.meta.resumeMode, true);
+  assert.equal(e.meta.paceMode, 'resumed_180');
+  near(e.meta.paceProgress, 0.0533, 0.002);
+  assert.ok(e.meta.paceRatio > 1.25);
+});
+
+test('groupCaps.volume_flow：封顶生效且 scaled 后仍与贡献闭合', () => {
+  const baseCfg = cfgMod;
+  const custom = {
+    ENGINE_VERSION: baseCfg.ENGINE_VERSION,
+    BOUNDS: baseCfg.BOUNDS,
+    ENGINE_PARAMS: baseCfg.ENGINE_PARAMS,
+    premiumCorridors: baseCfg.premiumCorridors,
+    peerSpreadCorridor: baseCfg.peerSpreadCorridor,
+    FACTORS: baseCfg.FACTORS,
+    GROUP_CAPS: {
+      ...baseCfg.GROUP_CAPS,
+      volume_flow: { open: [-0.30, 0.30], close: [-0.30, 0.30], live: [-0.30, 0.30] },
+    },
+  };
+  const hist = mkVolHist({ days: 30, baseAmt: 2.5, lastAmt: 6, lastRetPct: -1.5 });
+  const etfs = mkEtfs().map((e, i) => (i === 0 ? { ...e, hist } : e));
+  const r = engine.computeForecastV2Model(baseInput({ etfs, factorConfig: custom }));
+  const e = r.items.find((x) => x.code === '513100').factorBreakdown.open.find((x) => x.id === 'volume_turnover_regime');
+  assert.equal(e.status, 'capped');
+  assert.ok(e.meta.groupCap && e.meta.groupCap.group === 'volume_flow');
+  assert.ok(e.meta.groupCap.rawSum > 0.30, `rawSum ${e.meta.groupCap.rawSum}`);
+  assert.ok(e.meta.groupCap.scale > 0 && e.meta.groupCap.scale < 1);
+  near(e.contributionPct, 0.30, 1e-3);
+  near(e.contributionPct, e.signalPct * e.weightEff, 1e-3);
+  assert.ok(e.contributionPct <= 0.30 + 0.001);
 });
 
 // ===== 汇总 =====
