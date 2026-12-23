@@ -144,10 +144,13 @@ test('161130 可用性：正常交易可用 + 15 分钟动量 + 流动性置信�
   assert.equal(ctx.momentumAvailable, true);
   near(ctx.delta15mPct, 0.4, 1e-9, 'delta15mPct');
   const elapsed = factors.elapsedTradingMin(600); // 30min
-  const ref = Math.max(0.15, 2.0 * Math.max(0.15, elapsed / 240));
-  const expectConf = Math.min(1, Math.max(0.25, Math.sqrt(1.2 / ref)));
+  const avg20Default = 0.15;
+  const ref = Math.max(0.02, avg20Default * Math.max(0.15, elapsed / 240));
+  const expectConf = Math.min(1, Math.max(0.45, Math.sqrt(1.2 / ref)));
+  near(ctx.avg20AmtYi, 0.15, 1e-9, 'avg20 fallback');
+  near(ctx.expectedAmtYi, ref, 1e-3, 'expectedAmt');
   near(ctx.confidence, Math.round(expectConf * 1000) / 1000, 1e-3, 'confidence');
-  assert.ok(ctx.confidence <= 1 && ctx.confidence >= 0.25);
+  assert.ok(ctx.confidence <= 1 && ctx.confidence >= 0.45);
 });
 
 test('161130 边界：停牌/零成交/非交易/低成交额/陈旧日期 全部 available:false 且权重 0', () => {
@@ -214,18 +217,18 @@ test('appendLof161130Sample：同日追加去重、trim 与保留 3 天', () => 
 });
 
 // ===== 权重与跨标的 Beta / 裁剪 =====
-test('161130 权重边界：常规 0.22、核心早盘临停 0.35（×置信度），跨标的 β 1.0/1.0/1.15', () => {
+test('161130 权重边界：常规 0.34、核心早盘临停 0.45（×置信度），跨标的 β 1.0/1.0/1.15', () => {
   const r = engine.computeForecastV2Model(baseInput());
   const lofCfg = cfgMod.FACTORS.find((f) => f.id === 'lof_161130_anchor');
   for (const it of r.items) {
     const e = it.factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor');
-    assert.equal(e.weightBase, 0.22);
-    near(e.weightEff, 0.22 * 0.8, 1e-4, 'normal weightEff');
+    assert.equal(e.weightBase, 0.34);
+    near(e.weightEff, 0.34 * 0.8, 1e-4, 'normal weightEff');
     const beta = lofCfg.betaByCode[it.code];
     const expectSig = (r.sources.lof161130.chgPct - r.driverPrePct + 0.20 * r.sources.lof161130.delta15mPct) * beta;
     near(e.signalPct, Math.round(expectSig * 10000) / 10000, 1e-3, `signal beta ${it.code}`);
   }
-  // 核心三只全部 09:30-10:30 临停 pendingResume → 权重 0.35
+  // 核心三只全部 09:30-10:30 临停 pendingResume → 权重 0.45
   const tr = engine.computeForecastV2Model(baseInput({
     phase: 'am', phaseLabel: '盘中', progress: 0.125,
     haltMap: {
@@ -235,8 +238,8 @@ test('161130 权重边界：常规 0.22、核心早盘临停 0.35（×置信度�
     },
   }));
   const eP = tr.items[0].factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor');
-  assert.equal(eP.weightBase, 0.35);
-  near(eP.weightEff, 0.35 * 0.8, 1e-4, 'pendingResume weightEff');
+  assert.equal(eP.weightBase, 0.45);
+  near(eP.weightEff, 0.45 * 0.8, 1e-4, 'pendingResume weightEff');
   assert.equal(tr.live.items[0].anchor, 'pending_resume');
   assert.equal(tr.live.items[0].etfChgPct, null, '临停不得用 0% 伪现价');
 });
@@ -437,13 +440,15 @@ test('溢价历史因子：5日急扩+高分位过热 → 负修正，权重 hig
   assert.ok(e && phrEntry(it.factorBreakdown.close), 'open/close 均应有独立因子行');
   assert.ok(it.factorBreakdown.open.some((x) => x.id === 'premium_structure_ou'), '与静态溢价因子分行共存');
   assert.equal(e.available, true);
-  assert.equal(e.status, 'active');
   assert.equal(e.weightBase, 0.40);
   near(e.signalPct, -0.6, 1e-4, '5日Δ=5pp → -0.12*5=-0.6');
   assert.equal(e.meta.overheat, true);
   near(e.meta.delta5Pp, 5, 1e-4);
   near(e.confidence, 1, 1e-4);
-  near(e.contributionPct, -0.6 * 0.4, 1e-4);
+  // 微结构组超上限时等比缩放并保持闭环
+  assert.equal(e.status, 'capped');
+  assert.ok(e.meta.groupCap && e.meta.groupCap.group === 'microstructure');
+  near(e.contributionPct, e.signalPct * e.weightEff, 1e-3);
   near(sumContrib(it.factorBreakdown.open), it.adjEstPct, 0.011, 'open closure');
 });
 
@@ -485,8 +490,11 @@ test('溢价历史因子：同类次日中位漂移×0.45收缩，N<8 线性衰�
   near(eShort.meta.analogDecay, 7 / 8, 1e-9);
   near(eShort.meta.sAnalog, 0.45 * 0.2 * (7 / 8), 1e-6);
   near(eShort.confidence, 8 / 20, 1e-4, '有效历史 8<20 日线性降权');
-  near(eShort.weightEff, 0.30 * 0.4, 1e-4);
-  near(eShort.contributionPct, 0.07875 * 0.12, 1e-4);
+  assert.equal(eShort.weightBase, 0.30);
+  assert.equal(eShort.status, 'capped');
+  assert.ok(eShort.meta.groupCap && eShort.meta.groupCap.scale > 0 && eShort.meta.groupCap.scale < 1);
+  near(eShort.weightEff, 0.30 * (8 / 20) * eShort.meta.groupCap.scale, 1e-3);
+  near(eShort.contributionPct, eShort.signalPct * eShort.weightEff, 1e-3);
 });
 
 test('溢价历史因子：严格无前视，过滤当日与未来点', () => {
@@ -554,8 +562,8 @@ test('溢价历史因子：live 盘中 IOPV 冲高防回吐 / 急跌承接，缺
   assert.equal(liveMiss.meta.intradayMissing, true);
   assert.equal(liveMiss.meta.deltaIntradayPp, null);
   near(liveMiss.meta.sIntraday, 0, 1e-9);
-  near(liveMiss.confidence, 0.65, 1e-4, 'IOPV 缺失不造假并降权');
-  near(liveMiss.weightEff, 0.25 * 0.65, 1e-4);
+  near(liveMiss.confidence, 0.40, 1e-4, 'IOPV 缺失不造假并降权至 0.40 上限');
+  assert.ok(liveMiss.weightEff <= 0.25 * 0.40 + 1e-4);
 });
 
 test('溢价历史因子：数组 clip [-1.8,1.5] 生效并输出 clipBounds', () => {
@@ -584,6 +592,244 @@ test('溢价历史因子：数组 clip [-1.8,1.5] 生效并输出 clipBounds', (
   assert.equal(eDn.clipped, true);
   assert.deepEqual(eDn.clipBounds, { min: -1.8, max: 1.5 });
   near(eDn.signalPct, -1.8, 1e-4);
+});
+
+// ===== 修复回归：P0 正交溢价输入 / P1 结构、组上限、双擎、161130 / P2 停牌边界 =====
+test('P0 引擎：IOPV 缺失时 effPrem 不读 dynamicPremiumPct，仅作展示并回退静态溢价', () => {
+  const hist = mkPremHist(40, () => 12);
+  const etfs = mkEtfs().map((e, i) => (i === 0 ? {
+    ...e,
+    premiumPct: null,
+    navPremiumPct: 12.3,
+    iopvSource: 'nav_fallback',
+    quality: { iopvSource: 'nav_fallback' },
+    closeIopvPremHist: [{ d: '2026-12-22', v: 11.8 }],
+  } : e));
+  const input = baseInput({
+    etfs,
+    analytics: { fx: { chg1dPct: 0.1 }, items: [{ code: '513100', dynPremHist: hist, fair: { dynamicPremiumPct: 19.58 } }] },
+  });
+  const r = engine.computeForecastV2Model(input);
+  const it = r.items.find((x) => x.code === '513100');
+  assert.equal(it.iopvAvailable, false);
+  assert.equal(it.premiumSource, 'nav_static');
+  near(it.premiumPct, 12.3, 1e-9);
+  assert.notEqual(it.premiumPct, 19.58);
+  near(it.fairDynamicPremiumPct, 19.58, 1e-9, 'dynamicPremiumPct 仅作诊断展示');
+
+  // 盘前待复牌优先使用 T-1 收盘静态溢价
+  const rPre = engine.computeForecastV2Model({ ...input, phase: 'pre', phaseLabel: '盘前', progress: 0, spotAnchored: false });
+  const preIt = rPre.items.find((x) => x.code === '513100');
+  assert.equal(preIt.premiumSource, 'prev_close_iopv');
+  near(preIt.premiumPct, 11.8, 1e-9);
+
+  // 无 navPremiumPct 时继续回退 T-1 closeIopvPremHist
+  const etfs2 = mkEtfs().map((e, i) => (i === 0 ? {
+    ...e, premiumPct: null, navPremiumPct: null, iopvSource: 'nav_fallback',
+    closeIopvPremHist: [{ d: '2026-12-21', v: 10.5 }, { d: '2026-12-22', v: 11.2 }],
+  } : e));
+  const r2 = engine.computeForecastV2Model(baseInput({ etfs: etfs2, analytics: { fx: { chg1dPct: 0.1 }, items: [] } }));
+  const it2 = r2.items.find((x) => x.code === '513100');
+  assert.equal(it2.premiumSource, 'prev_close_iopv');
+  near(it2.premiumPct, 11.2, 1e-9);
+});
+
+test('P0 历史因子：IOPV 缺失时盘中项强制 0 且置信度封顶 0.40，不信任当日动态点', () => {
+  const hist = mkPremHist(40, () => 17.5);
+  const histWithToday = hist.concat([{ d: '2026-12-23', v: 99 }]);
+  const etf = {
+    ...mkEtfs()[0],
+    premiumPct: 20,
+    navPremiumPct: 17.5,
+    iopvSource: 'nav_fallback',
+    quality: { iopvSource: 'nav_fallback' },
+    closeIopvPremHist: [{ d: '2026-12-22', v: 18 }],
+  };
+  const r = engine.computeForecastV2Model(mkPricedInput({
+    hist: histWithToday,
+    etfOver: etf,
+    analyticsOver: { dynPremHist: histWithToday, kill5d: { asOfDate: '2026-12-23', premiumPercentile120d: 10 } },
+    inputOver: { phase: 'pm' },
+  }));
+  const it = r.items[0];
+  assert.equal(it.iopvAvailable, false);
+  near(it.premiumPct, 17.5, 1e-9, 'effPrem 回退 navPremiumPct');
+  const live = phrEntry(r.live.items[0].factorBreakdown);
+  assert.equal(live.meta.iopvAvailable, false);
+  assert.equal(live.meta.intradayMissing, true);
+  near(live.meta.sIntraday, 0, 1e-9, '盘中超调项强制归零');
+  near(live.confidence, 0.40, 1e-4, '置信度封顶 0.40');
+  assert.equal(live.meta.historyCutoff, '2026-12-23');
+  assert.equal(live.meta.historyDays, 40, '当日动态点不计入历史');
+  const open = phrEntry(it.factorBreakdown.open);
+  near(open.confidence, 0.40, 1e-4, 'open 同样受 IOPV 缺失封顶');
+  assert.equal(open.meta.percentile120d, 100, '分位由 T-1 历史 + 正交当前溢价重算');
+});
+
+test('P1 结构因子：暂停申购下跌不再加罚，downAmp 钳位上限 0.72pp，收盘 OU 尾盘支撑 ×0.90', () => {
+  const mk = (sgState) => {
+    const etfs = mkEtfs().map((e, i) => (i === 0 ? { ...e, premiumPct: 25, sgState, iopvSource: 'eastmoney' } : e));
+    const r = engine.computeForecastV2Model(baseInput({
+      etfs,
+      analytics: { fx: { chg1dPct: 0 }, items: [{ code: '513100' }] },
+      qqq1dPct: -2,
+      qqqExtended: { available: false },
+      nq00y: { available: true, postUsCloseDeltaPct: -3, quoteAt: 2000 },
+    }));
+    return r.items[0].factorBreakdown;
+  };
+  const paused = mk('paused').open.find((x) => x.id === 'premium_structure_ou');
+  const normal = mk('open').open.find((x) => x.id === 'premium_structure_ou');
+  near(paused.signalPct, normal.signalPct, 1e-9, '暂停申购与普通状态下跌信号一致');
+  assert.ok(paused.meta.downAmp <= 0.72 + 1e-9, `downAmp ${paused.meta.downAmp} <= 0.72`);
+  assert.equal(paused.meta.downAmp, Math.round(Math.min(0.72, Math.max(0.18,
+    paused.meta.premBoost * 0.72 + Math.max(-0.12, 0.14 * paused.meta.zPrem))) * 1e9) / 1e9, 'downAmp 公式');
+  assert.equal(paused.meta.ouSupportCloseMult, 0.90);
+
+  const closeE = mk('paused').close.find((x) => x.id === 'premium_structure_ou');
+  near(closeE.signalPct, closeE.meta.openSignal + closeE.meta.ouSupport * 0.90, 1e-6, '收盘 OU 支撑加强');
+});
+
+test('P1 结构因子：开盘趋势弹性带 0.50pp 死区，弱驱动不误触发弹性', () => {
+  const mk = (qqq1dPct) => engine.computeForecastV2Model(baseInput({
+    qqq1dPct,
+    qqqExtended: { available: false },
+    nq00y: { available: false },
+  })).items[0].factorBreakdown.open.find((x) => x.id === 'premium_structure_ou');
+  const a = mk(0.2);
+  const b = mk(0.45);
+  near(a.signalPct, b.signalPct, 1e-9, '驱动 <= 0.5 时开盘弹性为零');
+  const c = mk(1.45);
+  assert.ok(c.signalPct !== a.signalPct, '强驱动恢复开盘弹性');
+});
+
+test('P1 组上限：microstructure 超限等比缩放 contributionPct/weightEff 且合计闭合', () => {
+  const hist = mkPremHist(40, (i) => (i < 35 ? 24 : 22 - (i - 35) * 0.5));
+  const baseCfg = cfgMod;
+  const custom = {
+    ENGINE_VERSION: baseCfg.ENGINE_VERSION,
+    BOUNDS: baseCfg.BOUNDS,
+    ENGINE_PARAMS: baseCfg.ENGINE_PARAMS,
+    FACTORS: baseCfg.FACTORS,
+    GROUP_CAPS: {
+      ...baseCfg.GROUP_CAPS,
+      microstructure: { open: [-0.2, 0.2], close: [-0.2, 0.2], live: [-0.2, 0.2] },
+    },
+  };
+  const r = engine.computeForecastV2Model(mkPricedInput({ hist, inputOver: { factorConfig: custom } }));
+  const it = r.items[0];
+  const micro = it.factorBreakdown.open.filter((e) => e.meta && e.meta.groupCap && e.meta.groupCap.group === 'microstructure');
+  assert.ok(micro.length >= 2, '结构+历史两个因子均受组上限约束');
+  const rawSum = micro[0].meta.groupCap.rawSum;
+  const scale = micro[0].meta.groupCap.scale;
+  assert.ok(rawSum > 0.2 && scale > 0 && scale < 1);
+  for (const e of micro) {
+    assert.equal(e.status, 'capped');
+    near(e.meta.groupCap.scale, scale, 1e-9);
+    near(e.contributionPct, e.signalPct * e.weightEff, 1e-3);
+  }
+  near(sumContrib(micro), 0.2, 1e-3, '组贡献总额压到上限');
+  near(sumContrib(it.factorBreakdown.open), it.adjEstPct, 0.011, '缩放后仍与锚定前合计闭合');
+});
+
+test('P1 双擎：强隔夜同向低量衰减 0.60，弱驱动/放量日不衰减', () => {
+  const strong = engine.computeForecastV2Model(baseInput({
+    qqq1dPct: -1.3,
+    qqqExtended: { available: true, session: 'after', extDeltaPct: -0.37, extTs: 1000, extVolume: 0, usTradeDate: '2026-12-22', regChgPct: -1.3, regPrice: 500 },
+    nq00y: { available: true, postUsCloseDeltaPct: -0.30, quoteAt: 2000 },
+  }));
+  assert.equal(strong.sources.strongTrendSameDirDamped, true);
+  near(strong.sources.fusedPostDeltaPct, Math.round(strong.sources.fusedRawPostDeltaPct * 0.60 * 100) / 100, 1e-9);
+  const e = strong.items[0].factorBreakdown.open.find((x) => x.id === 'overseas_dual_ext');
+  assert.equal(e.weightBase, 0.60);
+  assert.equal(e.status, 'damped');
+  assert.equal(e.meta.dampedBy, 'same_dir_strong');
+
+  const mild = engine.computeForecastV2Model(baseInput({
+    qqq1dPct: 0.3,
+    qqqExtended: { available: true, session: 'after', extDeltaPct: 0.10, extTs: 1000, extVolume: 0, usTradeDate: '2026-12-22', regChgPct: 0.3, regPrice: 500 },
+    nq00y: { available: true, postUsCloseDeltaPct: 0.08, quoteAt: 2000 },
+  }));
+  assert.equal(mild.sources.strongTrendSameDirDamped, false);
+  assert.equal(mild.items[0].factorBreakdown.open.find((x) => x.id === 'overseas_dual_ext').weightBase, 1.0);
+
+  const liquid = engine.computeForecastV2Model(baseInput({
+    qqq1dPct: -1.3,
+    qqqExtended: { available: true, session: 'after', extDeltaPct: -0.37, extTs: 1000, extVolume: 200000, usTradeDate: '2026-12-22', regChgPct: -1.3, regPrice: 500 },
+    nq00y: { available: true, postUsCloseDeltaPct: -0.30, quoteAt: 2000 },
+  }));
+  assert.equal(liquid.sources.strongTrendSameDirDamped, false);
+  assert.equal(liquid.items[0].factorBreakdown.open.find((x) => x.id === 'overseas_dual_ext').weightBase, 1.0);
+});
+
+test('P1 历史因子：弱驱动关闭同类漂移与超跌修复，强驱动恢复', () => {
+  const histAnalog = mkPremHist(40, (i) => [17.6, 17.8, 18.0][i % 3]);
+  const weak = engine.computeForecastV2Model(mkPricedInput({
+    hist: histAnalog,
+    inputOver: { qqq1dPct: 0.2, qqqExtended: { available: false }, nq00y: { available: false } },
+  }));
+  const eWeak = phrEntry(weak.items[0].factorBreakdown.open);
+  near(eWeak.meta.analogDriverMult, 0, 1e-9);
+  near(eWeak.meta.sAnalog, 0, 1e-9);
+  assert.equal(eWeak.status, 'inactive');
+  const strong = engine.computeForecastV2Model(mkPricedInput({ hist: histAnalog }));
+  const eStrong = phrEntry(strong.items[0].factorBreakdown.open);
+  near(eStrong.meta.analogDriverMult, 1, 1e-9);
+  near(eStrong.meta.sAnalog, 0.09, 1e-6);
+
+  const histOversold = mkPremHist(40, (i) => (i < 35 ? 24 : 22 - (i - 35) * 0.5));
+  const weakOs = engine.computeForecastV2Model(mkPricedInput({
+    hist: histOversold,
+    inputOver: { qqq1dPct: 0.3, qqqExtended: { available: false }, nq00y: { available: false } },
+  }));
+  const eOs = phrEntry(weakOs.items[0].factorBreakdown.open);
+  assert.equal(eOs.meta.oversold, false);
+  near(eOs.meta.sSlope, 0, 1e-9);
+  const strongOs = engine.computeForecastV2Model(mkPricedInput({ hist: histOversold }));
+  assert.equal(phrEntry(strongOs.items[0].factorBreakdown.open).meta.oversold, true);
+});
+
+test('P1 161130：按自身 20 日均额与进度计算预期成交额和置信度 [0.45, 1.0]', () => {
+  const q = makeQuote({ turnoverYi: 0.06 });
+  const cfg = factors.findLofFactorCfg();
+  const ctx = factors.resolveLof161130Context({
+    quote: q.quote, samples: [], bjtDate: q.bjtDate, bjtMin: 720, phase: 'am', tradedToday: true,
+    nowMs: q.nowMs, avg20AmtYi: 0.3, factorCfg: cfg,
+  });
+  const expected = Math.max(0.02, 0.3 * Math.max(0.15, factors.elapsedTradingMin(720) / 240));
+  const conf = Math.min(1, Math.max(0.45, Math.sqrt(0.06 / expected)));
+  near(ctx.expectedAmtYi, Math.round(expected * 1000) / 1000, 1e-3);
+  near(ctx.avg20AmtYi, 0.3, 1e-9);
+  near(ctx.confidence, Math.round(conf * 1000) / 1000, 1e-3);
+
+  const low = factors.resolveLof161130Context({
+    quote: { ...q.quote, turnoverYi: 0.05 }, samples: [], bjtDate: q.bjtDate, bjtMin: 600, phase: 'am', tradedToday: true,
+    nowMs: q.nowMs, avg20AmtYi: 2.0, factorCfg: cfg,
+  });
+  assert.equal(low.confidence, 0.45, '置信度下限 0.45');
+});
+
+test('P2 停牌边界：10:30（bjtMin=630）三只核心 ETF 均判 pendingResume，10:35 才判全天停牌', () => {
+  const etfMod = require('../lib/etf');
+  const input = (bjtMin) => ({
+    sp: { tradeStatus: 6, prevClose: 1.5, price: 1.5, volLots: 0 },
+    kline: [{ d: '2026-12-22', v: 1.5, volLots: 1000, amtYi: 1.2 }],
+    trends: null,
+    tickHist: [],
+    peerLatestTradedDate: '2026-12-22',
+    bjtDate: '2026-12-23',
+    bjtMin,
+    isWeekday: true,
+  });
+  for (const bjtMin of [630, 634]) {
+    const h = etfMod.detectEtfHalt(input(bjtMin));
+    assert.equal(h.halted, false, `bjtMin ${bjtMin} 不锁 0%`);
+    assert.equal(h.pendingResume, true, `bjtMin ${bjtMin} pendingResume`);
+    assert.equal(h.haltType, 'morning_halt');
+  }
+  const late = etfMod.detectEtfHalt(input(635));
+  assert.equal(late.halted, true);
+  assert.equal(late.pendingResume, false);
 });
 
 // ===== 汇总 =====
