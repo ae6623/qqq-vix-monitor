@@ -720,6 +720,38 @@ async function loadVolAlerts() {
   }
 }
 
+let rallyDriverCache = null;
+
+async function loadRallyDriver(force) {
+  const host = $('m5RallyDriverBody');
+  if (!host || !window.SiteRallyDriver) return;
+  try {
+    const res = await fetch('/api/rally-driver' + (force ? '?refresh=1' : ''), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data && data.windows) {
+      rallyDriverCache = data;
+      window.SiteRallyDriver.render(host, data);
+      return;
+    }
+    if (rallyDriverCache) {
+      window.SiteRallyDriver.render(host, {
+        ...rallyDriverCache,
+        stale: true,
+        errors: data && data.error ? [String(data.error)] : rallyDriverCache.errors,
+      });
+      return;
+    }
+    window.SiteRallyDriver.render(host, data || { error: '数据暂不可用' });
+  } catch (e) {
+    if (rallyDriverCache) {
+      window.SiteRallyDriver.render(host, { ...rallyDriverCache, stale: true });
+    } else {
+      window.SiteRallyDriver.render(host, { error: '无法连接上涨驱动力接口：' + e.message });
+    }
+  }
+}
+
 async function load(force) {
   const btn = $('refreshBtn');
   btn.classList.add('loading');
@@ -747,7 +779,7 @@ async function load(force) {
   }
 }
 
-$('refreshBtn').addEventListener('click', () => { load(true); loadPulse(); loadVolAlerts(); });
+$('refreshBtn').addEventListener('click', () => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); });
 
 let resizeTimer = null;
 window.addEventListener('resize', () => {
@@ -767,5 +799,6 @@ document.addEventListener('site:moduleexpand', (e) => {
 load(false);
 loadPulse();
 loadVolAlerts();
+loadRallyDriver(false);
 // 每 30 分钟强制回源一次，拉 QQQ 最新价（?refresh=1 忽略 raw 缓存直连上游）
-setInterval(() => { load(true); loadPulse(); loadVolAlerts(); }, 30 * 60 * 1000);
+setInterval(() => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); }, 30 * 60 * 1000);

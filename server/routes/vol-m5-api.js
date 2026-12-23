@@ -4,6 +4,7 @@
 
 const { fetchFearGreed, RATING_CN } = require('../../lib/fear-greed');
 const { readAlerts: volReadAlerts } = require('../../lib/vol-alerts');
+const { getRallyDriver } = require('../../lib/rally-driver');
 const apiCache = require('../../lib/api-cache');
 const { send } = require('../middleware');
 
@@ -54,6 +55,17 @@ function createVolM5Routes(ctx) {
     if (url.pathname === '/api/vol/alerts') {
       const limit = Number(url.searchParams.get('limit')) || 30;
       return send(res, 200, JSON.stringify({ alerts: volReadAlerts(limit) }));
+    }
+
+    if (url.pathname === '/api/rally-driver') {
+      try {
+        const force = url.searchParams.get('refresh') === '1';
+        const out = await getRallyDriver({ force });
+        return send(res, 200, JSON.stringify(out));
+      } catch (e) {
+        const error = String((e && e.message) || e || 'unknown').replace(/\s+/g, ' ').slice(0, 160);
+        return send(res, 200, JSON.stringify({ available: false, stale: true, error }));
+      }
     }
 
     if (url.pathname === '/api/state') {

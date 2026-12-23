@@ -187,6 +187,7 @@
     '/m5': [
       ['市场脉搏', '#pulse', 'pulse'],
       ['波动率告警', '#m5VolAlerts', 'bell'],
+      ['上涨动能', '#m5RallyDriver', 'trend'],
       ['当前策略', '#m5Hero', 'compass'],
       ['触发与安全池', '#m5Levels', 'shield'],
       ['价格与波动', '#m5Charts', 'chart'],
@@ -238,6 +239,7 @@
   // 大模块（一级/二级等前缀层级）全站统一，仅靠后的细分子模块允许不同主题存在差异。
   const ANALYTICS_MODULES = {
     m5VolAlerts: { code: 'm5.overview.alerts', name: '波动率告警摘要' },
+    m5RallyDriver: { code: 'm5.overview.rally', name: '上涨驱动力拆解' },
     pulse: { code: 'm5.market.fng', name: '市场情绪' },
     m5Hero: { code: 'm5.overview.verdict', name: '今日结论' },
     m5Levels: { code: 'm5.overview.levels', name: '自动价位' },
