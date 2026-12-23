@@ -1233,6 +1233,123 @@
     if (avgW1 != null && avgW2 != null) takeParts.push(`平均区间宽度 V1 ${avgW1.toFixed(2)}pp、V2 ${avgW2.toFixed(2)}pp`);
     takeParts.push('V1 只用 NQ=F 增量与实价进度修正，V2 额外融合 QQQ 夜盘 / NQ00Y 双擎与 9 个因子并给出动态区间，二者同时展示便于对照而非互相替代');
 
+
+    const fNum = (v, digits) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(digits == null ? 2 : digits)}`);
+    const fPlain = (v, digits) => (v == null || !Number.isFinite(Number(v)) ? '—' : Number(v).toFixed(digits == null ? 2 : digits));
+    const fPct = (v, digits) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${fNum(v, digits)}%`);
+    const bjtClock = (iso) => {
+      const t = Date.parse(iso);
+      if (!Number.isFinite(t)) return '—';
+      const d = new Date(t + 8 * 3600 * 1000);
+      return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+    };
+    const itemOutOf = (entry, targetCode) => ((entry && entry.items) || []).find((x) => x.code === targetCode) || null;
+    const v1Cands = rows.map((r) => {
+      const e = r.e1;
+      const c = e && e.calc && e.calc.itemMap ? e.calc.itemMap[code] : null;
+      const out = itemOutOf(e, code);
+      return c && out ? { r, e, ec: e.calc, c, out } : null;
+    }).filter(Boolean);
+    const v1Ex = v1Cands.filter((x) => x.e.nqDeltaPct != null && Math.abs(x.e.nqDeltaPct) > 0.001 && x.c.premWeight !== 1).pop()
+      || v1Cands.filter((x) => x.e.nqDeltaPct != null && Math.abs(x.e.nqDeltaPct) > 0.001).pop()
+      || v1Cands[v1Cands.length - 1] || null;
+    const v2Cands = rows.map((r) => {
+      const e = r.e2;
+      const c = e && e.calc && e.calc.itemMap ? e.calc.itemMap[code] : null;
+      const out = itemOutOf(e, code);
+      return c && out ? { r, e, ec: e.calc, c, out } : null;
+    }).filter(Boolean);
+    const v2Exact = v2Cands.filter((x) => x.ec.sourceExact);
+    const v2Ex = (v2Exact.length ? v2Exact : v2Cands).pop() || null;
+
+    const v1CalcHtml = (() => {
+      if (!v1Ex) return '';
+      const { r, e, ec, c, out } = v1Ex;
+      const qqq = ec.qqq1dPct;
+      const nqChg = e.nqChgPct;
+      const nqDelta = e.nqDeltaPct ?? 0;
+      const vr = c.volRatio;
+      const prem = c.premiumPct;
+      const spot = out.etfChgPct;
+      const p = ec.sessionProgress;
+      const volTxt = vr == null ? '—' : `${fPlain(vr, 2)}${vr >= 1.2 ? ' ≥ 1.2 → 1.0' : vr < 0.85 ? ' < 0.85 → 0.65' : ' → 0.85'}`;
+      const premTxt = prem == null ? '—' : `${fPlain(prem, 2)}%${prem >= 15 ? ` ≥ 15% 且 nqDelta ${nqDelta >= 0 ? '≥' : '<'} 0 → ${fPlain(c.premWeight, 2)}` : ' < 15% → 1.0'}`;
+      const nqLine = nqChg == null
+        ? 'NQ=F 期货缺失 → nqDelta 退化为 0'
+        : `nqDelta = NQ=F ${fPct(nqChg)} − 隔夜 QQQ ${fPct(qqq)} = ${fPct(nqDelta)}`;
+      const anchorLine = out.anchor === 'spot'
+        ? `liveLow = ${fPlain(p, 4)} × (${fPct(spot)}) + (1 − ${fPlain(p, 4)}) × (${fPct(c.baseLowPct)}) = ${fPct(out.liveLowPct)}；liveHigh = ${fPlain(p, 4)} × (${fPct(spot)}) + (1 − ${fPlain(p, 4)}) × (${fPct(c.baseHighPct)}) = ${fPct(out.liveHighPct)}`
+        : `无场内实价锚 → 直接取修正后基准 [${fPct(c.baseLowPct)}, ${fPct(c.baseHighPct)}]`;
+      return `<div class="sfc-algo-calc-card">
+        <div class="sfc-algo-card-head"><span class="sfc-algo-ver sfc-algo-v1">V1</span><b>代入示例 · ${esc(r.label)} 快照（采集 ${esc(bjtClock(e.capturedAt))}）</b><span class="sfc-algo-calc-sub">${esc(pname)}</span></div>
+        <ol class="sfc-algo-steps">
+          <li><b>隔夜基准</b>：QQQ ${fPct(qqq)}、β = ${fPlain(c.beta, 2)}，叠加溢价 / 超跌弹性后快照收盘基准区间 = [${fPct(c.closeLowPct)}, ${fPct(c.closeHighPct)}]。</li>
+          <li><b>期货增量</b>：${nqLine}。</li>
+          <li><b>两档修正系数</b>：量比 ${volTxt}；高溢价阻尼：溢价 ${premTxt}。</li>
+          <li><b>修正增量</b>：adjDelta = nqDelta × β × 量比系数 × 高溢价阻尼 = ${fPct(nqDelta)} × ${fPlain(c.beta, 2)} × ${fPlain(c.volWeight, 2)} × ${fPlain(c.premWeight, 2)} = ${fPct(c.adjDelta)}。</li>
+          <li><b>修正后基准</b>：baseLow = ${fPct(c.closeLowPct)} + (${fPct(c.adjDelta)}) = ${fPct(c.baseLowPct)}；baseHigh = ${fPct(c.closeHighPct)} + (${fPct(c.adjDelta)}) = ${fPct(c.baseHighPct)}。</li>
+          <li><b>实价进度锚定</b>：采集时刻 ${esc(bjtClock(e.capturedAt))} 对应 progress = ${fPlain(p, 4)}，场内实价 ${fPct(spot)} → ${anchorLine}。</li>
+          <li><b>预判中值</b>：((${fPct(out.liveLowPct)}) + (${fPct(out.liveHighPct)})) / 2 = <b>${fPct(out.adjLivePct)}</b>。</li>
+        </ol>
+      </div>`;
+    })();
+
+    const v2CalcHtml = (() => {
+      if (!v2Ex) return '';
+      const { r, e, ec, c, out } = v2Ex;
+      const qqq = ec.qqq1dPct;
+      const fused = ec.fusedDeltaPct;
+      const beta = c.beta;
+      const prem = c.premiumPct;
+      const z = c.premiumZ60;
+      const vr = c.volRatio;
+      const spot = out.etfChgPct;
+      const mid = out.adjLivePct;
+      const p = c.itemProgress;
+      const w = c.spotWeight;
+      const rawElapsed = ec.sessionProgress != null ? ec.sessionProgress * 240 : null;
+      const haltMin = (c.resumedFromHalt && Number.isFinite(c.haltMinutesToday) && c.haltMinutesToday >= 25)
+        ? Math.min(120, Math.max(0, c.haltMinutesToday)) : 0;
+      const progressLine = haltMin > 0
+        ? `进度 ${fPlain(ec.sessionProgress, 2)} → 已走 ${fPlain(rawElapsed, 0)} 分钟；早盘临停 ${haltMin} 分钟 → itemProgress = (${fPlain(rawElapsed, 0)} − ${haltMin}) / (240 − ${haltMin}) = ${fPlain(p, 4)}`
+        : `已走进度 itemProgress = progress = ${fPlain(p, 4)}`;
+      const baseTerm = (Number.isFinite(beta) && Number.isFinite(qqq) && Number.isFinite(fused))
+        ? `；按常规权重，基础项 β × QQQ = ${fPlain(beta, 2)} × (${fPct(qqq)}) = ${fPct(beta * qqq)}，双擎项 β × 融合增量 = ${fPlain(beta, 2)} × (${fPct(fused)}) = ${fPct(beta * fused)}`
+        : '';
+      let target = null;
+      if (spot != null && mid != null && w != null && Number.isFinite(w) && w > 0 && w < 1) {
+        target = (mid - w * spot) / (1 - w);
+      }
+      const targetR = target == null ? null : Math.round(target * 100) / 100;
+      const checkMid = (targetR != null && spot != null && w != null) ? (1 - w) * targetR + w * spot : null;
+      const anchorLine = targetR != null
+        ? `历史整点快照未存逐因子贡献，以快照结果反推锚前因子合成目标 T ≈ ${fPct(targetR)}：liveMid = (1 − ${fPlain(w, 4)}) × (${fPct(targetR)}) + ${fPlain(w, 4)} × (${fPct(spot)}) = ${fPct(checkMid)} ≈ ${fPct(mid)}。`
+        : `liveMid = 快照值 ${fPct(mid)}。`;
+      const lo = out.liveLowPct;
+      const hi = out.liveHighPct;
+      const half = (lo != null && hi != null) ? Math.abs(hi - lo) / 2 : null;
+      return `<div class="sfc-algo-calc-card">
+        <div class="sfc-algo-card-head"><span class="sfc-algo-ver sfc-algo-v2">V2</span><b>代入示例 · ${esc(r.label)} 快照（采集 ${esc(bjtClock(e.capturedAt))}）</b><span class="sfc-algo-calc-sub">${esc(pname)}</span></div>
+        <ol class="sfc-algo-steps">
+          <li><b>双擎与因子输入</b>：隔夜 QQQ ${fPct(qqq)}；双擎融合增量 fusedDeltaPct = ${fPct(fused)}（QQQ 夜盘 + NQ00Y 融合）；β = ${fPlain(beta, 2)}；溢价 ${fPlain(prem, 2)}%（Z60 ${fNum(z, 2)}）；量比 ${fPlain(vr, 2)}；ETF 实价 ${fPct(spot)}。</li>
+          <li><b>因子合计口径</b>：8 个可加因子各自「贡献 = 信号 × 有效权重」后求和，再由第 9 个因子现价锚按权重向实价收敛${baseTerm}。</li>
+          <li><b>停牌后的有效进度</b>：${progressLine}。</li>
+          <li><b>现价锚权重</b>：w = itemProgress^0.85 = ${fPlain(p, 4)}^0.85 = ${fPlain(w, 4)}。</li>
+          <li><b>现价锚定</b>：${anchorLine}</li>
+          <li><b>动态区间</b>：半宽随 √(1 − itemProgress) 收缩，快照区间 [${fPct(lo)}, ${fPct(hi)}]，半宽 = (high − low) / 2 = ${half == null ? '—' : fPlain(half, 3) + 'pp'}。</li>
+        </ol>
+      </div>`;
+    })();
+
+    const calcHtml = (v1CalcHtml || v2CalcHtml)
+      ? `<div class="sfc-algo-calc">
+          <div class="sfc-algo-ex-head">
+            <b>计算说明 · ${esc(dateCls)} ${esc(tradeDate || '—')} 实测数据逐步代入</b>
+            <span>全部入参取自对应时点冻结快照（QQQ 隔夜、双擎增量、β、溢价、量比、停牌时长、交易进度、实价与输出区间）；公式常量与上方算法步骤一致，结果与下方结果表逐项对应。</span>
+          </div>
+          <div class="sfc-algo-calc-grid">${v1CalcHtml}${v2CalcHtml}</div>
+        </div>`
+      : '';
     container.innerHTML = `
       <div class="sfc-algo-head">
         <h3>V1 / V2 实时预判算法说明</h3>
@@ -1257,6 +1374,7 @@
           </ol>
         </div>
       </div>
+      ${calcHtml}
       ${exampleHtml}
       <p class="sfc-algo-take">${takeParts.join('；')}。</p>`;
 

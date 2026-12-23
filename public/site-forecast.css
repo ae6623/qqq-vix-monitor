@@ -1295,6 +1295,40 @@ html[data-pack="v5"] .sfc-module {
   color: var(--sfc-text);
   font-weight: 600;
 }
+.sfc-algo-calc {
+  margin-top: 14px;
+  border: 1px solid var(--sfc-panel-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.sfc-algo-calc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border-top: 1px dashed var(--sfc-line);
+}
+.sfc-algo-calc-card {
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--sfc-num-bg);
+  border: 1px solid var(--sfc-grid);
+}
+.sfc-algo-calc-card .sfc-algo-card-head {
+  flex-wrap: wrap;
+}
+.sfc-algo-calc-sub {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--sfc-muted-2);
+}
+.sfc-algo-calc-card .sfc-algo-steps li {
+  overflow-wrap: anywhere;
+}
+.sfc-algo-calc-card .sfc-algo-steps b {
+  color: var(--sfc-text);
+}
 .sfc-algo-ex {
   margin-top: 14px;
   border: 1px solid var(--sfc-panel-border);
@@ -1384,7 +1418,8 @@ html[data-pack="v5"] .sfc-module {
   overflow-wrap: anywhere;
 }
 @media (max-width: 880px) {
-  .sfc-algo-grid { grid-template-columns: 1fr; }
+  .sfc-algo-grid,
+  .sfc-algo-calc-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
   .sfc-algo-doc { margin-top: 14px; padding: 14px 12px; }
