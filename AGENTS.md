@@ -218,16 +218,18 @@ fear-greed 的磁盘缓存 at 恒为 0 导致从未命中，本次一并修复�
 
 ## 四、多 Agent 协作规则
 
-本项目允许多个 Agent 并行开发。为避免互相覆盖：
+本项目允许不同会话的 Agent 并行开发。为避免互相覆盖：
 
-1. **一个 change 一个分支**：`feat/<change-id>` 或 `fix/<简述>`
-2. **开工前先 `git pull --rebase`**，避免基于过期基线
-3. **认领前先看 `openspec/changes/`**：同一个 change-id 已被别人占用的，不要重复开工
-4. **不要修改别人正在进行的 change**。需要调整，先提 issue 或等对方合并
-5. **冲突解决原则**：以 `openspec/specs/` 为准。specs 与代码冲突时，先改 specs（附理由），再改代码
+1. **禁止开启任何子 Agent（Agent 工具）**：开发、测试、修复、验收、文档等全部由当前主 Agent 直接完成；不得将任务委派给子 Agent，避免额外 token 消耗与弱模型引入缺陷
+2. **一个 change 一个分支**：`feat/<change-id>` 或 `fix/<简述>`
+3. **开工前先 `git pull --rebase`**，避免基于过期基线
+4. **认领前先看 `openspec/changes/`**：同一个 change-id 已被别人占用的，不要重复开工
+5. **不要修改别人正在进行的 change**。需要调整，先提 issue 或等对方合并
+6. **冲突解决原则**：以 `openspec/specs/` 为准。specs 与代码冲突时，先改 specs（附理由），再改代码
 
 ### 禁止操作
 
+- ❌ 开启任何子 Agent（Agent 工具）执行任务（含开发、测试、修复、验收与文档），必须由主 Agent 直接完成
 - ❌ 提交 `data/*.db`、`data/raw-*.txt`、`data/state-cache.json`（运行时产物，已在 `.gitignore`）
   - **例外**：`data/seed/` 必须提交，它是首次部署的兜底基线
 - ❌ 复制 `.db` + `.db-wal` + `.db-shm` 三件套当种子（WAL 页引用依赖路径，换机器会失效，必须先 `PRAGMA wal_checkpoint(TRUNCATE)`）
