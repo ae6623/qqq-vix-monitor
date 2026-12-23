@@ -445,6 +445,19 @@
     } else {
       chips.push('<span class="sfc-ver-chip muted">NQ00Y <em>数据暂缺</em></span>');
     }
+    const lof = src.lof16130 || {};
+    if (lof.price != null) {
+      const lofOff = !lof.available;
+      const lofCls = lofOff ? (lof.status === 'halted' || lof.status === 'zero_volume' ? ' halt' : ' muted') : '';
+      const stTxt = factorStatusLabel(lof.status, false);
+      const lofWeightTxt = lof.available && Number.isFinite(Number(lof.weightEff))
+        ? ` <em>权重 ${esc(Number(lof.weightEff).toFixed(2))}</em>`
+        : ` <em>${esc(stTxt)}</em>`;
+      const momTxt = lof.momentumAvailable ? ` <em>(15m ${esc(fmtS(lof.delta15mPct))})</em>` : '';
+      chips.push(`<span class="sfc-ver-chip sfc-chip-lof${lofCls}" title="${esc(lof.reason || '')}">161130 <b>¥${esc(Number(lof.price).toFixed(3))}</b> <em class="${lofOff ? '' : toneCls(lof.chgPct)}">${esc(fmtS(lof.chgPct))}</em>${momTxt}${lofWeightTxt}</span>`);
+    } else {
+      chips.push('<span class="sfc-ver-chip muted" title="161130 纳斯达克100LOF 行情暂缺">161130 <em>数据暂缺</em></span>');
+    }
     const haltedCodes = Array.isArray(fc.haltedCodes) ? fc.haltedCodes : [];
     const pendingResumeCodes = Array.isArray(fc.pendingResumeCodes) ? fc.pendingResumeCodes : [];
     if (haltedCodes.length) {
@@ -457,12 +470,129 @@
     return chips;
   }
 
+  const V2_DESC = '因子化引擎：QQQ 夜盘 + NQ00Y + 161130 场内均价 + 停牌锁定（贡献拆解见面板内）';
+
+  function factorStatusLabel(status, locked) {
+    if (locked) return '锁定';
+    const map = {
+      active: '生效',
+      inactive: '未触发',
+      damped: '阻尼',
+      clipped: '已裁剪',
+      halted: '停牌',
+      zero_volume: '零成交',
+      off_session: '非交易',
+      low_turnover: '低成交',
+      stale: '陈旧',
+      missing: '缺失',
+      pending_resume: '临停待复牌',
+      error: '异常',
+      unregistered: '未注册',
+      unavailable: '不可用',
+    };
+    return map[status] || status || '未知';
+  }
+
+  function factorStatusClass(status, locked) {
+    if (locked) return 'is-warn';
+    if (status === 'active') return 'is-ok';
+    if (status === 'inactive') return 'is-muted';
+    if (status === 'damped' || status === 'clipped' || status === 'pending_resume') return 'is-warn';
+    if (status === 'halted' || status === 'zero_volume' || status === 'low_turnover' || status === 'stale'
+      || status === 'missing' || status === 'error' || status === 'unregistered') return 'is-bad';
+    return 'is-muted';
+  }
+
+  function fmtPP(v) {
+    if (v == null || !Number.isFinite(Number(v))) return '—';
+    const n = Number(v);
+    return `${n >= 0 ? '+' : ''}${n.toFixed(2)}pp`;
+  }
+
+  function buildFactorCardHtml(sceneLabel, it, entries, totalPct, fallbackCode) {
+    const list = Array.isArray(entries) ? entries : [];
+    const sum = Math.round(list.reduce((s, e) => s + (Number.isFinite(e.contributionPct) ? e.contributionPct : 0), 0) * 100) / 100;
+    const rows = list.map((e) => {
+      const cls = factorStatusClass(e.status, e.locked);
+      const wTxt = e.weightEff != null && Number.isFinite(e.weightEff) ? Number(e.weightEff).toFixed(2) : '—';
+      const sigTxt = e.signalPct != null && Number.isFinite(e.signalPct)
+        ? `${e.signalPct >= 0 ? '+' : ''}${Number(e.signalPct).toFixed(2)}%` : '—';
+      return `<div class="sfc-fac-row${e.available ? '' : ' is-off'}">
+        <div class="sfc-fac-name">
+          <span class="sfc-fac-fname">${esc(e.name || e.id)}</span>
+          <em class="sfc-fac-group">${esc(e.group || '')}</em>
+          <span class="sfc-fac-pill ${cls}">${esc(factorStatusLabel(e.status, e.locked))}</span>
+        </div>
+        <div class="sfc-fac-nums">
+          <span>信号 <b class="${toneCls(e.signalPct)}">${esc(sigTxt)}</b></span>
+          <span>权重 <b>${esc(wTxt)}</b></span>
+          <span>贡献 <b class="${toneCls(e.contributionPct)}">${esc(fmtPP(e.contributionPct))}</b></span>
+        </div>
+        <div class="sfc-fac-reason">${esc(e.reason || '')}${e.clipped ? '（已按 ±2.5% 边界裁剪）' : ''}</div>
+      </div>`;
+    }).join('');
+    const lockTxt = it.halted ? ' <span class="sfc-fac-pill is-warn">停牌锁定</span>' : '';
+    return `<div class="sfc-fac-card" data-fund="${esc(it.shortName || it.code || fallbackCode || '')}">
+      <div class="sfc-fac-card-head">
+        <span class="sfc-fac-fund"><b>${esc(it.shortName || it.code || fallbackCode || '')}</b> <em>${esc(it.code || '')}</em>${lockTxt}</span>
+        <span class="sfc-fac-card-total">${esc(sceneLabel)}中枢 <b class="${toneCls(totalPct)}">${esc(fmtS(totalPct))}</b> · 因子合计 <b class="${toneCls(sum)}">${esc(fmtS(sum))}</b></span>
+      </div>
+      <div class="sfc-fac-rows">${rows || '<div class="sfc-fac-empty">暂无因子拆解数据</div>'}</div>
+    </div>`;
+  }
+
+  function buildFactorsHtml(fc, open) {
+    if (!fc || !Array.isArray(fc.items)) return '';
+    const liveItems = (fc.live && Array.isArray(fc.live.items)) ? fc.live.items : [];
+    const hasAny = fc.items.some((it) => it && it.factorBreakdown && (Array.isArray(it.factorBreakdown.open) || Array.isArray(it.factorBreakdown.close)))
+      || liveItems.some((it) => it && Array.isArray(it.factorBreakdown));
+    if (!hasAny) return '';
+    const scenes = [
+      {
+        key: 'open',
+        label: '开盘',
+        items: fc.items.map((it) => ({ it, entries: it.factorBreakdown && it.factorBreakdown.open, total: it.adjEstPct })),
+      },
+      {
+        key: 'close',
+        label: '收盘',
+        items: fc.items.map((it) => ({ it, entries: it.factorBreakdown && it.factorBreakdown.close, total: it.adjClosePct })),
+      },
+      {
+        key: 'live',
+        label: '实时',
+        items: liveItems.map((it) => ({ it, entries: it.factorBreakdown, total: it.adjLivePct })),
+      },
+    ].filter((sc) => sc.items.some((x) => Array.isArray(x.entries) && x.entries.length));
+    if (!scenes.length) return '';
+    const activeCount = Array.isArray(fc.activeFactors) ? fc.activeFactors.length : 0;
+    const sceneHtml = scenes.map((sc) => `
+      <div class="sfc-fac-scene" data-scene="${esc(sc.key)}">
+        <div class="sfc-fac-scene-title"><span class="sfc-tag ${esc(sc.key)}">${esc(sc.label)}</span><em>贡献 = 信号 × 有效权重（状态权重 × 置信度）</em></div>
+        <div class="sfc-fac-grid">
+          ${sc.items.map((x) => buildFactorCardHtml(sc.label, x.it, x.entries, x.total, x.it.code)).join('')}
+        </div>
+      </div>`).join('');
+    return `<details class="sfc-factors"${open ? ' open' : ''}>
+      <summary class="sfc-fac-summary">
+        <span class="sfc-fac-arrow" aria-hidden="true"></span>
+        <span class="sfc-fac-title">因子贡献拆解（V2）</span>
+        <span class="sfc-fac-ver">${esc(fc.engineVersion || '因子化引擎')}${activeCount ? ` · ${activeCount} 个因子` : ''}</span>
+        <span class="sfc-fac-when-closed">点击展开</span><span class="sfc-fac-when-open">点击收起</span>
+      </summary>
+      <div class="sfc-fac-body">
+        <div class="sfc-fac-tip">每个因子展示可用状态、裁剪/跨标的 β 后的信号%、有效权重与实际贡献 pp；中枢与各因子贡献合计闭合。停牌、零成交、非交易时段的因子权重严格归零。</div>
+        ${sceneHtml}
+      </div>
+    </details>`;
+  }
+
   function buildVerHeadHtml(fc, ver) {
     if (ver === 'v2') {
       return `<div class="sfc-ver-bar">`
         + `<span class="sfc-ver-badge v2">V2</span>`
         + `<strong class="sfc-ver-title">夜盘双擎升级版</strong>`
-        + `<span class="sfc-ver-desc">叠加 QQQ 夜盘 + NQ00Y 当月连续 + 停牌自动锁定</span>`
+        + `<span class="sfc-ver-desc">${esc(V2_DESC)}</span>`
         + `<span class="sfc-ver-chips">${buildV2Chips(fc).join('')}</span>`
         + `</div>`;
     }
@@ -478,7 +608,7 @@
       return {
         title: '夜盘双擎升级版',
         pillHtml: '<span class="sfc-ver-badge v2">V2</span>',
-        subHtml: `<span class="etp-node-sub sfc-node-subline"><span class="sfc-ver-desc">叠加 QQQ 夜盘 + NQ00Y 当月连续 + 停牌自动锁定</span><span class="sfc-ver-chips">${buildV2Chips(fc).join('')}</span></span>`,
+        subHtml: `<span class="etp-node-sub sfc-node-subline"><span class="sfc-ver-desc">${esc(V2_DESC)}</span><span class="sfc-ver-chips">${buildV2Chips(fc).join('')}</span></span>`,
       };
     }
     return {
@@ -648,6 +778,9 @@
     }
     const prevDetails = panelEl.querySelector('details.sfc-history');
     const openAttr = (!prevDetails || prevDetails.open) ? ' open' : '';
+    const prevFacDet = isV2 ? panelEl.querySelector('details.sfc-factors') : null;
+    const facOpen = prevFacDet ? prevFacDet.open : !!panelEl._sfcFactorsOpen;
+    const factorsHtml = isV2 ? buildFactorsHtml(fc, facOpen) : '';
     const headHtml = buildVerHeadHtml(fc, ver);
     const tableHtml = buildTableHtml(fc, ver);
 
@@ -715,7 +848,7 @@
     }
 
     const metaTxt = isV2
-      ? `V2 口径：${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 60日收缩 Beta + 汇率 + OU 溢价回归；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
+      ? `V2 口径（${fc.engineVersion || '因子化引擎'}）：${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 60日收缩 Beta + 汇率 + OU 溢价回归 + 161130 场内均价锚（${esc(fc.sources?.lof16130?.reason || '不可用时权重为 0')}）；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
       : `当前时段：${fc.windowLabel || '--'} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
     const node = panelEl._sfcNode && window.EtfNode ? panelEl._sfcNode : null;
     let html;
@@ -724,23 +857,28 @@
       if (node.staticOpen) {
         html = `<div class="etp-fold etp-node-fold etp-node-static sfc-node-static" data-sfc-node="${ver}">
           <div class="etp-node-head">${window.EtfNode.headHtml(node.idx, nt.title, { titleClass: 'sfc-ver-title', pillHtml: nt.pillHtml, subHtml: nt.subHtml })}</div>
-          <div class="etp-fold-body sfc-node-body">${tableHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
+          <div class="etp-fold-body sfc-node-body">${tableHtml}${factorsHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
         </div>`;
       } else {
         const isOpen = panelEl._sfcOpen === true;
         html = `<details class="etp-fold etp-node-fold sfc-node-fold" data-sfc-node="${ver}"${isOpen ? ' open' : ''}>
           <summary class="etp-fold-summary">${window.EtfNode.summaryHtml(node.idx, nt.title, { titleClass: 'sfc-ver-title', pillHtml: nt.pillHtml, subHtml: nt.subHtml })}</summary>
-          <div class="etp-fold-body sfc-node-body">${tableHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
+          <div class="etp-fold-body sfc-node-body">${tableHtml}${factorsHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
         </details>`;
       }
     } else {
-      html = `${headHtml}${tableHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
+      html = `${headHtml}${tableHtml}${factorsHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
     }
     const sig = `${width}|${html}`;
     if (panelEl.dataset.sfcSig !== sig) {
       panelEl.dataset.sfcSig = sig;
       panelEl.innerHTML = html;
       if (bindChart) bindChart(panelEl);
+      const facDet = panelEl.querySelector('details.sfc-factors');
+      if (facDet) {
+        facDet.open = facOpen;
+        facDet.addEventListener('toggle', () => { panelEl._sfcFactorsOpen = !!facDet.open; });
+      }
       if (node && !node.staticOpen) {
         const det = panelEl.querySelector(':scope > details.sfc-node-fold');
         if (det) det.addEventListener('toggle', () => { panelEl._sfcOpen = !!det.open; });
