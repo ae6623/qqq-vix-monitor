@@ -509,6 +509,17 @@
     return `${n >= 0 ? '+' : ''}${n.toFixed(2)}pp`;
   }
 
+  function clipBoundText(e) {
+    if (!e || !e.clipped) return '';
+    const b = e.clipBounds;
+    if (b && (b.min != null || b.max != null)) {
+      const lo = b.min != null ? `${b.min}%` : '—';
+      const hi = b.max != null ? `${b.max}%` : '—';
+      return `（已按 ${lo} ~ ${hi} 边界裁剪）`;
+    }
+    return '（已按因子配置边界裁剪）';
+  }
+
   function buildFactorCardHtml(sceneLabel, it, entries, totalPct, fallbackCode) {
     const list = Array.isArray(entries) ? entries : [];
     const sum = Math.round(list.reduce((s, e) => s + (Number.isFinite(e.contributionPct) ? e.contributionPct : 0), 0) * 100) / 100;
@@ -528,7 +539,7 @@
           <span>权重 <b>${esc(wTxt)}</b></span>
           <span>贡献 <b class="${toneCls(e.contributionPct)}">${esc(fmtPP(e.contributionPct))}</b></span>
         </div>
-        <div class="sfc-fac-reason">${esc(e.reason || '')}${e.clipped ? '（已按 ±2.5% 边界裁剪）' : ''}</div>
+        <div class="sfc-fac-reason">${esc(e.reason || '')}${esc(clipBoundText(e))}</div>
       </div>`;
     }).join('');
     const lockTxt = it.halted ? ' <span class="sfc-fac-pill is-warn">停牌锁定</span>' : '';
@@ -1231,7 +1242,7 @@
     const takeParts = [];
     if (maxDiff) takeParts.push(`V1 与 V2 对 ${esc(code)} 的预判中值在 ${esc(maxDiff.label)} 相差最大，为 ${maxDiff.d.toFixed(2)} 个百分点`);
     if (avgW1 != null && avgW2 != null) takeParts.push(`平均区间宽度 V1 ${avgW1.toFixed(2)}pp、V2 ${avgW2.toFixed(2)}pp`);
-    takeParts.push('V1 只用 NQ=F 增量与实价进度修正，V2 额外融合 QQQ 夜盘 / NQ00Y 双擎与 9 个因子并给出动态区间，二者同时展示便于对照而非互相替代');
+    takeParts.push('V1 只用 NQ=F 增量与实价进度修正，V2 额外融合 QQQ 夜盘 / NQ00Y 双擎与 10 个因子并给出动态区间，二者同时展示便于对照而非互相替代');
 
 
     const fNum = (v, digits) => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Number(v) >= 0 ? '+' : ''}${Number(v).toFixed(digits == null ? 2 : digits)}`);
@@ -1332,7 +1343,7 @@
         <div class="sfc-algo-card-head"><span class="sfc-algo-ver sfc-algo-v2">V2</span><b>代入示例 · ${esc(r.label)} 快照（采集 ${esc(bjtClock(e.capturedAt))}）</b><span class="sfc-algo-calc-sub">${esc(pname)}</span></div>
         <ol class="sfc-algo-steps">
           <li><b>双擎与因子输入</b>：隔夜 QQQ ${fPct(qqq)}；双擎融合增量 fusedDeltaPct = ${fPct(fused)}（QQQ 夜盘 + NQ00Y 融合）；β = ${fPlain(beta, 2)}；溢价 ${fPlain(prem, 2)}%（Z60 ${fNum(z, 2)}）；量比 ${fPlain(vr, 2)}；ETF 实价 ${fPct(spot)}。</li>
-          <li><b>因子合计口径</b>：8 个可加因子各自「贡献 = 信号 × 有效权重」后求和，再由第 9 个因子现价锚按权重向实价收敛${baseTerm}。</li>
+          <li><b>因子合计口径</b>：9 个可加因子各自「贡献 = 信号 × 有效权重」后求和，再由第 10 个因子现价锚按权重向实价收敛${baseTerm}。</li>
           <li><b>停牌后的有效进度</b>：${progressLine}。</li>
           <li><b>现价锚权重</b>：w = itemProgress^0.85 = ${fPlain(p, 4)}^0.85 = ${fPlain(w, 4)}。</li>
           <li><b>现价锚定</b>：${anchorLine}</li>
@@ -1369,7 +1380,7 @@
           <div class="sfc-algo-card-head"><span class="sfc-algo-ver sfc-algo-v2">V2</span><b>因子化引擎 · 双擎融合</b></div>
           <ol class="sfc-algo-steps">
             <li><b>双擎融合</b>：QQQ 夜盘涨跌（qqq_regular）与 NQ00Y 当月连续增量（overseas_dual_ext）按新鲜度（滞后越短权重越高，超 2 小时归零）与流动性加权取融合增量 fusedDeltaPct；尖刺差 &gt; 0.8% 且低量时裁剪，逆势小增量噪声 × 0.55。</li>
-            <li><b>因子合成</b>：基础 QQQ + 海外双擎 + 汇率 fx_usdcny + 溢价结构 premium_structure_ou（60 日 Z 分位裁剪）+ 超跌修复 oversold_rebound + 161130 场内均价锚 lof_161130_anchor（常规权重 0.22、核心早盘临停 0.35）+ 盘中海外漂移 + 盘口微倾 + 现价锚；每项 <code>贡献 = 信号 × 有效权重(regime × 置信度)</code>，各场景合计与中值闭合。</li>
+            <li><b>因子合成</b>：基础 QQQ + 海外双擎 + 汇率 fx_usdcny + 溢价结构 premium_structure_ou（60 日 Z 分位裁剪）+ 溢价历史轨迹 premium_history_regime（同类次日漂移 + 5 日斜率过热/超跌回归 + live 盘中 IOPV 超调，独立权重与裁剪）+ 超跌修复 oversold_rebound + 161130 场内均价锚 lof_161130_anchor（常规权重 0.22、核心早盘临停 0.35）+ 盘中海外漂移 + 盘口微倾 + 现价锚；每项 <code>贡献 = 信号 × 有效权重(regime × 置信度)</code>，各场景合计与中值闭合。</li>
             <li><b>动态区间与锁定</b>：半宽由 20 日波动率 σ 与三标的分歧度计算，随交易进度 × √(1 − progress) 收敛；停牌锁定停牌价、临停待复牌单独处理；实时半宽下限 0.24pp、上限 2.00pp；完整因子贡献见上方 ② 面板内「因子贡献拆解」。</li>
           </ol>
         </div>
