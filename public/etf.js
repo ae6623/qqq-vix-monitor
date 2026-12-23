@@ -7,9 +7,14 @@
   const EtfKill5d = window.EtfKill5d;
   const EtfCharts = window.EtfCharts;
 
-  // nav.js 会把页面口径说明追加到 main 末尾；质量提示需要固定在全页最下方
+  // nav.js 会把页面口径说明追加到 main 末尾；质量提示固定全页最下方，算法说明固定其正上方
   const qualityBanner = $('etfQualityBanner');
-  if (qualityBanner && qualityBanner.parentElement) qualityBanner.parentElement.appendChild(qualityBanner);
+  const algoDoc = $('etfAlgoDoc');
+  if (qualityBanner && qualityBanner.parentElement) {
+    const parent = qualityBanner.parentElement;
+    parent.appendChild(qualityBanner);
+    if (algoDoc && algoDoc.parentElement === parent) parent.insertBefore(algoDoc, qualityBanner);
+  }
 
   let state = null;
   let compareMonths = 6;

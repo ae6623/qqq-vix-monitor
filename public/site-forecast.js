@@ -1147,6 +1147,122 @@
     }, { passive: true });
   }
 
-  window.SiteForecast = { render, mountTheme, themePrefix };
+  // 旧页 /etf 底部：V1 / V2 实时预判算法说明与昨日整点实例（仅旧页调用，主题页不挂载）
+  function renderAlgoDoc(container, data) {
+    if (!container) return;
+    const fc = (data && data.forecast) || {};
+    const fcV2 = (data && data.forecastV2) || {};
+    const h1 = fc.liveHistory || {};
+    const h2 = fcV2.liveHistory || {};
+    const map1 = new Map((h1.items || []).map((it) => [String(it.hour), it]));
+    const map2 = new Map((h2.items || []).map((it) => [String(it.hour), it]));
+    const hours = Array.from(new Set([...map1.keys(), ...map2.keys()]))
+      .filter((h) => /^\d+$/.test(h))
+      .sort((a, b) => Number(a) - Number(b));
+    const rows = hours.map((h) => {
+      const e1 = map1.get(h) || null;
+      const e2 = map2.get(h) || null;
+      return { hour: h, label: (e1 || e2 || {}).label || `${h}:00`, e1, e2 };
+    });
+    const firstItems = (rows[0] && ((rows[0].e1 && rows[0].e1.items) || (rows[0].e2 && rows[0].e2.items))) || [];
+    const primary = firstItems.find((it) => it.code === '513100') || firstItems[0] || null;
+    const code = primary ? primary.code : '513100';
+    const pname = primary && primary.shortName ? `${code} ${primary.shortName}` : code;
+    const tradeDate = h1.tradeDate || h2.tradeDate || '';
+    const isPrev = !!(h1.isPreviousDay || h2.isPreviousDay);
+    const dateCls = isPrev ? '昨日' : '最近交易日';
+
+    const cellHtml = (ver, entry) => {
+      if (!entry) {
+        return `<div class="sfc-algo-model"><div class="sfc-algo-model-head"><span class="sfc-algo-ver sfc-algo-${ver}">${ver.toUpperCase()}</span></div>`
+          + '<div class="sfc-algo-empty">该时点无采集快照</div></div>';
+      }
+      const it = (entry.items || []).find((x) => x.code === code) || (entry.items || [])[0] || null;
+      const mid = histMidOf(it);
+      const range = histRange(it);
+      const dir = dirOf(mid != null ? mid : entry.spotAvgChgPct, entry.direction, null, mid);
+      const delta = ver === 'v1' ? entry.nqDeltaPct : entry.fusedDeltaPct;
+      const deltaLabel = ver === 'v1' ? 'NQ=F 增量' : '双擎融合增量';
+      const spot = it ? it.etfChgPct : null;
+      return `<div class="sfc-algo-model">
+        <div class="sfc-algo-model-head">
+          <span class="sfc-algo-ver sfc-algo-${ver}">${ver.toUpperCase()}</span>
+          ${dirArrowHtml(dir)}
+          <span class="sfc-algo-mid ${toneCls(mid)}">${fmtS(mid)}</span>
+        </div>
+        <div class="sfc-algo-line">区间 ${range} · ${deltaLabel} ${fmtS(delta)}</div>
+        <div class="sfc-algo-line">实价 ${fmtS(spot)} · ${esc(entry.direction || '—')}</div>
+      </div>`;
+    };
+
+    const exampleHtml = rows.length
+      ? `<div class="sfc-algo-ex">
+          <div class="sfc-algo-ex-head">
+            <b>${esc(dateCls)}整点实例 · ${esc(tradeDate || '—')}</b>
+            <span>取自 /api/etf 的 V1 / V2 liveHistory 整点冻结快照（10:00–15:00），未补造缺失时点；展示标的 ${esc(pname)}，涨跌单位 %。</span>
+          </div>
+          ${rows.map((r) => {
+            const spot = (r.e1 && r.e1.spotAvgChgPct != null ? r.e1.spotAvgChgPct : (r.e2 ? r.e2.spotAvgChgPct : null));
+            return `<div class="sfc-algo-row">
+              <div class="sfc-algo-time"><b>${esc(r.label)}</b><span>场内实价均值 ${fmtS(spot)}</span></div>
+              ${cellHtml('v1', r.e1)}
+              ${cellHtml('v2', r.e2)}
+            </div>`;
+          }).join('')}
+        </div>`
+      : '<div class="sfc-algo-empty">暂无昨日整点实时预判快照，待交易日 10:00–15:00 采集后自动生成示例。</div>';
+
+    const widthOf = (entry) => {
+      const it = entry && (entry.items || []).find((x) => x.code === code);
+      if (!it || it.liveLowPct == null || it.liveHighPct == null) return null;
+      return Math.abs(it.liveHighPct - it.liveLowPct);
+    };
+    const diffs = rows.map((r) => {
+      const m1 = histMidOf((r.e1 && (r.e1.items || []).find((x) => x.code === code)) || null);
+      const m2 = histMidOf((r.e2 && (r.e2.items || []).find((x) => x.code === code)) || null);
+      return m1 != null && m2 != null ? { label: r.label, d: Math.abs(m2 - m1) } : null;
+    }).filter(Boolean);
+    const w1 = rows.map((r) => widthOf(r.e1)).filter((v) => v != null);
+    const w2 = rows.map((r) => widthOf(r.e2)).filter((v) => v != null);
+    const avgOf = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
+    const maxDiff = diffs.length ? diffs.reduce((a, b) => (b.d > a.d ? b : a)) : null;
+    const avgW1 = avgOf(w1);
+    const avgW2 = avgOf(w2);
+    const takeParts = [];
+    if (maxDiff) takeParts.push(`V1 与 V2 对 ${esc(code)} 的预判中值在 ${esc(maxDiff.label)} 相差最大，为 ${maxDiff.d.toFixed(2)} 个百分点`);
+    if (avgW1 != null && avgW2 != null) takeParts.push(`平均区间宽度 V1 ${avgW1.toFixed(2)}pp、V2 ${avgW2.toFixed(2)}pp`);
+    takeParts.push('V1 只用 NQ=F 增量与实价进度修正，V2 额外融合 QQQ 夜盘 / NQ00Y 双擎与 9 个因子并给出动态区间，二者同时展示便于对照而非互相替代');
+
+    container.innerHTML = `
+      <div class="sfc-algo-head">
+        <h3>V1 / V2 实时预判算法说明</h3>
+        <span>只读展示 · 不改变预判计算</span>
+      </div>
+      <p class="sfc-algo-lead">V1 是「隔夜 QQQ 基准 + NQ=F 增量修正 + 场内实价进度锚定」的单擎模型；V2 是「QQQ 夜盘 / NQ00Y 双擎融合 + 因子化配置引擎」的多因子模型。下方以 <code>/api/etf</code> 最近一次采集的整点实时预判快照做逐时点实例。</p>
+      <div class="sfc-algo-grid">
+        <div class="sfc-algo-card">
+          <div class="sfc-algo-card-head"><span class="sfc-algo-ver sfc-algo-v1">V1</span><b>单擎 · NQ=F 增量修正</b></div>
+          <ol class="sfc-algo-steps">
+            <li><b>基准区间</b>：隔夜 QQQ 涨跌 q1 × Beta（159509 = 1.2，其余 = 1.0）得 rawEst，叠加前日超跌修复与高溢价 / 暂停申购弹性，生成开盘与收盘基准区间。</li>
+            <li><b>实时修正</b>：<code>nqDelta = NQ=F 涨跌 − 隔夜 QQQ</code>，<code>adjDelta = nqDelta × Beta × 量比系数 × 高溢价阻尼</code>；量比 ≥ 1.2 取 1.0、< 0.85 取 0.65、其余 0.85；溢价 ≥ 15% 时上行 0.75×、下行 1.2×。</li>
+            <li><b>实价进度锚定</b>：盘中按已走交易进度加权 <code>progress × ETF 实价 + (1 − progress) × 修正区间</code>，越接近收盘越以实价为准；15:00 保留收盘前最后一条盘中预判，不把实际收盘当预判；期货缺失时 nqDelta 退化为 0，转为实价驱动。</li>
+          </ol>
+        </div>
+        <div class="sfc-algo-card">
+          <div class="sfc-algo-card-head"><span class="sfc-algo-ver sfc-algo-v2">V2</span><b>因子化引擎 · 双擎融合</b></div>
+          <ol class="sfc-algo-steps">
+            <li><b>双擎融合</b>：QQQ 夜盘涨跌（qqq_regular）与 NQ00Y 当月连续增量（overseas_dual_ext）按新鲜度（滞后越短权重越高，超 2 小时归零）与流动性加权取融合增量 fusedDeltaPct；尖刺差 &gt; 0.8% 且低量时裁剪，逆势小增量噪声 × 0.55。</li>
+            <li><b>因子合成</b>：基础 QQQ + 海外双擎 + 汇率 fx_usdcny + 溢价结构 premium_structure_ou（60 日 Z 分位裁剪）+ 超跌修复 oversold_rebound + 161130 场内均价锚 lof_161130_anchor（常规权重 0.22、核心早盘临停 0.35）+ 盘中海外漂移 + 盘口微倾 + 现价锚；每项 <code>贡献 = 信号 × 有效权重(regime × 置信度)</code>，各场景合计与中值闭合。</li>
+            <li><b>动态区间与锁定</b>：半宽由 20 日波动率 σ 与三标的分歧度计算，随交易进度 × √(1 − progress) 收敛；停牌锁定停牌价、临停待复牌单独处理；实时半宽下限 0.24pp、上限 2.00pp；完整因子贡献见上方 ② 面板内「因子贡献拆解」。</li>
+          </ol>
+        </div>
+      </div>
+      ${exampleHtml}
+      <p class="sfc-algo-take">${takeParts.join('；')}。</p>`;
+
+    container.hidden = false;
+  }
+
+  window.SiteForecast = { render, mountTheme, themePrefix, renderAlgoDoc };
   if (document.documentElement.dataset.pack) mountTheme();
 })();

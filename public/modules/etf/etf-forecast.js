@@ -22,6 +22,10 @@
     if (rvBox && window.EtfReview) window.EtfReview.render(rvBox, payload, { idx: '⑤' });
     const diffBox = $('etfDiffBox');
     if (diffBox && window.EtfDiff) window.EtfDiff.render(diffBox, payload, { idx: '④' });
+    const algoBox = $('etfAlgoDoc');
+    if (algoBox && window.SiteForecast && window.SiteForecast.renderAlgoDoc) {
+      window.SiteForecast.renderAlgoDoc(algoBox, payload);
+    }
   }
 
   global.EtfForecast = { renderForecast };

@@ -1198,3 +1198,196 @@ html[data-pack="v5"] .sfc-module {
   .sfc-legend { gap: 4px 9px; font-size: 10.5px; }
   .sfc-note { font-size: 10px; }
 }
+
+/* ===== 旧页 /etf 底部：V1 / V2 实时预判算法说明（仅旧页挂载，复用 --sfc-* token） ===== */
+.sfc-algo-doc {
+  margin-top: 18px;
+  padding: 16px 18px;
+  background: var(--sfc-panel);
+  border: 1px solid var(--sfc-panel-border);
+  border-radius: 14px;
+}
+.sfc-algo-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sfc-algo-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sfc-text);
+}
+.sfc-algo-head span {
+  font-size: 11px;
+  color: var(--sfc-muted-2);
+}
+.sfc-algo-lead {
+  margin: 10px 0 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--sfc-muted);
+  overflow-wrap: anywhere;
+}
+.sfc-algo-lead code,
+.sfc-algo-steps code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--sfc-num-bg);
+  color: var(--sfc-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+.sfc-algo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.sfc-algo-card {
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--sfc-num-bg);
+  border: 1px solid var(--sfc-grid);
+  border-radius: 10px;
+}
+.sfc-algo-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+  color: var(--sfc-text);
+}
+.sfc-algo-ver {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.sfc-algo-v1 {
+  color: var(--sfc-v1-fg);
+  background: var(--sfc-v1-bg);
+  border: 1px solid var(--sfc-v1-bd);
+}
+.sfc-algo-v2 {
+  color: var(--sfc-v2-fg);
+  background: var(--sfc-v2-bg);
+  border: 1px solid var(--sfc-v2-bd);
+}
+.sfc-algo-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--sfc-muted);
+}
+.sfc-algo-steps b {
+  color: var(--sfc-text);
+  font-weight: 600;
+}
+.sfc-algo-ex {
+  margin-top: 14px;
+  border: 1px solid var(--sfc-panel-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.sfc-algo-ex-head {
+  padding: 10px 12px;
+  background: var(--sfc-num-bg);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.sfc-algo-ex-head b {
+  font-size: 12.5px;
+  color: var(--sfc-text);
+}
+.sfc-algo-ex-head span {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--sfc-muted-2);
+}
+.sfc-algo-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px;
+  border-top: 1px dashed var(--sfc-line);
+}
+.sfc-algo-time {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sfc-algo-time b {
+  font-size: 13px;
+  color: var(--sfc-text);
+}
+.sfc-algo-time span {
+  font-size: 10.5px;
+  color: var(--sfc-muted-2);
+}
+.sfc-algo-model {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--sfc-num-bg);
+  border: 1px solid var(--sfc-grid);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sfc-algo-model-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sfc-algo-mid {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sfc-text);
+}
+.sfc-algo-mid.up { color: var(--sfc-up); }
+.sfc-algo-mid.down { color: var(--sfc-down); }
+.sfc-algo-line {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--sfc-muted);
+  overflow-wrap: anywhere;
+}
+.sfc-algo-empty {
+  padding: 10px 12px;
+  font-size: 11px;
+  color: var(--sfc-muted-2);
+}
+.sfc-algo-take {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 2px solid var(--sfc-sky-bd);
+  background: var(--sfc-sky-bg);
+  border-radius: 0 8px 8px 0;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--sfc-muted);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 880px) {
+  .sfc-algo-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .sfc-algo-doc { margin-top: 14px; padding: 14px 12px; }
+  .sfc-algo-row { grid-template-columns: 1fr; gap: 8px; }
+  .sfc-algo-time { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
+}
