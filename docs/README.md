@@ -6,6 +6,7 @@
 
 | 文档 | 主题 | 状态 |
 |---|---|---|
+| [REQ-2026-12-24-策略库样本外通过标识](./REQ-2026-12-24-策略库样本外通过标识.md) | 策略库样本外校验统一渲染 ✅ / ❌（`oosBadge`），通过行 `.sl-row.is-pass` 使用独立温柔浅红 token `--sl-pass-row-bg`（暗色 0.10 / 浅色 0.06），未通过行不变色；双视口 20 行 4 通过 16 未通过、hover/展开/SPY 切换均正确 | 已实现 |
 | [REQ-2026-12-24-根路径跳转保留sharecode](./REQ-2026-12-24-根路径跳转保留sharecode.md) | 修复线上网关剥离 302 `Location` 中 sharecode 导致根路径 `/` 与旧路由丢参：`server/routes/pages.js` 新增 `sendClientRedirect` 200 客户端跳转壳页，按 `路径 + location.search + hash` 跳转并修复 query/hash 顺序；6 路由 × 双视口 12/12 保留 sharecode/token/hash | 已实现 |
 | [REQ-2026-12-24-全站跳转保留sharecode](./REQ-2026-12-24-全站跳转保留sharecode.md) | 修复全站（含五风格主题页）任意站内跳转丢 `sharecode`：新增共享 `public/site-query.js`（`window.SiteQuery`）统一透传/持久化/点击兜底，nav.js / theme-chrome.js / common-modules.js 收敛单一来源；14 页双视口缺失 0、溢出 0、0 error | 已实现 |
 | [REQ-2026-12-24-策略与风控多策略回测与实盘加减仓引擎](./REQ-2026-12-24-策略与风控多策略回测与实盘加减仓引擎.md) | 策略与风控模块 2 新增「多策略回测与实盘加减仓引擎 · QQQ / SPY」：2011–2026 16 年 9 组 20 套策略研究库、四格实时决策卡、7 档命中区间与精准触发价、行展开规则核对/逐年对比/训练期与样本外校验；离线单测 11/11、双视口 0 error 无溢出 | 已实现 |

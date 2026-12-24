@@ -301,11 +301,16 @@
     </div>`;
   }
 
+  function oosBadge(pass) {
+    const label = pass ? '通过' : '未通过';
+    return `<span class="sl-oos ${pass ? 'is-pass' : 'is-fail'}" title="${label}" aria-label="${label}">${pass ? '✅' : '❌'}</span>`;
+  }
+
   function oosHtml(d) {
     const x = d || {};
     const pass = x.oosPassed === true;
     return `<div class="sl-oos-wrap">
-      <span class="sl-oos ${pass ? 'is-pass' : 'is-fail'}">${pass ? '通过' : '未通过'}</span>
+      ${oosBadge(pass)}
       <div class="sl-oos-sub">超额 ${esc(fmtPct1(x.oosExcessPct, true))}</div>
       <div class="sl-oos-sub">回撤 ${esc(fmtPctAbs(x.oosMaxDrawdownPct))}</div>
     </div>`;
@@ -376,7 +381,7 @@
         </div>
       </div>
       <div class="sl-val-card">
-        <div class="sl-val-title">样本外 ${esc(p.oosStart || '2026-01-01')} 至今 <span class="sl-oos ${pass ? 'is-pass' : 'is-fail'}">${pass ? '通过' : '未通过'}</span></div>
+        <div class="sl-val-title">样本外 ${esc(p.oosStart || '2026-01-01')} 至今 ${oosBadge(pass)}</div>
         <div class="sl-val-main">策略累计 <b class="${dirCls(x.oosReturnPct)}">${esc(fmtPct1(x.oosReturnPct, true))}</b></div>
         <div class="sl-val-lines">
           <span>买入持有 ${esc(fmtPct1(x.oosBhReturnPct, true))}</span>
@@ -463,9 +468,10 @@
     const { live, zone, zoneLabel } = strategySymbol(s, sym);
     const open = st.expanded.has(s.id);
     const d = s[sym] || {};
+    const pass = d.oosPassed === true;
     const detailId = `sl-detail-${esc(s.id)}`;
     return `<div class="sl-item ${open ? 'is-open' : ''}">
-      <div class="sl-row" role="button" tabindex="0" data-sl-id="${esc(s.id)}" aria-expanded="${open}" aria-controls="${detailId}" aria-label="${esc(`${s.id} ${s.name || ''}，点击展开或收起详情`)}">
+      <div class="sl-row${pass ? ' is-pass' : ''}" role="button" tabindex="0" data-sl-id="${esc(s.id)}" aria-expanded="${open}" aria-controls="${detailId}" aria-label="${esc(`${s.id} ${s.name || ''}，点击展开或收起详情`)}">
         <div class="sl-cell sl-cell-main">
           <div class="sl-main-top">
             <span class="sl-id ${s.recommended ? 'is-rec' : ''}">${esc(s.id)}</span>
