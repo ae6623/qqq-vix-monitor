@@ -114,7 +114,9 @@
   }
 
   function levOk(st, s) {
-    return st.lev === 'all' || !s.leveraged;
+    if (st.lev === 'nolev') return !s.leveraged;
+    if (st.lev === 'lev_long') return !!s.leveraged && !s.allowShort;
+    return true;
   }
 
   function isAction(s, sym) {
@@ -217,31 +219,48 @@
     }).join('')}</div>`;
   }
 
-  function consensusHtml(action) {
+  function consensusHtml(action, st) {
     const a = action || {};
+    const levMode = st && st.lev === 'lev_long' ? 'lev_long' : (st && st.lev === 'nolev' ? 'nolev' : 'all');
     const noLev = isNum(a.noLevConsensusPct) ? Number(a.noLevConsensusPct) : null;
     const lev = isNum(a.levConsensusPct) ? Number(a.levConsensusPct) : null;
-    const barW = clampNum(noLev, 0, 100);
+    const levLong = isNum(a.levLongConsensusPct) ? Number(a.levLongConsensusPct) : null;
+    const pctText = (v) => (v == null ? '—' : `${Math.round(v)}%`);
+    const mainVal = levMode === 'lev_long' ? levLong : noLev;
+    const barW = levMode === 'lev_long'
+      ? clampNum(levLong, 0, 200) / 2
+      : clampNum(noLev, 0, 100);
+    const cap = levMode === 'lev_long' ? '杠杆做多（不做空）共识仓位' : '不加杠杆稳健共识仓位';
+    let refRow;
+    if (levMode === 'lev_long') {
+      refRow = `<span>全部杠杆（含做空）参考仓位 <b class="${lev != null && lev < 0 ? 'sl-text-down' : 'sl-text-up'}">${esc(pctText(lev))}</b></span>`;
+    } else if (levMode === 'all') {
+      refRow = `<span>杠杆做多（不做空）参考仓位 <b class="sl-text-up">${esc(pctText(levLong))}</b></span>
+        <span>放开杠杆（含做空）参考仓位 <b class="${lev != null && lev < 0 ? 'sl-text-down' : 'sl-text-up'}">${esc(pctText(lev))}</b></span>`;
+    } else {
+      refRow = `<span>放开杠杆参考仓位 <b class="${lev != null && lev < 0 ? 'sl-text-down' : 'sl-text-up'}">${esc(pctText(lev))}</b></span>`;
+    }
+    const verdict = (a.verdictByScope && a.verdictByScope[levMode]) || a.verdictText || '暂无结论';
     return `<div class="sl-consensus-main">
-        <span class="sl-consensus-num">${esc(noLev == null ? '—' : `${Math.round(noLev)}%`)}</span>
-        <span class="sl-consensus-cap">不加杠杆稳健共识仓位</span>
+        <span class="sl-consensus-num">${esc(pctText(mainVal))}</span>
+        <span class="sl-consensus-cap">${esc(cap)}</span>
       </div>
       <div class="sl-consensus-bar" aria-hidden="true"><span style="width:${barW.toFixed(1)}%"></span></div>
       <div class="sl-consensus-row">
-        <span>放开杠杆参考仓位 <b class="${lev != null && lev < 0 ? 'sl-text-down' : 'sl-text-up'}">${esc(lev == null ? '—' : `${Math.round(lev)}%`)}</b></span>
+        ${refRow}
         <span class="sl-risk-tag">高波动风险 · 仅供参考</span>
       </div>
-      <div class="sl-verdict">${esc(a.verdictText || '暂无结论')}</div>`;
+      <div class="sl-verdict">${esc(verdict)}</div>`;
   }
 
   function decisionCardsHtml(st, sym, action) {
     const a = action || {};
-    const buyNow = (Array.isArray(a.buyNow) ? a.buyNow : []).filter((x) => st.lev === 'all' || !x.leveraged);
-    const sellNow = (Array.isArray(a.sellNow) ? a.sellNow : []).filter((x) => st.lev === 'all' || !x.leveraged);
+    const buyNow = (Array.isArray(a.buyNow) ? a.buyNow : []).filter((x) => levOk(st, x));
+    const sellNow = (Array.isArray(a.sellNow) ? a.sellNow : []).filter((x) => levOk(st, x));
     const nearBuy = (Array.isArray(a.nearBuy) ? a.nearBuy : []).map((x) => ({ ...x, kind: 'buy' }));
     const nearSell = (Array.isArray(a.nearSell) ? a.nearSell : []).map((x) => ({ ...x, kind: 'sell' }));
     const near = nearBuy.concat(nearSell)
-      .filter((x) => st.lev === 'all' || !x.leveraged)
+      .filter((x) => levOk(st, x))
       .sort((x, y) => {
         const dx = isNum(x.distPct) ? Math.abs(Number(x.distPct)) : 999;
         const dy = isNum(y.distPct) ? Math.abs(Number(y.distPct)) : 999;
@@ -279,7 +298,7 @@
           <span class="sl-card-title">策略共识目标仓位</span>
           <span class="sl-card-sym">${esc(sym.toUpperCase())}</span>
         </div>
-        ${consensusHtml(a)}
+        ${consensusHtml(a, st)}
       </div>
     </div>`;
   }
@@ -494,6 +513,7 @@
   }
 
   function libraryHtml(st, sym, data, strategies, groups) {
+    const levSet = strategies.filter((s) => levOk(st, s));
     const list = groups.map((g) => {
       const all = strategies.filter((s) => s.group === g.id);
       if (!all.length) return null;
@@ -514,15 +534,14 @@
       return '<div class="sl-empty"><div class="sl-empty-title">当前筛选条件下没有匹配策略</div><div class="sl-empty-sub">切换筛选胶囊或顶部杠杆口径查看全部策略。</div></div>';
     }
 
-    const levSet = strategies.filter((s) => levOk(st, s));
     const counts = {
-      all: strategies.length,
+      all: levSet.length,
       action: levSet.filter((s) => isAction(s, sym)).length,
       near: levSet.filter((s) => isNear(s, sym)).length,
       nolev: strategies.filter((s) => !s.leveraged).length,
       rec: levSet.filter((s) => s.recommended === true).length,
     };
-    const isAllActive = st.pill === 'all' && st.lev === 'all';
+    const isAllActive = st.pill === 'all' && (st.lev === 'all' || st.lev === 'lev_long');
     const isNoLevActive = st.pill === 'all' && st.lev === 'nolev';
     const pills = [
       ['all', `全部 (${counts.all})`, isAllActive],
@@ -605,6 +624,7 @@
           </div>
           <div class="sl-seg" role="group" aria-label="杠杆口径">
             <button type="button" class="sl-seg-btn ${st.lev === 'nolev' ? 'is-active' : ''}" data-sl-lev="nolev" aria-pressed="${st.lev === 'nolev'}">不加杠杆（稳健）</button>
+            <button type="button" class="sl-seg-btn ${st.lev === 'lev_long' ? 'is-active' : ''}" data-sl-lev="lev_long" aria-pressed="${st.lev === 'lev_long'}">杠杆做多（不做空）</button>
             <button type="button" class="sl-seg-btn ${st.lev === 'all' ? 'is-active' : ''}" data-sl-lev="all" aria-pressed="${st.lev === 'all'}">全部（含杠杆做空）</button>
           </div>
         </div>
@@ -647,7 +667,7 @@
     const levBtn = target.closest('[data-sl-lev]');
     if (levBtn) {
       const v = levBtn.getAttribute('data-sl-lev');
-      if (v === 'nolev' || v === 'all') {
+      if (v === 'nolev' || v === 'lev_long' || v === 'all') {
         st.lev = v;
         st.pill = 'all';
         renderRoot(container, st);
@@ -658,7 +678,6 @@
     if (pillBtn) {
       const v = pillBtn.getAttribute('data-sl-pill');
       if (v === 'all') {
-        st.lev = 'all';
         st.pill = 'all';
       } else if (v === 'nolev') {
         st.lev = 'nolev';
@@ -694,7 +713,7 @@
     if (st) return st;
     st = {
       symbol: 'qqq',
-      lev: 'all',
+      lev: 'lev_long',
       pill: 'all',
       expanded: new Set(),
       data: null,

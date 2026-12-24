@@ -46,19 +46,58 @@ function mkBars(count) {
   return bars;
 }
 
-test('20 套策略配置完整（9 组 · 规则/参数摘要非空）', () => {
-  assert.equal(cfg.STRATEGIES.length, 20);
-  assert.equal(cfg.GROUPS.length, 9);
+test('24 套策略配置完整（11 组 · 规则/参数摘要非空）', () => {
+  assert.equal(cfg.STRATEGIES.length, 24);
+  assert.equal(cfg.GROUPS.length, 11);
   const ids = new Set(cfg.STRATEGIES.map((s) => s.id));
-  assert.equal(ids.size, 20);
-  for (const id of ['R1', 'R2', 'L1', 'L2', 'O1', 'O2', 'F01A', 'F01B', 'F02A', 'F02B', 'F02C', 'F03A', 'F03B', 'F03C', 'F04A', 'F04B', 'F04C', 'F05A', 'F05B', 'F06A']) {
+  assert.equal(ids.size, 24);
+  for (const id of ['R1', 'R2', 'LL1', 'LL2', 'L1', 'L2', 'OL1', 'OL2', 'O1', 'O2', 'F01A', 'F01B', 'F02A', 'F02B', 'F02C', 'F03A', 'F03B', 'F03C', 'F04A', 'F04B', 'F04C', 'F05A', 'F05B', 'F06A']) {
     assert.ok(ids.has(id), `缺少 ${id}`);
   }
   for (const s of cfg.STRATEGIES) {
     assert.ok(cfg.GROUPS.some((g) => g.id === s.group), `${s.id} 分组无效`);
     assert.ok(Array.isArray(s.rules) && s.rules.length >= 2, `${s.id} rules 不完整`);
     assert.ok(s.paramsSummary && s.paramsSummary.length > 0, `${s.id} paramsSummary 为空`);
+    assert.equal(typeof s.allowShort, 'boolean', `${s.id} allowShort 缺失`);
   }
+  const longOnly = cfg.STRATEGIES.filter((s) => s.leveraged && !s.allowShort);
+  assert.deepEqual(longOnly.map((s) => s.id), ['LL1', 'LL2', 'OL1', 'OL2']);
+  for (const s of longOnly) {
+    assert.equal(s.params.minLev, 0, `${s.id} minLev 应为 0`);
+    assert.ok(s.group === 'rec_lev_long' || s.group === 'watch_lev_long', `${s.id} 分组错误`);
+    assert.ok(s.rules.some((r) => /仅做多不做空/.test(r)), `${s.id} 规则缺少仅做多不做空`);
+    assert.ok(!s.rules.some((r) => /允许做空|反手做空/.test(r)), `${s.id} 规则仍含做空`);
+    assert.ok(/仅做多/.test(s.paramsSummary), `${s.id} 参数摘要缺少仅做多`);
+  }
+  for (const id of ['L1', 'L2', 'O1', 'O2']) {
+    const s = cfg.STRATEGIES.find((x) => x.id === id);
+    assert.equal(s.allowShort, true, `${id} allowShort 应为 true`);
+  }
+});
+
+test('LL1/LL2/OL1/OL2 全历史仓位恒 >= 0 且不超过 maxLev（不反手做空）', () => {
+  const bars = mkBars(4200);
+  const closes = bars.map((b) => b.close);
+  const dates = bars.map((b) => b.date);
+  const ind = lab.computeIndicators(closes);
+  const longOnly = cfg.STRATEGIES.filter((s) => s.leveraged && !s.allowShort);
+  assert.equal(longOnly.length, 4);
+  for (const def of longOnly) {
+    const sim = lab.simulate(def, closes, dates, ind);
+    assert.equal(sim.w.length, closes.length, `${def.id} 权重长度异常`);
+    for (let i = 0; i < sim.w.length; i++) {
+      assert.ok(Number.isFinite(sim.w[i]), `${def.id} w[${i}] 非数字`);
+      assert.ok(sim.w[i] >= 0, `${def.id} w[${i}]=${sim.w[i]} 出现负仓位`);
+      assert.ok(sim.w[i] <= def.params.maxLev + 1e-9, `${def.id} w[${i}]=${sim.w[i]} 超过 ${def.params.maxLev}`);
+    }
+    assert.ok(sim.w.some((x) => x > 0), `${def.id} 全历史从未做多`);
+  }
+  const bear = { id: 'LL', kind: 'rsi_mr', leveraged: true, allowShort: false, params: { period: 9, buy: 35, sell: 70, allowShort: false, minLev: 0, maxLev: 2, bullGuardMa: 200, freq: 'daily' } };
+  const indOf = (rsi, close, vol) => ({ rsi9: { values: [rsi] }, sma200: [close], vol20: [vol] });
+  near(lab.simulate(bear, [80], ['2026-12-23'], indOf(70, 90, 0.2)).w[0], 0, 1e-9, '卖出条件平仓到 0%，不反手做空');
+  near(lab.simulate(bear, [80], ['2026-12-23'], indOf(20, 90, 0.2)).w[0], 1.1, 1e-9, '低波动做多缩放 22/20=1.1 倍');
+  near(lab.simulate(bear, [100], ['2026-12-23'], indOf(20, 90, 0.2)).w[0], 1.1, 1e-9, '做多仓位与大盘 MA200 位置无关（不做空保护不限制做多）');
+  near(lab.simulate(bear, [100], ['2026-12-23'], indOf(20, 90, 0.11)).w[0], 2, 1e-9, '低波动做多上限 2 倍');
 });
 
 test('Wilder RSI(9) 值域 0~100，RSI(1) 涨=100 / 跌=0', () => {
@@ -158,23 +197,38 @@ test('MA200 多头保护：baseFloor 仅在大盘位于 MA200 上方生效；杠
   near(lab.simulate(lev, [100], date, indOf(35, 90, 0.44)).w[0], 0.5, 1e-9, '高波动目标仓位 22/44=0.5 倍');
 });
 
-test('动作汇总 consensus：无杠杆/杠杆分别取均值，临界按距离排序并截断', () => {
+test('动作汇总 consensus：无杠杆/杠杆/杠杆做多分别取均值，临界按距离排序，verdictByScope 三口径齐全', () => {
   const strategies = [
-    { id: 'R1', name: 'R1', group: 'rec_nolev', leveraged: false, qqq: { live: { posPct: 100, prevPosPct: 100, action: '不动', zone: 'HOLD_LONG', zoneLabel: '', triggerHint: '', triggerPrice: 100, distPct: 3 } } },
-    { id: 'R2', name: 'R2', group: 'rec_nolev', leveraged: false, qqq: { live: { posPct: 50, prevPosPct: 50, action: '不动', zone: 'NEAR_BUY', zoneLabel: '', triggerHint: '', triggerPrice: 98, distPct: 2 } } },
-    { id: 'L1', name: 'L1', group: 'rec_lev', leveraged: true, qqq: { live: { posPct: -50, prevPosPct: 0, action: '做空', zone: 'SELL', zoneLabel: '', triggerHint: '', triggerPrice: 99, distPct: 1 } } },
-    { id: 'O1', name: 'O1', group: 'watch_lev', leveraged: true, qqq: { live: { posPct: 0, prevPosPct: 0, action: '不动', zone: 'NEAR_BUY', zoneLabel: '', triggerHint: '', triggerPrice: 97, distPct: 0.5 } } },
+    { id: 'R1', name: 'R1', group: 'rec_nolev', leveraged: false, allowShort: false, qqq: { live: { posPct: 100, prevPosPct: 100, action: '不动', zone: 'HOLD_LONG', zoneLabel: '', triggerHint: '', triggerPrice: 100, distPct: 3 } } },
+    { id: 'R2', name: 'R2', group: 'rec_nolev', leveraged: false, allowShort: false, qqq: { live: { posPct: 50, prevPosPct: 50, action: '不动', zone: 'NEAR_BUY', zoneLabel: '', triggerHint: '', triggerPrice: 98, distPct: 2 } } },
+    { id: 'LL1', name: 'LL1', group: 'rec_lev_long', leveraged: true, allowShort: false, qqq: { live: { posPct: 100, prevPosPct: 100, action: '不动', zone: 'HOLD_LONG', zoneLabel: '', triggerHint: '', triggerPrice: 100, distPct: 5 } } },
+    { id: 'OL1', name: 'OL1', group: 'watch_lev_long', leveraged: true, allowShort: false, qqq: { live: { posPct: 0, prevPosPct: 0, action: '不动', zone: 'NEAR_BUY', zoneLabel: '', triggerHint: '', triggerPrice: 97, distPct: 0.5 } } },
+    { id: 'L1', name: 'L1', group: 'rec_lev', leveraged: true, allowShort: true, qqq: { live: { posPct: -50, prevPosPct: 0, action: '做空', zone: 'SELL', zoneLabel: '', triggerHint: '', triggerPrice: 99, distPct: 1 } } },
+    { id: 'O2', name: 'O2', group: 'watch_lev', leveraged: true, allowShort: true, qqq: { live: { posPct: 0, prevPosPct: 0, action: '不动', zone: 'NEAR_BUY', zoneLabel: '', triggerHint: '', triggerPrice: 97, distPct: 0.25 } } },
   ];
   const s = lab.buildActionSummary(strategies, 'qqq', { aboveMa200: false });
   assert.equal(s.symbol, 'QQQ');
   assert.equal(s.noLevConsensusPct, 75);
-  assert.equal(s.levConsensusPct, -25);
+  assert.equal(s.levConsensusPct, 13);
+  assert.equal(s.levLongConsensusPct, 50);
+  assert.ok(s.levLongConsensusPct >= 0);
   assert.equal(s.buyNow.length, 0);
   assert.equal(s.sellNow.length, 1);
   assert.equal(s.sellNow[0].id, 'L1');
-  assert.deepEqual(s.nearBuy.map((x) => x.id), ['O1', 'R2']);
+  assert.equal(s.sellNow[0].allowShort, true);
+  assert.deepEqual(s.nearBuy.map((x) => x.id), ['O2', 'OL1', 'R2']);
+  assert.equal(s.nearBuy.find((x) => x.id === 'OL1').allowShort, false);
   assert.ok(/跌破 MA200/.test(s.verdictText));
   assert.ok(/L1/.test(s.verdictText));
+  for (const k of ['nolev', 'lev_long', 'all']) {
+    assert.ok(s.verdictByScope && typeof s.verdictByScope[k] === 'string' && s.verdictByScope[k].length > 0, `verdictByScope.${k} 缺失`);
+  }
+  assert.ok(/无杠杆策略共识仓位 75%/.test(s.verdictByScope.nolev));
+  assert.ok(/维持现有仓位/.test(s.verdictByScope.nolev));
+  assert.ok(/杠杆做多（不做空）策略共识仓位 50%/.test(s.verdictByScope.lev_long));
+  assert.ok(/维持现有仓位/.test(s.verdictByScope.lev_long));
+  assert.ok(/L1/.test(s.verdictByScope.all));
+  assert.equal(s.verdictByScope.all, s.verdictText);
 });
 
 test('buildLive 区间分类与触发价/规则清单（构造触发场景）', () => {
@@ -184,7 +238,7 @@ test('buildLive 区间分类与触发价/规则清单（构造触发场景）', 
   bars[n - 1].adjClose = bars[n - 1].close * 0.98;
   const out = lab.analyzeSymbol('qqq', bars);
   const ids = Object.keys(out.results);
-  assert.equal(ids.length, 20);
+  assert.equal(ids.length, 24);
   const zones = new Set(['BUY', 'SELL', 'NEAR_BUY', 'NEAR_SELL', 'HOLD_LONG', 'HOLD_SHORT', 'FLAT']);
   for (const id of ids) {
     const r = out.results[id];
@@ -212,14 +266,22 @@ test('buildSnapshot 输出结构与 sources 传递', () => {
   const snap = lab.buildSnapshot({ qqq, spy }, null, { qqq: 'yahoo', spy: 'yahoo' });
   assert.equal(snap.available, true);
   assert.equal(snap.stale, false);
-  assert.equal(snap.strategies.length, 20);
-  assert.equal(snap.groups.length, 9);
+  assert.equal(snap.strategies.length, 24);
+  assert.equal(snap.groups.length, 11);
   assert.deepEqual(snap.sources, { qqq: 'yahoo', spy: 'yahoo' });
   assert.ok(snap.benchmarks && snap.benchmarks.qqq && snap.benchmarks.spy);
   assert.ok(snap.actionSummary && snap.actionSummary.qqq && snap.actionSummary.spy);
+  for (const sym of ['qqq', 'spy']) {
+    const a = snap.actionSummary[sym];
+    assert.ok(Number.isFinite(a.levLongConsensusPct) && a.levLongConsensusPct >= 0, `${sym} levLongConsensusPct 异常`);
+    for (const k of ['nolev', 'lev_long', 'all']) {
+      assert.ok(a.verdictByScope && typeof a.verdictByScope[k] === 'string' && a.verdictByScope[k].length > 0, `${sym} verdictByScope.${k} 缺失`);
+    }
+  }
   assert.equal(snap.period.startYear, 2011);
   assert.equal(snap.period.years, 16);
   for (const s of snap.strategies) {
+    assert.equal(typeof s.allowShort, 'boolean', `${s.id} allowShort 缺失`);
     assert.ok(s.qqq && s.qqq.live && s.qqq.live.zone, `${s.id} qqq 缺失`);
     assert.ok(s.spy && s.spy.live && s.spy.live.zone, `${s.id} spy 缺失`);
   }
