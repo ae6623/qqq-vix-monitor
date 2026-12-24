@@ -23,13 +23,25 @@ function serveShellPage(req, res, page) {
   return send(res, 200, html, 'text/html; charset=utf-8', { ETag: etag, 'Cache-Control': 'no-cache' });
 }
 
+// 线上网关会剥离 302 Location 中的 sharecode，站内路由跳转改由浏览器保留 query/hash 后再跳。
+function sendClientRedirect(res, targetPath, targetHash) {
+  const hash = targetHash || '';
+  const dest = JSON.stringify(targetPath) + ' + location.search + ' + JSON.stringify(hash) + (hash ? '' : ' + location.hash');
+  const html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<meta name="robots" content="noindex"><title>跳转中…</title></head><body>'
+    + `<script>location.replace(${dest});</script>`
+    + `<noscript><a href="${targetPath}${hash}">继续访问</a></noscript>`
+    + '</body></html>';
+  return send(res, 200, html, 'text/html; charset=utf-8', { 'Cache-Control': 'no-store' });
+}
+
 function createPagesRoutes(ctx) {
   const { PUBLIC_DIR } = ctx;
 
   async function handlePages(req, res, url) {
     if (url.pathname === '/') {
-      res.writeHead(302, { Location: '/etf' + (url.search || ''), 'Cache-Control': 'no-store' });
-      return res.end();
+      return sendClientRedirect(res, '/etf', '');
     }
 
     if (url.pathname === '/vol' || url.pathname === '/vol/') {
@@ -48,7 +60,7 @@ function createPagesRoutes(ctx) {
       return serveShellPage(req, res, 'flows.html');
     }
 
-    // 旧 Tab 路由兼容：保留 query，跳到新 Tab 对应折叠节点
+    // 旧 Tab 路由兼容：客户端跳转保留 query，并落到新 Tab 对应折叠节点
     const LEGACY_TAB_REDIRECTS = {
       '/cta': '/flows',
       '/cta/': '/flows',
@@ -60,8 +72,8 @@ function createPagesRoutes(ctx) {
       '/buybacks/': '/liquidity#buybacks',
     };
     if (LEGACY_TAB_REDIRECTS[url.pathname]) {
-      res.writeHead(302, { Location: LEGACY_TAB_REDIRECTS[url.pathname] + (url.search || ''), 'Cache-Control': 'no-store' });
-      return res.end();
+      const [targetPath, targetHash = ''] = LEGACY_TAB_REDIRECTS[url.pathname].split('#');
+      return sendClientRedirect(res, targetPath, targetHash ? '#' + targetHash : '');
     }
 
     if (url.pathname === '/leading' || url.pathname === '/leading/') {

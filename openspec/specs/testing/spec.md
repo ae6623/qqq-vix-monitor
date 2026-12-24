@@ -17,7 +17,7 @@
 
 | 范围 | 页面 |
 |---|---|
-| 旧页 12 个 | `/etf?theme=default`、`/leading`、`/vol`、`/m5`、`/ashare`、`/liquidity`、`/flows`、`/commodities`、`/lihuo`（`/institutional`、`/cta`、`/fed`、`/buybacks` 为 302 兼容路由，已并入 `/flows`、`/liquidity`） |
+| 旧页 12 个 | `/etf?theme=default`、`/leading`、`/vol`、`/m5`、`/ashare`、`/liquidity`、`/flows`、`/commodities`、`/lihuo`（`/institutional`、`/cta`、`/fed`、`/buybacks` 为客户端跳转兼容路由，已并入 `/flows`、`/liquidity`） |
 | 五风格主题页 5 个 | `/etf/editorial`、`/etf/terminal`、`/etf/briefing`、`/etf/tqqq`、`/etf/cyberhud` |
 | 视口 2 个 | 桌面 `1440×900`、手机 `390×844` |
 
