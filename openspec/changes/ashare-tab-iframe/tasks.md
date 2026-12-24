@@ -22,4 +22,4 @@
 ## 4. 规范与收尾
 - [x] 更新 `openspec/specs/ui-layout/spec.md`、`components/spec.md`、`testing/spec.md`、`visual-design/spec.md`
 - [x] 更新 `README.md` / `AGENTS.md` 顶部 2026-12-24 更新行、`docs/CHANGELOG.md`、`docs/README.md`
-- [ ] `git status` 检查无运行时产物；语义化 commit 并 push
+- [x] `git status` 检查无运行时产物；语义化 commit 并 push
