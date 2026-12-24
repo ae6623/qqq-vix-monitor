@@ -53,6 +53,10 @@ const PAGE_SHELL = {
     css: ['vol.css', 'liquidity.css', 'lihuo.css'],
     js: ['lihuo.js'],
   },
+  'ashare.html': {
+    css: ['vol.css', 'ashare.css'],
+    js: ['ashare.js'],
+  },
 };
 
 function linkTag(href, prefix) {

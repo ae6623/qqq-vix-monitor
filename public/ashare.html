@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A股监控 · A队资金动向</title>
+<link rel="icon" href="/logo.png">
+<!-- SHELL:HEAD -->
+</head>
+<body>
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-mark brand-logo" src="/logo.png" alt="落雨" width="46" height="46">
+    <div>
+      <h1><span class="brand-site">落雨</span><span class="brand-dot"></span>A股监控</h1>
+      <p class="brand-sub">宽基 ETF 池成交额 · 内外盘买卖估算 · 规模加权走势 · A队资金动向</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <div class="live-pill" id="livePill"><span class="dot"></span><span id="liveText">连接中</span></div>
+    <div class="asof" id="asof">--</div>
+    <button class="refresh-btn" id="refreshBtn" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      刷新
+    </button>
+  </div>
+</header>
+
+<div class="ticker">
+  <nav class="top-nav ticker-nav"></nav>
+  <div class="ticker-items" id="ashareTicker">
+    <span class="sk" style="width:88px;height:13px"></span>
+    <span class="sk" style="width:120px;height:13px"></span>
+    <span class="sk" style="width:96px;height:13px"></span>
+  </div>
+</div>
+
+<main class="wrap ashare-wrap">
+  <section id="ashareShell" class="card ashare-shell" data-no-fold data-fold-title="A队监控 · 宽基 ETF 资金动向">
+    <div class="ashare-head">
+      <div>
+        <div class="eyebrow">A-SHARE ETF FLOW MONITOR · EMBEDDED</div>
+        <h2>A队监控 · 宽基 ETF 资金动向</h2>
+      </div>
+      <a class="ashare-open" href="https://luoyu-a.app.workbuddy.host/?sharecode=HQUSE3JWOA" target="_blank" rel="noopener noreferrer">新窗口打开 ↗</a>
+    </div>
+    <div class="ashare-frame-wrap" id="ashareFrameWrap">
+      <iframe
+        id="ashareFrame"
+        class="ashare-frame"
+        src="https://luoyu-a.app.workbuddy.host/?sharecode=HQUSE3JWOA"
+        title="A股监控 · A队资金动向"
+        loading="lazy"
+        referrerpolicy="strict-origin-when-cross-origin"
+        allowfullscreen
+      ></iframe>
+    </div>
+    <div class="ashare-foot" id="ashareFoot">嵌入来源：luoyu-a.app.workbuddy.host · 数据口径以嵌入页说明为准</div>
+  </section>
+</main>
+
+<!-- SHELL:SCRIPTS -->
+</body>
+</html>

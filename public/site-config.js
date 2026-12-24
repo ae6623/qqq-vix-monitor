@@ -53,6 +53,12 @@
       hasQqq: false, tickerId: 'ticker', tickerClass: 'ticker-items',
     },
     {
+      href: '/ashare', label: 'A股监控', aliases: ['/ashare.html'],
+      title: 'A股监控', titleSub: '',
+      sub: '宽基 ETF 池成交额 · 内外盘买卖估算 · 规模加权走势 · A队资金动向',
+      hasQqq: false, tickerId: 'ashareTicker', tickerClass: 'ticker-items',
+    },
+    {
       href: '/vol', label: '波动率与情绪', aliases: ['/vol.html'],
       title: '波动率', titleSub: '与情绪',
       sub: 'CNN 市场情绪 · VIX / VVIX / VXN · 期限结构 · QQQ 日内 · 金融与 AI 动态',
@@ -225,6 +231,11 @@
       ['价差裂解', '#commSpread', 'split'],
       ['品种监控', '#commTable', 'table'],
     ],
+    '/ashare': [
+      ['A队监控', '#ashareShell', 'waves'],
+      ['嵌入页', '#ashareFrameWrap', 'eye'],
+      ['口径说明', '#globalGlossary', 'book'],
+    ],
     '/lihuo': [
       ['五行强弱', '#lhWuxing', 'sun'],
       ['今日判定', '#lhVerdict', 'check'],
@@ -322,6 +333,7 @@
     lhAlmanac: { code: 'lihuo.almanac.main', name: '黄历吉时' },
     lhMonitor: { code: 'lihuo.monitor.main', name: '离火监控' },
     lhCompare: { code: 'lihuo.compare.main', name: '强弱对比' },
+    ashareFrame: { code: 'ashare.frame.main', name: 'A股监控嵌入' },
   };
 
   window.SITE_CONFIG = {

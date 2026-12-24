@@ -35,7 +35,7 @@
 - 共享组件与配置只用 `public/site-config.js`、`public/pin-banner.{js,css}` 等单一来源，禁止复制；新增公共脚本/样式只改 `server/html-shell.js` 的 `BASE_CSS/THEME_CSS/BASE_JS` 或 `PAGE_SHELL`（旧页）与主题页清单（主题页），不得逐页手写重复标签。
 - 前端公共基建（强制）：`window.App`（`bus` 事件 `app:refresh`/`data:updated`/`node:expanded`/`theme:changed`/`viewport:resized` + `registry`）、`window.AppDom`（`$`/`esc`/`fmt*`/`toneCls` 唯一实现，挂回 `UIKit`）、`window.AppApi`（`getJson` fetch 去重 + 超时、`createCachedClient`）；新代码与迁移模块统一使用，禁止再复制第二套工具/事件总线/fetch 样板。
 - 样式分层：`public/styles/layers.css` 声明 `@layer reset, tokens, base, components, modules, pages, themes, overrides`，`public/styles/tokens.css` 是语义别名层唯一来源（`--c-*`/`--s-*`/`--r-*`/`--font-*`，颜色只引用既有主题变量不重复定义）；新样式优先用语义 token；`themes.css` 既有 `!important` 迁移前必须用计算样式基线验证零 diff。
-- 首屏壳层就绪门：全部 16 页加载 `site-header.css` 的 `html:not(.site-ready) body` 隐藏规则（3 秒 failsafe），共享 `etf-node.js` 在 `DOMContentLoaded` 标记 `html.site-ready`；禁止各页自行添加隐藏/显示脚本或内联样式。
+- 首屏壳层就绪门：全部 17 页加载 `site-header.css` 的 `html:not(.site-ready) body` 隐藏规则（3 秒 failsafe），共享 `etf-node.js` 在 `DOMContentLoaded` 标记 `html.site-ready`；禁止各页自行添加隐藏/显示脚本或内联样式。
 - 主题页扩展只加独立文件（`theme-chrome`、`etf-peers`）与共享组件（`site-forecast`、`site-chart` 等）并注入 DOM，不改交付包原有渲染逻辑。
 - 主题/视觉改动必须同时检查默认暗色与浅色主题（V1/V3/V4）以及深色 V2/V5；保留 A 股涨红跌绿语义。
 - 动效统一（强制）：折叠/展开、打开引导动效、自动滚动等交互动效必须实现在共享组件（`etf-node.js` / `site-forecast.js` / `site-module-fold.js`）并对旧页与五主题页同时生效；禁止只在默认页接线导致主题页遗漏，新增页面/主题必须一并纳入同一动效验收。

@@ -107,6 +107,10 @@ function createPagesRoutes(ctx) {
       return serveShellPage(req, res, 'lihuo.html');
     }
 
+    if (url.pathname === '/ashare' || url.pathname === '/ashare/') {
+      return serveShellPage(req, res, 'ashare.html');
+    }
+
     let pathname = decodeURIComponent(url.pathname);
     const filePath = path.join(PUBLIC_DIR, pathname);
     if (filePath !== PUBLIC_DIR && !filePath.startsWith(PUBLIC_DIR + path.sep)) {

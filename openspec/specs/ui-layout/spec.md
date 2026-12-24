@@ -2,15 +2,17 @@
 
 ## 目的
 
-固定 7 个非 ETF 旧页（`/m5` 策略与风控、`/vol` 波动率与情绪、`/leading` 纳指先行与结构、`/flows` 资金流与仓位、`/liquidity` 美元流动性与利率、`/commodities` 宏观大宗定价、`/lihuo` 九紫离火）与 5 个五风格主题页的区块顺序、信息层级与图表悬停行为，避免后续改动再次把主次颠倒或退化成"只有数字没有语义"。
+固定 8 个非 ETF 旧页（`/m5` 策略与风控、`/ashare` A股监控、`/vol` 波动率与情绪、`/leading` 纳指先行与结构、`/flows` 资金流与仓位、`/liquidity` 美元流动性与利率、`/commodities` 宏观大宗定价、`/lihuo` 九紫离火）与 5 个五风格主题页的区块顺序、信息层级与图表悬停行为，避免后续改动再次把主次颠倒或退化成"只有数字没有语义"。
 
 ## 导航（强制）
 
-全站共用同一条顶部导航（由 `public/nav.js` 读取 `public/site-config.js` 单一配置源渲染），共 8 个 Tab，顺序固定（2026-12-22 分析师视角 Tab 重组）：
+全站共用同一条顶部导航（由 `public/nav.js` 读取 `public/site-config.js` 单一配置源渲染），共 9 个 Tab，顺序固定（2026-12-22 分析师视角 Tab 重组；2026-12-24 第 3 位新增 A股监控）：
 
 ```
-纳指ETF（/etf） → 策略与风控（/m5） → 波动率与情绪（/vol） → 纳指先行与结构（/leading） → 资金流与仓位（/flows） → 美元流动性与利率（/liquidity） → 宏观大宗定价（/commodities） → 九紫离火（/lihuo）
+纳指ETF（/etf） → 策略与风控（/m5） → A股监控（/ashare） → 波动率与情绪（/vol） → 纳指先行与结构（/leading） → 资金流与仓位（/flows） → 美元流动性与利率（/liquidity） → 宏观大宗定价（/commodities） → 九紫离火（/lihuo）
 ```
+
+**A股监控（/ashare，2026-12-24 新增）**：唯一内容是外部 A队监控页的 iframe 原样嵌入（`https://luoyu-a.app.workbuddy.host/?sharecode=HQUSE3JWOA`，外链无 `X-Frame-Options`/`frame-ancestors`，无需跨域代理）。页面 `public/ashare.{html,css,js}` 复用共享壳层（SiteHeader/SiteFooter/SitePinBanner/SitePageRail/SiteAnalytics），`main.wrap > section#ashareShell[data-no-fold]` 只承载嵌入容器（`data-no-fold` 使 `site-module-fold.js` 跳过折叠包装，首屏直接展示）；iframe 容器桌面高度 `clamp(640px, calc(100vh - 280px), 1400px)`、手机 `78vh / min 520px`，始终 `width:100%` 无横向溢出。嵌入页外层只加「新窗口打开」链接与来源/口径脚注；刷新按钮给 iframe `src` 追加 `_ts` 重载并保持 sharecode；顶栏 LIVE 显示「嵌入页 · A队监控」，`asof` 为嵌入页重载完成时间；本站不代理、不改写外链数据，也不读取 iframe 内部 DOM。`SITE_CONFIG.RAILS['/ashare']` 提供 3 个锚点（`#ashareShell` / `#ashareFrameWrap` / `#globalGlossary`），`ANALYTICS_MODULES.ashareFrame` 登记埋点模块。禁止在本站重写 A股监控业务或复制外链脚本/接口。
 
 **旧路由兼容（强制）**：`/institutional` → 302 `/flows#cftc`、`/cta` → 302 `/flows`、`/fed` → 302 `/liquidity#fed`、`/buybacks` → 302 `/liquidity#buybacks`（均保留 query）；旧独立页面 `institutional.html/js/css`、`cta.html`、`fed.html`、`buybacks.html` 已删除，禁止恢复第二套实现。模块归属：`/m5` 顶部新增「波动率核心告警摘要」`#m5VolAlerts`（`/api/vol/alerts`）；`/vol` 底部新增「最新金融与 AI 动态」`#volNews`（`/api/institutional.news`）；`/leading` 内部广度之后新增「机构风格与 Smart Money 因子」`#leadStyle`（`/api/institutional.factors`）；`/flows` 含 CTA 趋势总览/跨资产温度/品种信号与 CFTC 持仓 `#cftc`；`/liquidity` 在原有 7 个流动性节点之后增加 `#fed`（美联储路径与双重使命）与 `#buybacks`（美债回购与长端托底）两个折叠节点，hash 自动展开。
 
@@ -18,9 +20,9 @@
 
 当前页必须带 `class="active"`。新增页面插在尾部，禁止调整已有顺序（2026-12-16 起 ETF 固定首位）。
 
-**查询参数不得丢失**：线上通过 `?sharecode=` 分享访问，顶部 tab 跳转必须原样带上当前 `location.search`（由 `public/nav.js` 在七页统一处理），禁止硬编码裸路径导致分享链接失效。
+**查询参数不得丢失**：线上通过 `?sharecode=` 分享访问，顶部 tab 跳转必须原样带上当前 `location.search`（由 `public/nav.js` 在全部旧页/主题页统一处理，含 `/ashare`），禁止硬编码裸路径导致分享链接失效。
 
-**移动端 7-Tab 导航与公共组件（强制）**：
+**移动端 9-Tab 导航与公共组件（强制）**：
 - 顶部全站导航 `.top-nav` / `.ticker-nav` 必须允许 `flex-wrap: wrap`（Tab 自身 `flex: none; white-space: nowrap`，只在 Tab 间换行不拆字），禁止用 `overflow-x: auto` 单行横向裁切隐藏右侧 Tab；视口变窄时自动换行铺开。
 - `≤ 768px` 移动端 `.ticker` 采用纵向两行排布：`.ticker-nav` 独占首行整宽并自动换行，行情条独占第二行横向滚动，避免 Tab 被挤压。
 - 主题页公共壳层（`theme-chrome.css`）的 `.tc-nav` 与 `.tc-subnav` 同样必须允许换行、不得裁切；v4 激活态 Tab 保留与非激活态一致的边框占位（`1.5px solid transparent`），避免切换时高度跳动；壳层高度变化须同步 `--tc-h`（`ResizeObserver`）保证页内锚点滚动留白。
@@ -44,7 +46,7 @@
 
 ## 页脚（强制）
 
-全站 16 页共用同一条底部页脚，由共享组件 `public/site-footer.{js,css}` 统一注入 `<footer id="tcFooter" class="site-foot">`，内容为部署版本号一句话 `#appVer`（`APP_VERSION` + 括号免责声明），灰色纯文本、无背景色无边框。新增页面**不需要也不允许**手写版本号或重复页脚；版本号变更只改 `public/site-config.js` 一处。
+全站 17 页共用同一条底部页脚，由共享组件 `public/site-footer.{js,css}` 统一注入 `<footer id="tcFooter" class="site-foot">`，内容为部署版本号一句话 `#appVer`（`APP_VERSION` + 括号免责声明），灰色纯文本、无背景色无边框。新增页面**不需要也不允许**手写版本号或重复页脚；版本号变更只改 `public/site-config.js` 一处。
 
 ## 区块顺序（强制）
 
@@ -424,5 +426,5 @@ await page.$$eval('.light', els => els.map(e => ({
 
 ## 其他旧页 Top 模块编号折叠
 
-- 7 个非 ETF 旧页（`/m5`、`/vol`、`/leading`、`/flows`、`/liquidity`、`/commodities`、`/lihuo`）的 `main.wrap > section` 由共享 `public/site-module-fold.js` 自动包装为 `.etp-fold.etp-node-fold.site-fold-node` 编号折叠节点；Tab 首次打开时首个模块默认展开并自动展开第二个模块，其余默认收起；折叠/展开统一使用 `EtfNode.animateFold` 默认动效，展开后用 `site:moduleexpand` 同步重绘隐藏图表；用户展开某模块后，下个兄弟模块默认自动展开，父模块展开后其第一个子模块也自动展开；用户收起模块后，同层下个兄弟模块自动展开（自动目标不再级联）。
+- 7 个折叠非 ETF 旧页（`/m5`、`/vol`、`/leading`、`/flows`、`/liquidity`、`/commodities`、`/lihuo`；`/ashare` 为 `section[data-no-fold]` 嵌入页不参与折叠）的 `main.wrap > section` 由共享 `public/site-module-fold.js` 自动包装为 `.etp-fold.etp-node-fold.site-fold-node` 编号折叠节点（`data-no-fold` 显式排除）；Tab 首次打开时首个模块默认展开并自动展开第二个模块，其余默认收起；折叠/展开统一使用 `EtfNode.animateFold` 默认动效，展开后用 `site:moduleexpand` 同步重绘隐藏图表；用户展开某模块后，下个兄弟模块默认自动展开，父模块展开后其第一个子模块也自动展开；用户收起模块后，同层下个兄弟模块自动展开（自动目标不再级联）。
 - 模块编号按 DOM 顺序 `①…` 生成，标题优先读取 `data-fold-title` 否则取 section 首个 `h2`；单卡 section 隐藏 body 内重复原副标题/标题块并保留右侧控件，容器型 section 保留子卡片标题；`#globalGlossary` 词典不参与模块折叠；页面 hash 锚点指向折叠内模块时自动展开并滚动。

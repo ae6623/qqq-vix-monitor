@@ -50,6 +50,7 @@ const ROUTES = [
   ['/flows', 'legacy'],
   ['/commodities', 'legacy'],
   ['/lihuo', 'legacy'],
+  ['/ashare', 'legacy'],
   ['/etf/editorial', 'theme'],
   ['/etf/terminal', 'theme'],
   ['/etf/briefing', 'theme'],
@@ -663,7 +664,7 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
         const picked = getBars().map((b, i) => ({ b, i }))
           .filter(({ b }) => b.offsetParent !== null && (!filter || b.closest(filter)))
           .slice(0, maxCount);
-        if (!picked.length && route !== '/flows') issues.push(`未找到可缩放折线图工具栏 ${route}`);
+        if (!picked.length && route !== '/flows' && route !== '/ashare') issues.push(`未找到可缩放折线图工具栏 ${route}`);
         for (const { i } of picked) await testBar(i, route);
         if (route === '/liquidity') {
           const k1 = document.querySelector('.bb-kpi-card[data-kpi="1"]');
@@ -708,7 +709,7 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       if (!info.pinText.includes(kw)) fails.push(`置顶条缺「${kw}」`);
     }
     if (/正在同步|策略数据暂不可用/.test(info.pinText)) fails.push('置顶条停留在占位/不可用');
-    if (info.navLinks < 8) fails.push(`导航 Tab 可见数=${info.navLinks}`);
+    if (info.navLinks < 9) fails.push(`导航 Tab 可见数=${info.navLinks}`);
     if (!info.hasFooter || !info.footerHasVersion) fails.push('页脚缺统一版本号');
     if (!/访问次数：\d+ · 访问人数：\d+ · 当前在线：\d+/.test(info.visitCountText || '')) {
       fails.push('页脚访问统计缺失/格式异常: ' + (info.visitCountText || '空'));
@@ -728,7 +729,7 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
     }
     if (info.sharedZoom) {
       if (info.sharedZoom.issues && info.sharedZoom.issues.length) fails.push(...info.sharedZoom.issues);
-      if (route !== '/flows' && info.sharedZoom.count < 1) fails.push(`共享折线缩放断言未覆盖任何图表: ${route}`);
+      if (route !== '/flows' && route !== '/ashare' && info.sharedZoom.count < 1) fails.push(`共享折线缩放断言未覆盖任何图表: ${route}`);
     } else {
       fails.push('共享折线缩放断言未执行');
     }

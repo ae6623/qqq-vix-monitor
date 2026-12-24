@@ -183,7 +183,7 @@ rm data/dashboard.db && node server.js
 
 ![系统架构图](./docs/assets/architecture.svg)
 
-- **① 浏览器层**：11 个旧页（`html[data-theme]` + `themes.css`）与 5 个五风格主题页（`public/etf-themed/v1..v5.html`），共 16 页；全部加载同一套共享配置与组件。
+- **① 浏览器层**：12 个旧页（`html[data-theme]` + `themes.css`）与 5 个五风格主题页（`public/etf-themed/v1..v5.html`），共 17 页；全部加载同一套共享配置与组件。
 - **② 共享配置与组件层**：`site-config.js`（含 `ANALYTICS_MODULES` 点分模块映射）、`site-header.css`、`site-settings.{js,css}`、`site-footer.{js,css}`、`site-analytics.js`、`site-forecast.{js,css}`、`pin-banner.{js,css}`、`page-rail.{js,css}`、`site-chart.{js,css}`、`themes.css`、`ui-kit.js`，单一来源，禁止逐页复制常量或重复实现。
 - **③ 数据入口**：旧页 / 主题页走 `/api/*` JSON；五风格主题页同时通过 `/data/public_etf.json | public_vol.json | public_m5.json` 数据桥读取同一份缓存（只读，不触发上游）；全站埋点以 `POST /api/analytics/collect` 批量上报（`sendBeacon`/`fetch keepalive`）。
 - **④ 服务端分层**：Node.js 原生 `http`，零框架、CommonJS；`server.js` 仅做入口装配、重启握手与监听；`server/routes/*` 按运维 / 波动率-M5 / 市场数据 / 页面分组路由（保持原匹配顺序），`server/middleware.js` 提供响应、ETag、静态文件与 JSON 缓存路由工厂，`server/scheduler.js` 编排启动预热与定时刷新，`server/html-shell.js` 为旧页注入公共 `<link>`/`<script>`；`lib/m5-state.js` 独立承载 M5 状态构建与抓取解析；自然刻度定时调度、配置读写 / 备份 / 自重启回滚、埋点采集与统计接口均按原契约保留。
@@ -211,7 +211,7 @@ rm data/dashboard.db && node server.js
 |---|---|---|
 | 手动刷新 | 旧页 `#refreshBtn` / 主题页 `#tcRefreshBtn` | 旧页 `load(true)` → `/api/…?refresh=1` 强制回源；主题页 `refreshAll()` → 交付包刷新 / `loadLiveEtfData` → `refreshEtfForecast(true)` → `refreshEtfPeers(true)` → `EtfPackCache.fetchApi({force:true})` → 行情轮播 |
 | 定时调度与预热 | `server/scheduler.js` + `lib/schedule.js` | `scheduleAligned(refreshEtf, 15min)` 自 09:00 起整点对齐刷新并写 SQLite slot；启动预热分阶段恢复 SQLite / 各模块快照，**不带 `force`** 回源避免 Yahoo 429；埋点 30 秒 `setInterval` 异步刷库 + 进程退出同步兜底 |
-| 埋点采集与统计 | 全站 16 页 `SiteAnalytics` | 自动 PV（含 theme/prev/referer）+ 捕获阶段点击（归属最近模块）+ `IntersectionObserver` 曝光（点分模块名）+ `copy` 事件（含复制内容）→ 批量 `POST /api/analytics/collect` → 内存缓存 30 秒异步刷 SQLite（失败回缓存，保留 180 天）→ `/api/analytics/count` 驱动页脚 PV/UV/在线/最受欢迎模块（CTR）/最受欢迎主题（排除 `default`） |
+| 埋点采集与统计 | 全站 17 页 `SiteAnalytics` | 自动 PV（含 theme/prev/referer）+ 捕获阶段点击（归属最近模块）+ `IntersectionObserver` 曝光（点分模块名）+ `copy` 事件（含复制内容）→ 批量 `POST /api/analytics/collect` → 内存缓存 30 秒异步刷 SQLite（失败回缓存，保留 180 天）→ `/api/analytics/count` 驱动页脚 PV/UV/在线/最受欢迎模块（CTR）/最受欢迎主题（排除 `default`） |
 | 主题切换 | `#themeSelect` / `#tcThemeSelect` | 旧页 `applyTheme` 写 `html[data-theme]` + `localStorage[THEME_KEY]` 并重映射 `/etf` 链接；主题页直接 `location.href = /etf/<theme>`；`PACK_THEME_PATHS` 统一映射五风格路由 |
 | 配置保存与重启 | 设置面板 `#cfgBtn` | 先备份当前配置（保留 2 份历史）→ 写 SQLite + `.env`；含需重启项时 `POST /api/restart` 启动新进程并校验 `/api/health`，失败自动回滚 |
 | 失败降级 | 上游超时 / 429 / HTML 拦截 | 返回旧数据 `stale: true`；读缓存失败回退 `data/state-cache.json` 或 `data/seed/`；配置读取优先级：环境变量 > SQLite > `.env` > 默认值 |
@@ -333,7 +333,7 @@ rm data/dashboard.db && node server.js
 | 规范 | 要点 | 原文（GitHub） |
 |---|---|---|
 | 视觉规范 | A 股习惯涨红 `#f87171`、跌绿 `#34d399`；主题 token 统一、文字/控件对比度 ≥ 4.5；响应式 1440/390（320 起无横向溢出）；图表尺寸统一且 `viewBox` 跟随容器宽度；跑马灯/置顶条/顶部控件与页脚样式规则 | [visual-design/spec.md](https://github.com/ae6623/qqq-vix-monitor/blob/main/openspec/specs/visual-design/spec.md) |
-| 组件规范 | 单一事实来源：配置/顶部/页脚/置顶条/页内导航/图表/ETF 模块全部共享组件化，禁止复制常量、样式或渲染逻辑；改公共组件须同步 16 页并跑全矩阵回归 | [components/spec.md](https://github.com/ae6623/qqq-vix-monitor/blob/main/openspec/specs/components/spec.md) |
+| 组件规范 | 单一事实来源：配置/顶部/页脚/置顶条/页内导航/图表/ETF 模块全部共享组件化，禁止复制常量、样式或渲染逻辑；改公共组件须同步 17 页并跑全矩阵回归 | [components/spec.md](https://github.com/ae6623/qqq-vix-monitor/blob/main/openspec/specs/components/spec.md) |
 | 开发规范 | 零第三方依赖（Node 22+ 原生 `http` / `node:sqlite`，CommonJS + 原生 HTML/CSS/JS + 手写 SVG）；上游请求必须走缓存层，失败返回旧数据标 `stale`；能抽组件不允许硬编码，禁止屎上雕花/逐页补丁；改动附 REQ + openspec 提案与任务清单 | [development/spec.md](https://github.com/ae6623/qqq-vix-monitor/blob/main/openspec/specs/development/spec.md) |
 | 发布规范 | 发布门槛 G1–G8：文档齐全（REQ/提案/放弃方案/tasks 全勾）、规范与组件无重复实现、`/api/health` 冒烟、改动页面浏览器冒烟（默认不跑 `scripts/verify-ui.js`，用户明确要求时才跑全量回归）、针对性尺寸/交互/对比度实测、工作区无运行时产物、同步 README/AGENTS 更新说明、语义化提交并直接 push（不 force、不跳 hooks） | [testing/spec.md](https://github.com/ae6623/qqq-vix-monitor/blob/main/openspec/specs/testing/spec.md) |
 | Agent 协作约定 | 强制流程（pull → REQ → openspec → 读规范/查组件 → 实现 → 全矩阵测试 → 完成 openspec → 提交 → push）、架构铁律、禁止操作与常见陷阱 | [AGENTS.md](https://github.com/ae6623/qqq-vix-monitor/blob/main/AGENTS.md) |
@@ -349,7 +349,7 @@ rm data/dashboard.db && node server.js
 ├── server.js                # HTTP 服务入口（装配、重启握手、监听）
 ├── server/                  # 服务端分层：middleware.js / routes/* / scheduler.js / html-shell.js
 ├── lib/                     # 各模块采集、派生与缓存（m5-state.js 承载 M5 状态；analytics.js 埋点内存缓存与 30s 刷库）
-├── public/                  # 11 个旧页 + etf-themed/ 5 个主题页（packs/* 外置）
+├── public/                  # 12 个旧页 + etf-themed/ 5 个主题页（packs/* 外置）
 │   ├── core/                # App 运行时（bus/registry）、DOM 工具、API 客户端
 │   ├── modules/etf/         # 旧页 ETF 渲染子模块（format/render/forecast/kill5d/charts）
 │   ├── modules/etf-peers/   # ETF 对比模块纯工具子模块
@@ -373,6 +373,7 @@ rm data/dashboard.db && node server.js
 
 | 日期 | 核心迭代变化 |
 |---|---|
+| 2026-12-24 | 全站顶部导航第 3 位新增「A股监控」Tab（`/ashare`），以 iframe 原样嵌入外部 A队监控页（外链无 frame 禁止头，无需跨域代理），复用共享壳层/页内导航/埋点与移动端自适应；细节优化 |
 | 2026-12-23 | 纳指 ETF 预判 V2 重构为配置化多因子引擎并接入 161130 场内均价因子，升级为溢价走廊与杀溢价回归专版（按标的溢价天花板与高溢价钝化 Beta、国泰-华夏价差走廊、161130 均价锚、实时天花板警示胶囊，旧溢价轨迹/结构因子默认关闭），新增成交额区间与盘中 U 型量价拟合因子（5/10/20 日均额四象限 + 15 分钟进度拟合与天花板分流 + 停牌/零成交安全门控），旧页与五主题页共享因子贡献拆解；修复 V2 动态溢价双计与因子权重（正交溢价输入、T-1 历史、暂停申购去惩罚与组上限、双擎同向阻尼、161130 置信度提权、V2 复盘回退）；旧页底部新增 V1/V2 实时预判算法说明、昨日整点实例与逐步代入计算说明；策略与风控新增上涨驱动力拆解模块（5 维模型、三窗口切换、多源日线交集与 VIX 复用、全主题共享组件）；新增因子引擎单测与双视口验收；精简 README/AGENTS 更新说明并归档详细记录；细节优化 |
 | 2026-12-22 | 非 ETF Tab 重组为 8 个并完成架构分层重构 Phase 1–6；新增线上 SQLite 备份下载；纳指 ETF V1/V2 校准、半点槽位、方向箭头与共享复盘增强；细节优化 |
 | 2026-12-21 | 全站编号折叠节点与默认展开动效、预判 V1/V2 引导及差异对照、中期选举走势对比图、首页跳转 ETF、九紫离火扩员与 V2 停牌/跨日修复；细节优化 |
