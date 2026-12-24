@@ -713,6 +713,7 @@
       const v = pillBtn.getAttribute('data-sl-pill');
       if (v === 'all') {
         st.pill = 'all';
+        if (st.lev === 'nolev') st.lev = 'all';
       } else if (v === 'nolev') {
         st.lev = 'nolev';
         st.pill = 'all';
