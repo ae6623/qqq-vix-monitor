@@ -20,7 +20,7 @@
 
 当前页必须带 `class="active"`。新增页面插在尾部，禁止调整已有顺序（2026-12-16 起 ETF 固定首位）。
 
-**查询参数不得丢失**：线上通过 `?sharecode=` 分享访问，顶部 tab 跳转必须原样带上当前 `location.search`（由 `public/nav.js` 在全部旧页/主题页统一处理，含 `/ashare`），禁止硬编码裸路径导致分享链接失效。
+**查询参数不得丢失**：线上通过 `?sharecode=` 分享访问，站点任意站内跳转（顶部 9 个 Tab、主题切换、模块下拉、静态内容链接、JS 跳转与 `/` 根路径 302）必须携带当前 `sharecode`（以及 `token` 等既有参数），由单一来源 `public/site-query.js`（`window.SiteQuery`）在全部旧页与 5 个五风格主题页统一处理，并用 `sessionStorage['__dashboard_share_qs']` 兜底；`nav.js`、`theme-chrome.js`、`common-modules.js` 禁止各自重复实现，禁止硬编码裸路径或只修单页导致分享链接失效。透传时剔除 `theme`/`cfg_*` 等一次性查询参数。
 
 **移动端 9-Tab 导航与公共组件（强制）**：
 - 顶部全站导航 `.top-nav` / `.ticker-nav` 必须允许 `flex-wrap: wrap`（Tab 自身 `flex: none; white-space: nowrap`，只在 Tab 间换行不拆字），禁止用 `overflow-x: auto` 单行横向裁切隐藏右侧 Tab；视口变窄时自动换行铺开。

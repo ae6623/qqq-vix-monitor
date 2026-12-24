@@ -33,7 +33,8 @@
   const token = (() => {
     try { return new URLSearchParams(location.search).get('token') || ''; } catch (e) { return ''; }
   })();
-  const withToken = (href) => {
+  const withQuery = (href) => {
+    if (window.SiteQuery && typeof window.SiteQuery.append === 'function') return window.SiteQuery.append(href);
     if (!token || href.startsWith('#')) return href;
     const [base, hash] = href.split('#');
     return base + (base.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token) + (hash ? '#' + hash : '');
@@ -72,7 +73,7 @@
         ${TABS.map(([href, label]) => {
           const active = href === '/etf' ? ' class="active"' : '';
           const target = href === '/etf' ? (PACK_THEME_PATHS[pack.theme] || href) : href;
-          return `<a${active} href="${withToken(target)}"${href === '/etf' ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
+          return `<a${active} href="${withQuery(target)}"${href === '/etf' ? ' aria-current="page"' : ''}>${esc(label)}</a>`;
         }).join('')}
       </nav>
       <div class="tc-ticker" id="tcTicker" aria-label="纳指ETF实时行情"><span class="tc-ticker-sk">行情加载中…</span></div>
@@ -82,6 +83,7 @@
     </nav>
   `;
   document.body.insertBefore(header, document.body.firstChild);
+  if (window.SiteQuery && typeof window.SiteQuery.apply === 'function') window.SiteQuery.apply(header);
 
   // ===== 共享设置面板（SiteSettings：与旧页同一 #cfgModal 实现） =====
   if (window.SiteSettings) {
@@ -125,8 +127,8 @@
     sel.addEventListener('change', () => {
       const val = sel.value || pack.theme;
       try { localStorage.setItem(THEME_KEY, val); } catch (e) {}
-      if (val === 'default') location.href = withToken('/etf?theme=default');
-      else location.href = withToken('/etf/' + val);
+      if (val === 'default') location.href = withQuery('/etf?theme=default');
+      else location.href = withQuery('/etf/' + val);
     });
   }
 

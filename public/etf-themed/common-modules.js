@@ -35,6 +35,7 @@
   document.head.appendChild(style);
 
   function withToken(path) {
+    if (window.SiteQuery && typeof window.SiteQuery.append === "function") return window.SiteQuery.append(path);
     const token = new URLSearchParams(location.search).get("token");
     if (!token) return path;
     const [base, hash] = path.split("#");
@@ -93,6 +94,7 @@
       </div>
     `;
     document.body.appendChild(menu);
+    if (window.SiteQuery && typeof window.SiteQuery.apply === "function") window.SiteQuery.apply(menu);
 
     menu.querySelectorAll("a").forEach(a => {
       a.onmouseenter = () => { a.style.background = isDark ? "rgba(255,255,255,0.09)" : "#f2f4f8"; };

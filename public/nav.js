@@ -46,22 +46,7 @@
   }
 
   const TABS = CFG.TABS || [];
-
-  const SS_KEY = '__dashboard_share_qs';
-  let qs = location.search || '';
-  try {
-    if (qs && /[?&]sharecode=/i.test(qs)) {
-      sessionStorage.setItem(SS_KEY, qs);
-    } else if (!qs) {
-      const saved = sessionStorage.getItem(SS_KEY);
-      if (saved && /[?&]sharecode=/i.test(saved)) {
-        qs = saved;
-        try {
-          history.replaceState(null, '', location.pathname + qs + location.hash);
-        } catch { /* ignore */ }
-      }
-    }
-  } catch { /* ignore */ }
+  const withQuery = (href) => (window.SiteQuery ? window.SiteQuery.append(href) : href);
 
   const normPath = (p) => {
     const s = String(p || '/').replace(/\/+$/, '');
@@ -104,15 +89,16 @@
         const nextEtf = curTheme.id !== 'default' && PACK_THEME_PATHS[curTheme.id] ? PACK_THEME_PATHS[curTheme.id] : '/etf';
         const navEl = document.querySelector('.top-nav.ticker-nav') || document.querySelector('.top-nav');
         if (navEl) {
+          const nextHref = withQuery(nextEtf);
           navEl.querySelectorAll('a[href]').forEach((a) => {
             const path = (a.getAttribute('href') || '').split('?')[0].split('#')[0];
             if (path === '/etf' || Object.values(PACK_THEME_PATHS).includes(path)) {
-              a.setAttribute('href', nextEtf + (qsLeft ? '?' + qsLeft : ''));
+              a.setAttribute('href', nextHref);
             }
           });
         }
         if (onOldEtfPage && PACK_THEME_PATHS[curTheme.id]) {
-          location.href = PACK_THEME_PATHS[curTheme.id] + (qsLeft ? '?' + qsLeft : '') + location.hash;
+          location.href = withQuery(PACK_THEME_PATHS[curTheme.id] + location.hash);
         }
       });
     }
@@ -143,7 +129,7 @@
   const etfTabBase = curTheme.id !== 'default' && PACK_THEME_PATHS[curTheme.id] ? PACK_THEME_PATHS[curTheme.id] : '/etf';
   nav.innerHTML = TABS.map((tab) => {
     const base = tab.href === '/etf' ? etfTabBase : tab.href;
-    const href = base + (qs || '');
+    const href = withQuery(base);
     const cls = tab === curTab ? ' class="active"' : '';
     return `<a href="${href}"${cls}>${tab.label}</a>`;
   }).join('');
@@ -170,19 +156,6 @@
     wrapMarquee();
     new MutationObserver(wrapMarquee).observe(tickerEl, { childList: true });
   }
-
-  // 点击捕获阶段兜底：确保任何时候切 Tab 都带上最新查询参数
-  nav.addEventListener('click', (e) => {
-    const a = e.target && e.target.closest ? e.target.closest('a[href^="/"]') : null;
-    if (!a) return;
-    const activeQs = location.search || qs;
-    if (!activeQs) return;
-    const url = new URL(a.getAttribute('href'), location.origin);
-    if (url.search !== activeQs) {
-      url.search = activeQs;
-      a.setAttribute('href', url.pathname + url.search);
-    }
-  }, true);
 
   // 4. 全站统一置顶策略消息组件（共享组件 /pin-banner.js，单一来源）
   if (ticker && !document.getElementById('globalPinBanner') && window.SitePinBanner) {
