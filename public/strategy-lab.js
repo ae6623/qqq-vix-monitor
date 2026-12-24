@@ -419,45 +419,67 @@
       </div>`;
   }
 
-  function yearlyHtml(yearly) {
+  function yearlyToolsHtml(yearly, key, showAll) {
+    const list = Array.isArray(yearly) ? yearly : [];
+    if (!list.length) return '';
+    const label = showAll ? '收起' : `展开全部 (${list.length})`;
+    return `<button type="button" class="sl-yearly-toggle" data-sl-yearly-toggle="${esc(key)}" aria-expanded="${showAll ? 'true' : 'false'}">${esc(label)}</button>`;
+  }
+
+  function yearlyHtml(yearly, symLabel, showAll) {
     if (!Array.isArray(yearly) || !yearly.length) {
       return '<div class="sl-muted sl-detail-note">暂无逐年数据</div>';
     }
+    const rows = showAll ? yearly : yearly.filter((y) => y && y.beat === true);
+    if (!rows.length) {
+      return '<div class="sl-muted sl-detail-note">暂无强于买入持有的年份，点击右上角「展开全部」查看全部年份</div>';
+    }
     let maxAbs = 1;
-    for (const y of yearly) {
+    for (const y of rows) {
       maxAbs = Math.max(maxAbs, Math.abs(Number(y && y.stratPct) || 0), Math.abs(Number(y && y.bhPct) || 0));
     }
+    const sym = symLabel || 'QQQ';
     return `<div class="sl-yearly-legend">
         <span><i class="sl-lg sl-lg-strat"></i>策略</span>
         <span><i class="sl-lg sl-lg-bh"></i>买入持有</span>
         <span class="sl-muted">✓ 跑赢 / ✗ 落后</span>
       </div>
-      <div class="sl-yearly">${yearly.map((y) => {
-        const sv = Number(y && y.stratPct) || 0;
-        const bv = Number(y && y.bhPct) || 0;
-        const sw = sv === 0 ? 0 : Math.max(Math.abs(sv) / maxAbs * 100, 2);
-        const bw = bv === 0 ? 0 : Math.max(Math.abs(bv) / maxAbs * 100, 2);
-        const beat = y && y.beat === true;
-        const sTone = sv < 0 ? 'sl-bar-down' : 'sl-bar-up';
-        return `<div class="sl-yr">
-          <div class="sl-yr-year">${esc(y && y.year != null ? String(y.year) : '')}</div>
-          <div class="sl-yr-bars">
-            <div class="sl-yr-line"><span class="sl-yr-bar sl-yr-bar-strat ${sTone}" style="width:${sw.toFixed(1)}%"></span></div>
-            <div class="sl-yr-line"><span class="sl-yr-bar sl-yr-bar-bh" style="width:${bw.toFixed(1)}%"></span></div>
-          </div>
-          <div class="sl-yr-vals">
-            <span class="${sv > 0 ? 'sl-text-up' : sv < 0 ? 'sl-text-down' : 'sl-muted'}">${esc(fmtPct1(sv, true))}</span>
-            <span class="sl-muted">${esc(fmtPct1(bv, true))}</span>
-          </div>
-          <div class="sl-yr-mark ${beat ? 'is-beat' : 'is-lose'}" title="${beat ? '跑赢买入持有' : '落后买入持有'}">${beat ? '✓' : '✗'}</div>
-        </div>`;
-      }).join('')}</div>`;
+      <div class="sl-yearly">
+        <div class="sl-yr sl-yr-head" aria-hidden="true">
+          <div></div>
+          <div></div>
+          <div class="sl-yr-vals"><span>全年 ${esc(sym)}</span><span>策略</span></div>
+          <div></div>
+        </div>
+        ${rows.map((y) => {
+          const sv = Number(y && y.stratPct) || 0;
+          const bv = Number(y && y.bhPct) || 0;
+          const sw = sv === 0 ? 0 : Math.max(Math.abs(sv) / maxAbs * 100, 2);
+          const bw = bv === 0 ? 0 : Math.max(Math.abs(bv) / maxAbs * 100, 2);
+          const beat = y && y.beat === true;
+          const sTone = sv < 0 ? 'sl-bar-down' : 'sl-bar-up';
+          return `<div class="sl-yr">
+            <div class="sl-yr-year">${esc(y && y.year != null ? String(y.year) : '')}</div>
+            <div class="sl-yr-bars">
+              <div class="sl-yr-line"><span class="sl-yr-bar sl-yr-bar-strat ${sTone}" style="width:${sw.toFixed(1)}%"></span></div>
+              <div class="sl-yr-line"><span class="sl-yr-bar sl-yr-bar-bh" style="width:${bw.toFixed(1)}%"></span></div>
+            </div>
+            <div class="sl-yr-vals">
+              <span class="sl-muted">${esc(fmtPct1(bv, true))}</span>
+              <span class="${sv > 0 ? 'sl-text-up' : sv < 0 ? 'sl-text-down' : 'sl-muted'}">${esc(fmtPct1(sv, true))}</span>
+            </div>
+            <div class="sl-yr-mark ${beat ? 'is-beat' : 'is-lose'}" title="${beat ? '跑赢买入持有' : '落后买入持有'}">${beat ? '✓' : '✗'}</div>
+          </div>`;
+        }).join('')}
+      </div>`;
   }
 
-  function detailHtml(s, sym, groupLabel, period) {
+  function detailHtml(s, sym, groupLabel, period, st) {
     const { data: d, live, zone, zoneLabel } = strategySymbol(s, sym);
     const symLabel = sym.toUpperCase();
     const positionLine = `${live.zoneLabel || zoneLabel} · 仓位 ${fmtPos(live.posPct)}（前值 ${fmtPos(live.prevPosPct)}）· ${live.action || '不动'}`;
+    const yearlyKey = `${s.id}:${sym}`;
+    const showAllYears = st.yearlyFull.has(yearlyKey);
     return `<div class="sl-detail" id="sl-detail-${esc(s.id)}">
       <div class="sl-detail-head">
         <div class="sl-detail-idwrap">
@@ -485,8 +507,11 @@
           <div class="sl-val-grid">${validationHtml(d, period)}</div>
         </div>
         <div class="sl-detail-block sl-detail-wide">
-          <div class="sl-block-title">逐年收益对比 · ${esc(period && period.startYear != null ? period.startYear : 2011)}–${esc(period && period.endYear != null ? period.endYear : 2026)}（策略 vs 买入持有）</div>
-          ${yearlyHtml(d.yearly)}
+          <div class="sl-block-head">
+            <div class="sl-block-title">逐年收益对比 · ${esc(period && period.startYear != null ? period.startYear : 2011)}–${esc(period && period.endYear != null ? period.endYear : 2026)}（策略 vs 买入持有）</div>
+            ${yearlyToolsHtml(d.yearly, yearlyKey, showAllYears)}
+          </div>
+          ${yearlyHtml(d.yearly, symLabel, showAllYears)}
         </div>
       </div>
     </div>`;
@@ -517,7 +542,7 @@
         <div class="sl-cell sl-cell-trigger">${triggerCellHtml(s, live)}</div>
         <div class="sl-cell sl-cell-chev"><span class="sl-chev" aria-hidden="true">▸</span></div>
       </div>
-      ${open ? detailHtml(s, sym, groupLabel, period) : ''}
+      ${open ? detailHtml(s, sym, groupLabel, period, st) : ''}
     </div>`;
   }
 
@@ -697,6 +722,14 @@
       renderRoot(container, st);
       return;
     }
+    const yearlyBtn = target.closest('[data-sl-yearly-toggle]');
+    if (yearlyBtn) {
+      const key = yearlyBtn.getAttribute('data-sl-yearly-toggle') || '';
+      if (st.yearlyFull.has(key)) st.yearlyFull.delete(key);
+      else st.yearlyFull.add(key);
+      renderRoot(container, st);
+      return;
+    }
     const row = target.closest('.sl-row[data-sl-id]');
     if (row) {
       toggleRow(st, row.getAttribute('data-sl-id'));
@@ -725,6 +758,7 @@
       lev: 'lev_long',
       pill: 'all',
       expanded: new Set(),
+      yearlyFull: new Set(),
       data: null,
     };
     STATES.set(container, st);
