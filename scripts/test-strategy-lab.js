@@ -248,7 +248,12 @@ test('buildLive 区间分类与触发价/规则清单（构造触发场景）', 
     assert.ok(zones.has(r.live.zone), `${id} 非法 zone=${r.live.zone}`);
     assert.ok(Number.isFinite(r.live.posPct), `${id} posPct 非数字`);
     assert.ok(Array.isArray(r.live.ruleChecks) && r.live.ruleChecks.length >= 2, `${id} ruleChecks 缺失`);
-    for (const c of r.live.ruleChecks) assert.ok(typeof c.text === 'string' && typeof c.met === 'boolean');
+    const def = cfg.STRATEGIES.find((s) => s.id === id);
+    for (const c of r.live.ruleChecks) {
+      assert.ok(typeof c.text === 'string' && typeof c.met === 'boolean');
+      assert.ok(['met', 'unmet', 'pending', 'confirmed', 'idle'].includes(c.state), `${id} 非法 state=${c.state}`);
+      if (!def.allowShort) assert.ok(!/做空/.test(c.text), `${id} 仅做多策略出现做空文案：${c.text}`);
+    }
     assert.ok(Array.isArray(r.yearly) && r.yearly.length >= 15, `${id} yearly 年数不足`);
     for (const y of r.yearly) {
       assert.ok(Number.isFinite(y.stratPct) && Number.isFinite(y.bhPct) && typeof y.beat === 'boolean');
@@ -258,6 +263,79 @@ test('buildLive 区间分类与触发价/规则清单（构造触发场景）', 
   const r1 = out.results.R1.live;
   assert.ok(Number.isFinite(r1.posPct));
   assert.ok(rsiBars.length === n);
+});
+
+test('信号确认明确方向、触发条件与状态：待确认/今日确认/维持已确认/空仓无信号', () => {
+  const def = cfg.STRATEGIES.find((s) => s.id === 'LL1');
+  const closes = [100, 100, 100, 100, 100, 100];
+  const dates = mkDates(6, '2026-12-18');
+  const indOf = (vals) => ({
+    rsi14: { values: vals, avgG: vals.map(() => 1), avgL: vals.map(() => 1) },
+    sma200: vals.map(() => 100),
+    vol20: vals.map(() => 0.22),
+  });
+  const ind = indOf([50, 20, 20, 20, 55, 55]);
+  const sim = lab.simulate(def, closes, dates, ind);
+  assert.equal(sim.committed, 1);
+  assert.equal(sim.pendingTarget, null);
+  assert.deepEqual(sim.lastConfirm, { from: 0, target: 1, day: 3 });
+  const pick = (live) => live.ruleChecks.find((c) => /^信号确认：/.test(c.text));
+  const ctxOf = (i, over) => ({
+    ind, closes, dates, i, w: sim.w, dirGate: sim.dirGate,
+    committed: 'committed' in over ? over.committed : sim.committed,
+    pendingTarget: 'pendingTarget' in over ? over.pendingTarget : sim.pendingTarget,
+    pendingDays: 'pendingDays' in over ? over.pendingDays : sim.pendingDays,
+    lastConfirm: 'lastConfirm' in over ? over.lastConfirm : sim.lastConfirm,
+    aboveMa200: true, confirmDays: sim.confirmDays, intraday: false,
+  });
+
+  const idle = pick(lab.buildLive(def, ctxOf(0, { committed: 0, pendingTarget: null, pendingDays: 0, lastConfirm: null })));
+  assert.equal(idle.state, 'idle');
+  assert.equal(idle.met, false);
+  assert.ok(/当前无待确认信号/.test(idle.text) && /当前维持空仓/.test(idle.text), idle.text);
+  assert.ok(!/做空/.test(idle.text));
+
+  const pending = pick(lab.buildLive(def, ctxOf(1, { committed: 0, pendingTarget: 1, pendingDays: 1, lastConfirm: null })));
+  assert.equal(pending.state, 'pending');
+  assert.equal(pending.met, false);
+  assert.ok(/正在确认「买入（做多）」信号/.test(pending.text), pending.text);
+  assert.ok(/RSI\(14\) ≤ 40/.test(pending.text) && /连续 1\/3 个交易日/.test(pending.text), pending.text);
+  assert.ok(!/做空/.test(pending.text));
+
+  const today = pick(lab.buildLive(def, ctxOf(3, { committed: 1, pendingTarget: null, pendingDays: 0, lastConfirm: sim.lastConfirm })));
+  assert.equal(today.state, 'confirmed');
+  assert.equal(today.met, true);
+  assert.ok(/今日确认「买入（做多）」信号/.test(today.text), today.text);
+  assert.ok(/RSI\(14\) ≤ 40/.test(today.text) && /连续 3 个交易日已满/.test(today.text), today.text);
+
+  const maintain = lab.buildLive(def, ctxOf(4, { committed: 1, pendingTarget: null, pendingDays: 0, lastConfirm: sim.lastConfirm }));
+  const cm = pick(maintain);
+  assert.equal(cm.state, 'confirmed');
+  assert.equal(cm.met, true);
+  assert.ok(/已确认「买入（做多）」信号并维持/.test(cm.text), cm.text);
+  assert.ok(/RSI\(14\) ≤ 40/.test(cm.text) && new RegExp(`确认日 ${dates[3]}`).test(cm.text), cm.text);
+  assert.ok(!/3\/3|做空/.test(cm.text), cm.text);
+  const rsiRows = maintain.ruleChecks.filter((c) => /^RSI\(14\)/.test(c.text));
+  assert.equal(rsiRows.length, 2);
+  assert.ok(rsiRows.every((c) => c.met === false && c.state === 'unmet'));
+
+  const sellVals = [50, 20, 20, 20, 70, 70, 70, 70];
+  const sellInd = {
+    rsi14: { values: sellVals, avgG: sellVals.map(() => 1), avgL: sellVals.map(() => 1) },
+    sma200: sellVals.map(() => 100),
+    vol20: sellVals.map(() => 0.22),
+  };
+  const sellSim = lab.simulate(def, closes.concat(100, 100), dates.concat('2026-12-28', '2026-12-29'), sellInd);
+  const sellPending = pick(lab.buildLive(def, {
+    ind: sellInd, closes: closes.concat(100, 100), dates: dates.concat('2026-12-28', '2026-12-29'),
+    i: 4, w: sellSim.w, dirGate: sellSim.dirGate, committed: 1, pendingTarget: 0, pendingDays: 1,
+    lastConfirm: { from: 0, target: 1, day: 3 },
+    aboveMa200: true, confirmDays: sellSim.confirmDays, intraday: false,
+  }));
+  assert.equal(sellPending.state, 'pending');
+  assert.equal(sellPending.met, false);
+  assert.ok(/正在确认「卖出（平多）」信号/.test(sellPending.text), sellPending.text);
+  assert.ok(/RSI\(14\) ≥ 60/.test(sellPending.text) && /连续 1\/3 个交易日/.test(sellPending.text), sellPending.text);
 });
 
 test('buildSnapshot 输出结构与 sources 传递', () => {

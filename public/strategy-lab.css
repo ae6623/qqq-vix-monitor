@@ -667,15 +667,26 @@ html[data-pack="v5"] .sl-root {
   align-items: flex-start;
   gap: 5px;
   flex-wrap: wrap;
-  padding: 3px 0;
+  padding: 4px 6px;
+  border-left: 2px solid transparent;
+  border-radius: 4px;
   font-size: 11px;
   line-height: 1.45;
 }
 .sl-check-mark { flex: 0 0 auto; width: 12px; text-align: center; font-weight: 800; }
-.sl-check.is-met .sl-check-mark { color: var(--sl-sky); }
+.sl-check.is-met .sl-check-mark,
+.sl-check.is-confirmed .sl-check-mark { color: var(--sl-sky); }
+.sl-check.is-pending .sl-check-mark { color: var(--sl-warn); }
+.sl-check.is-idle .sl-check-mark,
 .sl-check.is-unmet .sl-check-mark { color: var(--sl-muted); }
 .sl-check-text { flex: 1 1 160px; min-width: 0; color: var(--sl-text); }
+.sl-check.is-met .sl-check-text,
+.sl-check.is-confirmed .sl-check-text { font-weight: 650; }
+.sl-check.is-idle .sl-check-text,
 .sl-check.is-unmet .sl-check-text { color: var(--sl-muted); }
+.sl-check.is-met,
+.sl-check.is-confirmed { background: var(--sl-sky-bg); border-left-color: var(--sl-sky); }
+.sl-check.is-pending { background: var(--sl-warn-bg); border-left-color: var(--sl-warn); }
 .sl-check-state {
   flex: 0 0 auto;
   padding: 0 5px;
@@ -685,7 +696,10 @@ html[data-pack="v5"] .sl-root {
   line-height: 1.5;
   white-space: nowrap;
 }
-.sl-check.is-met .sl-check-state { color: var(--sl-sky); background: var(--sl-sky-bg); }
+.sl-check.is-met .sl-check-state,
+.sl-check.is-confirmed .sl-check-state { color: var(--sl-sky); background: var(--sl-bg); }
+.sl-check.is-pending .sl-check-state { color: var(--sl-warn); background: var(--sl-bg); }
+.sl-check.is-idle .sl-check-state,
 .sl-check.is-unmet .sl-check-state { color: var(--sl-muted); background: var(--sl-track); }
 
 .sl-live-summary {

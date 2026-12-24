@@ -6,6 +6,7 @@
 
 | 文档 | 主题 | 状态 |
 |---|---|---|
+| [REQ-2026-12-24-策略库信号确认展示与高亮](./REQ-2026-12-24-策略库信号确认展示与高亮.md) | 修复策略库「信号确认」只写 3/3 已满足且不说明确认对象的问题：回测器记录最近确认事件，确认行明确「正在确认/今日确认/已确认并维持」+ 方向 + 触发条件 + 确认日，新增 `state` 五态；前端整行高亮已满足/已确认条件，双视口 0 error 无溢出，快照升级 `strategy-lab-v3` | 已实现 |
 | [REQ-2026-12-24-策略库新增杠杆做多Tab](./REQ-2026-12-24-策略库新增杠杆做多Tab.md) | 策略库顶栏新增第 2 档「杠杆做多（不做空）」Tab 并默认选中，新增 `rec_lev_long` / `watch_lev_long` 与 4 套仅做多策略 `LL1/LL2/OL1/OL2`（真实回测，仓位恒 ≥ 0），服务端 `levLongConsensusPct` / `verdictByScope` / `allowShort`、快照 `strategy-lab-v2`；四格卡/共识卡/表格/结论按口径联动，双视口 0 error 无溢出 | 已实现 |
 | [REQ-2026-12-24-策略库样本外通过标识](./REQ-2026-12-24-策略库样本外通过标识.md) | 策略库样本外校验统一渲染 ✅ / ❌（`oosBadge`），通过行 `.sl-row.is-pass` 使用独立温柔浅红 token `--sl-pass-row-bg`（暗色 0.10 / 浅色 0.06），未通过行不变色；双视口 20 行 4 通过 16 未通过、hover/展开/SPY 切换均正确 | 已实现 |
 | [REQ-2026-12-24-根路径跳转保留sharecode](./REQ-2026-12-24-根路径跳转保留sharecode.md) | 修复线上网关剥离 302 `Location` 中 sharecode 导致根路径 `/` 与旧路由丢参：`server/routes/pages.js` 新增 `sendClientRedirect` 200 客户端跳转壳页，按 `路径 + location.search + hash` 跳转并修复 query/hash 顺序；6 路由 × 双视口 12/12 保留 sharecode/token/hash | 已实现 |

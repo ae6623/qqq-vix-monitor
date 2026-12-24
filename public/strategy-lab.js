@@ -361,12 +361,21 @@
   function ruleChecksHtml(live) {
     const checks = Array.isArray(live.ruleChecks) ? live.ruleChecks : [];
     if (!checks.length) return '<div class="sl-muted sl-detail-note">暂无实时条件明细</div>';
+    const states = {
+      met: { cls: 'is-met', mark: '✓', label: '已满足' },
+      confirmed: { cls: 'is-confirmed', mark: '✓', label: '已确认' },
+      pending: { cls: 'is-pending', mark: '…', label: '确认中' },
+      idle: { cls: 'is-idle', mark: '—', label: '维持中' },
+      unmet: { cls: 'is-unmet', mark: '✗', label: '未满足' },
+    };
     return `<div class="sl-checks">${checks.map((c) => {
       const met = c && c.met === true;
-      return `<div class="sl-check ${met ? 'is-met' : 'is-unmet'}">
-        <span class="sl-check-mark" aria-hidden="true">${met ? '✓' : '✗'}</span>
+      const key = c && states[c.state] ? c.state : (met ? 'met' : 'unmet');
+      const info = states[key];
+      return `<div class="sl-check ${info.cls}">
+        <span class="sl-check-mark" aria-hidden="true">${info.mark}</span>
         <span class="sl-check-text">${esc(c && c.text || '')}</span>
-        <span class="sl-check-state">${met ? '已满足' : '未满足'}</span>
+        <span class="sl-check-state">${info.label}</span>
       </div>`;
     }).join('')}</div>`;
   }
