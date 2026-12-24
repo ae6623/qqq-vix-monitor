@@ -19,6 +19,7 @@ const { getPackFeedsJson } = require('../lib/etf-pack-feed');
 const { scheduleAligned } = require('../lib/schedule');
 const { getLihuo, warmupLihuo } = require('../lib/lihuo');
 const { getRallyDriver, warmupRallyDriver } = require('../lib/rally-driver');
+const { getStrategyLab, warmupStrategyLab } = require('../lib/strategy-lab');
 const { getVolState, getFearGreed, getOverlay, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 function startScheduler({ DATA_DIR, warmFromDisk }) {
@@ -161,6 +162,16 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   console.log(`[cache] 上涨驱动力 SQLite 预热=${rallyWarmed ? 'yes' : 'no'}`);
   setTimeout(refreshRallyDriver, rallyWarmed ? 14000 : 17000);
   setInterval(refreshRallyDriver, RALLY_REFRESH_MS);
+
+  // 15. 多策略回测与实盘加减仓引擎（/m5 模块 2）：启动即读 SQLite 预热，后台刷新，之后每 30 分钟一次
+  const STRATEGY_LAB_REFRESH_MS = 30 * 60 * 1000;
+  function refreshStrategyLab() {
+    return getStrategyLab({ force: true }).catch((e) => console.warn('[strategy-lab] 刷新失败:', e.message));
+  }
+  const labWarmed = warmupStrategyLab();
+  console.log(`[cache] 多策略回测 SQLite 预热=${labWarmed ? 'yes' : 'no'}`);
+  setTimeout(refreshStrategyLab, labWarmed ? 15000 : 18000);
+  setInterval(refreshStrategyLab, STRATEGY_LAB_REFRESH_MS);
 }
 
 module.exports = { startScheduler };

@@ -752,6 +752,38 @@ async function loadRallyDriver(force) {
   }
 }
 
+let strategyLabCache = null;
+
+async function loadStrategyLab(force) {
+  const host = $('m5StrategyLabBody');
+  if (!host || !window.SiteStrategyLab) return;
+  try {
+    const res = await fetch('/api/strategy-lab' + (force ? '?refresh=1' : ''), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data && Array.isArray(data.strategies)) {
+      strategyLabCache = data;
+      window.SiteStrategyLab.render(host, data);
+      return;
+    }
+    if (strategyLabCache) {
+      window.SiteStrategyLab.render(host, {
+        ...strategyLabCache,
+        stale: true,
+        errors: data && data.error ? [String(data.error)] : strategyLabCache.errors,
+      });
+      return;
+    }
+    window.SiteStrategyLab.render(host, data || { available: false, error: '数据暂不可用' });
+  } catch (e) {
+    if (strategyLabCache) {
+      window.SiteStrategyLab.render(host, { ...strategyLabCache, stale: true });
+    } else {
+      window.SiteStrategyLab.render(host, { available: false, error: '无法连接多策略回测接口：' + e.message });
+    }
+  }
+}
+
 async function load(force) {
   const btn = $('refreshBtn');
   btn.classList.add('loading');
@@ -779,7 +811,7 @@ async function load(force) {
   }
 }
 
-$('refreshBtn').addEventListener('click', () => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); });
+$('refreshBtn').addEventListener('click', () => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); loadStrategyLab(true); });
 
 let resizeTimer = null;
 window.addEventListener('resize', () => {
@@ -800,5 +832,6 @@ load(false);
 loadPulse();
 loadVolAlerts();
 loadRallyDriver(false);
+loadStrategyLab(false);
 // 每 30 分钟强制回源一次，拉 QQQ 最新价（?refresh=1 忽略 raw 缓存直连上游）
-setInterval(() => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); }, 30 * 60 * 1000);
+setInterval(() => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); loadStrategyLab(true); }, 30 * 60 * 1000);
