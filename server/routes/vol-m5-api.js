@@ -88,7 +88,7 @@ function createVolM5Routes(ctx) {
         const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('force') === '1';
         const [out, breadth] = await Promise.all([
           getChandong({ symbol, force }),
-          getChandongBreadth({ force }).catch((err) => {
+          getChandongBreadth({ force, allowStale: !force }).catch((err) => {
             const error = String((err && err.message) || err || 'unknown').replace(/\s+/g, ' ').slice(0, 160);
             return { available: false, stale: true, error };
           }),

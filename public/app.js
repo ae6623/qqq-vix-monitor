@@ -787,6 +787,28 @@ async function loadStrategyLab(force) {
 let chandongSymbol = 'QQQ';
 let chandongSeq = 0;
 const chandongCache = new Map();
+const CHANDONG_SNAPSHOT_KEY = 'chandong-snapshot-v1';
+
+function readChandongSnapshot(symbol) {
+  try {
+    const raw = window.localStorage.getItem(CHANDONG_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const saved = JSON.parse(raw);
+    if (!saved || saved.symbol !== symbol || !saved.data || saved.data.available === false) return null;
+    const dataSym = String(saved.data.symbol || '').toUpperCase();
+    if (dataSym && dataSym !== symbol) return null;
+    return saved.data;
+  } catch {
+    return null;
+  }
+}
+
+function writeChandongSnapshot(symbol, data) {
+  try {
+    if (!data || data.available === false || !data.charts) return;
+    window.localStorage.setItem(CHANDONG_SNAPSHOT_KEY, JSON.stringify({ symbol, savedAt: Date.now(), data }));
+  } catch { /* 隐私模式或配额不足时忽略 */ }
+}
 
 async function fetchChandong(symbol, force) {
   const res = await fetch('/api/chandong?symbol=' + encodeURIComponent(symbol) + (force ? '&refresh=1' : ''), { cache: 'no-store' });
@@ -815,11 +837,19 @@ async function loadChandong(symbol, force) {
   const sym = String(symbol || chandongSymbol || 'QQQ').trim().toUpperCase() || 'QQQ';
   chandongSymbol = sym;
   const seq = ++chandongSeq;
+  if (!chandongCache.has(sym)) {
+    const localCached = readChandongSnapshot(sym);
+    if (localCached) {
+      chandongCache.set(sym, localCached);
+      window.SiteChandongSignal.render(host, localCached, chandongOptions);
+    }
+  }
   try {
     const data = await fetchChandong(sym, force);
     if (seq !== chandongSeq) return data;
     if (data && data.available !== false) {
       chandongCache.set(sym, data);
+      writeChandongSnapshot(sym, data);
       window.SiteChandongSignal.render(host, data, chandongOptions);
       return data;
     }
