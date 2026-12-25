@@ -41,6 +41,14 @@ function makeWeekdayBars(n) {
   return bars;
 }
 
+test('最近已完成美股交易日：收盘前回退、收盘后取当日、周末回退周五', () => {
+  assert.strictEqual(q3.latestCompletedUsTradingDate(new Date('2026-12-23T20:00:00Z')), '2026-12-22');
+  assert.strictEqual(q3.latestCompletedUsTradingDate(new Date('2026-12-23T22:00:00Z')), '2026-12-23');
+  assert.strictEqual(q3.latestCompletedUsTradingDate(new Date('2026-12-20T15:00:00Z')), '2026-12-18');
+  assert.strictEqual(q3.latestCompletedUsTradingDate(new Date('2026-12-19T15:00:00Z')), '2026-12-18');
+  assert.strictEqual(q3.latestCompletedUsTradingDate(new Date('2026-12-21T13:00:00Z')), '2026-12-18');
+});
+
 test('超级趋势：默认 2 日确认翻转，原始方向不足 2 日保持旧向', () => {
   const def = q3.confirmSupertrend([1, -1, -1]);
   assert.deepStrictEqual(def.dir, [1, 1, -1]);
