@@ -10,6 +10,7 @@ const cfgMod = require('../lib/etf-v2-factors.config');
 const factors = require('../lib/etf-v2-factors');
 const engine = require('../lib/etf-v2-engine');
 
+const NOW_SEC = Math.floor(Date.parse('2026-12-23T02:00:00Z') / 1000);
 const results = [];
 function test(name, fn) {
   try {
@@ -73,10 +74,10 @@ function baseInput(over = {}) {
     qqqLatest: 500,
     qqq1dPct: 1.2,
     qqqExtended: {
-      available: true, session: 'pre', extDeltaPct: 0.3, extTs: 1000, extVolume: 200000,
+      available: true, session: 'pre', extDeltaPct: 0.3, extTs: NOW_SEC - 60, extVolume: 200000,
       usTradeDate: '2026-12-22', regChgPct: 1.2, regPrice: 500,
     },
-    nq00y: { available: true, postUsCloseDeltaPct: 0.28, quoteAt: 2000 },
+    nq00y: { available: true, postUsCloseDeltaPct: 0.28, quoteAt: NOW_SEC - 30 },
     haltMap: {},
     preAnchorDeltaPct: null,
     preAnchorDamped: false,
@@ -88,6 +89,9 @@ function baseInput(over = {}) {
     spotAnchored: true,
     lof161130: mkLof(),
     bjtDate: '2026-12-23',
+    nowSec: NOW_SEC,
+    isWeekday: true,
+    prevCnTradeDate: '2026-12-22',
     ...over,
   };
 }
@@ -378,7 +382,7 @@ test('海外双擎：逆势微扰强趋势阻尼权重 0.55（替代原三段分
   const r = engine.computeForecastV2Model(baseInput({
     qqqExtended: { available: false },
     qqq1dPct: 1.2,
-    nq00y: { available: true, postUsCloseDeltaPct: -0.30, quoteAt: 2000 },
+    nq00y: { available: true, postUsCloseDeltaPct: -0.30, quoteAt: NOW_SEC - 30 },
   }));
   assert.equal(r.sources.counterNoiseDamped, true);
   near(r.sources.fusedPostDeltaPct, -0.16, 1e-9, 'damped fused r2(-0.3*0.55)');
@@ -459,7 +463,7 @@ function mkPricedInput({ hist, etfOver = {}, analyticsOver = {}, inputOver = {} 
 const negDriver = {
   qqqExtended: { available: false },
   qqq1dPct: -2,
-  nq00y: { available: true, postUsCloseDeltaPct: -3, quoteAt: 2000 },
+  nq00y: { available: true, postUsCloseDeltaPct: -3, quoteAt: NOW_SEC - 30 },
 };
 const phrEntry = (entries) => entries.find((x) => x.id === 'premium_history_regime');
 
@@ -705,7 +709,7 @@ test('P1 结构因子：暂停申购下跌不再加罚，downAmp 钳位上限 0.
       analytics: { fx: { chg1dPct: 0 }, items: [{ code: '513100' }] },
       qqq1dPct: -2,
       qqqExtended: { available: false },
-      nq00y: { available: true, postUsCloseDeltaPct: -3, quoteAt: 2000 },
+      nq00y: { available: true, postUsCloseDeltaPct: -3, quoteAt: NOW_SEC - 30 },
       factorConfig: legacyConfig,
     }));
     return r.items[0].factorBreakdown;
@@ -770,8 +774,8 @@ test('P1 组上限：microstructure 超限等比缩放 contributionPct/weightEff
 test('P1 双擎：强隔夜同向低量衰减 0.60，弱驱动/放量日不衰减', () => {
   const strong = engine.computeForecastV2Model(baseInput({
     qqq1dPct: -1.3,
-    qqqExtended: { available: true, session: 'after', extDeltaPct: -0.37, extTs: 1000, extVolume: 0, usTradeDate: '2026-12-22', regChgPct: -1.3, regPrice: 500 },
-    nq00y: { available: true, postUsCloseDeltaPct: -0.30, quoteAt: 2000 },
+    qqqExtended: { available: true, session: 'after', extDeltaPct: -0.37, extTs: NOW_SEC - 60, extVolume: 0, usTradeDate: '2026-12-22', regChgPct: -1.3, regPrice: 500 },
+    nq00y: { available: true, postUsCloseDeltaPct: -0.30, quoteAt: NOW_SEC - 30 },
   }));
   assert.equal(strong.sources.strongTrendSameDirDamped, true);
   near(strong.sources.fusedPostDeltaPct, Math.round(strong.sources.fusedRawPostDeltaPct * 0.60 * 100) / 100, 1e-9);
@@ -782,16 +786,16 @@ test('P1 双擎：强隔夜同向低量衰减 0.60，弱驱动/放量日不衰�
 
   const mild = engine.computeForecastV2Model(baseInput({
     qqq1dPct: 0.3,
-    qqqExtended: { available: true, session: 'after', extDeltaPct: 0.10, extTs: 1000, extVolume: 0, usTradeDate: '2026-12-22', regChgPct: 0.3, regPrice: 500 },
-    nq00y: { available: true, postUsCloseDeltaPct: 0.08, quoteAt: 2000 },
+    qqqExtended: { available: true, session: 'after', extDeltaPct: 0.10, extTs: NOW_SEC - 60, extVolume: 0, usTradeDate: '2026-12-22', regChgPct: 0.3, regPrice: 500 },
+    nq00y: { available: true, postUsCloseDeltaPct: 0.08, quoteAt: NOW_SEC - 30 },
   }));
   assert.equal(mild.sources.strongTrendSameDirDamped, false);
   assert.equal(mild.items[0].factorBreakdown.open.find((x) => x.id === 'overseas_dual_ext').weightBase, 1.0);
 
   const liquid = engine.computeForecastV2Model(baseInput({
     qqq1dPct: -1.3,
-    qqqExtended: { available: true, session: 'after', extDeltaPct: -0.37, extTs: 1000, extVolume: 200000, usTradeDate: '2026-12-22', regChgPct: -1.3, regPrice: 500 },
-    nq00y: { available: true, postUsCloseDeltaPct: -0.30, quoteAt: 2000 },
+    qqqExtended: { available: true, session: 'after', extDeltaPct: -0.37, extTs: NOW_SEC - 60, extVolume: 200000, usTradeDate: '2026-12-22', regChgPct: -1.3, regPrice: 500 },
+    nq00y: { available: true, postUsCloseDeltaPct: -0.30, quoteAt: NOW_SEC - 30 },
   }));
   assert.equal(liquid.sources.strongTrendSameDirDamped, false);
   assert.equal(liquid.items[0].factorBreakdown.open.find((x) => x.id === 'overseas_dual_ext').weightBase, 1.0);
@@ -1272,6 +1276,267 @@ test('groupCaps.volume_flow：封顶生效且 scaled 后仍与贡献闭合', () 
   near(e.contributionPct, 0.30, 1e-3);
   near(e.contributionPct, e.signalPct * e.weightEff, 1e-3);
   assert.ok(e.contributionPct <= 0.30 + 0.001);
+});
+
+// ===== 美股休市日境内独立定价模式 =====
+const XMAS_NOW_SEC = Math.floor(Date.parse('2026-12-25T02:00:00Z') / 1000); // 北京 12-25 10:00
+
+function staleUsSources(nowSec, over = {}) {
+  return {
+    qqqExtended: {
+      available: true, session: 'after', extDeltaPct: -0.37, extTs: nowSec - 12 * 3600 - 60, extVolume: 0,
+      usTradeDate: '2026-12-24', regChgPct: 1.2, regPrice: 500,
+    },
+    nq00y: { available: true, postUsCloseDeltaPct: 0.28, quoteAt: nowSec - 12 * 3600 - 30, price: 21000, chgPct: 0.3 },
+    ...over,
+  };
+}
+
+test('休市模式配置：staleThresholdSec 7200 / 权重覆写 / progress^0.70 / 半宽 0.85 单一来源', () => {
+  const h = cfgMod.usHolidayMode;
+  assert.equal(h.staleThresholdSec, 7200);
+  assert.deepEqual(h.factorWeightOverrides, {
+    overseas_dual_ext: 0,
+    lof_161130_anchor: { corePendingResume: 0.55, intradayNormal: 0.45 },
+    premium_corridor_reversion: 1.0,
+    peer_spread_100_300: 1.0,
+    volume_turnover_regime: 0.75,
+  });
+  assert.equal(h.liveSpotExponent, 0.70);
+  assert.equal(h.closeHalfWidthScale, 0.85);
+});
+
+test('圣诞 12-25：半日市刚收盘 + 双源 >12h 无新报价 → 休市模式，夜盘/NQ00Y 权重 0，161130 提权', () => {
+  const src = staleUsSources(XMAS_NOW_SEC);
+  const r = engine.computeForecastV2Model(baseInput({
+    bjtDate: '2026-12-25',
+    prevCnTradeDate: '2026-12-24',
+    qqqDate: '2026-12-24',
+    qqq1dPct: 1.2,
+    nowSec: XMAS_NOW_SEC,
+    isWeekday: true,
+    ...src,
+  }));
+  assert.equal(r.usHolidayClosed, true);
+  assert.equal(r.pricingMode, 'us_holiday_onshore_solo');
+  assert.equal(r.regBasePricedIn, false);
+  assert.ok(r.sources.qqqExtended.absAgeSec > 12 * 3600, `qqq absAge ${r.sources.qqqExtended.absAgeSec}`);
+  assert.ok(r.sources.nq00y.absAgeSec > 12 * 3600, `nq absAge ${r.sources.nq00y.absAgeSec}`);
+  assert.equal(r.sources.qqqExtended.active, false);
+  assert.equal(r.sources.qqqExtended.status, 'holiday_closed');
+  assert.equal(r.sources.qqqExtended.weight, 0);
+  assert.equal(r.sources.nq00y.active, false);
+  assert.equal(r.sources.nq00y.status, 'holiday_closed');
+  assert.equal(r.sources.nq00y.weight, 0);
+  assert.equal(r.sources.fusedPostDeltaPct, 0);
+  near(r.driverPrePct, 1.2, 1e-4, '常规收盘基准保留');
+
+  const it = r.items[0];
+  const baseOpen = it.factorBreakdown.open.find((x) => x.id === 'qqq_regular_base');
+  assert.equal(baseOpen.status, 'active');
+  assert.equal(baseOpen.weightBase, 1);
+  assert.equal(baseOpen.weightEff, 1);
+  near(baseOpen.signalPct, it.beta * 1.2, 1e-4);
+  const extOpen = it.factorBreakdown.open.find((x) => x.id === 'overseas_dual_ext');
+  assert.equal(extOpen.status, 'holiday_closed');
+  assert.equal(extOpen.weightBase, 0);
+  assert.equal(extOpen.weightEff, 0);
+  assert.equal(extOpen.signalPct, 0);
+  assert.equal(extOpen.contributionPct, 0);
+  const lofOpen = it.factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor');
+  assert.equal(lofOpen.status, 'holiday_boosted');
+  assert.equal(lofOpen.weightBase, 0.45);
+  near(lofOpen.weightEff, 0.45 * 0.8, 1e-4, '休市 161130 提权 weightEff');
+  assert.ok(/休市提权/.test(lofOpen.reason), lofOpen.reason);
+  near(r.sources.lof161130.weightEff, lofOpen.weightEff, 1e-4);
+  assert.equal(it.factorBreakdown.close.find((x) => x.id === 'overseas_dual_ext').status, 'holiday_closed');
+  assert.equal(it.factorBreakdown.close.find((x) => x.id === 'qqq_regular_base').status, 'active');
+  near(sumContrib(it.factorBreakdown.open), it.adjEstPct, 0.011, '休市 open closure');
+  near(sumContrib(it.factorBreakdown.close), it.adjClosePct, 0.011, '休市 close closure');
+});
+
+test('圣诞临停 09:30-10:30：核心三只 pendingResume → 161130 权重 0.45 + 临停提权 0.55', () => {
+  const r = engine.computeForecastV2Model(baseInput({
+    bjtDate: '2026-12-25',
+    prevCnTradeDate: '2026-12-24',
+    qqqDate: '2026-12-24',
+    qqq1dPct: 1.2,
+    nowSec: XMAS_NOW_SEC,
+    isWeekday: true,
+    phase: 'am',
+    phaseLabel: '盘中',
+    progress: 0.125,
+    haltMap: {
+      '513100': { halted: false, pendingResume: true, haltType: 'morning_halt', haltLabel: '10:30复牌' },
+      '513300': { halted: false, pendingResume: true, haltType: 'morning_halt', haltLabel: '10:30复牌' },
+      '159509': { halted: false, pendingResume: true, haltType: 'morning_halt', haltLabel: '10:30复牌' },
+    },
+    ...staleUsSources(XMAS_NOW_SEC),
+  }));
+  assert.equal(r.usHolidayClosed, true);
+  for (const scene of ['open']) {
+    for (const it of r.items) {
+      const e = it.factorBreakdown[scene].find((x) => x.id === 'lof_161130_anchor');
+      assert.equal(e.status, 'holiday_boosted', `${it.code} ${scene}`);
+      assert.equal(e.weightBase, 0.55);
+      near(e.weightEff, 0.55 * 0.8, 1e-4, `${it.code} 临停提权 weightEff`);
+    }
+  }
+  for (const it of r.live.items) {
+    const e = it.factorBreakdown.find((x) => x.id === 'lof_161130_anchor');
+    assert.equal(e.weightBase, 0.55);
+    near(e.weightEff, 0.55 * 0.8, 1e-4);
+  }
+});
+
+test('美股连休：effQqqDate < prevCnTradeDate → qqq_regular_base 已定价权重 0，纯境内因子定价', () => {
+  const nowSec = Math.floor(Date.parse('2026-12-28T02:00:00Z') / 1000); // 北京 12-28 10:00
+  const r = engine.computeForecastV2Model(baseInput({
+    bjtDate: '2026-12-28',
+    prevCnTradeDate: '2026-12-25',
+    qqqDate: '2026-12-24',
+    qqq1dPct: 1.2,
+    nowSec,
+    isWeekday: true,
+    ...staleUsSources(nowSec),
+  }));
+  assert.equal(r.usHolidayClosed, true);
+  assert.equal(r.pricingMode, 'us_holiday_onshore_solo');
+  assert.equal(r.regBasePricedIn, true);
+  assert.equal(r.driverPrePct, 0);
+  assert.equal(r.qqq1dPct, 1.2, '原始 QQQ 隔夜展示值保留');
+  for (const it of r.items) {
+    const baseOpen = it.factorBreakdown.open.find((x) => x.id === 'qqq_regular_base');
+    assert.equal(baseOpen.status, 'priced_in');
+    assert.equal(baseOpen.weightBase, 0);
+    assert.equal(baseOpen.weightEff, 0);
+    assert.equal(baseOpen.signalPct, 0);
+    assert.equal(baseOpen.contributionPct, 0);
+    const extOpen = it.factorBreakdown.open.find((x) => x.id === 'overseas_dual_ext');
+    assert.equal(extOpen.status, 'holiday_closed');
+    assert.equal(extOpen.weightBase, 0);
+    assert.equal(extOpen.contributionPct, 0);
+    assert.equal(it.factorBreakdown.open.find((x) => x.id === 'premium_corridor_reversion').weightBase, 1);
+    assert.equal(it.factorBreakdown.open.find((x) => x.id === 'peer_spread_100_300').weightBase, 1);
+    const volOpen = it.factorBreakdown.open.find((x) => x.id === 'volume_turnover_regime');
+    if (volOpen) assert.equal(volOpen.weightBase, 0.75);
+    const lofOpen = it.factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor');
+    assert.equal(lofOpen.status, 'holiday_boosted');
+    assert.equal(lofOpen.weightBase, 0.45);
+    assert.ok(lofOpen.contributionPct > 0, '境内 161130 主导正贡献');
+    near(sumContrib(it.factorBreakdown.open), it.adjEstPct, 0.011, '连休 open closure');
+    near(sumContrib(it.factorBreakdown.close), it.adjClosePct, 0.011, '连休 close closure');
+  }
+});
+
+test('常规美股交易日双源新鲜 <2h：dual_engine 零回归，权重与新鲜度保持原逻辑', () => {
+  const r = engine.computeForecastV2Model(baseInput());
+  assert.equal(r.usHolidayClosed, false);
+  assert.equal(r.pricingMode, 'dual_engine');
+  assert.equal(r.regBasePricedIn, false);
+  assert.equal(r.sources.qqqExtended.active, true);
+  assert.equal(r.sources.nq00y.active, true);
+  assert.ok(r.sources.qqqExtended.absAgeSec <= 7200);
+  assert.ok(r.sources.nq00y.absAgeSec <= 7200);
+  assert.ok(r.sources.qqqExtended.weight > 0);
+  assert.ok(r.sources.nq00y.weight > 0);
+  assert.equal(r.items[0].factorBreakdown.open.find((x) => x.id === 'qqq_regular_base').weightBase, 1);
+  const lofOpen = r.items[0].factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor');
+  assert.equal(lofOpen.weightBase, 0.34);
+  assert.notEqual(lofOpen.status, 'holiday_boosted');
+  const extOpen = r.items[0].factorBreakdown.open.find((x) => x.id === 'overseas_dual_ext');
+  assert.notEqual(extOpen.status, 'holiday_closed');
+  assert.equal(extOpen.weightBase, 1);
+});
+
+test('周末边界：不激活休市模式、不抹掉周五常规收盘；超 2h 夜盘/期货按休市冻结', () => {
+  const weekendNow = Math.floor(Date.parse('2026-12-26T02:00:00Z') / 1000); // 北京周六 10:00
+  const r = engine.computeForecastV2Model(baseInput({
+    bjtDate: '2026-12-26',
+    prevCnTradeDate: '2026-12-25',
+    qqqDate: '2026-12-25',
+    qqq1dPct: -0.8,
+    nowSec: weekendNow,
+    isWeekday: false,
+    ...staleUsSources(weekendNow, {
+      qqqExtended: {
+        available: true, session: 'after', extDeltaPct: -0.37, extTs: weekendNow - 12 * 3600 - 60, extVolume: 0,
+        usTradeDate: '2026-12-25', regChgPct: -0.8, regPrice: 500,
+      },
+    }),
+  }));
+  assert.equal(r.usHolidayClosed, false);
+  assert.equal(r.pricingMode, 'dual_engine');
+  assert.equal(r.regBasePricedIn, false);
+  assert.equal(r.sources.qqqExtended.active, false);
+  assert.equal(r.sources.qqqExtended.weight, 0);
+  assert.equal(r.sources.qqqExtended.status, 'holiday_closed');
+  assert.equal(r.sources.nq00y.active, false);
+  assert.equal(r.sources.nq00y.weight, 0);
+  assert.equal(r.sources.nq00y.status, 'holiday_closed');
+  near(r.driverPrePct, -0.8, 1e-4, '周五常规收盘保留');
+  const it = r.items[0];
+  const baseOpen = it.factorBreakdown.open.find((x) => x.id === 'qqq_regular_base');
+  assert.equal(baseOpen.status, 'active');
+  assert.equal(baseOpen.weightBase, 1);
+  near(baseOpen.signalPct, it.beta * -0.8, 1e-4);
+  const lofOpen = it.factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor');
+  assert.equal(lofOpen.weightBase, 0.34, '周末不触发休市提权');
+  const extOpen = it.factorBreakdown.open.find((x) => x.id === 'overseas_dual_ext');
+  assert.notEqual(extOpen.status, 'holiday_closed');
+  assert.equal(extOpen.signalPct, 0);
+  assert.equal(extOpen.contributionPct, 0);
+});
+
+test('时间戳缺失判冻结：extTs/quoteAt 为 null → 休市且权重 0（修复 lagSec≈0 误判新鲜）', () => {
+  const r = engine.computeForecastV2Model(baseInput({
+    bjtDate: '2026-12-25',
+    prevCnTradeDate: '2026-12-24',
+    qqqDate: '2026-12-24',
+    nowSec: XMAS_NOW_SEC,
+    isWeekday: true,
+    qqqExtended: { available: true, session: 'after', extDeltaPct: -0.37, extTs: null, extVolume: 0, usTradeDate: '2026-12-24', regChgPct: 1.2, regPrice: 500 },
+    nq00y: { available: true, postUsCloseDeltaPct: 0.28, quoteAt: null, price: 21000, chgPct: 0.3 },
+  }));
+  assert.equal(r.usHolidayClosed, true);
+  assert.equal(r.sources.qqqExtended.absAgeSec, null);
+  assert.equal(r.sources.nq00y.absAgeSec, null);
+  assert.equal(r.sources.qqqExtended.active, false);
+  assert.equal(r.sources.nq00y.active, false);
+  assert.equal(r.sources.qqqExtended.weight, 0);
+  assert.equal(r.sources.nq00y.weight, 0);
+});
+
+test('休市参数：实价锚 progress^0.70、收盘半宽较常规日 -15%', () => {
+  const holidayInput = baseInput({
+    bjtDate: '2026-12-25',
+    prevCnTradeDate: '2026-12-24',
+    qqqDate: '2026-12-24',
+    qqq1dPct: 1.2,
+    nowSec: XMAS_NOW_SEC,
+    isWeekday: true,
+    progress: 0.5,
+    spotAnchored: true,
+    ...staleUsSources(XMAS_NOW_SEC),
+  });
+  const rHoliday = engine.computeForecastV2Model(holidayInput);
+  const spotH = rHoliday.live.items[0].factorBreakdown.find((x) => x.id === 'spot_price_anchor');
+  near(spotH.weightEff, Math.pow(0.5, 0.70), 1e-4, '休市 progress^0.70');
+  assert.ok(/progress\^0.7/.test(spotH.reason), spotH.reason);
+
+  const normalInput = baseInput({ progress: 0.5, spotAnchored: true });
+  const rNormal = engine.computeForecastV2Model(normalInput);
+  const spotN = rNormal.live.items[0].factorBreakdown.find((x) => x.id === 'spot_price_anchor');
+  near(spotN.weightEff, Math.pow(0.5, 0.85), 1e-4, '常规 progress^0.85');
+
+  const noOverridesCfg = { ...cfgMod, usHolidayMode: { ...cfgMod.usHolidayMode, factorWeightOverrides: {} } };
+  const rH = engine.computeForecastV2Model(baseInput({ ...holidayInput, factorConfig: noOverridesCfg }));
+  const rW = engine.computeForecastV2Model(baseInput({ ...holidayInput, factorConfig: noOverridesCfg, isWeekday: false }));
+  assert.equal(rH.usHolidayClosed, true);
+  assert.equal(rW.usHolidayClosed, false);
+  for (let i = 0; i < rH.items.length; i++) {
+    near(rH.items[i].closeHalfPct, rW.items[i].closeHalfPct * 0.85, 0.02, `${rH.items[i].code} closeHalf -15%`);
+  }
 });
 
 // ===== 汇总 =====

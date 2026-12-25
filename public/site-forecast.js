@@ -428,15 +428,20 @@
     const src = fc.sources || {};
     const qExt = src.qqqExtended || {};
     const nq = src.nq00y || {};
-    const qStaleHandoff = qExt.available && qExt.weight === 0 && Number(qExt.lagSec || 0) > 7200 && nq.available;
+    const qStaleHandoff = !fc.usHolidayClosed && qExt.available && qExt.weight === 0 && Number(qExt.lagSec || 0) > 7200 && nq.available;
     const chips = [];
-    if (qExt.available && qExt.extPrice != null) {
+    if (fc.usHolidayClosed) {
+      chips.push('<span class="sfc-ver-chip holiday-closed">QQQ夜盘 <em>已休市</em></span>');
+    } else if (qExt.available && qExt.extPrice != null) {
       const handoffNote = qStaleHandoff ? ' <em>(已休市·期货接棒)</em>' : '';
       chips.push(`<span class="sfc-ver-chip${qStaleHandoff ? ' muted' : ''}">QQQ${esc(qExt.sessionLabel || '夜盘')} <b>$${Number(qExt.extPrice).toFixed(2)}</b> <em class="${toneCls(qExt.extDeltaPct)}">${esc(fmtS(qExt.extDeltaPct))}</em>${handoffNote}</span>`);
     } else {
       chips.push('<span class="sfc-ver-chip muted">QQQ夜盘 <em>暂缺/休市</em></span>');
     }
-    if (nq.available && nq.price != null) {
+    if (fc.usHolidayClosed) {
+      chips.push('<span class="sfc-ver-chip holiday-closed">NQ00Y <em>已休市</em></span>');
+      chips.push('<span class="sfc-ver-chip holiday">美股休市 · 境内因子主导</span>');
+    } else if (nq.available && nq.price != null) {
       const sameAsChg = nq.postUsCloseDeltaPct != null && nq.chgPct != null && Math.abs(nq.postUsCloseDeltaPct - nq.chgPct) < 0.015;
       const postTxt = nq.postUsCloseDeltaPct != null
         ? (sameAsChg ? ' <em>(较美股收盘)</em>' : ` <em>(较美股收盘${fmtS(nq.postUsCloseDeltaPct)})</em>`)
@@ -496,6 +501,9 @@
       stale: '陈旧',
       missing: '缺失',
       pending_resume: '临停待复牌',
+      holiday_closed: '休市(权重0%)',
+      holiday_boosted: '美股休市提权',
+      priced_in: '已定价(权重0%)',
       error: '异常',
       unregistered: '未注册',
       unavailable: '不可用',
@@ -505,8 +513,8 @@
 
   function factorStatusClass(status, locked) {
     if (locked) return 'is-warn';
-    if (status === 'active') return 'is-ok';
-    if (status === 'inactive') return 'is-muted';
+    if (status === 'active' || status === 'holiday_boosted') return 'is-ok';
+    if (status === 'inactive' || status === 'holiday_closed' || status === 'priced_in') return 'is-muted';
     if (status === 'damped' || status === 'clipped' || status === 'pending_resume') return 'is-warn';
     if (status === 'halted' || status === 'zero_volume' || status === 'zero_turnover' || status === 'low_turnover'
       || status === 'stale' || status === 'insufficient_history' || status === 'early_session'
@@ -689,26 +697,33 @@
       const lockLabel = isLockedDiff ? '(盘前定调)' : '';
       const qActive = qExt.available && qExt.extDeltaPct != null && (qExt.weight == null || qExt.weight > 0);
       const nqActive = nq.available && nq.postUsCloseDeltaPct != null && (nq.weight == null || nq.weight > 0);
-      const parts = [
-        `${fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 预判 · ` : ''}隔夜 <b>${esc(fc.qqqDate || '--')}</b> QQQ <span class="sfc-num ${toneCls(fc.qqq1dPct)}">${esc(fmtS(fc.qqq1dPct))}</span>`,
-      ];
-      if (qActive && nqActive) {
-        const subDetail = isLockedDiff
-          ? `（盘中最新 ${esc(fmtS(src.fusedPostDeltaPct))}）`
-          : `（QQQ${esc(qExt.sessionLabel || '夜盘')} ${esc(fmtS(qExt.extDeltaPct))} / NQ00Y ${esc(fmtS(nq.postUsCloseDeltaPct))}）`;
-        parts.push(`双擎夜盘${lockLabel} <span class="sfc-num ${toneCls(preDelta)}">${esc(fmtS(preDelta))}</span>${subDetail}`);
-      } else if (nqActive) {
-        const usedNq = preDelta != null ? preDelta : nq.postUsCloseDeltaPct;
-        const staleHint = (qExt.available && qExt.extDeltaPct != null) ? `（QQQ${esc(qExt.sessionLabel || '夜盘')} ${esc(fmtS(qExt.extDeltaPct))} 已休市）` : '';
-        parts.push(`NQ00Y夜盘${lockLabel} <span class="sfc-num ${toneCls(usedNq)}">${esc(fmtS(usedNq))}</span>${staleHint}`);
-      } else if (qActive) {
-        const usedQ = preDelta != null ? preDelta : qExt.extDeltaPct;
-        parts.push(`QQQ${esc(qExt.sessionLabel || '夜盘')}${lockLabel} <span class="sfc-num ${toneCls(usedQ)}">${esc(fmtS(usedQ))}</span>`);
+      if (fc.usHolidayClosed) {
+        const lead = `${fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 预判 · ` : ''}美股休市（夜盘/NQ00Y 权重 0%）· 境内独立定价（溢价走廊 + 161130 + 量价）`;
+        const regTxt = `<em class="sfc-delta sfc-muted">${src.regBasePricedIn === true ? '已定价(权重0%)' : '夜盘/期货休市'}</em>`;
+        const parts = [lead, `隔夜 <b>${esc(fc.qqqDate || '--')}</b> QQQ <span class="sfc-num ${toneCls(fc.qqq1dPct)}">${esc(fmtS(fc.qqq1dPct))}</span> ${regTxt}`];
+        qqqBasis = parts.join(' · ');
+      } else {
+        const parts = [
+          `${fcTradeDate ? `<b>${esc(fcTradeDate)}</b> 预判 · ` : ''}隔夜 <b>${esc(fc.qqqDate || '--')}</b> QQQ <span class="sfc-num ${toneCls(fc.qqq1dPct)}">${esc(fmtS(fc.qqq1dPct))}</span>`,
+        ];
+        if (qActive && nqActive) {
+          const subDetail = isLockedDiff
+            ? `（盘中最新 ${esc(fmtS(src.fusedPostDeltaPct))}）`
+            : `（QQQ${esc(qExt.sessionLabel || '夜盘')} ${esc(fmtS(qExt.extDeltaPct))} / NQ00Y ${esc(fmtS(nq.postUsCloseDeltaPct))}）`;
+          parts.push(`双擎夜盘${lockLabel} <span class="sfc-num ${toneCls(preDelta)}">${esc(fmtS(preDelta))}</span>${subDetail}`);
+        } else if (nqActive) {
+          const usedNq = preDelta != null ? preDelta : nq.postUsCloseDeltaPct;
+          const staleHint = (qExt.available && qExt.extDeltaPct != null) ? `（QQQ${esc(qExt.sessionLabel || '夜盘')} ${esc(fmtS(qExt.extDeltaPct))} 已休市）` : '';
+          parts.push(`NQ00Y夜盘${lockLabel} <span class="sfc-num ${toneCls(usedNq)}">${esc(fmtS(usedNq))}</span>${staleHint}`);
+        } else if (qActive) {
+          const usedQ = preDelta != null ? preDelta : qExt.extDeltaPct;
+          parts.push(`QQQ${esc(qExt.sessionLabel || '夜盘')}${lockLabel} <span class="sfc-num ${toneCls(usedQ)}">${esc(fmtS(usedQ))}</span>`);
+        }
+        if (fc.driverPrePct != null) {
+          parts.push(`融合驱动 <span class="sfc-num ${toneCls(fc.driverPrePct)}">${esc(fmtS(fc.driverPrePct))}</span>`);
+        }
+        qqqBasis = parts.join(' + ').replace(' + 融合驱动', ' → 融合驱动');
       }
-      if (fc.driverPrePct != null) {
-        parts.push(`融合驱动 <span class="sfc-num ${toneCls(fc.driverPrePct)}">${esc(fmtS(fc.driverPrePct))}</span>`);
-      }
-      qqqBasis = parts.join(' + ').replace(' + 融合驱动', ' → 融合驱动');
     }
 
     let rows = mkRow({
@@ -741,20 +756,26 @@
       if (isV2) {
         const src = fc.sources || {};
         const qExt = src.qqqExtended || {};
-        const qStale = qExt.available && qExt.weight === 0 && Number(qExt.lagSec || 0) > 7200 && live.nqPrice != null;
+        const qStale = !fc.usHolidayClosed && qExt.available && qExt.weight === 0 && Number(qExt.lagSec || 0) > 7200 && live.nqPrice != null;
         const segs = [];
-        if (live.qqqExtAvailable && live.qqqExtPrice != null) {
-          segs.push(`QQQ${esc(live.qqqExtSessionLabel || '夜盘')} $${Number(live.qqqExtPrice).toFixed(2)} <span class="sfc-num ${toneCls(live.qqqExtDeltaPct)}">${esc(fmtS(live.qqqExtDeltaPct))}</span>${qStale ? '<em class="sfc-delta sfc-muted">已休市</em>' : ''}`);
+        if (fc.usHolidayClosed) {
+          segs.push('<span class="sfc-num">QQQ夜盘 已休市</span>');
+          segs.push('<span class="sfc-num">NQ00Y 已休市</span>');
+          segs.push('<span class="sfc-num">美股休市 · 境内因子主导</span>');
         } else {
-          segs.push('<span class="sfc-num">QQQ夜盘暂缺</span>');
-        }
-        if (live.nqPrice != null) {
-          const nqNumTxt = Number(live.nqPrice).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-          const sameAsChg = live.nqDeltaPct != null && live.nqChgPct != null && Math.abs(live.nqDeltaPct - live.nqChgPct) < 0.015;
-          const postDeltaHtml = sameAsChg ? '<em class="sfc-delta sfc-muted">较美股收盘</em>' : deltaTxt(live.nqDeltaPct, '较美股收盘');
-          segs.push(`NQ00Y ${esc(nqNumTxt)} <span class="sfc-num ${toneCls(live.nqChgPct)}">${esc(fmtS(live.nqChgPct))}</span>` + postDeltaHtml);
-        } else {
-          segs.push('<span class="sfc-num">NQ00Y 数据暂缺</span>');
+          if (live.qqqExtAvailable && live.qqqExtPrice != null) {
+            segs.push(`QQQ${esc(live.qqqExtSessionLabel || '夜盘')} $${Number(live.qqqExtPrice).toFixed(2)} <span class="sfc-num ${toneCls(live.qqqExtDeltaPct)}">${esc(fmtS(live.qqqExtDeltaPct))}</span>${qStale ? '<em class="sfc-delta sfc-muted">已休市</em>' : ''}`);
+          } else {
+            segs.push('<span class="sfc-num">QQQ夜盘暂缺</span>');
+          }
+          if (live.nqPrice != null) {
+            const nqNumTxt = Number(live.nqPrice).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            const sameAsChg = live.nqDeltaPct != null && live.nqChgPct != null && Math.abs(live.nqDeltaPct - live.nqChgPct) < 0.015;
+            const postDeltaHtml = sameAsChg ? '<em class="sfc-delta sfc-muted">较美股收盘</em>' : deltaTxt(live.nqDeltaPct, '较美股收盘');
+            segs.push(`NQ00Y ${esc(nqNumTxt)} <span class="sfc-num ${toneCls(live.nqChgPct)}">${esc(fmtS(live.nqChgPct))}</span>` + postDeltaHtml);
+          } else {
+            segs.push('<span class="sfc-num">NQ00Y 数据暂缺</span>');
+          }
         }
         if (live.spotAvgChgPct != null) {
           segs.push(`场内${esc(live.phaseLabel || '实时')} <span class="sfc-num ${toneCls(live.spotAvgChgPct)}">${esc(fmtS(live.spotAvgChgPct))}</span>`);
@@ -878,8 +899,11 @@
         </details>`;
     }
 
+    const holidayMeta = isV2 && fc.usHolidayClosed
+      ? `美股休市境内独立定价模式：夜盘/NQ00Y 权重 0%，${fc.regBasePricedIn ? '隔夜 QQQ 已定价权重 0%' : '隔夜 QQQ 保留常规收盘基准'}，161130 提权 + 溢价走廊回归 + 国泰-华夏价差 + 量价拟合 · `
+      : '';
     const metaTxt = isV2
-      ? `V2 口径（${fc.engineVersion || '因子化引擎'}）：${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 高溢价钝化 Beta + 溢价走廊回归（国泰 20%→18% / 华夏 18%→15.8% / 纳指科技 38%→35.5%，下跌日杀溢价 ×0.35）+ 成交额区间与盘中 U 型量价拟合（5/10/20 日均额四象限 + 15 分钟进度拟合）+ 国泰-华夏价差走廊（中枢 2.45pp）+ 161130 均价锚（${esc(fc.sources?.lof161130?.reason || '不可用时权重为 0')}）；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
+      ? `V2 口径（${fc.engineVersion || '因子化引擎'}）：${holidayMeta}${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 高溢价钝化 Beta + 溢价走廊回归（国泰 20%→18% / 华夏 18%→15.8% / 纳指科技 38%→35.5%，下跌日杀溢价 ×0.35）+ 成交额区间与盘中 U 型量价拟合（5/10/20 日均额四象限 + 15 分钟进度拟合）+ 国泰-华夏价差走廊（中枢 2.45pp）+ 161130 均价锚（${esc(fc.sources?.lof161130?.reason || '不可用时权重为 0')}）；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
       : `当前时段：${fc.windowLabel || '--'} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
     const node = panelEl._sfcNode && window.EtfNode ? panelEl._sfcNode : null;
     let html;

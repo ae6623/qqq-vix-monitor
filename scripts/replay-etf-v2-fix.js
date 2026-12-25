@@ -226,6 +226,8 @@ function runNew(basePayload, opts) {
     lof161130,
     volumeByCode: includeVolume ? buildReplayVolumeByCode(etfs, date, phase, bjtMin, progress, snapshot) : null,
     bjtDate: date,
+    nowSec: 1798002960,
+    isWeekday: false, // 历史回放缺当日海外源明细，禁用休市模式保持口径可比
   });
 }
 
@@ -280,10 +282,10 @@ function main() {
       etfs, lockPreAnchor: true, preAnchorDeltaPct: -0.42, preAnchorDamped: false,
       spotAnchored: true, lof161130: lof,
       qqqExtended: {
-        available: true, session: 'after', extDeltaPct: -0.37, extTs: 1798002900000, extVolume: 0,
+        available: true, session: 'after', extDeltaPct: -0.37, extTs: 1798002900, extVolume: 0,
         usTradeDate: date, regChgPct: -1.3, regPrice: 500,
       },
-      nq00y: { available: true, postUsCloseDeltaPct: -0.30, quoteAt: 1798002900000 },
+      nq00y: { available: true, postUsCloseDeltaPct: -0.30, quoteAt: 1798002900 },
     });
     const np = modelPreds(fc);
     rows.push({
