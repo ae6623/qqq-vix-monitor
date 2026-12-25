@@ -193,19 +193,28 @@ fear-greed 的磁盘缓存 at 恒为 0 导致从未命中，本次一并修复�
 ### 服务端
 
 - CommonJS（`require`），不用 ESM
-- 所有上游请求必须走缓存层，**禁止在请求处理函数里直接调采集函数**
+- 所有上游请求必须走缓存层（`lib/api-cache.js` / `lib/kv-cache.js`），**禁止在请求处理函数里直接调采集函数**
+- 上游 HTTP 抓取统一调用 `lib/http-client.js`（`curlGet` / `PROXY`），**禁止业务模块反向依赖 `lib/liquidity.js`**
+- 策略纯算法核心统一沉淀至 `lib/strategies/*` 单一来源（参数常量、规则公式、下一触发价均由核心派生下发，前端只渲染）
+- 静态资源与页面 HTML 统一经 `server/middleware.js`（原生 `zlib` Brotli/Gzip + ETag/304）与 `server/html-shell.js`（旧页 + 五主题页统一壳层注入 & `/assets/bundle/*` 零构建内存合并，调试单文件可用 `NO_ASSET_BUNDLE=1`）输出
 - 新增数据源必须在 `openspec/specs/data-and-cache/spec.md` 的 TTL 表登记
 - 上游失败返回旧数据并标记 `stale: true`，不要抛 500
 
-### 前端
+### 前端（新架构开发模式）
 
 - 原生 JS，`'use strict'`
-- DOM 查询统一用 `const $ = (id) => document.getElementById(id)`
-- 用户输入插入 HTML 前必须 `esc()` 转义
-- 图表 hover 必须走 `requestAnimationFrame` 合并，`getBoundingClientRect` 要缓存
-- **涨跌配色：涨红 `#f87171`、跌绿 `#34d399`**（A 股习惯，与欧美相反）
-- 公共配置只读 `window.SITE_CONFIG`（`public/site-config.js`）；置顶条只走 `window.SitePinBanner`（`public/pin-banner.js`）；顶部/页脚只走共享组件 `site-header.css` / `SiteFooter`（`public/site-footer.{js,css}`），禁止在页面里复制 `THEMES/TABS/APP_VERSION`、置顶条、页脚或顶栏渲染/样式
-- 新增共享脚本/样式必须更新全部旧页（11 个）与主题页（5 个）HTML 引用，加载顺序见 `openspec/specs/components/spec.md`
+- **统一运行时 `window.App`**（`public/core/{app-runtime,dom-utils,api-client,svg-chart-kit}.js`）：
+  - DOM 与格式化统一复用 `window.App.dom`（`$` / `esc` / `debounce` / `rafThrottle`）与 `window.App.fmt`，**禁止在业务脚本重复定义 `esc()`**；
+  - 请求优先走 `window.App.api.getJson`（自动 in-flight 去重与超时控制）；
+  - 跨模块/跨图表联动走 `window.App.bus`（事件总线）；
+  - 新建 SVG 折线图/坐标刻度/十字准星优先复用 `window.App.chart`（`public/core/svg-chart-kit.js`，自带 rAF 节流与同页多图日期联动）
+- **统一壳层与声明式配置**：
+  - 新增共享或页面脚本/样式，**只修改 `server/html-shell.js`（`BASE_CSS` / `BASE_JS` / `PAGE_SHELL` / `THEMED_SHELL`）**，**禁止**在 10 个旧页或 5 套主题页 HTML 中手写 `<link>/<script>`；
+  - 页面模块顺序、默认展开与懒加载元数据登记至 `public/config/page-modules.js`；
+  - 公共配置只读 `window.SITE_CONFIG`（`public/site-config.js`）；置顶条/顶部/页脚只走共享组件，禁止复制常量或重复实现
+- **语义样式约束**：
+  - **涨跌配色：涨红 `#f87171`、跌绿 `#34d399`**（A 股习惯，与欧美相反）；
+  - 新增样式必须使用 `public/styles/tokens.css` 语义 Token（`--c-up` / `--c-down` / `--c-surface` / `--c-border` / `--c-accent` 等），**禁止新增 `!important` 与业务 CSS 硬编码 Hex**（由 `node scripts/lint-arch.js` 门禁拦截）
 - 改公共组件/配置后需抽查受影响页面（桌面 + 手机）；默认不跑全量 `node scripts/verify-ui.js`（避免浪费积分），用户明确要求时才跑
 
 ### 布局与视觉
@@ -268,6 +277,7 @@ fear-greed 的磁盘缓存 at 恒为 0 导致从未命中，本次一并修复�
 - [ ] `openspec/changes/<id>/proposal.md` 已写（含放弃的方案）
 - [ ] `openspec/changes/<id>/tasks.md` 全部勾选
 - [ ] 本地 `node server.js` 起得来，页面无 console error
+- [ ] 已通过架构静态门禁 `node scripts/lint-arch.js`（壳层接入完整、`esc()` / `!important` / 硬编码 Hex 零增量债务）与相关离线单测
 - [ ] 已打开改动页面实测：console 0 error、无横向溢出、桌面/手机关键交互正常（默认不跑 `scripts/verify-ui.js`，用户明确要求才跑）
 - [ ] 桌面 + 手机视口都看过；改动类型的尺寸/对比度/排序/图表/交互实测数字已写入 REQ
 - [ ] README/AGENTS 更新说明遵守精简规则：同一日期只能有一行大方向摘要，小细节合并为「细节优化」，不展开实现
