@@ -21,6 +21,9 @@
   --cd-track: rgba(148, 163, 184, 0.14);
   --cd-grid: rgba(148, 163, 184, 0.16);
   --cd-soft-bg: rgba(148, 163, 184, 0.08);
+  --cd-pre-bg: #334155;
+  --cd-pre-fg: #cbd5e1;
+  --cd-pre-bd: #64748b;
   --cd-ema8: #fbbf24;
   --cd-ema21: #38bdf8;
   --cd-redline: #f97316;
@@ -62,6 +65,9 @@ html[data-pack="v2"] .cd-root {
   --cd-track: rgba(255, 255, 255, 0.08);
   --cd-grid: rgba(255, 255, 255, 0.10);
   --cd-soft-bg: rgba(255, 255, 255, 0.04);
+  --cd-pre-bg: #334155;
+  --cd-pre-fg: #cbd5e1;
+  --cd-pre-bd: #64748b;
   --cd-ema8: #fbbf24;
   --cd-ema21: #60a5fa;
   --cd-redline: #fb923c;
@@ -97,6 +103,9 @@ html[data-pack="v1"] .cd-root {
   --cd-track: #eef0f3;
   --cd-grid: #dfe2e7;
   --cd-soft-bg: #f4f5f7;
+  --cd-pre-bg: #e2e8f0;
+  --cd-pre-fg: #334155;
+  --cd-pre-bd: #94a3b8;
   --cd-ema8: #b45309;
   --cd-ema21: #1d4f8a;
   --cd-redline: #c2410c;
@@ -132,6 +141,9 @@ html[data-pack="v3"] .cd-root {
   --cd-track: #f0ece4;
   --cd-grid: #e5dfd3;
   --cd-soft-bg: #f3efe8;
+  --cd-pre-bg: #e2e8f0;
+  --cd-pre-fg: #334155;
+  --cd-pre-bd: #94a3b8;
   --cd-ema8: #a15c07;
   --cd-ema21: #23468c;
   --cd-redline: #b45309;
@@ -167,6 +179,9 @@ html[data-pack="v4"] .cd-root {
   --cd-track: #edf1eb;
   --cd-grid: #dfe5dc;
   --cd-soft-bg: #f1f4ee;
+  --cd-pre-bg: #e2e8f0;
+  --cd-pre-fg: #334155;
+  --cd-pre-bd: #94a3b8;
   --cd-ema8: #8a5400;
   --cd-ema21: #1d67b5;
   --cd-redline: #b45309;
@@ -202,6 +217,9 @@ html[data-pack="v5"] .cd-root {
   --cd-track: rgba(148, 163, 184, 0.16);
   --cd-grid: rgba(148, 163, 184, 0.22);
   --cd-soft-bg: rgba(148, 163, 184, 0.08);
+  --cd-pre-bg: #334155;
+  --cd-pre-fg: #cbd5e1;
+  --cd-pre-bd: #64748b;
   --cd-ema8: #fbbf24;
   --cd-ema21: #22d3ee;
   --cd-redline: #fb923c;
@@ -665,6 +683,13 @@ html[data-pack="v5"] .cd-root {
   font-weight: 700;
   color: var(--cd-accent);
 }
+.cd-res-score em.is-pre {
+  color: var(--cd-pre-fg);
+  background: var(--cd-pre-bg);
+  border: 1px solid var(--cd-pre-bd);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
 .cd-res-summary { font-size: 10.5px; color: var(--cd-muted); line-height: 1.45; }
 .cd-res-meta {
   display: flex;
@@ -770,6 +795,13 @@ html[data-pack="v5"] .cd-root {
 .cd-readout-sig { font-weight: 700; }
 .cd-readout-sig.is-up { color: var(--cd-up); }
 .cd-readout-sig.is-down { color: var(--cd-down); }
+.cd-readout-sig.is-pre {
+  color: var(--cd-pre-fg);
+  background: var(--cd-pre-bg);
+  border: 1px solid var(--cd-pre-bd);
+  border-radius: 999px;
+  padding: 1px 6px;
+}
 .cd-readout-div { color: var(--cd-warn); font-weight: 700; }
 
 .cd-chart-stack {
@@ -835,6 +867,7 @@ html[data-pack="v5"] .cd-root {
 .cd-lg-poc { background: var(--cd-poc); }
 .cd-lg-up { background: var(--cd-up); }
 .cd-lg-down { background: var(--cd-down); }
+.cd-lg-pre { background: var(--cd-pre-bg); border: 1px solid var(--cd-pre-bd); }
 .cd-lg-bull { background: var(--cd-force-bull); }
 .cd-lg-bear { background: var(--cd-force-bear); }
 
@@ -1021,29 +1054,30 @@ html[data-pack="v5"] .cd-root {
 .cd-table tbody tr:last-child td { border-bottom: none; }
 .cd-table tbody tr:hover td { background: var(--cd-soft-bg); }
 .cd-bt-table { min-width: 460px; }
+.cd-bt-type-table { min-width: 560px; }
+.cd-bt-type-table td,
+.cd-bt-type-table th { text-align: left; vertical-align: top; white-space: normal; }
+.cd-bt-type-table td:nth-child(3),
+.cd-bt-type-table th:nth-child(3) { text-align: right; }
+.cd-bt-type-table td:nth-child(n+4),
+.cd-bt-type-table th:nth-child(n+4) { text-align: right; }
+.cd-bt-cell-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--cd-muted);
+}
+.cd-bt-sub-title {
+  margin-top: 10px;
+  margin-bottom: 2px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--cd-muted);
+}
 .cd-signal-table { min-width: 520px; }
 .cd-signal-table td:last-child,
 .cd-signal-table th:last-child { text-align: left; white-space: normal; min-width: 180px; }
-.cd-bt-types {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 8px;
-}
-.cd-bt-type {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 9.5px;
-  color: var(--cd-muted);
-  border: 1px solid var(--cd-border-soft);
-  border-radius: 999px;
-  padding: 2px 7px;
-  white-space: nowrap;
-}
-.cd-bt-type b { color: var(--cd-text); font-weight: 700; }
-.cd-bt-type.is-buy b { color: var(--cd-up); }
-.cd-bt-type.is-sell b { color: var(--cd-down); }
 .cd-bt-note { margin-top: 7px; font-size: 10px; color: var(--cd-muted); line-height: 1.45; }
 
 .cd-sig-type {
@@ -1058,8 +1092,10 @@ html[data-pack="v5"] .cd-root {
 }
 .cd-sig-type.is-buy { color: var(--cd-up); border-color: var(--cd-up); background: var(--cd-up-bg); }
 .cd-sig-type.is-sell { color: var(--cd-down); border-color: var(--cd-down); background: var(--cd-down-bg); }
+.cd-sig-type.is-pre { color: var(--cd-pre-fg); border-color: var(--cd-pre-bd); background: var(--cd-pre-bg); }
 .cd-side-buy { color: var(--cd-up); font-weight: 700; }
 .cd-side-sell { color: var(--cd-down); font-weight: 700; }
+.cd-side-pre { color: var(--cd-pre-fg); font-weight: 700; }
 .cd-num-up { color: var(--cd-up); font-weight: 700; }
 .cd-num-down { color: var(--cd-down); font-weight: 700; }
 .cd-num-muted { color: var(--cd-muted); }
@@ -1170,7 +1206,7 @@ html[data-pack="v5"] .cd-root {
 .cd-scan-loading { color: var(--cd-accent); font-weight: 650; }
 
 .cd-scan-wrap { max-height: 520px; overflow: auto; }
-.cd-scan-table { min-width: 1050px; }
+.cd-scan-table { min-width: 1140px; }
 .cd-scan-table th { text-align: right; }
 .cd-scan-table th:first-child,
 .cd-scan-table td:first-child { text-align: left; }
@@ -1352,6 +1388,22 @@ html[data-theme] .cd-root .cd-table td.cd-side-sell,
 html[data-pack] .cd-root .cd-table td.cd-side-sell {
   color: var(--cd-down) !important;
 }
+html[data-theme] .cd-root .cd-table td.cd-side-pre,
+html[data-pack] .cd-root .cd-table td.cd-side-pre {
+  color: var(--cd-pre-fg) !important;
+}
+html[data-theme] .cd-root .cd-table .cd-bt-cell-sub,
+html[data-pack] .cd-root .cd-table .cd-bt-cell-sub {
+  color: var(--cd-muted) !important;
+}
+html[data-theme] .cd-root .cd-table .cd-bt-cell-sub.cd-num-up,
+html[data-pack] .cd-root .cd-table .cd-bt-cell-sub.cd-num-up {
+  color: var(--cd-up) !important;
+}
+html[data-theme] .cd-root .cd-table .cd-bt-cell-sub.cd-num-down,
+html[data-pack] .cd-root .cd-table .cd-bt-cell-sub.cd-num-down {
+  color: var(--cd-down) !important;
+}
 html[data-theme] .cd-root .cd-table td.cd-num-muted,
 html[data-pack] .cd-root .cd-table td.cd-num-muted {
   color: var(--cd-muted) !important;
@@ -1371,6 +1423,12 @@ html[data-pack] .cd-root .cd-table .cd-sig-type.is-sell {
   color: var(--cd-down) !important;
   border-color: var(--cd-down) !important;
   background: var(--cd-down-bg) !important;
+}
+html[data-theme] .cd-root .cd-table .cd-sig-type.is-pre,
+html[data-pack] .cd-root .cd-table .cd-sig-type.is-pre {
+  color: var(--cd-pre-fg) !important;
+  border-color: var(--cd-pre-bd) !important;
+  background: var(--cd-pre-bg) !important;
 }
 html[data-theme] .cd-root .cd-table .cd-scan-state.is-buy,
 html[data-pack] .cd-root .cd-table .cd-scan-state.is-buy {

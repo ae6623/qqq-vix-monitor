@@ -35,7 +35,6 @@
     { id: 'divergence', label: '力道背离预警' },
     { id: 'aboveRed', label: '站稳红线上方' },
   ];
-  const SIGNAL_ORDER = ['B1', 'B2', 'B3', 'S1', 'S2', 'S3'];
   const PLAN_KINDS = { entry: true, add: true, profit: true, stop: true };
   const STATES = new WeakMap();
 
@@ -127,6 +126,14 @@
     if (r.weekly && r.daily && r.weekly.trend === 'bull' && r.daily.trend === 'bull') return 'tone-up';
     if (r.weekly && r.daily && r.weekly.trend === 'bear' && r.daily.trend === 'bear') return 'tone-down';
     return 'tone-warn';
+  }
+  function signalMeta(sig) {
+    const s = sig && typeof sig === 'object' ? sig : { type: sig };
+    const type = String(s.type || '');
+    const early = s.tier === 'early' || type === 'pre_buy' || type === 'pre_sell';
+    const side = s.side || (type === 'pre_buy' ? 'buy' : type === 'pre_sell' ? 'sell' : type.charAt(0) === 'S' ? 'sell' : 'buy');
+    const shortLabel = s.shortLabel || (type === 'pre_buy' ? '预B' : type === 'pre_sell' ? '预S' : type);
+    return { type, side, early, shortLabel, label: s.label || '' };
   }
 
   function loadCustom() {
@@ -522,7 +529,24 @@
       forceBear: tok('--cd-force-bear', '#38bdf8'),
       cross: tok('--cd-cross', '#cbd5e1'),
       neutral: tok('--cd-candle-neutral', '#94a3b8'),
+      preBg: tok('--cd-pre-bg', '#334155'),
+      preFg: tok('--cd-pre-fg', '#cbd5e1'),
+      preBd: tok('--cd-pre-bd', '#64748b'),
     };
+  }
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
   }
 
   function strokeSeries(ctx, arr, yOf, color, width, dash, alpha) {
@@ -875,14 +899,37 @@
     if (st.layers.signals) {
       ctxM.save();
       ctxM.textAlign = 'center';
-      ctxM.font = fontBold;
       for (const s of signals) {
         const vi = s.vi;
         if (vi < 0 || vi >= count) continue;
         const b = bars[vi];
         if (!b) continue;
-        const buy = s.side === 'buy';
+        const meta = signalMeta(s);
         const x = xAt(vi);
+        if (meta.early) {
+          const label = meta.shortLabel;
+          ctxM.font = `700 9px ${font}`;
+          ctxM.textBaseline = 'middle';
+          const tw = ctxM.measureText(label).width;
+          const cw = tw + 10;
+          const chh = 14;
+          const cx = clamp(x, pad.l + cw / 2, width - pad.r - cw / 2);
+          const cy = meta.side === 'buy'
+            ? clamp(yOf(Number(b.l)) + 16, pad.t + 9 + chh / 2, pad.t + mainInnerH - 2 - chh / 2)
+            : clamp(yOf(Number(b.h)) - 16, pad.t + 2 + chh / 2, pad.t + mainInnerH - 9 - chh / 2);
+          ctxM.fillStyle = C.preBg;
+          ctxM.strokeStyle = C.preBd;
+          ctxM.lineWidth = 1;
+          roundRectPath(ctxM, cx - cw / 2, cy - chh / 2, cw, chh, 4);
+          ctxM.fill();
+          ctxM.stroke();
+          ctxM.fillStyle = C.preFg;
+          ctxM.fillText(label, cx, cy + 0.5);
+          continue;
+        }
+        ctxM.font = fontBold;
+        ctxM.textBaseline = 'alphabetic';
+        const buy = meta.side === 'buy';
         const yBase = buy
           ? clamp(yOf(Number(b.l)) + 12, pad.t + 8, pad.t + mainInnerH - 4)
           : clamp(yOf(Number(b.h)) - 12, pad.t + 10, pad.t + mainInnerH - 6);
@@ -891,7 +938,7 @@
         ctxM.beginPath();
         ctxM.arc(x, yBase, 2.8, 0, Math.PI * 2);
         ctxM.fill();
-        ctxM.fillText(String(s.type || ''), x, buy ? Math.min(pad.t + mainInnerH - 1, yBase + 12) : Math.max(pad.t + 8, yBase - 7));
+        ctxM.fillText(String(meta.shortLabel || s.type || ''), x, buy ? Math.min(pad.t + mainInnerH - 1, yBase + 12) : Math.max(pad.t + 8, yBase - 7));
       }
       ctxM.restore();
     }
@@ -1048,7 +1095,9 @@
     const net = Array.isArray(force.net) ? force.net[idx] : null;
     parts.push(`<span>净力道 <b class="${signClass(net)}">${esc(fmtSigned(net, 3))}</b></span>`);
     if (sig) {
-      parts.push(`<span class="cd-readout-sig ${sig.side === 'buy' ? 'is-up' : 'is-down'}">${esc(sig.type)} ${esc(sig.label || '')}</span>`);
+      const m = signalMeta(sig);
+      const cls = m.early ? 'is-pre' : (m.side === 'buy' ? 'is-up' : 'is-down');
+      parts.push(`<span class="cd-readout-sig ${cls}">${esc(m.shortLabel)} ${esc(m.label || '')}</span>`);
     }
     if (topDiv) parts.push('<span class="cd-readout-div">顶背离预警</span>');
     if (bottomDiv) parts.push('<span class="cd-readout-div">底背离预警</span>');
@@ -1159,7 +1208,7 @@
       <div class="cd-res-title">${esc(title)}</div>
       <div class="cd-res-sub">${esc(subtitle)}</div>
       ${avail ? `
-        <div class="cd-res-score"><b>${esc(fmt(t.score, 0))}</b><span>周期分</span>${sig ? `<em>${esc(sig.type || '')} ${esc(shortDate(sig.date))}</em>` : ''}</div>
+        <div class="cd-res-score"><b>${esc(fmt(t.score, 0))}</b><span>周期分</span>${sig ? (() => { const m = signalMeta(sig); return `<em class="${m.early ? 'is-pre' : ''}" title="${esc(m.label || '')}">${esc(m.shortLabel)} ${esc(shortDate(sig.date))}</em>`; })() : ''}</div>
         <div class="cd-res-summary">${esc(t.summary || '')}</div>
         <div class="cd-res-meta">
           <span>红线 ${esc(fmt(t.redLine))}</span>
@@ -1267,6 +1316,7 @@
         <span class="cd-lg"><i class="cd-lg-poc"></i>筹码峰 POC</span>
         <span class="cd-lg"><i class="dot cd-lg-up"></i>买点 B1/B2/B3（涨红）</span>
         <span class="cd-lg"><i class="dot cd-lg-down"></i>卖点 S1/S2/S3（跌绿）</span>
+        <span class="cd-lg"><i class="dot cd-lg-pre"></i>预警 预B/预S（中性）</span>
         <span class="cd-lg"><i class="cd-lg-bull"></i>多头力道</span>
         <span class="cd-lg"><i class="cd-lg-bear"></i>空头力道</span>
       </div>
@@ -1397,11 +1447,25 @@
       </tr>`;
     }).join('');
     const byType = b.byType && typeof b.byType === 'object' ? b.byType : {};
-    const typeOrder = SIGNAL_ORDER.filter((t) => byType[t]).concat(Object.keys(byType).filter((t) => !SIGNAL_ORDER.includes(t)));
-    const chips = typeOrder.map((t) => {
+    const typeOrder = Object.keys(byType);
+    const horizonCols = horizons.map((h) => h.horizon);
+    const typeRows = typeOrder.map((t) => {
       const info = byType[t] || {};
-      const side = info.side || (String(t).startsWith('B') ? 'buy' : 'sell');
-      return `<span class="cd-bt-type ${side === 'buy' ? 'is-buy' : 'is-sell'}" title="${esc(info.label || '')}"><b>${esc(t)}</b> ${esc(info.label || '')} · ${esc(String(info.count == null ? 0 : info.count))}</span>`;
+      const meta = signalMeta({ type: t, side: info.side, tier: info.tier, shortLabel: info.shortLabel, label: info.label });
+      const hMap = {};
+      (Array.isArray(info.horizons) ? info.horizons : []).forEach((h) => { hMap[h.horizon] = h; });
+      const cells = horizonCols.map((hh) => {
+        const cell = hMap[hh];
+        if (!cell || cell.winRate == null) return '<td>—</td>';
+        const avg = num(cell.avgRet);
+        return `<td><span>${esc(fmt(cell.winRate, 1))}%</span><small class="cd-bt-cell-sub ${signClass(avg)}">${cell.avgRet == null ? '—' : esc(fmtPct(avg))} <span class="cd-na">(${esc(String(cell.n == null ? 0 : cell.n))})</span></small></td>`;
+      }).join('');
+      return `<tr class="${meta.early ? 'is-pre' : meta.side === 'buy' ? 'is-buy' : 'is-sell'}" data-cd-bt-type="${esc(t)}">
+        <td><span class="cd-sig-type ${meta.early ? 'is-pre' : (meta.side === 'buy' ? 'is-buy' : 'is-sell')}" title="${esc(info.label || '')}">${esc(meta.shortLabel)}</span></td>
+        <td>${esc(info.label || t)}</td>
+        <td>${esc(String(info.count == null ? 0 : info.count))}</td>
+        ${cells}
+      </tr>`;
     }).join('');
     return `<section class="cd-card cd-backtest">
       <div class="cd-card-head">
@@ -1417,21 +1481,30 @@
           <tbody>${rows || '<tr><td colspan="6" class="cd-scan-empty">近 2 年暂无足够回测样本</td></tr>'}</tbody>
         </table>
       </div>
-      ${chips ? `<div class="cd-bt-types">${chips}</div>` : ''}
-      <div class="cd-bt-note">买点未来 N 根收盘上涨计胜，卖点未来 N 根收盘下跌计胜；平均涨跌幅为原始价格变化（%）。仅使用信号出现当时及历史 K 线，无未来函数。</div>
+      <div class="cd-bt-sub-title">分信号类型回测（含 预B / 预S 一阶预警独立统计）</div>
+      <div class="cd-table-wrap">
+        <table class="cd-table cd-bt-table cd-bt-type-table">
+          <thead><tr><th>类型</th><th>说明</th><th>样本</th>${horizonCols.map((hh) => `<th>${esc(String(hh))} 根 · 胜率 / 均涨跌</th>`).join('')}</tr></thead>
+          <tbody>${typeRows || '<tr><td colspan="6" class="cd-scan-empty">暂无分类型回测样本</td></tr>'}</tbody>
+        </table>
+      </div>
+      <div class="cd-bt-note">买点未来 N 根收盘上涨计胜，卖点未来 N 根收盘下跌计胜；平均涨跌幅为原始价格变化（%）。预B 为左侧预警、预S 为高位预警，仅使用信号出现当时及历史 K 线，无未来函数。</div>
     </section>`;
   }
 
   function signalsCardHtml(signalsRecent) {
     const list = Array.isArray(signalsRecent) ? signalsRecent : [];
     const rows = list.map((s) => {
-      const buy = s.side === 'buy';
+      const m = signalMeta(s);
+      const typeCls = m.early ? 'is-pre' : (m.side === 'buy' ? 'is-buy' : 'is-sell');
+      const sideCls = m.early ? 'cd-side-pre' : (m.side === 'buy' ? 'cd-side-buy' : 'cd-side-sell');
+      const sideText = m.early ? (m.side === 'buy' ? '买点预警' : '卖点预警') : (m.side === 'buy' ? '买点' : '卖点');
       return `<tr>
         <td>${esc(String(s.date || '--').slice(0, 10))}</td>
-        <td><span class="cd-sig-type ${buy ? 'is-buy' : 'is-sell'}">${esc(s.type || '')}</span></td>
-        <td class="${buy ? 'cd-side-buy' : 'cd-side-sell'}">${buy ? '买点' : '卖点'}</td>
+        <td><span class="cd-sig-type ${typeCls}" title="${esc(m.label || '')}">${esc(m.shortLabel)}</span></td>
+        <td class="${sideCls}">${esc(sideText)}</td>
         <td>${esc(fmt(s.price))}</td>
-        <td>${esc(s.label || '')}：${esc(s.reason || '')}</td>
+        <td>${esc(m.label || '')}：${esc(s.reason || '')}</td>
       </tr>`;
     }).join('');
     return `<section class="cd-card cd-signals">
@@ -1494,10 +1567,16 @@
 
     let bodyHtml;
     if (!rows.length) {
-      bodyHtml = `<tr><td colspan="11" class="cd-scan-empty">${st.scanLoading ? '正在扫描…' : '尚未扫描。点击右上角「全池扫描」获取全池定调、共振、红线与最新买卖点。'}</td></tr>`;
+      bodyHtml = `<tr><td colspan="12" class="cd-scan-empty">${st.scanLoading ? '正在扫描…' : '尚未扫描。点击右上角「全池扫描」获取全池定调、共振、红线与最新买卖点。'}</td></tr>`;
     } else if (!visibleRows.length) {
-      bodyHtml = '<tr><td colspan="11" class="cd-scan-empty">当前筛选无匹配标的</td></tr>';
+      bodyHtml = '<tr><td colspan="12" class="cd-scan-empty">当前筛选无匹配标的</td></tr>';
     } else {
+      const scanSigCell = (sig) => {
+        if (!sig) return '—';
+        const m = signalMeta(sig);
+        const cls = m.early ? 'is-pre' : (m.side === 'buy' ? 'is-buy' : 'is-sell');
+        return `<span class="cd-sig-type ${cls}" title="${esc(m.label || '')}">${esc(m.shortLabel)}</span> <span class="cd-na">${esc(shortDate(sig.date))}</span>`;
+      };
       bodyHtml = visibleRows.map((r) => {
         const flags = r.flags || {};
         const sym = String(r.symbol || '').toUpperCase();
@@ -1509,10 +1588,8 @@
         const scoreTone = r.verdictTone === 'up' ? 'cd-num-up' : r.verdictTone === 'down' ? 'cd-num-down' : 'cd-num-muted';
         const stateCls = flags.buy ? 'is-buy' : flags.sell ? 'is-sell' : 'is-other';
         const stateLabel = r.stateLabel || (flags.buy ? '右侧多头' : flags.sell ? '高位警戒' : flags.aboveRed ? '红线之上' : '等待信号');
-        const latest = r.latestSignal;
-        const sigCell = latest
-          ? `<span class="cd-sig-type ${latest.side === 'buy' ? 'is-buy' : 'is-sell'}" title="${esc(latest.label || '')}">${esc(latest.type || '')}</span> <span class="cd-na">${esc(shortDate(latest.date))}</span>`
-          : '—';
+        const sigCell = scanSigCell(r.latestSignal);
+        const sig30Cell = scanSigCell(r.latestSignal30m);
         const chan = num(r.channelPos);
         const chanZone = chan == null ? '—' : (chan < 20 ? '下轨' : chan > 80 ? '上轨' : '中枢');
         const redDist = num(r.redLineDistPct);
@@ -1531,6 +1608,7 @@
           <td>${esc(chan == null ? '—' : `${fmt(chan, 1)}%`)}<div class="cd-na">${esc(chanZone)}</div></td>
           <td class="${signClass(net)}">${esc(fmtSigned(net, 3))}</td>
           <td>${sigCell}</td>
+          <td>${sig30Cell}</td>
           <td><span class="cd-scan-state ${stateCls}">${esc(stateLabel)}</span></td>
         </tr>`;
       }).join('');
@@ -1571,7 +1649,8 @@
               <th>主力红线</th>
               <th>通道位置</th>
               <th>力道净值</th>
-              <th>最新信号</th>
+              <th>日线禅动</th>
+              <th>30F 禅动</th>
               <th>状态</th>
             </tr>
           </thead>

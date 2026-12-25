@@ -93,15 +93,64 @@ test('因果性：截断后的指标值与原序列同位置完全一致', () =>
   }
 });
 
-test('三阶买卖点 B1/B2/B3/S1/S2/S3 均可因果触发', () => {
+test('三阶六级信号 B1/B2/B3/S1/S2/S3 与预B/预S 均可因果触发', () => {
   const counts = {};
   for (const s of sigs) counts[s.type] = (counts[s.type] || 0) + 1;
-  for (const t of ['B1', 'B2', 'B3', 'S1', 'S2', 'S3']) {
+  for (const t of ['pre_buy', 'pre_sell', 'B1', 'B2', 'B3', 'S1', 'S2', 'S3']) {
     assert((counts[t] || 0) > 0, `缺少 ${t}，实际=${JSON.stringify(counts)}`);
   }
   assert(sigs.every((s) => s.idx >= 0 && s.idx < daily.length));
-  assert(sigs.every((s) => (s.type.startsWith('B') ? s.side === 'buy' : s.side === 'sell')));
+  assert(sigs.every((s) => s.side === engine.signalMeta(s.type).side));
+  assert(sigs.every((s) => s.tier === engine.signalMeta(s.type).tier));
+  assert(sigs.every((s) => s.shortLabel === engine.signalMeta(s.type).shortLabel));
+  assert.strictEqual(engine.signalMeta('pre_buy').tier, 'early');
+  assert.strictEqual(engine.signalMeta('pre_buy').shortLabel, '预B');
+  assert.strictEqual(engine.signalMeta('pre_buy').side, 'buy');
+  assert.strictEqual(engine.signalMeta('pre_sell').tier, 'early');
+  assert.strictEqual(engine.signalMeta('pre_sell').shortLabel, '预S');
+  assert.strictEqual(engine.signalMeta('pre_sell').side, 'sell');
   assert(sigs.some((s) => s.reason && s.price > 0));
+});
+
+test('预警信号因果性：截断尾部 K 线不改变历史 预B/预S', () => {
+  const preSigs = sigs.filter((s) => s.type === 'pre_buy' || s.type === 'pre_sell');
+  assert(preSigs.length > 0);
+  for (const target of [preSigs[0], preSigs[preSigs.length - 1]]) {
+    const cut = target.idx + 1;
+    const partBars = daily.slice(0, cut);
+    const partSigs = engine.detectSignals(partBars, engine.computeIndicators(partBars));
+    const fullHistory = sigs.filter((s) => s.idx < cut).map((s) => [s.idx, s.type, s.price, s.side, s.tier]);
+    const partHistory = partSigs.map((s) => [s.idx, s.type, s.price, s.side, s.tier]);
+    assert.deepStrictEqual(partHistory, fullHistory, `cut=${cut} 出现未来函数漂移`);
+    assert(partSigs.some((s) => s.idx === target.idx && s.type === target.type));
+  }
+});
+
+test('单根 K 线互斥优先级：已有确认/强信号时不叠加 预B/预S', () => {
+  const byIdx = new Map();
+  for (const s of sigs) {
+    if (!byIdx.has(s.idx)) byIdx.set(s.idx, []);
+    byIdx.get(s.idx).push(s);
+  }
+  for (const [idx, list] of byIdx) {
+    if (list.length <= 1) continue;
+    const hasConfirm = list.some((s) => s.tier !== 'early');
+    const hasEarly = list.some((s) => s.tier === 'early');
+    assert(!(hasConfirm && hasEarly), `idx=${idx} 同根同时出现确认与预警: ${list.map((s) => s.type).join(',')}`);
+  }
+  assert.strictEqual(engine.signalMeta('B3').tier, 'strong');
+  assert.strictEqual(engine.signalMeta('B1').tier, 'confirm');
+  assert.strictEqual(engine.signalMeta('S3').tier, 'strong');
+});
+
+test('预警信号 4 根 K 线冷却期防刷屏', () => {
+  for (const type of ['pre_buy', 'pre_sell']) {
+    const idxs = sigs.filter((s) => s.type === type).map((s) => s.idx);
+    assert(idxs.length > 1, `${type} 样本不足`);
+    for (let k = 1; k < idxs.length; k++) {
+      assert(idxs[k] - idxs[k - 1] >= 4, `${type} 冷却不足: ${idxs[k - 1]} -> ${idxs[k]}`);
+    }
+  }
 });
 
 test('背离检测：顶背离/底背离均有识别且带布尔数组', () => {
@@ -157,6 +206,63 @@ test('2 年回测：5/10/20 根胜率与均收益统计闭合', () => {
   assert.strictEqual(h5.avgRet, 10);
 });
 
+test('回测表独立包含 pre_buy / pre_sell 统计行与 5/10/20 根指标', () => {
+  const bt = engine.backtestSignals(daily, sigs, [5, 10, 20]);
+  for (const type of ['pre_buy', 'pre_sell']) {
+    const row = bt.byType[type];
+    assert(row, `byType 缺少 ${type}`);
+    assert.strictEqual(row.type, type);
+    assert.strictEqual(row.tier, 'early');
+    assert.strictEqual(row.side, type === 'pre_buy' ? 'buy' : 'sell');
+    assert(row.label.includes(type === 'pre_buy' ? '预B' : '预S'));
+    assert(row.count > 0);
+    assert.strictEqual(row.horizons.length, 3);
+    for (const h of row.horizons) {
+      assert([5, 10, 20].includes(h.horizon));
+      assert(h.n > 0);
+      assert(h.winRate >= 0 && h.winRate <= 100);
+      assert(h.avgRet != null && Number.isFinite(h.avgRet));
+    }
+  }
+  const manual = engine.backtestSignals(
+    [{ t: 'd0', c: 100 }, { t: 'd1', c: 90 }, { t: 'd2', c: 95 }, { t: 'd3', c: 96 }, { t: 'd4', c: 97 }, { t: 'd5', c: 90 }],
+    [{ idx: 0, type: 'pre_buy', side: 'buy' }, { idx: 0, type: 'pre_sell', side: 'sell' }],
+    [5]
+  );
+  assert.strictEqual(manual.horizons[0].buyN, 1);
+  assert.strictEqual(manual.horizons[0].sellN, 1);
+  assert.strictEqual(manual.horizons[0].buyWinRate, 0);
+  assert.strictEqual(manual.horizons[0].sellWinRate, 100);
+});
+
+test('预警评分微调：最新 3 根 预B +4 / 预S -5，风控与分批计划联动', () => {
+  for (const [type, expectedAdj, text] of [
+    ['pre_buy', 4, '预B'],
+    ['pre_sell', -5, '预S'],
+  ]) {
+    const target = sigs.find((s) => s.type === type && s.idx > 120);
+    assert(target, `缺少 ${type} 样本`);
+    const partDaily = daily.slice(0, target.idx + 1);
+    const out = engine.analyze({
+      symbol: 'QQQ', name: '纳指 100 ETF',
+      daily: partDaily,
+      weekly: aggregateWeekly(partDaily),
+      min30: [],
+    });
+    assert.strictEqual(out.scoreAdjust.early, expectedAdj);
+    assert.strictEqual(out.resonance.daily.latestSignal.type, type);
+    const raw = (out.scoreParts.weekly * 25 + out.scoreParts.daily * 30 + out.scoreParts.force * 25) / 80;
+    const expected = Math.round(Math.max(0, Math.min(100, raw + expectedAdj)));
+    assert.strictEqual(out.score, expected);
+    assert(out.risk.warn.some((it) => it.title.includes(text) && it.detail.includes(text)));
+    assert(out.plan.summary.includes(text));
+    assert(out.scan.latestSignal && out.scan.latestSignal.type === type);
+    assert.strictEqual(out.scan.latestSignal.tier, 'early');
+    if (type === 'pre_buy') assert.strictEqual(out.scan.flags.buy, true);
+    if (type === 'pre_sell') assert.strictEqual(out.scan.flags.sell, true);
+  }
+});
+
 test('缠论中枢因果确认且 ZG > ZD', () => {
   const zs = engine.buildZhongshu(daily);
   assert(zs.latest, '应构建出中枢');
@@ -200,7 +306,7 @@ test('30F 缺失优雅降级且综合分按剩余权重重归一化', () => {
   assert(out.score >= 0 && out.score <= 100);
   const weights = out.scoreWeights;
   assert.strictEqual(weights.intraday, 0);
-  const manual = Math.round((out.scoreParts.weekly * 25 + out.scoreParts.daily * 30 + out.scoreParts.force * 25) / 80);
+  const manual = Math.round((out.scoreParts.weekly * 25 + out.scoreParts.daily * 30 + out.scoreParts.force * 25) / 80 + (out.scoreAdjust.early || 0));
   assert.strictEqual(out.score, manual);
   assert(out.risk.items.some((it) => it.title.includes('30F')));
 });
@@ -214,6 +320,12 @@ test('扫描行标记：多头买点/高位警戒/背离/红线之上', () => {
   assert.strictEqual(typeof row.flags.divergence, 'boolean');
   assert.strictEqual(row.flags.aboveRed, out.kpis.redLine.above);
   assert(row.verdict && row.resonance && row.stateLabel);
+  assert(Object.prototype.hasOwnProperty.call(row, 'latestSignal30m'));
+  if (out.resonance.intraday.latestSignal) {
+    assert(row.latestSignal30m && row.latestSignal30m.type === out.resonance.intraday.latestSignal.type);
+    assert(row.latestSignal30m.tier === out.resonance.intraday.latestSignal.tier);
+  }
+  assert(engine.SIGNAL_ORDER.indexOf('pre_buy') >= 0 && engine.SIGNAL_ORDER.indexOf('pre_sell') >= 0);
 });
 
 console.log(`\n通过 ${passed}/${passed + failures.length}`);
