@@ -55,7 +55,7 @@
     const reentryText = Number.isFinite(reentryDiscount) ? `${Math.round((1 - reentryDiscount) * 100)}%` : '回踩';
     const deepText = Number.isFinite(deepMul) ? ` / ≤ MA20×${deepMul}` : '';
     const coverText = Number.isFinite(coverMul) ? ` / 较成本 -${Math.round((1 - coverMul) * 100)}%` : '';
-    return `波段纪律：永不清仓（50%–100% 滚动做 T）；高位过热仅多头排列（MA20 ≥ MA50）、盈利 ≥ +${profitText} 且站稳 ${guardText} 时减半止盈，低位超卖回踩（低于前次止盈价 ${reentryText}${deepText}${coverText}）补满；震荡底防洗盘请同步对照左侧信号（禅动 预B / M5+ 恐慌试仓）。`;
+    return '四档阶梯波段纪律：40% / 60% / 80% / 100% 滚动高抛低吸（永不清仓，步长 20%）；高位过热后见顶拐头（收盘 ≥ MA20）步减 20% 锁利，低位超卖后止跌拐头（收盘 ≤ MA20×1.01）步加 20% 低吸；震荡底可同步对照左侧信号（禅动 预B / M5+ 恐慌试仓）。';
   }
 
   function normalizeAction(action) {
@@ -634,14 +634,14 @@
           <div class="q3s-plan-row q3s-plan-ma200"><span>MA200 门控线（×${esc(num(ma200Guard, 2))}）</span><b>$${esc(num(ma200Gate, 2))}（${esc(distTo(ma200Gate))}）</b></div>
           <div class="q3s-plan-checks-title">当前共用门控条件（✅ 符合 / ❌ 不符合）</div>
           ${renderChecks(sharedChecks)}
-          <div class="q3s-plan-extra q3s-plan-emph">永不清仓（50%–100% 滚动做 T）：${esc(gateText)}。</div>
+          <div class="q3s-plan-extra q3s-plan-emph">永不清仓（40%–100% 四档阶梯滚动高抛低吸）：${esc(gateText)}。</div>
         </article>
       </div>
       <aside class="q3s-plan-left" data-q3s-left-card aria-label="左侧防洗盘对照">
-        <div class="q3s-plan-left-title">左侧防洗盘对照 <span class="q3s-muted">波段纪律 · 左侧防误杀</span></div>
+        <div class="q3s-plan-left-title">左侧防洗盘对照 <span class="q3s-muted">四档阶梯波段 · 高抛低吸</span></div>
         <div class="q3s-plan-left-row">
-          <span class="q3s-plan-left-tag">波段纪律</span>
-          <p>三策略永不清仓，仅 50% / 100% 两档滚动做 T；高位过热须多头排列 MA20 ≥ MA50、盈利 ≥ +${esc(profitPctLabel)} 且站稳 MA200×${esc(num(ma200Guard, 2))} 才减半，低位回踩前次止盈价 ${esc(reentryPctLabel)} / ≤ MA20×${esc(num(deepOversoldMul, 2))} / 较成本 -${esc(coverPctLabel)}（$${esc(num(costCover, 2))}）补回满仓。</p>
+          <span class="q3s-plan-left-tag">阶梯纪律</span>
+          <p>三策略永不清仓，采用 40% / 60% / 80% / 100% 四档阶梯滚动高抛低吸（每次步进 ±20%，同向冷却 10 日、反向冷却 5 日）；高位过热见顶拐头（收盘 ≥ MA20）分批减仓锁利，低位超卖止跌拐头（收盘 ≤ MA20×1.01）分批加仓低吸，不再因一次满仓/半仓漏掉真正大顶大底。</p>
         </div>
         <div class="q3s-plan-left-row">
           <span class="q3s-plan-left-tag">左侧参考</span>
