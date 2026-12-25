@@ -198,6 +198,13 @@ test('共用仓位门控：低吸补满需低于前次止盈价 2% 或 ≤ MA20�
   assert.strictEqual(cover.action, 'add', '较持仓成本 ≤ -5% 补至满仓');
   assert.match(cover.reason, /-5%/);
 
+  const lowZoneCover = q3.decidePosition('supertrend', { exposure: 0.5, cost: 100, profitTaken: true, profitPrice: 90 }, {
+    signal: 1, close: 94, ma20: 90, ma50: 85, ma200: 90,
+  });
+  assert.strictEqual(lowZoneCover.target, 1);
+  assert.strictEqual(lowZoneCover.action, 'add', '低吸区未达回踩/深度超卖时成本回撤 ≤ -5% 仍补满');
+  assert.match(lowZoneCover.reason, /成本回撤/);
+
   const neverZero = q3.decidePosition('supertrend', { exposure: 1, cost: 100, profitTaken: false, profitPrice: null }, {
     signal: -1, close: 200, ma20: 180, ma200: 100,
   });
@@ -284,6 +291,8 @@ test('快照结构：三策略波段状态、门控规则、触发价与图表�
   const stRules = snap.latest.strategies.supertrend.rules;
   assert.ok(stRules.checks.some((c) => /上轨/.test(c.label)) && stRules.checks.some((c) => /下轨/.test(c.label)));
   assert.match(stRules.formula, /1\.1×ATR/);
+  assert.match(stRules.formula, /MA20 ≥ MA50/);
+  assert.ok(stRules.checks.some((c) => /MA20 ≥ MA50/.test(c.label)));
   const maRules = snap.latest.strategies.ma50_20.rules;
   assert.ok(maRules.checks.some((c) => /1\.026/.test(c.label)) && maRules.checks.some((c) => /1\.028/.test(c.label)));
   assert.ok(maRules.checks.some((c) => /0\.982/.test(c.label)) && maRules.checks.some((c) => /0\.98/.test(c.label)));
@@ -363,6 +372,7 @@ test('状态定调：MA200 上方多头 / 下方右侧反弹修复 / 弱势防�
   assert.strictEqual(bull.label, 'MA200 上方 · 多头趋势');
   assert.match(bull.summary, /MA200（\$680）×1/);
   assert.match(bull.summary, /盈利 ≥ \+2%/);
+  assert.match(bull.summary, /MA20 ≥ MA50/);
   assert.strictEqual(bull.confirmLevel, 680);
 
   const rebound = q3.buildRegime({ close: 650, ma200: 680, ma50: 640, ma20: 630, supertrend: 645, longCount: 1 });
@@ -372,6 +382,7 @@ test('状态定调：MA200 上方多头 / 下方右侧反弹修复 / 弱势防�
   assert.match(rebound.summary, /反弹修复而非趋势反转/);
   assert.match(rebound.summary, /站稳 MA200（\$680）确认反转/);
   assert.match(rebound.summary, /低位超卖可按波段补满/);
+  assert.match(rebound.summary, /MA20 ≥ MA50/);
 
   const defense = q3.buildRegime({ close: 610, ma200: 680, ma50: 640, ma20: 630, supertrend: 645, longCount: 0 });
   assert.strictEqual(defense.key, 'defense');
@@ -380,6 +391,7 @@ test('状态定调：MA200 上方多头 / 下方右侧反弹修复 / 弱势防�
   assert.match(defense.summary, /永不清仓（50%–100% 滚动做 T）/);
   assert.match(defense.summary, /MA20（\$630）企稳/);
   assert.match(defense.summary, /盈利 ≥ \+2%/);
+  assert.match(defense.summary, /MA20 ≥ MA50/);
 
   const reboundByMa50 = q3.buildRegime({ close: 650, ma200: 680, ma50: 645, ma20: 630, supertrend: 700, longCount: 0 });
   assert.strictEqual(reboundByMa50.key, 'rebound');

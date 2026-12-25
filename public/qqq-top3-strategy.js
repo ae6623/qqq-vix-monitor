@@ -21,7 +21,6 @@
   const STRATEGY_SHORT = { supertrend: '超趋', ma50_20: '均线', turtle: '海龟' };
   const LEFT_SNAPSHOT_KEY = 'chandong-snapshot-v1';
   const LEFT_LINK = '/m5#m5ChandongSignal';
-  const DISCIPLINE_NOTE = '波段纪律：永不清仓（50%–100% 滚动做 T）；高位过热仅盈利 ≥ +5% 且站稳 MA200×1.02 时减半止盈，低位超卖回踩补满；震荡底防洗盘请同步对照左侧信号（禅动 预B / M5+ 恐慌试仓）。';
   const DEFAULT_INDICATORS = { close: true, ma200: true, st: true, ma50: true, ma20: true, t10: true, t5: true, signals: true };
   const STRATS = ['supertrend', 'ma50_20', 'turtle'];
   const STAT_KEYS = ['annualized', 'maxDrawdown', 'calmar', 'beatYears'];
@@ -41,6 +40,23 @@
   const zoneLabel = (z) => (z === 'high' ? '过热区' : '低吸区');
   const SOURCE_LABEL = { tencent: '腾讯', sina: '新浪', yahoo: 'Yahoo', eastmoney: '东方财富', sqlite: 'SQLite' };
   const sourceLabel = (s) => String(s || 'tencent').split('+').map((x) => SOURCE_LABEL[x] || x).join(' + ');
+
+  function disciplineNote(data) {
+    const pp = (data && data.positionPlan) || {};
+    const pg = pp.profitGate || (data && data.params && data.params.profitGate) || {};
+    const pnum = (v) => (v == null ? NaN : Number(v));
+    const minPct = pnum(pg.minProfitPct);
+    const ma200Guard = pnum(pg.ma200Guard);
+    const reentryDiscount = pnum(pg.reentryDiscount);
+    const deepMul = pnum(pg.deepOversoldMul);
+    const coverMul = pnum(pp.coverMul);
+    const profitText = Number.isFinite(minPct) ? `${Math.round(minPct * 100)}%` : '门控';
+    const guardText = Number.isFinite(ma200Guard) ? `MA200×${ma200Guard}` : 'MA200 门控';
+    const reentryText = Number.isFinite(reentryDiscount) ? `${Math.round((1 - reentryDiscount) * 100)}%` : '回踩';
+    const deepText = Number.isFinite(deepMul) ? ` / ≤ MA20×${deepMul}` : '';
+    const coverText = Number.isFinite(coverMul) ? ` / 较成本 -${Math.round((1 - coverMul) * 100)}%` : '';
+    return `波段纪律：永不清仓（50%–100% 滚动做 T）；高位过热仅多头排列（MA20 ≥ MA50）、盈利 ≥ +${profitText} 且站稳 ${guardText} 时减半止盈，低位超卖回踩（低于前次止盈价 ${reentryText}${deepText}${coverText}）补满；震荡底防洗盘请同步对照左侧信号（禅动 预B / M5+ 恐慌试仓）。`;
+  }
 
   function normalizeAction(action) {
     if (action === 'add' || action === 'buy') return 'buy';
@@ -216,7 +232,7 @@
         key: 'bull',
         tone: 'up',
         label: 'MA200 上方 · 多头趋势',
-        summary: `处于牛市趋势区间；仅当收盘站稳 ${guardText} 且盈利 ≥ ${profitText} 时，高位过热才减半止盈`,
+        summary: `处于牛市趋势区间；仅当多头排列（MA20 ≥ MA50）、收盘站稳 ${guardText} 且盈利 ≥ ${profitText} 时，高位过热才减半止盈`,
         confirmLevel: Number.isFinite(ma200) ? ma200 : null,
         defenseLevel: Number.isFinite(ma20) ? ma20 : null,
       };
@@ -227,7 +243,7 @@
         key: 'rebound',
         tone: 'warn',
         label: 'MA200 下方 · 右侧反弹修复',
-        summary: `当前属反弹修复而非趋势反转；站稳 MA200（${fmt(ma200)}）确认反转，低位超卖可按波段补满，过热减半仍受 ${guardText} 门控约束`,
+        summary: `当前属反弹修复而非趋势反转；站稳 MA200（${fmt(ma200)}）确认反转，低位超卖可按波段补满，过热减半仍受多头排列（MA20 ≥ MA50）与 ${guardText} 门控约束`,
         confirmLevel: Number.isFinite(ma200) ? ma200 : null,
         defenseLevel: Number.isFinite(ma20) ? ma20 : (Number.isFinite(stLast) ? stLast : null),
       };
@@ -237,7 +253,7 @@
       key: 'defense',
       tone: 'down',
       label: 'MA200 下方 · 弱势防守区',
-      summary: `处于弱势防守区间，三策略永不清仓（50%–100% 滚动做 T）；关注 MA20（${fmt(ma20)}）企稳与低位超卖回踩信号，过热减半需盈利 ≥ ${profitText} 且站稳 ${guardText}`,
+      summary: `处于弱势防守区间，三策略永不清仓（50%–100% 滚动做 T）；关注 MA20（${fmt(ma20)}）企稳与低位超卖回踩信号，过热减半需多头排列（MA20 ≥ MA50）、盈利 ≥ ${profitText} 且站稳 ${guardText}`,
       confirmLevel: Number.isFinite(ma200) ? ma200 : null,
       defenseLevel: Number.isFinite(ma20) ? ma20 : null,
     };
@@ -567,7 +583,7 @@
     const halfCount = STRATS.length - fullCount;
     const addPts = [
       { name: '超趋低吸轨', p: stT.lowerPrice }, { name: '均线低吸阈值', p: maT.longPrice },
-      { name: '海龟低吸阈值', p: tuT.longPrice }, { name: '成本×0.95', p: costCover },
+      { name: '海龟低吸阈值', p: tuT.longPrice }, { name: `成本×${fmtParam(coverMul)}`, p: costCover },
     ].filter((x) => Number.isFinite(Number(x.p)));
     const redPts = [
       { name: '超趋过热轨', p: stT.upperPrice }, { name: '均线过热阈值', p: maT.shortPrice },
@@ -579,6 +595,8 @@
     const maAbove = Number.isFinite(ma200) && close >= ma200;
     const sharedFormula = pp.sharedFormula || '三策略共用波段纪律：永不清仓（50%–100% 滚动做 T）；高位过热减半与低位超卖补满均按服务端下发参数执行，详见下方各策略计算条件。';
     const ma20Val = Number(lat.ma20);
+    const ma50Val = Number(lat.ma50);
+    const bullAlign = !Number.isFinite(ma20Val) || !Number.isFinite(ma50Val) || ma20Val >= ma50Val;
     const deepOversoldLine = Number.isFinite(ma20Val) && ma20Val > 0 ? ma20Val * deepOversoldMul : NaN;
     const deepOversold = Number.isFinite(deepOversoldLine) && close <= deepOversoldLine;
     const profitList = STRATS.map((k) => Number(lat.strategies[k] && lat.strategies[k].profitPrice)).filter((v) => Number.isFinite(v) && v > 0);
@@ -586,15 +604,16 @@
     const reentryDiscountLine = profitList.length ? `（${profitList.map((v) => `$${num(v * reentryDiscount, 2)}`).join(' / ')}）` : '';
     const reentryPass = !profitList.length || profitList.some((v) => close <= v * reentryDiscount);
     const ma200GatePass = !Number.isFinite(ma200Gate) || close >= ma200Gate;
-    const profitGatePass = (c <= 0 || close >= costProfit) && ma200GatePass;
+    const profitGatePass = bullAlign && (c <= 0 || close >= costProfit) && ma200GatePass;
     const sharedChecks = [
-      { label: `过热减半门控：收盘 $${num(close, 2)} ≥ 成本 +${profitPctLabel} 止盈线 $${num(costProfit, 2)} 且 ≥ MA200×${num(ma200Guard, 2)} 门控线 $${num(ma200Gate, 2)}`, pass: profitGatePass },
+      { label: `过热减半门控：多头排列 MA20 $${num(ma20Val, 2)} ≥ MA50 $${num(ma50Val, 2)}（当前${bullAlign ? '满足' : '不满足'}）且收盘 $${num(close, 2)} ≥ 成本 +${profitPctLabel} 止盈线 $${num(costProfit, 2)} 且 ≥ MA200×${num(ma200Guard, 2)} 门控线 $${num(ma200Gate, 2)}`, pass: profitGatePass },
       { label: `低吸补满门控：收盘 $${num(close, 2)} ≤ 前次止盈价 ${reentryLineText} × ${num(reentryDiscount, 2)} ${reentryDiscountLine}（低至 -${reentryPctLabel}），或 ≤ MA20×${num(deepOversoldMul, 2)} 深度超卖线 $${num(deepOversoldLine, 2)}`, pass: reentryPass || deepOversold },
       { label: `成本回撤补仓：收盘 $${num(close, 2)} ≤ 成本×${num(coverMul, 2)} 补仓线 $${num(costCover, 2)} → 补至满仓`, pass: costCover > 0 && close <= costCover },
     ];
+    const alignText = `多头排列 MA20 $${num(ma20Val, 2)} ≥ MA50 $${num(ma50Val, 2)}（${bullAlign ? '满足' : '不满足'}）`;
     const gateText = profitGatePass
-      ? `当前收盘 $${num(close, 2)} 已同时满足成本 +${profitPctLabel}（$${num(costProfit, 2)}）与 MA200×${num(ma200Guard, 2)} 门控（$${num(ma200Gate, 2)}），高位过热时可减至半仓 50% 止盈`
-      : `当前收盘 $${num(close, 2)} 尚未同时满足成本 +${profitPctLabel}（$${num(costProfit, 2)}）与 MA200×${num(ma200Guard, 2)} 门控（$${num(ma200Gate, 2)}），高位过热暂维持当前仓位，不提前止盈`;
+      ? `当前收盘 $${num(close, 2)} 已同时满足${alignText}、成本 +${profitPctLabel}（$${num(costProfit, 2)}）与 MA200×${num(ma200Guard, 2)} 门控（$${num(ma200Gate, 2)}），高位过热时可减至半仓 50% 止盈`
+      : `当前收盘 $${num(close, 2)} 尚未同时满足${alignText}、成本 +${profitPctLabel}（$${num(costProfit, 2)}）与 MA200×${num(ma200Guard, 2)} 门控（$${num(ma200Gate, 2)}），高位过热暂维持当前仓位，不提前止盈`;
     const leftRef = readLeftReference();
     const leftHtml = leftRef
       ? `<span class="q3s-plan-left-badge q3s-plan-left-badge-${esc(leftRef.tone)}">${esc(leftRef.label)}</span>${leftRef.meta ? `<span class="q3s-plan-left-meta">${esc(leftRef.meta)}</span>` : ''}`
@@ -611,7 +630,7 @@
         <article class="q3s-plan-card q3s-plan-shared">
           <div class="q3s-plan-card-head"><h4>通用波段纪律（三策略共用）</h4><span class="q3s-pill">成本 $${esc(num(c, 2))}</span></div>
           <div class="q3s-plan-row q3s-plan-add"><span>成本 -${esc(coverPctLabel)} 补至满仓</span><b>$${esc(num(costCover, 2))}（${esc(distTo(costCover))}）</b></div>
-          <div class="q3s-plan-row q3s-plan-reduce"><span>过热减半门控：成本 +${esc(profitPctLabel)} 且 MA200×${esc(num(ma200Guard, 2))}</span><b>$${esc(num(costProfit, 2))} / $${esc(num(ma200Gate, 2))}（${esc(distTo(ma200Gate))}）</b></div>
+          <div class="q3s-plan-row q3s-plan-reduce"><span>过热减半门控：MA20 ≥ MA50、成本 +${esc(profitPctLabel)} 且 MA200×${esc(num(ma200Guard, 2))}</span><b>$${esc(num(costProfit, 2))} / $${esc(num(ma200Gate, 2))}（${esc(distTo(ma200Gate))}）</b></div>
           <div class="q3s-plan-row q3s-plan-ma200"><span>MA200 门控线（×${esc(num(ma200Guard, 2))}）</span><b>$${esc(num(ma200Gate, 2))}（${esc(distTo(ma200Gate))}）</b></div>
           <div class="q3s-plan-checks-title">当前共用门控条件（✅ 符合 / ❌ 不符合）</div>
           ${renderChecks(sharedChecks)}
@@ -622,7 +641,7 @@
         <div class="q3s-plan-left-title">左侧防洗盘对照 <span class="q3s-muted">波段纪律 · 左侧防误杀</span></div>
         <div class="q3s-plan-left-row">
           <span class="q3s-plan-left-tag">波段纪律</span>
-          <p>三策略永不清仓，仅 50% / 100% 两档滚动做 T；高位过热须盈利 ≥ +${esc(profitPctLabel)} 且站稳 MA200×${esc(num(ma200Guard, 2))} 才减半，低位回踩前次止盈价 ${esc(reentryPctLabel)} / ≤ MA20×${esc(num(deepOversoldMul, 2))} / 较成本 -${esc(coverPctLabel)}（$${esc(num(costCover, 2))}）补回满仓。</p>
+          <p>三策略永不清仓，仅 50% / 100% 两档滚动做 T；高位过热须多头排列 MA20 ≥ MA50、盈利 ≥ +${esc(profitPctLabel)} 且站稳 MA200×${esc(num(ma200Guard, 2))} 才减半，低位回踩前次止盈价 ${esc(reentryPctLabel)} / ≤ MA20×${esc(num(deepOversoldMul, 2))} / 较成本 -${esc(coverPctLabel)}（$${esc(num(costCover, 2))}）补回满仓。</p>
         </div>
         <div class="q3s-plan-left-row">
           <span class="q3s-plan-left-tag">左侧参考</span>
@@ -1125,7 +1144,7 @@
           ${daySigText ? `<div class="q3s-tip-signals">${esc(daySigText)}</div>` : ''}
           <div class="q3s-tip-grid">${stBits}</div>
           ${footBits.length ? `<div class="q3s-tip-foot">${esc(footBits.join(' · '))}</div>` : ''}
-          ${showDisciplineNote ? `<div class="q3s-tip-note">${esc(DISCIPLINE_NOTE)}</div>` : ''}`;
+          ${showDisciplineNote ? `<div class="q3s-tip-note">${esc(disciplineNote(data))}</div>` : ''}`;
         const tipH = tip.offsetHeight || (g.compact ? 110 : 100);
         const tipW = tip.offsetWidth || (g.compact ? 200 : 260);
         const left = clamp(px + 12, 4, Math.max(4, g.W - tipW - 4));
