@@ -49,4 +49,4 @@
 - P1：`page-modules.js` 仅声明元数据与 `App.pageModules`，折叠器/懒加载调度器尚未消费；`esc()` 去重由后续 `8853d18` 完成（当前门禁 `escDefs=1/1`）；
 - P2：`/etf` 预判 `<640px` 移动端表格卡片化未实现；
 - P3：`svg-chart-kit.js` 无 `createSvg`、既有 6 套 SVG 未迁移；`http-client.js` 仍有 13 个业务模块从 `lib/liquidity.js` 导入 `curlGet/PROXY`，`lib/vol-data.js`/`lib/m5-state.js` 各自保留 `curlGet`；
-- 测试：`scripts/test-strategies.js` 遗留 `etf.html 缺少 strategy-guide.css` 陈旧断言与 2 项 QQQ v8 口径断言（当前 11/14，详见 REQ 第五节）。
+- 测试：`scripts/test-strategies.js` 的 `etf.html 缺少 strategy-guide.css` 陈旧断言与 2 项 QQQ v8 口径断言已由 `openspec/changes/fix-stale-strategy-tests` 修复（14/14，详见 REQ 第五节）。

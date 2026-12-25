@@ -161,79 +161,91 @@ const EXPECTED_GROUPS = {
     assert.equal(tier5.metrics.alloc, '100% 现金 / 短债');
   });
 
-  await test('QQQ 策略契约：4 个定义同步校准阈值与多头排列门控，无旧阈值残留', () => {
+  await test('QQQ 策略契约：4 个定义同步 v8 四档阶梯波段口径，无旧阈值残留', () => {
     const cat = strategies.buildCatalog();
     const defs = cat.strategies.filter((x) => x.group === 'qqq_top3');
     assert.equal(defs.length, 4);
     const text = JSON.stringify(defs);
-    for (const needle of ['1.5×ATR', '1.1×ATR', '1.026', '1.028', '0.982', '0.98', '1.022', '0.988', '+2%', 'MA200×1', 'MA20 ≥ MA50', 'MA20×0.985']) {
-      assert.ok(text.includes(needle), `缺少新口径 ${needle}`);
+    for (const needle of ['BOLL+RSI', '1.8×σ', '1.5×σ', 'RSI(14)', 'KDJ', 'Stochastic', 'Pos20', '85%', '16%', 'MA20×1.01', '40% / 60% / 80% / 100%', '永不清仓', '10 日', '5 日']) {
+      assert.ok(text.includes(needle), `缺少 v8 口径 ${needle}`);
     }
-    for (const old of ['2×ATR', '1.6×ATR', '1.045', '1.06', '0.965', '0.96', '1.04', '0.97', '+5%', 'MA200×1.02', 'MA20×0.96']) {
+    for (const old of ['1.5×ATR', '1.1×ATR', '2×ATR', '1.6×ATR', '1.026', '1.028', '0.982', '0.98', '1.022', '0.988', '0.985', '+2%', '+5%', 'MA200×1', 'MA20 ≥ MA50', '10H', '5L', '50% / 100%']) {
       assert.ok(!text.includes(old), `残留旧口径 ${old}`);
     }
   });
 
-  await test('QQQ 共用波段门控：过热减半需 MA20≥MA50、盈利 ≥ +2% 且站稳 MA200×1，低吸补满需回踩 2% / ≤ MA20×0.985 或成本 -5%', () => {
+  await test('QQQ 共用四档阶梯波段门控：40%/60%/80%/100% 永不清仓，高位拐头步减、低位止跌步加', () => {
     const reduced = strategies.evaluateStrategy('qqq_position_overlay', {
-      state: { exposure: 1, cost: 100 },
-      market: { kind: 'supertrend', signal: -1, close: 110, ma200: 100, ma20: 105, ma50: 102 },
+      state: { exposure: 1 },
+      market: { kind: 'supertrend', signal: -1, close: 110, ma20: 105 },
     });
     assert.equal(reduced.ok, true);
-    assert.equal(reduced.exposure, 0.5);
+    assert.equal(reduced.exposure, 0.8);
     assert.equal(reduced.signal, 'bearish');
     assert.equal(reduced.metrics.action, 'reduce');
     assert.equal(reduced.metrics.profitTaken, true);
+    assert.equal(reduced.score, 80);
 
-    const bearAlign = strategies.evaluateStrategy('qqq_position_overlay', {
-      state: { exposure: 1, cost: 100 },
-      market: { kind: 'supertrend', signal: -1, close: 110, ma200: 95, ma20: 100, ma50: 105 },
+    const reducedAgain = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 0.8 },
+      market: { kind: 'ma50_20', signal: -1, close: 110, ma20: 105 },
     });
-    assert.equal(bearAlign.ok, true);
-    assert.equal(bearAlign.exposure, 1, 'MA20 < MA50 空头反弹不止盈');
+    assert.equal(reducedAgain.ok, true);
+    assert.equal(reducedAgain.exposure, 0.6, '阶梯步减 20% 至 60%');
 
-    const lowProfit = strategies.evaluateStrategy('qqq_position_overlay', {
-      state: { exposure: 1, cost: 100 },
-      market: { kind: 'supertrend', signal: -1, close: 101.5, ma200: 90, ma20: 100, ma50: 99 },
+    const floorGuard = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 0.4 },
+      market: { kind: 'supertrend', signal: -1, close: 110, ma20: 105 },
     });
-    assert.equal(lowProfit.ok, true);
-    assert.equal(lowProfit.exposure, 1, '盈利不足 +2% 不止盈');
+    assert.equal(floorGuard.ok, true);
+    assert.equal(floorGuard.exposure, 0.4, '底仓 40% 永不清仓');
+    assert.equal(floorGuard.metrics.action, 'hold');
 
-    const belowGuard = strategies.evaluateStrategy('qqq_position_overlay', {
-      state: { exposure: 1, cost: 100 },
-      market: { kind: 'supertrend', signal: -1, close: 110, ma200: 112, ma20: 105, ma50: 102 },
+    const sellGuard = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 1 },
+      market: { kind: 'supertrend', signal: -1, close: 99, ma20: 100 },
     });
-    assert.equal(belowGuard.ok, true);
-    assert.equal(belowGuard.exposure, 1, '未站稳 MA200×1 不减半');
+    assert.equal(sellGuard.ok, true);
+    assert.equal(sellGuard.exposure, 1, '收盘跌破 MA20 不步减');
 
-    const blockedBuy = strategies.evaluateStrategy('qqq_position_overlay', {
-      state: { exposure: 0.5, cost: 100, profitTaken: true, profitPrice: 101 },
-      market: { kind: 'ma50_20', signal: 1, close: 100, ma200: 90, ma20: 100, ma50: 95 },
+    const added = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 0.6 },
+      market: { kind: 'turtle', signal: 1, close: 100.5, ma20: 100 },
     });
-    assert.equal(blockedBuy.ok, true);
-    assert.equal(blockedBuy.exposure, 0.5, '未回踩前次止盈价 2% 且未深度超卖不追高买回');
+    assert.equal(added.ok, true);
+    assert.equal(added.exposure, 0.8);
+    assert.equal(added.signal, 'bullish');
+    assert.equal(added.metrics.action, 'add');
+    assert.equal(added.metrics.profitTaken, true);
 
-    const reentryBuy = strategies.evaluateStrategy('qqq_position_overlay', {
-      state: { exposure: 0.5, cost: 100, profitTaken: true, profitPrice: 102 },
-      market: { kind: 'ma50_20', signal: 1, close: 99.5, ma200: 90, ma20: 100, ma50: 95 },
+    const ceilGuard = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 1 },
+      market: { kind: 'turtle', signal: 1, close: 99, ma20: 100 },
     });
-    assert.equal(reentryBuy.ok, true);
-    assert.equal(reentryBuy.exposure, 1, '低于前次止盈价 2% 补满');
-    assert.equal(reentryBuy.metrics.profitTaken, false);
+    assert.equal(ceilGuard.ok, true);
+    assert.equal(ceilGuard.exposure, 1, '满仓 100% 不再加仓');
+    assert.equal(ceilGuard.metrics.action, 'hold');
 
-    const deepBuy = strategies.evaluateStrategy('qqq_position_overlay', {
-      state: { exposure: 0.5, cost: 100, profitTaken: true, profitPrice: 90 },
-      market: { kind: 'turtle', signal: 1, close: 98, ma200: 90, ma20: 100, ma50: 95 },
+    const buyGuard = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 0.6 },
+      market: { kind: 'turtle', signal: 1, close: 101.5, ma20: 100 },
     });
-    assert.equal(deepBuy.ok, true);
-    assert.equal(deepBuy.exposure, 1, '≤ MA20×0.985 深度超卖补满');
+    assert.equal(buyGuard.ok, true);
+    assert.equal(buyGuard.exposure, 0.6, '收盘高于 MA20×1.01 不步加');
 
-    const coverBuy = strategies.evaluateStrategy('qqq_position_overlay', {
-      state: { exposure: 0.5, cost: 100, profitTaken: true, profitPrice: 90 },
-      market: { kind: 'turtle', signal: 1, close: 94, ma200: 90, ma20: 90, ma50: 85 },
+    const cooldownSell = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 0.8, canSell: false },
+      market: { kind: 'supertrend', signal: -1, close: 110, ma20: 105 },
     });
-    assert.equal(coverBuy.ok, true);
-    assert.equal(coverBuy.exposure, 1, '低吸区未达回踩/深度超卖但较成本 ≤ -5% 仍按成本回撤补满');
+    assert.equal(cooldownSell.ok, true);
+    assert.equal(cooldownSell.exposure, 0.8, '冷却期不步减');
+
+    const cooldownBuy = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 0.6, canBuy: false },
+      market: { kind: 'supertrend', signal: 1, close: 99, ma20: 100 },
+    });
+    assert.equal(cooldownBuy.ok, true);
+    assert.equal(cooldownBuy.exposure, 0.6, '冷却期不步加');
   });
 
   await test('QQQ 三策略统一求值：超级趋势 / 50-20 均线 / 海龟突破', () => {
@@ -423,22 +435,52 @@ const EXPECTED_GROUPS = {
     assert.equal(pass.handled, false);
   });
 
-  await test('策略说明前端共享挂载：页脚入口、旧页外壳与五主题页引用', () => {
+  await test('策略说明前端共享挂载：页脚入口、旧页壳层与五主题页引用', () => {
     const htmlShell = require('../server/html-shell');
-    for (const page of ['etf.html', 'index.html', 'flows.html', 'vol.html', 'leading.html', 'liquidity.html']) {
+    const pages = ['etf.html', 'index.html', 'flows.html', 'vol.html', 'leading.html', 'liquidity.html'];
+    const themes = ['v1-editorial.html', 'v2-terminal.html', 'v3-briefing.html', 'v4-tqqq.html', 'v5-cyberhud.html'];
+    assert.ok(htmlShell.THEME_CSS.includes('strategy-guide.css'), '共享壳层 THEME_CSS 缺少 strategy-guide.css');
+    assert.ok(htmlShell.BASE_JS.includes('strategy-guide.js'), '共享壳层 BASE_JS 缺少 strategy-guide.js');
+    assert.ok(htmlShell.BASE_JS.indexOf('site-footer.js') < htmlShell.BASE_JS.indexOf('strategy-guide.js'), 'BASE_JS 顺序应为 footer 后加载 guide');
+    assert.ok(htmlShell.THEMED_COMMON_CSS.includes('strategy-guide.css'), '主题页公共样式缺少 strategy-guide.css');
+    assert.ok(htmlShell.THEMED_POST_JS.includes('strategy-guide.js'), '主题页公共脚本缺少 strategy-guide.js');
+    for (const page of pages) {
       const head = htmlShell.buildHead(page);
       const scripts = htmlShell.buildScripts(page);
-      assert.ok(head.includes('/strategy-guide.css'), `${page} 缺少 strategy-guide.css`);
-      assert.ok(scripts.includes('/strategy-guide.js'), `${page} 缺少 strategy-guide.js`);
-      if (scripts.includes('/site-footer.js')) {
-        assert.ok(scripts.indexOf('/site-footer.js') < scripts.indexOf('/strategy-guide.js'), `${page} 脚本顺序应为 footer 后加载 guide`);
-      }
+      assert.ok(head.includes('/assets/bundle/core.css?v='), `${page} 默认壳层缺少 core.css 资产包`);
+      assert.ok(head.includes('/assets/bundle/theme-ui.css?v='), `${page} 默认壳层缺少 theme-ui.css 资产包`);
+      assert.ok(scripts.includes('/assets/bundle/core.js?v='), `${page} 默认壳层缺少 core.js 资产包`);
+      assert.ok(!head.includes('href="/strategy-guide.css"'), `${page} 默认模式不应再单文件加载 strategy-guide.css`);
+      assert.ok(!scripts.includes('src="/strategy-guide.js"'), `${page} 默认模式不应再单文件加载 strategy-guide.js`);
     }
-    const themes = ['v1-editorial.html', 'v2-terminal.html', 'v3-briefing.html', 'v4-tqqq.html', 'v5-cyberhud.html'];
     for (const file of themes) {
-      const html = fs.readFileSync(path.join(ROOT, 'public', 'etf-themed', file), 'utf8');
-      assert.ok(html.includes('href="/strategy-guide.css"'), `${file} 缺少 strategy-guide.css`);
-      assert.ok(html.includes('src="/strategy-guide.js"'), `${file} 缺少 strategy-guide.js`);
+      const html = htmlShell.renderThemedPage(file);
+      assert.ok(html.includes('/assets/bundle/themed-common.css?v='), `${file} 默认壳层缺少 themed-common.css 资产包`);
+      assert.ok(html.includes('/assets/bundle/themed-post.js?v='), `${file} 默认壳层缺少 themed-post.js 资产包`);
+      assert.ok(!html.includes('href="/strategy-guide.css"'), `${file} 默认模式不应再单文件加载 strategy-guide.css`);
+      assert.ok(!html.includes('src="/strategy-guide.js"'), `${file} 默认模式不应再单文件加载 strategy-guide.js`);
+      assert.ok(!html.includes('<!-- SHELL:HEAD -->') && !html.includes('<!-- SHELL:SCRIPTS -->'), `${file} 壳层占位符未替换`);
+    }
+    const prevNoBundle = process.env.NO_ASSET_BUNDLE;
+    try {
+      process.env.NO_ASSET_BUNDLE = '1';
+      for (const page of pages) {
+        const head = htmlShell.buildHead(page);
+        const scripts = htmlShell.buildScripts(page);
+        assert.ok(head.includes('/strategy-guide.css'), `${page} 单文件模式缺少 strategy-guide.css`);
+        assert.ok(scripts.includes('/strategy-guide.js'), `${page} 单文件模式缺少 strategy-guide.js`);
+        if (scripts.includes('/site-footer.js')) {
+          assert.ok(scripts.indexOf('/site-footer.js') < scripts.indexOf('/strategy-guide.js'), `${page} 脚本顺序应为 footer 后加载 guide`);
+        }
+      }
+      for (const file of themes) {
+        const html = htmlShell.renderThemedPage(file);
+        assert.ok(html.includes('href="/strategy-guide.css"'), `${file} 单文件模式缺少 strategy-guide.css`);
+        assert.ok(html.includes('src="/strategy-guide.js"'), `${file} 单文件模式缺少 strategy-guide.js`);
+      }
+    } finally {
+      if (prevNoBundle === undefined) delete process.env.NO_ASSET_BUNDLE;
+      else process.env.NO_ASSET_BUNDLE = prevNoBundle;
     }
     const footer = fs.readFileSync(path.join(ROOT, 'public', 'site-footer.js'), 'utf8');
     assert.ok(footer.includes('data-strategy-guide-open'), '页脚缺少策略说明入口');
