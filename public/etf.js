@@ -237,12 +237,6 @@
     } else if (t.id === 'etfVolumeCard') {
       if (state) renderTable(state.etfs || []);
       renderSrPanel();
-    } else if (t.id === 'etfPeersCard') {
-      if (typeof window.repaintEtfPeers === 'function') window.repaintEtfPeers();
-    } else if (t.id === 'qqqTop3StrategyCard') {
-      if (window.SiteQqqTop3Strategy && typeof window.SiteQqqTop3Strategy.repaint === 'function') window.SiteQqqTop3Strategy.repaint();
-    } else if (t.id === 'etfMidtermCard') {
-      if (window.EtfMidterm && typeof window.EtfMidterm.repaint === 'function') window.EtfMidterm.repaint();
     }
   }, true);
 

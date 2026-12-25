@@ -1,4 +1,5 @@
 // 全站顶层模块统一编号折叠节点（10 个旧页 main.wrap + 五风格主题页配置宿主共用）。
+// 动态同步：监听宿主直接子变化，统一重排 ①…，兼容已存在的顶层 details 与运行后插入的 section。
 // 依赖 etf-node.js（EtfNode）与 etf-peers.css（.etp-fold/.etp-node-fold/.site-fold-node）。
 (function () {
   'use strict';
@@ -73,58 +74,167 @@
     return main ? { host: main, themed: false, skip: [] } : null;
   }
 
-  function enhance() {
-    if (document.documentElement.dataset.siteFoldReady === '1') return;
+  // 宿主直接子模块：尚未包装的 section + 已有顶层模块 details（旧页静态节点或跨同步保留的包装）。
+  function collectModules(host, themed, skip) {
+    const out = [];
+    Array.from(host.children).forEach((el) => {
+      if (el.closest('.site-fold-body')) return;
+      if (el.tagName === 'SECTION') {
+        if (themed && skip.includes(el.id)) return;
+        if (el.id === 'globalGlossary' || el.classList.contains('global-glossary')) return;
+        if (el.hasAttribute('data-no-fold')) return;
+        out.push(el);
+      } else if (el.tagName === 'DETAILS' && el.classList.contains('etp-fold') && el.classList.contains('etp-node-fold')) {
+        if (el.hasAttribute('data-no-fold')) return;
+        out.push(el);
+      }
+    });
+    return out;
+  }
+
+  function applySummary(det, badge, title, sub, opts) {
+    const o = opts || {};
+    const sig = [badge, title, sub, o.titleClass || '', o.closedHint || '', o.openHint || ''].join('\u0001');
+    if (det.dataset.siteSummarySig === sig) return;
+    let sum = det.querySelector(':scope > summary');
+    if (!sum) {
+      sum = document.createElement('summary');
+      sum.className = 'etp-fold-summary';
+      det.insertBefore(sum, det.firstChild);
+    }
+    sum.innerHTML = EN.summaryHtml(badge, title, {
+      titleClass: o.titleClass || '',
+      closedHint: o.closedHint || undefined,
+      openHint: o.openHint || undefined,
+      sub: sub || '',
+      pillHtml: o.pillHtml || '',
+    });
+    sum.dataset.etfNodeReady = '1';
+    det.dataset.siteSummarySig = sig;
+  }
+
+  function syncPeersPrefix(rootEl, badge) {
+    const peers = rootEl && rootEl.id === 'etfPeersModule'
+      ? rootEl
+      : (rootEl && rootEl.querySelector ? rootEl.querySelector('#etfPeersModule') : null);
+    if (!peers) return;
+    const cur = (peers.dataset && peers.dataset.nodePrefix) || '';
+    if (cur === badge) return;
+    if (typeof window.setEtfPeersPrefix === 'function') {
+      try {
+        window.setEtfPeersPrefix(badge);
+        if (((peers.dataset && peers.dataset.nodePrefix) || '') === badge) return;
+      } catch (_) { /* 回退直接写 dataset */ }
+    }
+    peers.dataset.nodePrefix = badge;
+  }
+
+  function wrapSection(sec, badge, index, themed) {
+    const title = titleOf(sec, index);
+    const sub = clean(sec.getAttribute('data-fold-sub'));
+    if (themed) tidyThemeHeader(sec);
+    else tidyHeader(sec);
+    const det = document.createElement('details');
+    det.className = 'etp-fold etp-node-fold site-fold-node';
+    if (sec.id) det.dataset.siteFold = sec.id;
+    if (sec.hasAttribute('data-fold-managed-children')) det.setAttribute('data-fold-managed-children', '');
+    det.dataset.siteIndex = badge;
+    const sum = document.createElement('summary');
+    sum.className = 'etp-fold-summary';
+    sum.innerHTML = EN.summaryHtml(badge, title, { sub });
+    sum.dataset.etfNodeReady = '1';
+    const body = document.createElement('div');
+    body.className = 'etp-fold-body site-fold-body';
+    sec.classList.add('site-fold-inner');
+    sec.parentNode.insertBefore(det, sec);
+    body.appendChild(sec);
+    det.appendChild(sum);
+    det.appendChild(body);
+    det.dataset.siteSummarySig = [badge, title, sub, '', '', ''].join('\u0001');
+    return det;
+  }
+
+  let observer = null;
+  let queued = false;
+  let syncing = false;
+
+  function queueSync() {
+    if (queued) return;
+    queued = true;
+    Promise.resolve().then(() => {
+      queued = false;
+      sync();
+    });
+  }
+
+  function sync() {
+    if (syncing) return;
     const resolved = resolveHost();
     if (!resolved) return;
     const { host, themed, skip } = resolved;
-    const sections = Array.from(host.children).filter((el) => el.tagName === 'SECTION'
-      && !el.closest('.site-fold-body')
-      && !(themed && skip.includes(el.id))
-      && el.id !== 'globalGlossary'
-      && !el.classList.contains('global-glossary'));
-    if (!sections.length) return;
-    document.documentElement.dataset.siteFoldReady = '1';
-    let firstDet = null;
-    sections.forEach((sec, idx) => {
-      if (sec.hasAttribute('data-no-fold')) return;
-      const n = idx + 1;
-      const title = titleOf(sec, n);
-      const sub = clean(sec.getAttribute('data-fold-sub'));
-      if (themed) tidyThemeHeader(sec);
-      else tidyHeader(sec);
-      const det = document.createElement('details');
-      det.className = 'etp-fold etp-node-fold site-fold-node';
-      if (sec.id) det.dataset.siteFold = sec.id;
-      if (sec.hasAttribute('data-fold-managed-children')) det.setAttribute('data-fold-managed-children', '');
-      const sum = document.createElement('summary');
-      sum.className = 'etp-fold-summary';
-      sum.innerHTML = EN.summaryHtml(EN.formatIdx(String(n)), title, { sub });
-      const body = document.createElement('div');
-      body.className = 'etp-fold-body site-fold-body';
-      sec.classList.add('site-fold-inner');
-      sec.parentNode.insertBefore(det, sec);
-      body.appendChild(sec);
-      det.appendChild(sum);
-      det.appendChild(body);
-      const badge = EN.formatIdx(String(n));
-      if (sec.id === 'etfPeersModule') {
-        if (typeof window.setEtfPeersPrefix === 'function') window.setEtfPeersPrefix(badge);
-        sec.dataset.nodePrefix = badge;
+    syncing = true;
+    if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
+    try {
+      const modules = collectModules(host, themed, skip);
+      if (!modules.length) return;
+      let firstDet = null;
+      let firstEver = document.documentElement.dataset.siteFoldReady !== '1';
+      modules.forEach((el, idx) => {
+        const n = idx + 1;
+        const badge = EN.formatIdx(String(n));
+        if (el.tagName === 'DETAILS') {
+          if (el.classList.contains('site-fold-node')) {
+            const sec = el.querySelector(':scope > .site-fold-body > section.site-fold-inner');
+            const title = sec ? titleOf(sec, n) : clean(el.getAttribute('data-fold-title')) || clean(el.getAttribute('data-node-title')) || `模块 ${n}`;
+            const sub = clean((sec && sec.getAttribute('data-fold-sub')) || el.getAttribute('data-node-sub') || '');
+            applySummary(el, badge, title, sub, {
+              titleClass: el.getAttribute('data-node-title-class') || '',
+              closedHint: el.getAttribute('data-node-closed-hint') || undefined,
+              openHint: el.getAttribute('data-node-open-hint') || undefined,
+            });
+            el.dataset.siteIndex = badge;
+            if (sec && sec.id) el.dataset.siteFold = sec.id;
+            if (sec && sec.hasAttribute('data-fold-managed-children')) el.setAttribute('data-fold-managed-children', '');
+          } else {
+            const title = clean(el.getAttribute('data-node-title')) || clean(el.getAttribute('data-fold-title')) || clean(el.id) || `模块 ${n}`;
+            const sub = clean(el.getAttribute('data-node-sub')) || clean(el.getAttribute('data-fold-sub'));
+            el.dataset.nodeIdx = badge;
+            applySummary(el, badge, title, sub, {
+              titleClass: el.getAttribute('data-node-title-class') || '',
+              closedHint: el.getAttribute('data-node-closed-hint') || undefined,
+              openHint: el.getAttribute('data-node-open-hint') || undefined,
+            });
+          }
+          syncPeersPrefix(el, badge);
+          if (!firstDet) firstDet = el;
+          return;
+        }
+        const det = wrapSection(el, badge, n, themed);
+        syncPeersPrefix(el, badge);
+        if (!firstDet) firstDet = det;
+      });
+      if (firstEver) {
+        document.documentElement.dataset.siteFoldReady = '1';
+        if (firstDet) firstDet.open = true;
       }
-      if (!firstDet) {
-        firstDet = det;
-        det.open = true;
+      // Tab 首次打开：首个模块默认展开，并按展开联动规则自动展开第二个模块。
+      if (firstEver && firstDet) {
+        const kick = () => {
+          if (firstDet.open && EN.expandRelated) EN.expandRelated(firstDet);
+        };
+        const schedule = () => window.setTimeout(kick, 80);
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
+        else schedule();
       }
-    });
-    // Tab 首次打开：首个模块默认展开，并按展开联动规则自动展开第二个模块。
-    if (firstDet) {
-      const kick = () => {
-        if (firstDet.open && EN.expandRelated) EN.expandRelated(firstDet);
-      };
-      const schedule = () => window.setTimeout(kick, 80);
-      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
-      else schedule();
+    } finally {
+      syncing = false;
+      if (typeof MutationObserver !== 'undefined' && host.isConnected) {
+        observer = new MutationObserver(queueSync);
+        observer.observe(host, { childList: true });
+      }
     }
   }
 
@@ -144,16 +254,22 @@
     let id = raw;
     try { id = decodeURIComponent(raw); } catch (_) { /* 保留原串 */ }
     const el = document.getElementById(id);
-    const det = el && el.closest ? el.closest('details.site-fold-node') : null;
+    const det = el && el.closest ? el.closest('details.etp-fold') : null;
     if (!det || det.open) return;
     det.open = true;
-    document.dispatchEvent(new CustomEvent('site:foldopen', { detail: { details: det } }));
+    if (det.classList.contains('site-fold-node')) {
+      document.dispatchEvent(new CustomEvent('site:foldopen', { detail: { details: det } }));
+    }
     window.requestAnimationFrame(() => {
       try { el.scrollIntoView({ block: 'start' }); } catch (_) { /* 忽略 */ }
     });
   }
 
   window.addEventListener('hashchange', openHash);
-  enhance();
+  window.SiteModuleFold = { sync, refresh: sync };
+  sync();
   openHash();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => { sync(); openHash(); }, { once: true });
+  }
 })();

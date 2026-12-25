@@ -345,14 +345,8 @@
     </section>`;
   }
 
-  function renderInner(data, state, showHead) {
-    const head = showHead
-      ? `<div class="q3s-module-head">${window.EtfNode
-        ? window.EtfNode.headHtml('⑥', TITLE, { sub: DESC })
-        : `<span class="etp-node-idx" aria-hidden="true">⑥</span><span class="etp-node-title">${esc(TITLE)}</span><span class="etp-node-sub">${esc(DESC)}</span>`}</div>`
-      : '';
+  function renderInner(data, state) {
     return `<div class="q3s-inner">
-      ${head}
       ${renderTop(data, state)}
       <div class="q3s-chart-panel">
         <div class="q3s-view-tabs" role="tablist" aria-label="图表视图">
@@ -370,27 +364,7 @@
     if (!host || !host._q3sData) return;
     const data = host._q3sData;
     const state = host._q3sState;
-    const onTheme = !!document.documentElement.dataset.pack;
-    let wrap;
-    if (!onTheme) {
-      const prev = host.querySelector('#qqqTop3StrategyCard');
-      const wasOpen = !!(prev && prev.open);
-      const sum = window.EtfNode
-        ? window.EtfNode.summaryHtml('⑥', TITLE, {
-          pillHtml: `<span class="q3s-pill">${esc(state.view === 'trend' ? `${state.range} · ${STRATEGY_NAMES[state.strategyFilter || 'all']}` : '净值对照')}</span>`,
-          subHtml: `<span class="etp-node-sub">${esc(DESC)}</span>`,
-        })
-        : `<span class="etp-node-title">${esc(TITLE)}</span>`;
-      host.innerHTML = `<details class="etp-fold etp-node-fold etf-page-node q3s-node" id="qqqTop3StrategyCard"${wasOpen ? ' open' : ''}>
-        <summary class="etp-fold-summary">${sum}</summary>
-        <div class="etp-fold-body etf-page-node-body">${renderInner(data, state, false)}</div>
-      </details>`;
-      wrap = host.querySelector('#qqqTop3StrategyCard');
-    } else {
-      host.innerHTML = `<div class="q3s-node q3s-theme-node">${renderInner(data, state, true)}</div>`;
-      wrap = host.querySelector('.q3s-theme-node');
-    }
-    if (!wrap) return;
+    host.innerHTML = renderInner(data, state);
     requestAnimationFrame(() => {
       if (state.view === 'trend') paintTrend(host);
       else paintPerf(host);
@@ -546,13 +520,6 @@
       const body = host.querySelector('[data-q3s-plan-body]');
       if (body) body.innerHTML = planBodyHtml(host._q3sData, v);
     });
-    host.addEventListener('toggle', (ev) => {
-      const t = ev.target;
-      if (t && t.id === 'qqqTop3StrategyCard' && t.open) requestAnimationFrame(() => {
-        if (host._q3sState && host._q3sState.view === 'trend') paintTrend(host);
-        else paintPerf(host);
-      });
-    }, true);
   }
 
   function paintTrend(host) {
@@ -1062,16 +1029,16 @@
     if (!anchor) return;
     let box = document.getElementById('qqqTop3StrategyThemeBox');
     if (!box) {
-      box = document.createElement('div');
+      box = document.createElement('section');
       box.id = 'qqqTop3StrategyThemeBox';
-      box.className = 'q3s-theme-box etp-chart-scope';
+      box.className = 'q3s-theme-box q3s-host etp-chart-scope';
+      box.setAttribute('data-fold-title', TITLE);
+      box.setAttribute('data-fold-sub', DESC);
       const fold = anchor.closest ? anchor.closest('details.site-fold-node') : null;
       if (fold && fold.parentElement) fold.parentElement.insertBefore(box, fold.nextSibling);
       else if (anchor.parentElement) anchor.parentElement.insertBefore(box, anchor.nextSibling);
       else anchor.appendChild(box);
-    }
-    if (window.EtfMidterm && typeof window.EtfMidterm._placeAfterQqq === 'function') {
-      try { window.EtfMidterm._placeAfterQqq(box); } catch (e) { /* ignore */ }
+      if (window.SiteModuleFold && typeof window.SiteModuleFold.sync === 'function') window.SiteModuleFold.sync();
     }
     mount(box, { node: true });
   }

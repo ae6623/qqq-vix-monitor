@@ -50,6 +50,16 @@
     return headContent(idx, title, opts);
   }
 
+  function parentPrefix(el) {
+    const outer = el && el.closest ? el.closest('details.site-fold-node') : null;
+    const badge = outer ? outer.querySelector(':scope > summary .etp-node-idx') : null;
+    return badge ? String(badge.textContent || '').trim() : '';
+  }
+
+  function deriveIdx(el, key) {
+    return formatIdx(key, parentPrefix(el));
+  }
+
   // 静态 HTML 节点：<details data-etf-node data-node-idx="⑤" data-node-title="…" data-node-sub="…">
   function mountSummaries(scope) {
     const root = scope || document;
@@ -251,7 +261,7 @@
     animateFold(det, !det.open, 620, () => { det._foldAnimRunning = false; }, true);
   }, true);
 
-  window.EtfNode = { formatIdx, summaryHtml, headHtml, mountSummaries, animateFold, expandRelated: autoExpandRelated };
+  window.EtfNode = { formatIdx, summaryHtml, headHtml, mountSummaries, animateFold, expandRelated: autoExpandRelated, parentPrefix, deriveIdx };
 
   const markSiteReady = () => document.documentElement.classList.add('site-ready');
   const initNodeLayer = () => {

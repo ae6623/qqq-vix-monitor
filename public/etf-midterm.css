@@ -1,9 +1,7 @@
 /* 中期选举走势对比组件（共享：旧页 /etf 与五风格主题页）。
  * 配色只走 --mt-* 语义 token；默认映射旧页/主题的 --etp-*，浅色主题单独覆盖保证对比度。 */
 
-.etf-midterm,
-.mt-node,
-.mt-theme-node {
+.etf-midterm {
   --mt-text: var(--etp-text, #f3f5f8);
   --mt-muted: var(--etp-muted, #8b93a1);
   --mt-bg: var(--etp-bg, #111318);
@@ -36,11 +34,8 @@
 
 /* 旧页浅色主题（editorial / briefing / tqqq） */
 html[data-theme="editorial"] .etf-midterm,
-html[data-theme="editorial"] .mt-node,
 html[data-theme="briefing"] .etf-midterm,
-html[data-theme="briefing"] .mt-node,
-html[data-theme="tqqq"] .etf-midterm,
-html[data-theme="tqqq"] .mt-node {
+html[data-theme="tqqq"] .etf-midterm {
   --mt-qqq-current: #cf1322;
   --mt-qqq-history: #1d5fa8;
   --mt-spx-current: #8a4f00;
@@ -55,8 +50,7 @@ html[data-theme="tqqq"] .mt-node {
   --mt-tip-bg: #ffffff;
   --mt-tip-text: #1a1a1a;
 }
-html[data-theme="briefing"] .etf-midterm,
-html[data-theme="briefing"] .mt-node {
+html[data-theme="briefing"] .etf-midterm {
   --mt-qqq-current: #b4232b;
   --mt-qqq-history: #23468c;
   --mt-spx-current: #8a4f00;
@@ -64,8 +58,7 @@ html[data-theme="briefing"] .mt-node {
   --mt-dot-stroke: #ffffff;
   --mt-tip-text: #14213d;
 }
-html[data-theme="tqqq"] .etf-midterm,
-html[data-theme="tqqq"] .mt-node {
+html[data-theme="tqqq"] .etf-midterm {
   --mt-qqq-current: #c2333e;
   --mt-qqq-history: #1d4ed8;
   --mt-spx-current: #7c2d12;
@@ -76,11 +69,8 @@ html[data-theme="tqqq"] .mt-node {
 
 /* 五风格主题页：V1 / V3 / V4 浅色，V2 / V5 深色 */
 html[data-pack="v1"] .etf-midterm,
-html[data-pack="v1"] .mt-theme-node,
 html[data-pack="v3"] .etf-midterm,
-html[data-pack="v3"] .mt-theme-node,
-html[data-pack="v4"] .etf-midterm,
-html[data-pack="v4"] .mt-theme-node {
+html[data-pack="v4"] .etf-midterm {
   --mt-qqq-current: #b4232b;
   --mt-qqq-history: #1d5fa8;
   --mt-spx-current: #8a4f00;
@@ -95,23 +85,20 @@ html[data-pack="v4"] .mt-theme-node {
   --mt-tip-bg: #ffffff;
   --mt-tip-text: #14213d;
 }
-html[data-pack="v3"] .etf-midterm,
-html[data-pack="v3"] .mt-theme-node {
+html[data-pack="v3"] .etf-midterm {
   --mt-qqq-current: #b4232b;
   --mt-qqq-history: #23468c;
   --mt-spx-current: #8a4f00;
   --mt-spx-history: #5b4b9a;
 }
-html[data-pack="v4"] .etf-midterm,
-html[data-pack="v4"] .mt-theme-node {
+html[data-pack="v4"] .etf-midterm {
   --mt-qqq-current: #b32633;
   --mt-qqq-history: #1d4ed8;
   --mt-spx-current: #7c2d12;
   --mt-spx-history: #6b4bd1;
   --mt-tip-text: #111510;
 }
-html[data-pack="v2"] .etf-midterm,
-html[data-pack="v2"] .mt-theme-node {
+html[data-pack="v2"] .etf-midterm {
   --mt-qqq-current: #fb7185;
   --mt-qqq-history: #60a5fa;
   --mt-spx-current: #fbbf24;
@@ -120,8 +107,7 @@ html[data-pack="v2"] .mt-theme-node {
   --mt-anno-down: #93c5fd;
   --mt-anno-up: #86efac;
 }
-html[data-pack="v5"] .etf-midterm,
-html[data-pack="v5"] .mt-theme-node {
+html[data-pack="v5"] .etf-midterm {
   --mt-qqq-current: #fca5a5;
   --mt-qqq-history: #38bdf8;
   --mt-spx-current: #fbbf24;
@@ -142,33 +128,9 @@ html[data-pack="v5"] .mt-theme-node {
 .etf-midterm *::before,
 .etf-midterm *::after { box-sizing: border-box; }
 
-.mt-pill {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  padding: 2px 8px;
-  border: 1px solid var(--mt-border);
-  border-radius: 999px;
-  background: var(--mt-bg-2);
-  color: var(--mt-text);
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-.mt-node .etp-node-sub { line-height: 1.55; }
-.mt-node .etp-fold-body { padding: 10px 12px; }
-
 .mt-theme-box {
-  margin-top: 12px;
   min-width: 0;
   max-width: 100%;
-}
-.mt-theme-node {
-  padding: 14px 16px;
-  border: 1px solid var(--mt-border);
-  border-radius: var(--mt-radius);
-  background: var(--mt-bg-2);
 }
 
 .mt-top {
@@ -542,8 +504,6 @@ html[data-pack="v5"] .mt-theme-node {
   .mt-seg { align-self: flex-start; }
   .mt-stats { grid-template-columns: 1fr; }
   .mt-stat-row .k { min-width: 62px; }
-  .mt-node .etp-fold-body { padding: 8px 6px; }
-  .mt-theme-node { padding: 10px 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mt-seg button,

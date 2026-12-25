@@ -1,9 +1,8 @@
 /* QQQ 三大稳健策略组件（共享：旧页 /etf 与五风格主题页，模块 1 下方、中期选举之前）。
  * 全部配色走 --q3s-* 语义 token；默认深色适配旧页默认/终端/赛博，浅色主题与主题页单独覆盖保证对比度 ≥ 4.5。 */
 
-.q3s-node,
 .q3s-theme-box,
-.q3s-node,
+.q3s-host,
 .q3s-loading,
 .q3s-empty {
   --q3s-text: var(--etp-text, #f3f5f8);
@@ -58,9 +57,6 @@
 }
 
 /* 旧页浅色主题（editorial / briefing / tqqq） */
-html[data-theme="editorial"] .q3s-node,
-html[data-theme="briefing"] .q3s-node,
-html[data-theme="tqqq"] .q3s-node,
 html[data-theme="editorial"] .q3s-theme-box,
 html[data-theme="briefing"] .q3s-theme-box,
 html[data-theme="tqqq"] .q3s-theme-box {
@@ -199,8 +195,6 @@ html[data-pack="v5"] .q3s-theme-box {
   border: 1px solid var(--q3s-border-soft);
   border-radius: var(--q3s-radius);
 }
-.q3s-node .etp-fold-body { padding: 10px 12px; }
-.q3s-node .etp-node-sub { line-height: 1.55; }
 .q3s-pill {
   display: inline-flex;
   align-items: center;
@@ -215,40 +209,7 @@ html[data-pack="v5"] .q3s-theme-box {
   white-space: nowrap;
 }
 
-.q3s-theme-box { margin-top: 12px; min-width: 0; max-width: 100%; }
-.q3s-theme-node {
-  padding: 14px 16px;
-  border: 1px solid var(--q3s-border);
-  border-radius: var(--q3s-radius);
-  background: var(--q3s-bg-2);
-}
-.q3s-module-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  padding: 0 0 9px;
-  border-bottom: 1px solid var(--q3s-border);
-}
-.q3s-module-head .etp-node-idx {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-  height: 20px;
-  padding: 0 5px;
-  border: 1px solid var(--q3s-accent);
-  border-radius: 999px;
-  background: var(--q3s-accent);
-  color: var(--q3s-bg);
-  font-size: 10.5px;
-  font-weight: 800;
-  line-height: 1;
-  white-space: nowrap;
-}
-.q3s-module-head .etp-node-title { font-size: 13px; font-weight: 800; line-height: 1.4; color: var(--q3s-text); overflow-wrap: anywhere; }
-.q3s-module-head .etp-node-sub { flex: 1 0 100%; font-size: 11px; line-height: 1.5; color: var(--q3s-muted); overflow-wrap: anywhere; }
+.q3s-theme-box { min-width: 0; max-width: 100%; }
 .q3s-inner { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .q3s-muted { color: var(--q3s-muted); font-weight: 500; font-size: 12px; }
 
@@ -666,8 +627,6 @@ html[data-pack="v4"] .q3s-tab.active {
   .q3s-cards { grid-template-columns: 1fr; }
   .q3s-plan-grid { grid-template-columns: 1fr; }
   .q3s-chart-panel, .q3s-plan-panel { padding: 9px; }
-  .q3s-theme-node { padding: 10px 9px; }
-  .q3s-node .etp-fold-body { padding: 8px 6px; }
   .q3s-legend { gap: 4px 5px; }
   .q3s-legend-hint { flex: 1 0 100%; margin-left: 0; }
   .q3s-ind-btn { padding: 3px 8px; font-size: 10.5px; }
@@ -676,7 +635,6 @@ html[data-pack="v4"] .q3s-tab.active {
   .q3s-level-label { font-size: 9px; }
   .q3s-axis-y, .q3s-axis-x { font-size: 9.5px; }
   .q3s-sig-label { font-size: 9px; }
-  .q3s-module-head .etp-node-title { font-size: 12px; }
 }
 @media (max-width: 390px) {
   .q3s-card { padding: 9px 8px; }

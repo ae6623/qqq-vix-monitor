@@ -182,25 +182,18 @@
     </details>`;
   }
 
-  function render(host, payload, opts) {
+  function render(host, payload) {
     if (!host) return;
     const data = payload || {};
     const fc = data.forecast;
     if (!fc || !Array.isArray(fc.items)) return;
     const rv = data.review || null;
-    const idx = (opts && opts.idx) || '⑤';
+    const idx = window.EtfNode ? window.EtfNode.deriveIdx(host, '4') : '④';
     const subCardsHtml = buildSubCardsHtml(fc, data.forecastV2);
     const wasOpen = !!host.querySelector('.etf-rv-collapse[open]');
     host.innerHTML = rv && Array.isArray(rv.items) && rv.items.length
       ? buildReviewHtml(rv, subCardsHtml, idx, wasOpen)
       : buildFallbackHtml(subCardsHtml, idx, wasOpen);
-  }
-
-  function themeIdx() {
-    const fn = global.SiteForecast && global.SiteForecast.themePrefix;
-    const prefix = typeof fn === 'function' ? fn() : '';
-    if (!prefix) return '⑤';
-    return window.EtfNode ? window.EtfNode.formatIdx('4', prefix) : `${prefix}-4`;
   }
 
   function renderTheme(payload) {
@@ -216,7 +209,7 @@
       if (diff && diff.parentNode === root) root.insertBefore(host, diff.nextSibling);
       else root.appendChild(host);
     }
-    render(host, payload || window.__etfApiData, { idx: themeIdx() });
+    render(host, payload || window.__etfApiData);
   }
 
   window.addEventListener('etf-api-data', (ev) => {

@@ -7,9 +7,7 @@
     if (!fc) return;
     const main = $('etfForecastMain');
     if (main && window.SiteForecast) {
-      window.SiteForecast.render(main, { forecast: fc, forecastV2: fcV2, etfs: etfs || [] }, {
-        nodes: { v1: { idx: '①' }, v2: { idx: '②' } },
-      });
+      window.SiteForecast.render(main, { forecast: fc, forecastV2: fcV2, etfs: etfs || [] });
     }
     const payload = {
       forecast: fc,
@@ -19,9 +17,9 @@
       updatedAt,
     };
     const rvBox = $('etfReviewBox');
-    if (rvBox && window.EtfReview) window.EtfReview.render(rvBox, payload, { idx: '⑤' });
+    if (rvBox && window.EtfReview) window.EtfReview.render(rvBox, payload);
     const diffBox = $('etfDiffBox');
-    if (diffBox && window.EtfDiff) window.EtfDiff.render(diffBox, payload, { idx: '④' });
+    if (diffBox && window.EtfDiff) window.EtfDiff.render(diffBox, payload);
     const algoBox = $('etfAlgoDoc');
     if (algoBox && window.SiteForecast && window.SiteForecast.renderAlgoDoc) {
       window.SiteForecast.renderAlgoDoc(algoBox, payload);

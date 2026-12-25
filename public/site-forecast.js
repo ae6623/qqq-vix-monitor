@@ -1054,7 +1054,13 @@
       container.innerHTML = '';
     }
     const width = container.clientWidth || (opts && opts.width) || 760;
-    const nodes = opts && opts.nodes ? opts.nodes : null;
+    let nodes = opts && opts.nodes ? opts.nodes : null;
+    if (!nodes && window.EtfNode) {
+      nodes = {
+        v1: { idx: window.EtfNode.deriveIdx(container, '1') },
+        v2: { idx: window.EtfNode.deriveIdx(container, '2') },
+      };
+    }
     const hasV2 = !!(fcV2 && Array.isArray(fcV2.items) && fcV2.items.length);
     const playIntro = !!(nodes && nodes.v1 && nodes.v2 && hasV2 && !introPlayed && !container._sfcIntroDone);
     const p1 = ensurePanelEl(container, 'v1');
@@ -1109,6 +1115,9 @@
   }
 
   function themePrefix() {
+    if (window.EtfNode && typeof window.EtfNode.parentPrefix === 'function') {
+      return window.EtfNode.parentPrefix(themeRoot);
+    }
     const outer = themeRoot && themeRoot.closest ? themeRoot.closest('details.site-fold-node') : null;
     const badge = outer ? outer.querySelector(':scope > summary .etp-node-idx') : null;
     return badge ? String(badge.textContent || '').trim() : '';
@@ -1199,6 +1208,8 @@
       else (document.querySelector('main') || document.body).prepend(themeRoot);
     }
     themeRoot.className = 'sfc-module sfc-root';
+    themeRoot.setAttribute('data-fold-title', '今日预判与实时预判历史');
+    themeRoot.setAttribute('data-fold-sub', '经典预判 V1 / 夜盘双擎 V2 / V1-V2 差异对照 / 每日复盘');
     themeRoot.setAttribute('data-fold-managed-children', '');
     themeRoot.setAttribute('aria-label', '今日预判与实时预判历史');
     themeRoot.innerHTML = '<div class="sfc-loading">正在加载实时预判数据…</div>';

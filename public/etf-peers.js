@@ -66,40 +66,40 @@
     { key: 'turnoverRate', label: '换手率', unit: '%', histKey: 'tr', kind: 'pct' },
   ];
 
+  const PEERS_TITLE = 'A 股纳指 ETF 全市场对比';
+  const PEERS_SUB = '全市场纳指 ETF 走势对比 · 多标的追赶与交叉预测 · 未来一周预测 · 汇总对比表';
+
   function ensureRoot() {
     let root = $('etfPeersModule');
-    if (root) {
-      root.classList.add('etp-module');
-      return root;
+    if (!root) {
+      root = document.createElement('section');
+      root.id = 'etfPeersModule';
+      const fc = $('etfForecastModule');
+      if (fc && fc.parentElement) {
+        fc.parentElement.insertBefore(root, fc.nextSibling);
+      } else {
+        const pack = document.documentElement.dataset.pack;
+        let anchor = null;
+        if (pack === 'v2') anchor = $('watchlistBlock');
+        else if (pack === 'v3') anchor = $('matrix');
+        else if (pack === 'v1' || pack === 'v5') anchor = $('sec-verdict');
+        if (anchor && anchor.parentElement) anchor.parentElement.insertBefore(root, anchor);
+        else {
+          const main = document.querySelector('main');
+          const first = main && main.querySelector('section');
+          if (main && first) main.insertBefore(root, first.nextSibling);
+          else (main || document.body).appendChild(root);
+        }
+      }
     }
-    root = document.createElement('section');
-    root.id = 'etfPeersModule';
-    root.className = 'etp-module';
+    root.classList.add('etp-module');
     root.setAttribute('aria-label', 'A股纳指ETF全市场对比');
-    const fc = $('etfForecastModule');
-    if (fc && fc.parentElement) {
-      fc.parentElement.insertBefore(root, fc.nextSibling);
-      return root;
-    }
-    const pack = document.documentElement.dataset.pack;
-    let anchor = null;
-    if (pack === 'v2') anchor = $('watchlistBlock');
-    else if (pack === 'v3') anchor = $('matrix');
-    else if (pack === 'v1' || pack === 'v5') anchor = $('sec-verdict');
-    if (anchor && anchor.parentElement) anchor.parentElement.insertBefore(root, anchor);
-    else {
-      const main = document.querySelector('main');
-      const first = main && main.querySelector('section');
-      if (main && first) main.insertBefore(root, first.nextSibling);
-      else (main || document.body).appendChild(root);
-    }
+    if (!root.getAttribute('data-fold-title')) root.setAttribute('data-fold-title', PEERS_TITLE);
+    if (!root.getAttribute('data-fold-sub')) root.setAttribute('data-fold-sub', PEERS_SUB);
     return root;
   }
 
   const root = ensureRoot();
-  // 旧页把「未来一周」独立为页面级节点放在每日复盘之上；主题页仍由本模块内部承载。
-  const externalWeekHost = $('etpWeekForecast');
-  const externalWeekCard = externalWeekHost ? externalWeekHost.closest('details.etp-fold') : null;
   root.innerHTML = '<div class="etp-loading">正在加载 A 股全市场纳指 ETF 对比数据…</div>';
 
   let lastData = null;
@@ -1880,10 +1880,7 @@
     return `<span class="etp-node-idx" aria-hidden="true">${esc(idx)}</span><span class="etp-node-title${o.titleClass ? ` ${o.titleClass}` : ''}">${esc(title)}</span>${o.pillHtml || ''}${o.subHtml || ''}`;
   }
 
-  // 未来一周节点编号固定 ③ / ③-x，不受所在模块前缀（旧页 ⑥）影响。
-  function weekSummaryHtml(key, title, opts) {
-    return nodeSummaryHtml(key, title, Object.assign({ prefix: '' }, opts || {}));
-  }
+  // 所有节点编号统一由 root.dataset.nodePrefix 派生（④-x / ④-x-y）。
 
   function renderWeekOutlookHtml(wf, colorOf, outlookModel) {
     const horizons = buildWeekOutlook(wf);
@@ -1946,7 +1943,7 @@
         ${cellsHtml}
       </tr>`;
     }).join('');
-    const outlookSummary = weekSummaryHtml('3-1', '预测结论：今日 / 明日 / 未来一周方向一览', {
+    const outlookSummary = nodeSummaryHtml('3-1', '预测结论：今日 / 明日 / 未来一周方向一览', {
       titleClass: 'wk-card-title',
       subHtml: '<span class="wk-card-meta etp-node-sub">方向规则：上涨概率 &gt;50.5% 看涨（红） / &lt;49.5% 看跌（绿） / 其间震荡 · 上涨概率为校准概率（非涨跌幅）· 红涨绿跌</span>',
     });
@@ -3172,9 +3169,7 @@
     const wf = resolveWeekForecast(peers, checkedItems, activePair);
     const allItems = Array.isArray(peers.items) ? peers.items.filter((it) => !it.lof) : [];
     const colorOf = buildColorMap(allItems.map((it) => it.code));
-    const isTopWeek = !!externalWeekHost && host === externalWeekHost;
-    const shellW = isTopWeek && externalWeekCard ? externalWeekCard.clientWidth : 0;
-    const hostW = Math.max(280, Math.round(host.clientWidth || ($('etpProject') && $('etpProject').clientWidth) || (shellW ? shellW - 28 : 0) || 960));
+    const hostW = Math.max(280, Math.round(host.clientWidth || ($('etpProject') && $('etpProject').clientWidth) || 960));
     const cols = hostW < 640 ? 1 : (checkedItems.length >= 3 ? 3 : Math.max(1, checkedItems.length));
     const estCardW = Math.max(250, Math.floor((hostW - (cols - 1) * 10) / cols) - 20);
 
@@ -3337,7 +3332,7 @@
           ${outlookHtml}
           <details class="etp-fold etp-node-fold etp-week-table-card" id="etpWeekTableCard"${weekTableOpen ? ' open' : ''}>
             <summary class="etp-fold-summary">
-              ${weekSummaryHtml('3-2', '未来一周核心 ETF 逐日预测列表（513100 国泰 / 513300 华夏 / 159509 纳指科技）', { titleClass: 'wk-card-title' })}
+              ${nodeSummaryHtml('3-2', '未来一周核心 ETF 逐日预测列表（513100 国泰 / 513300 华夏 / 159509 纳指科技）', { titleClass: 'wk-card-title' })}
             </summary>
             <div class="etp-fold-body">
               <div class="etp-week-card-head">
@@ -3345,7 +3340,7 @@
               </div>
               <details class="etp-fold etp-node-fold etp-week-chart-fold" id="etpWeekChartFold"${weekChartOpen ? ' open' : ''}>
                 <summary class="etp-fold-summary etp-week-chart-toggle" id="etpWeekChartToggle" aria-expanded="${weekChartOpen}" aria-controls="etpWeekChartPanel" title="点击展开/收起未来一周核心 ETF 预测区间图">
-                  ${weekSummaryHtml('3-2-1', '未来一周核心 ETF 预测区间图（横轴：日期 · 纵轴：各标的价格）', {
+                  ${nodeSummaryHtml('3-2-1', '未来一周核心 ETF 预测区间图（横轴：日期 · 纵轴：各标的价格）', {
                     titleClass: 'wk-card-title',
                     closedHint: '已收起 · 点击展开区间图',
                     openHint: '已展开 · 点击收起区间图',
@@ -3374,7 +3369,7 @@
           </details>
           <details class="etp-fold etp-node-fold etp-week-more" id="etpWeekMore"${weekMoreOpen ? ' open' : ''}>
             <summary class="etp-fold-summary">
-              ${weekSummaryHtml('3-3', '更多预测统计：区间扇形图 · 配对交叉概率 · 今日顶底概率')}
+              ${nodeSummaryHtml('3-3', '更多预测统计：区间扇形图 · 配对交叉概率 · 今日顶底概率')}
             </summary>
             <div class="etp-fold-body etp-week-more-body">
               <div class="etp-week-fans" id="etpWeekFans">${fanCardsHtml}</div>
@@ -3404,12 +3399,10 @@
               </div>
             </div>
           </details>`;
-    host.innerHTML = isTopWeek
-      ? weekBodyHtml
-      : `
+    host.innerHTML = `
       <details class="etp-fold etp-node-fold etp-week-module-fold" id="etpWeekModuleFold"${weekModuleOpen ? ' open' : ''}>
         <summary class="etp-fold-summary">
-          ${weekSummaryHtml('3', '未来一周（5 个交易日）点位与涨跌预测', {
+          ${nodeSummaryHtml('3', '未来一周（5 个交易日）点位与涨跌预测', {
             titleClass: 'etp-week-title',
             pillHtml: '<span class="etp-week-pill">Split-Conformal 80% 区间校准</span>',
           })}
@@ -3830,7 +3823,7 @@
                 </div>
               </details>
       </div>
-      ${externalWeekHost ? '' : '<div class="etp-week" id="etpWeekForecast"></div>'}`;
+      <div class="etp-week" id="etpWeekForecast"></div>`;
 
     const metaHtml = `<div class="etp-meta">共 ${esc(fmtNum(count, 0))} 只 · 行情时间 ${esc(quoteTxt)}（北京时间）· 数据源：${esc(sourceTxt)} · 随 /api/etf 每 15 分钟整点对齐刷新</div>`;
     const nodePrefix = (root.dataset && root.dataset.nodePrefix) || '';
@@ -3849,7 +3842,7 @@
       ${chartHtml}
       <details class="etp-fold etp-node-fold etp-table-fold" id="etpTableFold"${tableBlockOpen ? ' open' : ''}>
         <summary class="etp-fold-summary">
-          ${nodeSummaryHtml(externalWeekHost ? '3' : '4', '全市场汇总与对比表', {
+          ${nodeSummaryHtml('4', '全市场汇总与对比表', {
             subHtml: '<span class="etp-node-sub">汇总 KPI · 快捷排序 · 12 列可排序对比表</span>',
           })}
         </summary>
@@ -3937,9 +3930,7 @@
   function onPeersToggle(ev) {
     const t = ev.target;
     if (!t || !t.id) return;
-    if (t.id === 'etfWeekCard') {
-      if (t.open) requestAnimationFrame(() => { if (projInput) repaintProjection(); });
-    } else if (t.id === 'etpChartFold') {
+    if (t.id === 'etpChartFold') {
       chartFoldOpen = !!t.open;
       if (chartFoldOpen) requestAnimationFrame(() => { if ($('etpChartCard')) paintChart(); });
     } else if (t.id === 'etpProjectFold') {
@@ -4059,9 +4050,7 @@
   }
 
   root.addEventListener('click', onPeersClick);
-  if (externalWeekHost) externalWeekHost.addEventListener('click', onPeersClick);
   root.addEventListener('toggle', onPeersToggle, true);
-  if (externalWeekCard) externalWeekCard.addEventListener('toggle', onPeersToggle, true);
 
   root.addEventListener('change', (ev) => {
     const focusSel = ev.target && ev.target.closest ? ev.target.closest('#etpProjFocus') : null;

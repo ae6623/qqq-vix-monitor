@@ -83,7 +83,6 @@
   function render() {
     const host = document.getElementById('etfMidtermBox') || document.getElementById('etfMidtermThemeBox');
     if (!host) return;
-    const onTheme = !!document.documentElement.dataset.pack;
     const card = host;
     if (!data || !data.series) {
       card.innerHTML = '<div class="mt-empty">中期选举走势数据暂不可用，请稍后刷新。</div>';
@@ -156,23 +155,7 @@
         <div class="mt-foot" id="etfMidtermFoot"></div>
       </div>`;
 
-    const summarySub = `各自选举日收盘 = 100 · 按选后交易日对齐 · 标普 500 / QQQ 多选（默认 QQQ + 标普 500）`;
-    if (!onTheme) {
-      const prev = card.querySelector('#etfMidtermCard');
-      const wasOpen = !!(prev && prev.open);
-      const sum = window.EtfNode
-        ? window.EtfNode.summaryHtml('⑦', '中期选举走势对比 2026 vs 2018', {
-          pillHtml: `<span class="mt-pill">${esc(keys.map((k) => (k === 'qqq' ? 'QQQ' : '标普500')).join(' + '))}</span>`,
-          subHtml: `<span class="etp-node-sub">${esc(summarySub)}</span>`,
-        })
-        : `<span class="etp-node-title">中期选举走势对比 2026 vs 2018</span>`;
-      card.innerHTML = `<details class="etp-fold etp-node-fold etf-page-node mt-node" id="etfMidtermCard"${wasOpen ? ' open' : ''}>
-        <summary class="etp-fold-summary">${sum}</summary>
-        <div class="etp-fold-body etf-page-node-body">${bodyHtml}</div>
-      </details>`;
-    } else {
-      card.innerHTML = `<div class="mt-node mt-theme-node">${bodyHtml}</div>`;
-    }
+    card.innerHTML = bodyHtml;
     paintChart();
     bind(card);
     fillFoot();
@@ -601,13 +584,6 @@
       const line = host.querySelector('.mt-hover-line');
       if (line) line.style.display = 'none';
     }, { passive: true });
-    if (!host._mtFoldBound) {
-      host._mtFoldBound = true;
-      host.addEventListener('toggle', (ev) => {
-        const t = ev.target;
-        if (t && t.id === 'etfMidtermCard' && t.open) requestAnimationFrame(() => paintChart());
-      }, true);
-    }
   }
 
   function mount(host, opts) {
@@ -648,24 +624,23 @@
     let box = document.getElementById('etfMidtermThemeBox');
     const qqqBox = document.getElementById('qqqTop3StrategyThemeBox');
     if (!box) {
-      box = document.createElement('div');
+      box = document.createElement('section');
       box.id = 'etfMidtermThemeBox';
       box.className = 'mt-theme-box etp-chart-scope';
+      box.setAttribute('data-fold-title', TITLE);
+      box.setAttribute('data-fold-sub', DESC);
+      const qqqFold = qqqBox ? qqqBox.closest('details.site-fold-node') : null;
       const fold = anchor.closest ? anchor.closest('details.site-fold-node') : null;
-      if (qqqBox && qqqBox.parentElement) qqqBox.parentElement.insertBefore(box, qqqBox.nextSibling);
+      if (qqqFold && qqqFold.parentElement) qqqFold.parentElement.insertBefore(box, qqqFold.nextSibling);
+      else if (qqqBox && qqqBox.parentElement) qqqBox.parentElement.insertBefore(box, qqqBox.nextSibling);
       else if (fold && fold.parentElement) fold.parentElement.insertBefore(box, fold.nextSibling);
       else if (anchor.parentElement) anchor.parentElement.insertBefore(box, anchor.nextSibling);
       else anchor.appendChild(box);
+      if (window.SiteModuleFold && typeof window.SiteModuleFold.sync === 'function') window.SiteModuleFold.sync();
     } else {
       box.classList.add('etp-chart-scope');
     }
-    placeAfterQqq(qqqBox, box);
     mount(box, { node: true });
-  }
-
-  function placeAfterQqq(qqqBox, midBox) {
-    if (!qqqBox || !midBox || !qqqBox.parentElement || qqqBox.parentElement !== midBox.parentElement) return;
-    if (midBox.previousElementSibling !== qqqBox) qqqBox.parentElement.insertBefore(midBox, qqqBox.nextSibling);
   }
 
   readState();
@@ -673,8 +648,6 @@
     const host = document.getElementById('etfMidtermBox') || document.getElementById('etfMidtermThemeBox');
     if (host && typeof host._mtRun === 'function') return host._mtRun(!!force);
     return null;
-  }, _placeAfterQqq: (qqqBox) => {
-    placeAfterQqq(qqqBox, document.getElementById('etfMidtermThemeBox'));
   } };
 
   document.addEventListener('DOMContentLoaded', () => {
