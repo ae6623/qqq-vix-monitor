@@ -812,7 +812,32 @@
     return `<div class="sfc-strip"><div class="sfc-table">${head}${rows}</div></div>`;
   }
 
-  function renderPanel(panelEl, fc, etfs, ver, width) {
+  function liveCloseByCode(fc, histDate, histPrev) {
+    const out = new Map();
+    if (!fc || histPrev) return out;
+    const tradeDate = fc.snapshot && fc.snapshot.tradeDate;
+    if (tradeDate && histDate && tradeDate !== histDate) return out;
+    for (const it of (fc.live && Array.isArray(fc.live.items) ? fc.live.items : [])) {
+      if (it && it.anchor === 'close' && Number.isFinite(it.etfChgPct)) out.set(it.code, it.etfChgPct);
+    }
+    return out;
+  }
+
+  function histCloseByCode(etfs, histDate) {
+    const out = new Map();
+    for (const e of etfs) {
+      const rows = Array.isArray(e.hist) ? e.hist : [];
+      for (let i = 1; i < rows.length; i++) {
+        if (rows[i] && rows[i].d === histDate && Number.isFinite(rows[i].v) && Number.isFinite(rows[i - 1].v) && rows[i - 1].v > 0) {
+          out.set(e.code, r2((rows[i].v / rows[i - 1].v - 1) * 100));
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  function renderPanel(panelEl, fc, etfs, ver, width, peerFc) {
     if (!panelEl || !fc || !Array.isArray(fc.items)) return;
     const isV2 = ver === 'v2';
     const verLabel = isV2 ? 'V2' : 'V1';
@@ -839,22 +864,13 @@
     let historyHtml = '';
     let bindChart = null;
     if (histItems.length) {
-      const closeByCode = new Map();
-      const useLiveClose = !histPrev && (!histDate || !fc.snapshot || histDate === fc.snapshot.tradeDate);
-      if (useLiveClose) {
-        for (const it of (fc.live && Array.isArray(fc.live.items) ? fc.live.items : [])) {
-          if (it && it.anchor === 'close' && Number.isFinite(it.etfChgPct)) closeByCode.set(it.code, it.etfChgPct);
-        }
+      const closeByCode = liveCloseByCode(fc, histDate, histPrev);
+      for (const [code, pct] of liveCloseByCode(peerFc, histDate, histPrev)) {
+        if (!closeByCode.has(code)) closeByCode.set(code, pct);
       }
-      if (!closeByCode.size && histDate) {
-        for (const e of etfs) {
-          const rows = Array.isArray(e.hist) ? e.hist : [];
-          for (let i = 1; i < rows.length; i++) {
-            if (rows[i] && rows[i].d === histDate && Number.isFinite(rows[i].v) && Number.isFinite(rows[i - 1].v) && rows[i - 1].v > 0) {
-              closeByCode.set(e.code, r2((rows[i].v / rows[i - 1].v - 1) * 100));
-              break;
-            }
-          }
+      if (histDate) {
+        for (const [code, pct] of histCloseByCode(etfs, histDate)) {
+          if (!closeByCode.has(code)) closeByCode.set(code, pct);
         }
       }
       const prevCloseByCode = new Map();
@@ -945,7 +961,7 @@
         hitSelector: '.sfc-chart-hit',
         getTotal: () => panelEl._sfcSlots || 0,
         minPoints: 3,
-        onChange: () => renderPanel(panelEl, fc, etfs, ver, panelEl.clientWidth || width),
+        onChange: () => renderPanel(panelEl, fc, etfs, ver, panelEl.clientWidth || width, peerFc),
       });
     }
   }
@@ -1045,12 +1061,12 @@
     p1._sfcNode = nodes && nodes.v1 ? nodes.v1 : null;
     if (p1._sfcNode && p1._sfcOpen == null) p1._sfcOpen = true;
     if (playIntro) p1._sfcOpen = true;
-    renderPanel(p1, fc, etfs, 'v1', width);
-    if (fcV2 && Array.isArray(fcV2.items) && fcV2.items.length) {
+    renderPanel(p1, fc, etfs, 'v1', width, hasV2 ? fcV2 : null);
+    if (hasV2) {
       const p2 = ensurePanelEl(container, 'v2');
       p2._sfcNode = nodes && nodes.v2 ? nodes.v2 : null;
       if (playIntro) p2._sfcOpen = false;
-      renderPanel(p2, fcV2, etfs, 'v2', width);
+      renderPanel(p2, fcV2, etfs, 'v2', width, fc);
       if (playIntro) {
         introPlayed = true;
         container._sfcIntroDone = true;
