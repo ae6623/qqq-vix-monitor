@@ -89,6 +89,10 @@
   };
 
   global.AppDom = AppDom;
+  if (global.App) {
+    global.App.dom = { $, esc, debounce, rafThrottle };
+    global.App.fmt = { fmtNum, pctStr, signedStr, toneCls, fmtDate, fmtTime, fmtDateTime };
+  }
   if (global.UIKit) {
     for (const k of Object.keys(AppDom)) {
       if (global.UIKit[k] == null) global.UIKit[k] = AppDom[k];

@@ -7,13 +7,16 @@
 
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+const { compressBody } = require('./middleware');
 
+const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const ANALYTICS_CDN = '<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>';
 
 const BASE_CSS = ['styles/layers.css', 'styles/tokens.css', 'styles.css', 'components.css', 'ui-chart.css', 'pin-banner.css', 'page-rail.css'];
 const THEME_CSS = ['themes.css', 'site-header.css', 'site-settings.css', 'site-footer.css', 'site-fold.css', 'strategy-guide.css'];
 const ETF_CSS = ['etf-peers.css'];
-const BASE_JS = ['core/app-runtime.js', 'core/dom-utils.js', 'core/api-client.js', 'chart-zoom.js', 'ui-kit.js', 'site-query.js', 'site-config.js', 'site-header.js', 'site-settings.js', 'site-footer.js',
+const BASE_JS = ['core/app-runtime.js', 'core/dom-utils.js', 'core/api-client.js', 'config/page-modules.js', 'chart-zoom.js', 'ui-kit.js', 'site-query.js', 'site-config.js', 'site-header.js', 'site-settings.js', 'site-footer.js',
   'site-analytics.js', 'pin-banner.js', 'page-rail.js', 'nav.js', 'etf-node.js', 'site-module-fold.js', 'strategy-guide.js'];
 
 const PAGE_SHELL = {
@@ -71,13 +74,66 @@ function scriptTag(src, prefix) {
   return `<script src="${p}${src}"></script>`;
 }
 
+function useAssetBundle() {
+  return process.env.NO_ASSET_BUNDLE !== '1';
+}
+
+const bundleCache = new Map();
+
+function getAssetBundle(name) {
+  const def = BUNDLE_DEFS[name];
+  if (!def) return null;
+  let mtimeSig = '';
+  for (const rel of def.files) {
+    const full = path.join(PUBLIC_DIR, rel);
+    const st = fs.statSync(full);
+    mtimeSig += `${rel}:${st.size}:${Math.floor(st.mtimeMs)}|`;
+  }
+  const hit = bundleCache.get(name);
+  if (hit && hit.mtimeSig === mtimeSig) return hit;
+
+  const isJs = name.endsWith('.js');
+  const parts = def.files.map((rel) => {
+    const content = fs.readFileSync(path.join(PUBLIC_DIR, rel), 'utf8');
+    return isJs
+      ? `/* === ${rel} === */\n${content}\n;`
+      : `/* === ${rel} === */\n${content}\n`;
+  });
+  const raw = Buffer.from(parts.join('\n'), 'utf8');
+  const hash = crypto.createHash('sha1').update(raw).digest('hex').slice(0, 10);
+  const entry = {
+    name,
+    type: def.type,
+    mtimeSig,
+    hash,
+    etag: `W/"${hash}-${raw.length.toString(16)}"`,
+    raw,
+    br: compressBody(raw, 'br'),
+    gzip: compressBody(raw, 'gzip'),
+  };
+  bundleCache.set(name, entry);
+  return entry;
+}
+
+function bundleLink(name, prefix) {
+  const b = getAssetBundle(name);
+  return `<link rel="stylesheet" href="${prefix || '/'}assets/bundle/${name}?v=${b.hash}">`;
+}
+
+function bundleScript(name, prefix) {
+  const b = getAssetBundle(name);
+  return `<script src="${prefix || '/'}assets/bundle/${name}?v=${b.hash}"></script>`;
+}
+
 function buildHead(page) {
   const cfg = PAGE_SHELL[page];
   if (!cfg) return null;
   const prefix = cfg.prefix || '/';
-  const base = BASE_CSS.map((f) => linkTag(f, prefix));
+  const bundled = useAssetBundle();
+  const base = bundled ? [bundleLink('core.css', prefix)] : BASE_CSS.map((f) => linkTag(f, prefix));
   const pageCss = cfg.css.map((f) => linkTag(f, prefix));
-  const theme = THEME_CSS.concat(cfg.etfPeers ? ETF_CSS : []).map((f) => linkTag(f, prefix));
+  const theme = (bundled ? [bundleLink('theme-ui.css', prefix)] : THEME_CSS.map((f) => linkTag(f, prefix)))
+    .concat(cfg.etfPeers ? ETF_CSS.map((f) => linkTag(f, prefix)) : []);
   const post = (cfg.postThemeCss || []).map((f) => linkTag(f, prefix));
   return `${base.join('\n')}\n${pageCss.join('\n')}\n${ANALYTICS_CDN}\n\n${theme.concat(post).join('\n')}`;
 }
@@ -87,8 +143,13 @@ function buildScripts(page) {
   if (!cfg) return null;
   const prefix = cfg.prefix || '/';
   const omit = new Set(cfg.omitJs || []);
-  const list = (cfg.preJs || []).concat(BASE_JS.filter((f) => !omit.has(f)), cfg.js);
-  return list.map((f) => scriptTag(f, prefix)).join('\n');
+  const bundled = useAssetBundle() && omit.size === 0;
+  const pre = (cfg.preJs || []).map((f) => scriptTag(f, prefix));
+  const base = bundled
+    ? [bundleScript('core.js', prefix)]
+    : BASE_JS.filter((f) => !omit.has(f)).map((f) => scriptTag(f, prefix));
+  const pageJs = cfg.js.map((f) => scriptTag(f, prefix));
+  return pre.concat(base, pageJs).join('\n');
 }
 
 const THEMED_COMMON_CSS = [
@@ -158,9 +219,20 @@ const THEMED_SHELL = {
   'v5-cyberhud.html': { css: 'etf-themed/packs/v5-cyberhud.css', js: 'etf-themed/packs/v5-cyberhud.js' },
 };
 
+const BUNDLE_DEFS = {
+  'core.css': { type: 'text/css; charset=utf-8', files: BASE_CSS },
+  'theme-ui.css': { type: 'text/css; charset=utf-8', files: THEME_CSS },
+  'core.js': { type: 'application/javascript; charset=utf-8', files: BASE_JS },
+  'themed-common.css': { type: 'text/css; charset=utf-8', files: THEMED_COMMON_CSS },
+  'themed-post.js': { type: 'application/javascript; charset=utf-8', files: THEMED_POST_JS },
+};
+
 function buildThemedHead(file) {
   const cfg = THEMED_SHELL[file];
   if (!cfg) return null;
+  if (useAssetBundle()) {
+    return [linkTag(cfg.css, '/'), bundleLink('themed-common.css', '/')].join('\n');
+  }
   const list = [cfg.css].concat(THEMED_COMMON_CSS);
   return list.map((f) => linkTag(f, '/')).join('\n');
 }
@@ -168,6 +240,11 @@ function buildThemedHead(file) {
 function buildThemedScripts(file) {
   const cfg = THEMED_SHELL[file];
   if (!cfg) return null;
+  if (useAssetBundle()) {
+    return THEMED_PRE_JS.map((f) => scriptTag(f, '/'))
+      .concat([scriptTag(cfg.js, '/'), bundleScript('themed-post.js', '/')])
+      .join('\n');
+  }
   const list = THEMED_PRE_JS.concat([cfg.js], THEMED_POST_JS);
   return list.map((f) => scriptTag(f, '/')).join('\n');
 }
@@ -195,7 +272,8 @@ function renderPage(page) {
 
 module.exports = {
   PAGE_SHELL, THEMED_SHELL, BASE_CSS, THEME_CSS, BASE_JS,
-  THEMED_COMMON_CSS, THEMED_PRE_JS, THEMED_POST_JS,
+  THEMED_COMMON_CSS, THEMED_PRE_JS, THEMED_POST_JS, BUNDLE_DEFS,
+  getAssetBundle,
   buildHead, buildScripts, renderPage,
   buildThemedHead, buildThemedScripts, renderThemedPage,
 };

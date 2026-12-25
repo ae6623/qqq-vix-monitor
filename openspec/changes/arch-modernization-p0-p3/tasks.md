@@ -25,10 +25,10 @@
 
 ## 阶段 P1：运行时统一 · 轻量核心包合并 · 声明式模块配置
 
-- [ ] **P1.1** 升级 `public/core/app-runtime.js` 与 `public/core/dom-utils.js`：统一暴露 `window.App`（`dom.esc` / `dom.$` / `fmt` / `api` / `bus`），向后兼容现有 `SiteCore`，并清理高频页面/模块中重复定义的 `esc()`
-- [ ] **P1.2** 在 `server/html-shell.js` 与 `server/routes/pages.js` 实现零构建轻量核心包合并端点 `/assets/bundle/core.css?v=<hash>` 与 `/assets/bundle/core.js?v=<hash>`（启动时按 `BASE_CSS`/`BASE_JS` 内存拼接 + ETag + `immutable` + Brotli/Gzip，支持 `NO_ASSET_BUNDLE=1` 开关回退），压减旧页与主题页首屏请求数
-- [ ] **P1.3** 新增声明式页面模块配置 `public/config/page-modules.js`（集中声明 `/etf` 与 `/m5` 模块元信息与默认展开/懒加载策略），接入 `html-shell.js`
-- [ ] **P1.4** P1 阶段验证（核心包 200/304/gzip 校验、首屏请求数实测、单测与 `lint-arch.js`）并 commit + push
+- [x] **P1.1** 升级 `public/core/app-runtime.js` 与 `public/core/dom-utils.js`：统一暴露 `window.App`（`dom.esc` / `dom.$` / `fmt` / `api` / `bus`），向后兼容现有 `SiteCore`，并清理高频页面/模块中重复定义的 `esc()`
+- [x] **P1.2** 在 `server/html-shell.js` 与 `server/routes/pages.js` 实现零构建轻量核心包合并端点 `/assets/bundle/core.css?v=<hash>` 与 `/assets/bundle/core.js?v=<hash>`（启动时按 `BASE_CSS`/`BASE_JS` 内存拼接 + ETag + `immutable` + Brotli/Gzip，支持 `NO_ASSET_BUNDLE=1` 开关回退），压减旧页与主题页首屏请求数
+- [x] **P1.3** 新增声明式页面模块配置 `public/config/page-modules.js`（集中声明 `/etf` 与 `/m5` 模块元信息与默认展开/懒加载策略），接入 `html-shell.js`
+- [x] **P1.4** P1 阶段验证（核心包 200/304/gzip 校验、首屏请求数实测、单测与 `lint-arch.js`）并 commit + push
 
 ## 阶段 P2：CSS 现代化与重点页面体验升级
 

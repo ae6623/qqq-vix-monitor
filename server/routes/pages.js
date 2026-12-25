@@ -4,8 +4,8 @@
 
 const path = require('path');
 const { getPackFeedsJson } = require('../../lib/etf-pack-feed');
-const { etagOf, send, sendCompressed, serveFile } = require('../middleware');
-const { PAGE_SHELL, THEMED_SHELL, renderPage, renderThemedPage } = require('../html-shell');
+const { etagOf, send, sendCompressed, pickEncoding, serveFile } = require('../middleware');
+const { PAGE_SHELL, THEMED_SHELL, getAssetBundle, renderPage, renderThemedPage } = require('../html-shell');
 
 function serveHtmlString(req, res, html) {
   const etag = etagOf(html);
@@ -54,6 +54,32 @@ function createPagesRoutes(ctx) {
   const { PUBLIC_DIR } = ctx;
 
   async function handlePages(req, res, url) {
+    if (url.pathname.startsWith('/assets/bundle/')) {
+      const name = url.pathname.slice('/assets/bundle/'.length);
+      const bundle = getAssetBundle(name);
+      if (!bundle) return send(res, 404, 'not found', 'text/plain');
+      const inm = req && req.headers ? req.headers['if-none-match'] : '';
+      const cacheControl = url.searchParams.get('v') === bundle.hash
+        ? 'public, max-age=31536000, immutable'
+        : 'no-cache';
+      if (inm && String(inm).split(',').map((x) => x.trim()).includes(bundle.etag)) {
+        res.writeHead(304, { ETag: bundle.etag, 'Cache-Control': cacheControl, Vary: 'Accept-Encoding' });
+        return res.end();
+      }
+      const enc = pickEncoding(req);
+      const body = enc === 'br' ? bundle.br : enc === 'gzip' ? bundle.gzip : bundle.raw;
+      const headers = {
+        'Content-Type': bundle.type,
+        'Cache-Control': cacheControl,
+        ETag: bundle.etag,
+        Vary: 'Accept-Encoding',
+        'Content-Length': body.length,
+      };
+      if (enc) headers['Content-Encoding'] = enc;
+      res.writeHead(200, headers);
+      return res.end(body);
+    }
+
     if (url.pathname === '/') {
       return sendClientRedirect(res, '/etf', '');
     }
