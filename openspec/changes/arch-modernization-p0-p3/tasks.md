@@ -46,6 +46,6 @@
 
 ## 阶段 P4：全量验收、规范沉淀与收尾
 
-- [ ] **P4.1** 启动本地 `node server.js` 进行接口冒烟（`/api/health`、`/assets/bundle/core.js`、`/etf`、`/etf/cyberhud`、`/m5`、`/ashare`）与真实浏览器双视口实测（桌面 1440×900 + 手机 390×844，验证 0 console error / 0 pageerror / 0 失败请求 / 无横向溢出 / 新交互正常）
-- [ ] **P4.2** 回填 `docs/REQ-2026-12-26-架构优化与页面现代组件化改造.md` 实测验收数字，将 REQ 与 `proposal.md` 状态改为「已实现」
-- [ ] **P4.3** 沉淀长期架构规范到 `openspec/specs/components/spec.md` 与 `openspec/specs/development/spec.md`，更新 `README.md` 与 `AGENTS.md` 顶部 2026-12-26 精简摘要，全部 commit + push
+- [x] **P4.1** 启动本地 `node server.js` 进行接口冒烟（`/api/health`、`/assets/bundle/core.js`、`/etf`、`/etf/cyberhud`、`/m5`、`/ashare`）与真实浏览器双视口实测（桌面 1440×900 + 手机 390×844，验证 0 console error / 0 pageerror / 0 失败请求 / 无横向溢出 / 新交互正常）
+- [x] **P4.2** 回填 `docs/REQ-2026-12-26-架构优化与页面现代组件化改造.md` 实测验收数字，将 REQ 与 `proposal.md` 状态改为「已实现」
+- [x] **P4.3** 沉淀长期架构规范到 `openspec/specs/components/spec.md` 与 `openspec/specs/development/spec.md`，更新 `README.md` 与 `AGENTS.md` 顶部 2026-12-26 精简摘要，全部 commit + push
