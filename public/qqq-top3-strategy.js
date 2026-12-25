@@ -373,8 +373,8 @@
         ];
       } else if (k === 'ma50_20') {
         lines = [
-          `<div class="q3s-kv"><span>看多站上 MA50</span><b class="q3s-amber">$${esc(num(trig.longPrice, 2))}</b><em class="${toneOf(trig.longDistancePct)}">${esc(pct(trig.longDistancePct))}</em></div>`,
-          `<div class="q3s-kv"><span>看空跌破 MA20</span><b class="q3s-amber2">$${esc(num(trig.shortPrice, 2))}</b><em class="${toneOf(trig.shortDistancePct)}">${esc(pct(trig.shortDistancePct))}</em></div>`,
+          `<div class="q3s-kv"><span>看多均线阈值</span><b class="q3s-amber">$${esc(num(trig.longPrice, 2))}</b><em class="${toneOf(trig.longDistancePct)}">${esc(pct(trig.longDistancePct))}</em></div>`,
+          `<div class="q3s-kv"><span>看空均线阈值</span><b class="q3s-amber2">$${esc(num(trig.shortPrice, 2))}</b><em class="${toneOf(trig.shortDistancePct)}">${esc(pct(trig.shortDistancePct))}</em></div>`,
           `<div class="q3s-kv"><span>均线位置</span><span>MA50 $${esc(num(trig.ma50, 2))} · MA20 $${esc(num(trig.ma20, 2))}</span></div>`,
         ];
       } else {
@@ -496,6 +496,10 @@
     const close = Number(lat.close);
     const c = Number(cost) > 0 ? Number(cost) : Number(data.positionPlan && data.positionPlan.defaultCost) || close;
     const pp = data.positionPlan || {};
+    const params = data.params || {};
+    const confirmDays = Number(params.supertrend && params.supertrend.confirmDays) || 2;
+    const overheatedMul = Number(params.overheatedMul) || 1.08;
+    const oversoldMul = Number(params.oversoldMul) || 0.95;
     const takeMul = Number(pp.takeProfitMul) || 1.2;
     const coverMul = Number(pp.coverMul) || 0.95;
     const costTake = c * takeMul;
@@ -515,18 +519,18 @@
         key: 'supertrend', name: '超级趋势', s: st,
         add: `收盘翻转向上 / 触发价 $${num(stT.flipPrice, 2)}（${distTo(stT.flipPrice)}）`,
         reduce: `收盘跌破翻转价 $${num(stT.flipPrice, 2)}（${distTo(stT.flipPrice)}）`,
-        extra: `原始方向 ${esc((stT.rawDir || st.rawSignal) === 'long' ? '向上' : '向下')} · 已连续确认 ${esc(String(stT.streakDays ?? st.streakDays ?? '—'))} 天（需连续 3 天）`,
+        extra: `原始方向 ${esc((stT.rawDir || st.rawSignal) === 'long' ? '向上' : '向下')} · 已连续确认 ${esc(String(stT.streakDays ?? st.streakDays ?? '—'))} 天（需连续 ${esc(String(confirmDays))} 天）`,
       },
       {
         key: 'ma50_20', name: '50-20 均线', s: ma,
-        add: `收盘站上 MA50 $${num(maT.longPrice, 2)}（${distTo(maT.longPrice)}）`,
-        reduce: `收盘跌破 MA20 $${num(maT.shortPrice, 2)}（${distTo(maT.shortPrice)}）`,
-        extra: `MA50 $${num(maT.ma50, 2)} · MA20 $${num(maT.ma20, 2)}；止盈后需等下一次新看多信号再补仓`,
+        add: `收盘站上均线多头阈值 $${num(maT.longPrice, 2)}（${distTo(maT.longPrice)}）`,
+        reduce: `收盘跌破均线空头阈值 $${num(maT.shortPrice, 2)}（${distTo(maT.shortPrice)}）`,
+        extra: `MA50 $${num(maT.ma50, 2)} · MA20 $${num(maT.ma20, 2)}；多头需同时站上 MA20 且（MA20 ≥ MA50 或站上 MA50），空头需同时跌破两者；止盈后需等下一次新看多信号再补仓`,
       },
       {
         key: 'turtle', name: '海龟突破', s: tu,
         add: `突破 10 日高 $${num(tuT.breakoutPrice, 2)}（${distTo(tuT.breakoutPrice)}，周五收盘确认）`,
-        reduce: `跌破 5 日低 $${num(tuT.exitPrice, 2)}（${distTo(tuT.exitPrice)}）或 2ATR 止损 $${num(tuT.stopPrice, 2)}（${distTo(tuT.stopPrice)}）`,
+        reduce: `跌破 5 日低 $${num(tuT.exitPrice, 2)}（${distTo(tuT.exitPrice)}，周五收盘）或 2ATR 止损 $${num(tuT.stopPrice, 2)}（${distTo(tuT.stopPrice)}，每日生效）`,
         extra: `下次周度检查 ${esc(tuT.nextCheckDate || '—')} · 最新建仓成本 $${num(tu.cost, 2)}`,
       },
     ];
@@ -547,11 +551,11 @@
     const fullCount = STRATS.filter((k) => Number(lat.strategies[k] && lat.strategies[k].positionPct) >= 75).length;
     const halfCount = STRATS.length - fullCount;
     const addPts = [
-      { name: '超趋翻转价', p: stT.flipPrice }, { name: 'MA50', p: maT.longPrice },
+      { name: '超趋翻转价', p: stT.flipPrice }, { name: '均线多阈值', p: maT.longPrice },
       { name: '海龟10H', p: tuT.breakoutPrice }, { name: '成本×0.95', p: costCover },
     ].filter((x) => Number.isFinite(Number(x.p)));
     const redPts = [
-      { name: '超趋翻转价', p: stT.flipPrice }, { name: 'MA20', p: maT.shortPrice },
+      { name: '超趋翻转价', p: stT.flipPrice }, { name: '均线空阈值', p: maT.shortPrice },
       { name: '海龟5L', p: tuT.exitPrice }, { name: '成本×1.20', p: costTake },
       { name: 'MA200防线', p: ma200 },
     ].filter((x) => Number.isFinite(Number(x.p)));
@@ -559,11 +563,15 @@
     const nearestAdd = sortByDist(addPts)[0];
     const nearestRed = sortByDist(redPts)[0];
     const maAbove = Number.isFinite(ma200) && close >= ma200;
-    const sharedFormula = pp.sharedFormula || '三策略共用仓位规则：初始满仓 100%；看空且收盘低于 MA200 → 减至半仓 50%；看空但收盘仍在 MA200 上方 → 坚决不卖；成本 +20% 止盈减至 50%，成本 -5% 补回满仓 100%。';
+    const sharedFormula = pp.sharedFormula || '三策略共用仓位规则：初始满仓 100%；看空且收盘低于 MA200 → 减至半仓 50%（收盘低于 MA20×0.95 超卖时暂缓割肉）；看空但收盘仍在 MA200 上方 → 坚决不卖；较成本 +20% 且趋势转弱或收盘 ≥ MA20×1.08 过热 → 止盈减至 50%；成本 -5% 补回满仓 100%。';
+    const ma20Val = Number(lat.ma20);
+    const overheated = Number.isFinite(ma20Val) && ma20Val > 0 && close >= ma20Val * overheatedMul;
+    const oversold = Number.isFinite(ma20Val) && ma20Val > 0 && close < ma20Val * oversoldMul;
     const sharedChecks = [
-      { label: `收盘 $${num(close, 2)} ≥ 成本 +20% 止盈线 $${num(costTake, 2)} → 止盈减半`, pass: costTake > 0 && close >= costTake },
+      { label: `收盘 $${num(close, 2)} ≥ 成本 +20% 止盈线 $${num(costTake, 2)} 且（趋势转弱或收盘 ≥ MA20×${num(overheatedMul, 2)} 过热）→ 止盈减半`, pass: costTake > 0 && close >= costTake && (ma.signal === 'short' || overheated) },
       { label: `收盘 $${num(close, 2)} ≤ 成本 -5% 补仓线 $${num(costCover, 2)} → 补至满仓`, pass: costCover > 0 && close <= costCover },
       { label: `收盘 $${num(close, 2)} ≥ MA200 $${num(ma200, 2)} → 看空也不卖`, pass: Number.isFinite(ma200) && close >= ma200 },
+      { label: `收盘 $${num(close, 2)} < MA20×${num(oversoldMul, 2)} 超卖线 $${num(Number.isFinite(ma20Val) ? ma20Val * oversoldMul : NaN, 2)} → 跌破 MA200 时暂缓割肉`, pass: oversold },
     ];
     const leftRef = readLeftReference();
     const leftHtml = leftRef
@@ -581,11 +589,11 @@
         <article class="q3s-plan-card q3s-plan-shared">
           <div class="q3s-plan-card-head"><h4>通用成本纪律（三策略共用）</h4><span class="q3s-pill">成本 $${esc(num(c, 2))}</span></div>
           <div class="q3s-plan-row q3s-plan-add"><span>成本 -5% 补至满仓</span><b>$${esc(num(costCover, 2))}（${esc(distTo(costCover))}）</b></div>
-          <div class="q3s-plan-row q3s-plan-reduce"><span>成本 +20% 止盈减半</span><b>$${esc(num(costTake, 2))}（${esc(distTo(costTake))}）</b></div>
+          <div class="q3s-plan-row q3s-plan-reduce"><span>成本 +20% 且转弱/过热 止盈减半</span><b>$${esc(num(costTake, 2))}（${esc(distTo(costTake))}）</b></div>
           <div class="q3s-plan-row q3s-plan-ma200"><span>MA200 防线</span><b>$${esc(num(ma200, 2))}（${esc(distTo(ma200))}）</b></div>
           <div class="q3s-plan-checks-title">当前成本条件（✅ 符合 / ❌ 不符合）</div>
           ${renderChecks(sharedChecks)}
-          <div class="q3s-plan-extra q3s-plan-emph">只要收盘在 MA200 上方，即使策略看空也坚决不卖${maAbove ? `；当前收盘 $${num(close, 2)} 在 MA200 上方` : `；当前收盘 $${num(close, 2)} 低于 MA200（${distTo(ma200)}），仅当策略看空时触发减半`}</div>
+          <div class="q3s-plan-extra q3s-plan-emph">只要收盘在 MA200 上方，即使策略看空也坚决不卖${maAbove ? `；当前收盘 $${num(close, 2)} 在 MA200 上方` : `；当前收盘 $${num(close, 2)} 低于 MA200（${distTo(ma200)}），策略看空时触发减半；若收盘 < MA20×${num(oversoldMul, 2)} 属超卖则暂缓割肉`}</div>
         </article>
       </div>
       <aside class="q3s-plan-left" data-q3s-left-card aria-label="左侧防洗盘对照">

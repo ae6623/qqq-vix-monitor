@@ -115,6 +115,8 @@
 - 「反弹 vs 反转」状态栏（强制）：图表标题下方、图例上方渲染 `.q3s-regime`，由服务端纯函数 `buildRegime` 输出根级 `regime`（旧缓存读取时纯派生补齐，不新增请求）：`close >= ma200` → `bull/up` 文案 `MA200 上方 · 多头趋势`；否则若 `close >= ma50` 或 `close >= supertrend` 或 `longCount >= 1` → `rebound/warn` 文案 `MA200 下方 · 右侧反弹修复` + 确认位 `ma200` / 防守位 `ma20`；否则 `defense/down` 文案 `MA200 下方 · 弱势防守区`；颜色只走 `--q3s-up/--q3s-warn/--q3s-down` token，移动端自动换行且不横向溢出。
 - 浮层与仓位计划联动（强制）：tooltip 在信号日顶部输出 `当日信号：<策略> 触发减半|补满 (100% → 50%)`，三策略状态始终并列全展示；`belowMa200 && action==='sell'` 或偏离 `<= -5%` 时底部追加固定文案 `右侧纪律：MA200 下方减至 50% 防大回撤（永不清仓）；震荡底防洗盘请同步对照左侧信号（禅动 预B / M5+ 恐慌试仓）。`；仓位计划条件卡下方渲染紧凑「左侧防洗盘对照卡」：右侧纪律说明永不清仓、最坏保留 50% 底仓、较持仓成本 `-5%` 自动补回满仓（金额带 `$`），左侧参考只读 `localStorage['chandong-snapshot-v1']` 的 QQQ 快照（`signalsRecent` / `kpis.bottomDiv`），严禁新增请求或阻塞首屏；无缓存显示静态链接 `查看 策略与风控 · 禅动 QQQ 预B 与买卖力道 →` 指向 `/m5#m5ChandongSignal`。
 
+- 策略口径（强制，2026-12-25）：超级趋势 `7ATR×2` 连续 2 日确认；50-20 均线收盘同时 >MA20 且（MA20 ≥ MA50 或 >MA50）看多、同时 <MA20 且 <MA50 看空；海龟 10H/5L 周检查 + 非周检查日日频 2×ATR 硬止损；共用仓位规则为跌破 MA200 减半但收盘 < MA20×0.95 超卖暂缓割肉、看空但 ≥MA200 不卖、较成本 +20% 且趋势转弱或收盘 ≥ MA20×1.08 过热止盈减半、-5% 补满；规则公式/检查项/阈值说明由服务端 `rules`、`params` 与 `positionPlan.sharedFormula` 单一来源下发，旧页与五主题页禁止各自写死确认天数或 MA20/MA50 阈值；缓存键 `qqq-top3-strategy-v3`。
+
 ## 中期选举走势对比模块（`etf-midterm.css` / `etf-midterm.js`）
 
 - 旧页 `/etf` 与 5 个主题页必须共用 `/etf-midterm.css` + `/etf-midterm.js`（`window.EtfMidterm`），主题页加载顺序为 `etf-midterm.css` 在 `qqq-top3-strategy.css` 之后、`etf-midterm.js` 在 `qqq-top3-strategy.js` 之后；禁止为某个主题复制图表渲染或样式。
