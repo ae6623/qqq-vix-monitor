@@ -1,8 +1,10 @@
 'use strict';
 
-/* 离线单测：QQQ 三大稳健策略引擎（防抖确认 / MA200 铁律 / 成本纪律 / 海龟周频与止损 / 触发价闭合） */
+/* 离线单测：QQQ 三大稳健策略引擎（防抖确认 / MA200 铁律 / 成本纪律 / 海龟周频与止损 / 触发价闭合 / 信号归属与合并 / 回归锁） */
 const assert = require('assert');
+const crypto = require('crypto');
 const q3 = require('../lib/qqq-top3-strategy');
+const q3ui = require('../public/qqq-top3-strategy');
 
 let passed = 0;
 const failures = [];
@@ -187,6 +189,264 @@ test('统计与数据清洗：回撤/年化字段、无效行丢弃与主源优�
     [{ date: '2025-01-02', open: 1, high: 1, low: 1, close: 100 }, { date: '2025-01-03', open: 1, high: 1, low: 1, close: 101 }],
   );
   assert.strictEqual(merged[1].close, 111);
+});
+
+test('状态定调：MA200 上方多头 / 下方右侧反弹修复 / 弱势防守区三态', () => {
+  const bull = q3.buildRegime({ close: 700, ma200: 680, ma50: 690, ma20: 685, supertrend: 688, longCount: 3 });
+  assert.strictEqual(bull.key, 'bull');
+  assert.strictEqual(bull.tone, 'up');
+  assert.strictEqual(bull.label, 'MA200 上方 · 多头趋势');
+  assert.match(bull.summary, /MA200（\$680）下方才触发减半防守/);
+  assert.strictEqual(bull.confirmLevel, 680);
+
+  const rebound = q3.buildRegime({ close: 650, ma200: 680, ma50: 640, ma20: 630, supertrend: 645, longCount: 1 });
+  assert.strictEqual(rebound.key, 'rebound');
+  assert.strictEqual(rebound.tone, 'warn');
+  assert.strictEqual(rebound.label, 'MA200 下方 · 右侧反弹修复');
+  assert.match(rebound.summary, /反弹修复而非趋势反转/);
+  assert.match(rebound.summary, /站稳 MA200（\$680）确认反转/);
+  assert.match(rebound.summary, /跌破 MA20 \$630 \/ 超趋 \$645 警惕二次探底/);
+
+  const defense = q3.buildRegime({ close: 610, ma200: 680, ma50: 640, ma20: 630, supertrend: 645, longCount: 0 });
+  assert.strictEqual(defense.key, 'defense');
+  assert.strictEqual(defense.tone, 'down');
+  assert.strictEqual(defense.label, 'MA200 下方 · 弱势防守区');
+  assert.match(defense.summary, /保留 50% 底仓防大回撤/);
+  assert.match(defense.summary, /MA20（\$630）企稳/);
+
+  const reboundByMa50 = q3.buildRegime({ close: 650, ma200: 680, ma50: 645, ma20: 630, supertrend: 700, longCount: 0 });
+  assert.strictEqual(reboundByMa50.key, 'rebound');
+  const reboundBySt = q3.buildRegime({ close: 650, ma200: 680, ma50: 700, ma20: 630, supertrend: 648, longCount: 0 });
+  assert.strictEqual(reboundBySt.key, 'rebound');
+});
+
+test('信号归属：图表信号带策略简称、buy/sell、目标仓位与 MA200 位置', () => {
+  const bars = makeWeekdayBars(260);
+  const snap = q3.buildSnapshot({ bars, source: 'test', errors: [] });
+  const w = snap.chart.window2y;
+  let seen = 0;
+  for (const k of ['supertrend', 'ma50_20', 'turtle']) {
+    for (const s of w.signals[k]) {
+      seen += 1;
+      assert.ok(s.action === 'buy' || s.action === 'sell');
+      assert.strictEqual(s.strategyKey, k);
+      assert.strictEqual(s.strategyShort, { supertrend: '超趋', ma50_20: '均线', turtle: '海龟' }[k]);
+      assert.ok(s.targetPos === 50 || s.targetPos === 100);
+      assert.strictEqual(typeof s.belowMa200, 'boolean');
+      const idx = s.i;
+      const expectedBelow = w.close[idx] < w.ma200[idx];
+      assert.strictEqual(s.belowMa200, expectedBelow);
+    }
+  }
+  assert.ok(seen > 0, '应至少产生一个历史信号');
+  assert.ok(snap.regime && snap.regime.key && snap.regime.label);
+});
+
+test('旧缓存归一化：补齐 regime、信号归属与 belowMa200，不改回测字段', () => {
+  const old = {
+    latest: { close: 650, ma20: 630, ma50: 640, ma200: 680, strategies: { supertrend: { signal: 'long' } } },
+    chart: {
+      window2y: {
+        close: [700, 650],
+        ma200: [680, 680],
+        supertrend: [690, 645],
+        signals: {
+          supertrend: [{ i: 0, date: '2026-12-14', action: 'reduce', price: 650, positionPct: 50 }],
+          ma50_20: [{ i: 1, date: '2026-12-15', action: 'add', price: 660, positionPct: 100 }],
+          turtle: [],
+        },
+      },
+    },
+  };
+  const out = q3.normalizeSnapshotPayload(old);
+  assert.strictEqual(out.regime.key, 'rebound');
+  const stSig = out.chart.window2y.signals.supertrend[0];
+  assert.strictEqual(stSig.action, 'sell');
+  assert.strictEqual(stSig.strategyKey, 'supertrend');
+  assert.strictEqual(stSig.strategyShort, '超趋');
+  assert.strictEqual(stSig.targetPos, 50);
+  assert.strictEqual(stSig.belowMa200, false);
+  const maSig = out.chart.window2y.signals.ma50_20[0];
+  assert.strictEqual(maSig.action, 'buy');
+  assert.strictEqual(maSig.strategyShort, '均线');
+  assert.strictEqual(maSig.belowMa200, true);
+});
+
+test('前端信号合并与标签：单策略 / 2/3 共振 / 3/3 全共振，反向不混并', () => {
+  const sigs = {
+    supertrend: [
+      { i: 5, date: '2026-12-14', price: 631.8, action: 'sell', strategyKey: 'supertrend', strategyShort: '超趋' },
+      { i: 8, date: '2026-12-21', price: 677.99, action: 'buy', strategyKey: 'supertrend', strategyShort: '超趋' },
+    ],
+    ma50_20: [
+      { i: 6, date: '2026-11-05', price: 647.05, action: 'reduce', strategyKey: 'ma50_20', strategyShort: '均线' },
+    ],
+    turtle: [
+      { i: 6, date: '2026-11-05', price: 647.05, action: 'reduce', strategyKey: 'turtle', strategyShort: '海龟' },
+      { i: 7, date: '2026-12-18', price: 677.9, action: 'sell', strategyKey: 'turtle', strategyShort: '海龟' },
+      { i: 8, date: '2026-12-21', price: 677.99, action: 'buy', strategyKey: 'turtle', strategyShort: '海龟' },
+    ],
+  };
+  const groups = q3ui.groupSignals(sigs, { vStart: 0, vEnd: 20 });
+  assert.strictEqual(groups.length, 4);
+  const single = groups.find((g) => g.key === '2026-12-14|sell');
+  assert.deepStrictEqual(single.strategies, ['supertrend']);
+  assert.strictEqual(q3ui.signalGroupLabel(single), '超趋▼ $631.80');
+  const pair = groups.find((g) => g.key === '2026-11-05|sell');
+  assert.deepStrictEqual(pair.strategies, ['ma50_20', 'turtle']);
+  assert.strictEqual(q3ui.signalGroupLabel(pair), '2/3共振▼ $647.05');
+  const resonance2 = groups.find((g) => g.key === '2026-12-21|buy');
+  assert.deepStrictEqual(resonance2.strategies, ['supertrend', 'turtle']);
+  assert.strictEqual(q3ui.signalGroupLabel(resonance2), '2/3共振▲ $677.99');
+
+  const singleGroup = q3ui.groupSignals({
+    supertrend: [], ma50_20: [],
+    turtle: [{ i: 1, date: '2026-12-18', price: 631.8, action: 'sell', strategyKey: 'turtle', strategyShort: '海龟' }],
+  }, { vStart: 0, vEnd: 5 })[0];
+  assert.strictEqual(q3ui.signalGroupLabel(singleGroup), '海龟▼ $631.80');
+
+  const all3 = q3ui.groupSignals({
+    supertrend: [{ i: 2, date: '2026-12-24', price: 677.9, action: 'buy', strategyKey: 'supertrend', strategyShort: '超趋' }],
+    ma50_20: [{ i: 2, date: '2026-12-24', price: 677.9, action: 'add', strategyKey: 'ma50_20', strategyShort: '均线' }],
+    turtle: [{ i: 2, date: '2026-12-24', price: 677.9, action: 'buy', strategyKey: 'turtle', strategyShort: '海龟' }],
+  }, { vStart: 0, vEnd: 5 })[0];
+  assert.strictEqual(q3ui.signalGroupLabel(all3), '3/3全共振▲ $677.90');
+
+  const opposite = q3ui.groupSignals({
+    supertrend: [], ma50_20: [],
+    turtle: [
+      { i: 3, date: '2026-12-24', price: 677.9, action: 'sell', strategyKey: 'turtle', strategyShort: '海龟' },
+      { i: 3, date: '2026-12-24', price: 677.9, action: 'buy', strategyKey: 'turtle', strategyShort: '海龟' },
+    ],
+  }, { vStart: 0, vEnd: 5 });
+  assert.strictEqual(opposite.length, 2);
+  assert.deepStrictEqual(opposite.map((g) => g.action).sort(), ['buy', 'sell']);
+
+  const sliced = q3ui.groupSignals(sigs, { vStart: 7, vEnd: 8 });
+  assert.strictEqual(sliced.every((g) => g.i >= 7 && g.i <= 8), true);
+});
+
+test('前端标签防重叠：水平间距 < 58px 逐级错位 14/28px 并加引线，加仓向上减仓向下', () => {
+  const laid = q3ui.layoutSignalLabels([
+    { x: 100, baseY: 200, action: 'buy', text: 'A' },
+    { x: 120, baseY: 200, action: 'buy', text: 'B' },
+    { x: 140, baseY: 200, action: 'buy', text: 'C' },
+    { x: 250, baseY: 200, action: 'buy', text: 'D' },
+  ], { threshold: 58, step: 14, lineH: 14 });
+  const byText = Object.fromEntries(laid.map((l) => [l.text, l]));
+  assert.strictEqual(byText.A.offset, 0);
+  assert.strictEqual(byText.A.leader, false);
+  assert.strictEqual(byText.B.offset, -14);
+  assert.strictEqual(byText.B.leader, true);
+  assert.strictEqual(byText.C.offset, -28);
+  assert.strictEqual(byText.C.leader, true);
+  assert.strictEqual(byText.D.offset, 0);
+  assert.strictEqual(byText.D.leader, false);
+
+  const sells = q3ui.layoutSignalLabels([
+    { x: 300, baseY: 120, action: 'sell', text: 'S1' },
+    { x: 320, baseY: 120, action: 'sell', text: 'S2' },
+  ], { threshold: 58, step: 14, lineH: 14 });
+  assert.strictEqual(sells.find((l) => l.text === 'S2').offset, 14);
+  assert.strictEqual(sells.find((l) => l.text === 'S2').leader, true);
+
+  const boundary = q3ui.layoutSignalLabels([
+    { x: 10, baseY: 20, action: 'buy', text: 'T1' },
+    { x: 20, baseY: 20, action: 'buy', text: 'T2' },
+  ], { threshold: 58, step: 14, lineH: 14, minY: 0, maxY: 200 });
+  assert.strictEqual(boundary.find((l) => l.text === 'T1').y, 20);
+  assert.ok(boundary.find((l) => l.text === 'T2').y !== 20);
+});
+
+test('前端标签防重叠：按实际宽高错位，2/3 共振长标签与邻近单策略标签不压盖', () => {
+  const laid = q3ui.layoutSignalLabels([
+    { x: 100, baseY: 200, action: 'buy', text: '超趋▲ $722.51', fontSize: 10, width: 75, height: 15 },
+    { x: 162, baseY: 199, action: 'buy', text: '均线▲ $723.28', fontSize: 10, width: 75, height: 15 },
+    { x: 300, baseY: 180, action: 'buy', text: '超趋▲ $672.16', fontSize: 10, width: 75, height: 15 },
+    { x: 328, baseY: 166, action: 'buy', text: '2/3共振▲ $677.99', fontSize: 10.5, width: 97, height: 15.5 },
+  ], { threshold: 58, step: 18, lineH: 17 });
+  const byText = Object.fromEntries(laid.map((l) => [l.text, l]));
+  assert.strictEqual(byText['超趋▲ $722.51'].offset, 0);
+  assert.strictEqual(byText['均线▲ $723.28'].offset, -18);
+  assert.strictEqual(byText['均线▲ $723.28'].leader, true);
+  assert.strictEqual(byText['超趋▲ $672.16'].offset, 0);
+  assert.strictEqual(byText['2/3共振▲ $677.99'].offset, -18);
+  assert.strictEqual(byText['2/3共振▲ $677.99'].leader, true);
+  const boxes = laid.map((l) => ({
+    l: l.x - l.width / 2, r: l.x + l.width / 2, t: l.y - l.height / 2, b: l.y + l.height / 2,
+  }));
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      const overlap = Math.min(a.r, b.r) - Math.max(a.l, b.l) > 0 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 0;
+      assert.strictEqual(overlap, false, '标签矩形不应相交');
+    }
+  }
+});
+
+test('原三策略回测回归锁：flat 260 / cycle 520 周频 nav/drawdown 哈希与统计值 100% 不变', () => {
+  function makeBars(n, mode) {
+    const bars = [];
+    const d = new Date(Date.UTC(2022, 0, 3));
+    let i = 0;
+    while (bars.length < n) {
+      const dow = d.getUTCDay();
+      if (dow >= 1 && dow <= 5) {
+        let close;
+        if (mode === 'flat') close = i === 249 ? 50 : 100 + (i % 3) * 0.2;
+        else close = 100 + Math.sin(i / 18) * 8 + Math.sin(i / 55) * 14 + (i / 400) * 30;
+        bars.push({
+          date: d.toISOString().slice(0, 10),
+          open: close - 0.2,
+          high: close + 1 + (i % 5) * 0.1,
+          low: close - 1 - (i % 3) * 0.1,
+          close,
+        });
+        i += 1;
+      }
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return bars;
+  }
+  const hashOf = (st) => crypto.createHash('sha256')
+    .update(JSON.stringify({ nav: st.nav, dd: st.drawdown })).digest('hex');
+  const baseline = {
+    flat: {
+      supertrend: { annualized: 0.00195, maxDrawdown: -0.50199, calmar: 0.0039, beatYears: 0, hash: '1cb6890bc23b381fb9c3bedcb0bb54baf233dfcfcee86345e1328f86270010a8' },
+      ma50_20: { annualized: -0.26085, maxDrawdown: -0.51391, calmar: -0.5076, beatYears: 0, hash: 'eeb196c81edc53776ac87792b9e340531c67acba72875c2a4503a13783817684' },
+      turtle: { annualized: -0.24329, maxDrawdown: -0.50212, calmar: -0.4845, beatYears: 0, hash: 'f27098c21ed431fd5cfd9e56548ed9f152ba85d8b44ec5f3794b0513f6e57109' },
+      buyHold: { annualized: 0.00195, maxDrawdown: -0.50199, calmar: 0.0039, beatYears: null, hash: '1cb6890bc23b381fb9c3bedcb0bb54baf233dfcfcee86345e1328f86270010a8' },
+    },
+    cycle: {
+      supertrend: { annualized: 0.18355, maxDrawdown: -0.1067, calmar: 1.7202, beatYears: 1, hash: '843d8f9f6d4aaca12c46182a94da3b4df38cbce27096583fc5c69a69afe240c0' },
+      ma50_20: { annualized: 0.2009, maxDrawdown: -0.1067, calmar: 1.8828, beatYears: 2, hash: 'e0e27c1037e36cd8eeb7263b8749628722f689883921faa343c87eebb7482e98' },
+      turtle: { annualized: 0.12408, maxDrawdown: -0.1067, calmar: 1.1628, beatYears: 1, hash: '93c4fc1bd91cb8abf1bd6e910ebaeab6f7371aba0e7d9f26c2968aca2130b42e' },
+      buyHold: { annualized: 0.15487, maxDrawdown: -0.20787, calmar: 0.745, beatYears: null, hash: '910fd1e6ba5fd5facf46263aa70d88f576fe5ccf08bee26407c4e8745463514a' },
+    },
+  };
+  for (const [mode, n] of [['flat', 260], ['cycle', 520]]) {
+    const snap = q3.buildSnapshot({ bars: makeBars(n, mode), source: 'test', errors: [] });
+    for (const k of ['supertrend', 'ma50_20', 'turtle']) {
+      const st = snap.backtest.strategies[k];
+      const base = baseline[mode][k];
+      assert.deepStrictEqual(st.stats, {
+        annualized: base.annualized,
+        maxDrawdown: base.maxDrawdown,
+        calmar: base.calmar,
+        beatYears: base.beatYears,
+      }, `${mode}/${k} 统计值不得变化`);
+      assert.strictEqual(hashOf(st), base.hash, `${mode}/${k} nav/drawdown 哈希不得变化`);
+    }
+    const bh = snap.backtest.buyHold;
+    const bhBase = baseline[mode].buyHold;
+    assert.deepStrictEqual(bh.stats, {
+      annualized: bhBase.annualized,
+      maxDrawdown: bhBase.maxDrawdown,
+      calmar: bhBase.calmar,
+      beatYears: bhBase.beatYears,
+    }, `${mode}/buyHold 统计值不得变化`);
+    assert.strictEqual(hashOf(bh), bhBase.hash, `${mode}/buyHold nav/drawdown 哈希不得变化`);
+  }
 });
 
 console.log(`\nQQQ top3 strategy tests: ${passed}/${passed + failures.length} passed`);

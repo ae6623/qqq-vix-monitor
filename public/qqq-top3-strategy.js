@@ -18,6 +18,10 @@
     turtle: ['t10', 't5', 'signals'],
   };
   const STRATEGY_NAMES = { all: '全部策略', supertrend: '超级趋势', ma50_20: '50-20 均线', turtle: '海龟突破' };
+  const STRATEGY_SHORT = { supertrend: '超趋', ma50_20: '均线', turtle: '海龟' };
+  const LEFT_SNAPSHOT_KEY = 'chandong-snapshot-v1';
+  const LEFT_LINK = '/m5#m5ChandongSignal';
+  const DISCIPLINE_NOTE = '右侧纪律：MA200 下方减至 50% 防大回撤（永不清仓）；震荡底防洗盘请同步对照左侧信号（禅动 预B / M5+ 恐慌试仓）。';
   const DEFAULT_INDICATORS = { close: true, ma200: true, st: true, ma50: true, ma20: true, t10: true, t5: true, signals: true };
   const STRATS = ['supertrend', 'ma50_20', 'turtle'];
   const STAT_KEYS = ['annualized', 'maxDrawdown', 'calmar', 'beatYears'];
@@ -36,6 +40,243 @@
   const signalLabel = (sig) => (sig === 'long' || sig === 1 ? '看多' : '看空');
   const SOURCE_LABEL = { tencent: '腾讯', sina: '新浪', yahoo: 'Yahoo', eastmoney: '东方财富', sqlite: 'SQLite' };
   const sourceLabel = (s) => String(s || 'tencent').split('+').map((x) => SOURCE_LABEL[x] || x).join(' + ');
+
+  function normalizeAction(action) {
+    if (action === 'add' || action === 'buy') return 'buy';
+    if (action === 'reduce' || action === 'sell') return 'sell';
+    return action;
+  }
+
+  function groupSignals(signalsByStrategy, opts) {
+    const range = opts || {};
+    const vStart = range.vStart != null ? Number(range.vStart) : -Infinity;
+    const vEnd = range.vEnd != null ? Number(range.vEnd) : Infinity;
+    const map = new Map();
+    for (const k of STRATS) {
+      const list = (signalsByStrategy && signalsByStrategy[k]) || [];
+      for (const raw of list) {
+        const i = Number(raw && raw.i);
+        if (!Number.isFinite(i) || i < vStart || i > vEnd) continue;
+        const action = normalizeAction(raw.action);
+        if (action !== 'buy' && action !== 'sell') continue;
+        const price = Number(raw.price);
+        if (!Number.isFinite(price) || price <= 0) continue;
+        const date = raw.date || '';
+        const key = date ? `${date}|${action}` : `${i}|${action}`;
+        let g = map.get(key);
+        if (!g) {
+          g = { key, date, action, i, price, strategies: [], strategyShorts: [], items: [], belowMa200: !!raw.belowMa200 };
+          map.set(key, g);
+        }
+        const sk = raw.strategyKey || k;
+        if (!g.strategies.includes(sk)) {
+          g.strategies.push(sk);
+          g.strategyShorts.push(raw.strategyShort || STRATEGY_SHORT[sk] || sk);
+          g.items.push(raw);
+        }
+        if (raw.belowMa200) g.belowMa200 = true;
+        if (raw.date && !g.date) g.date = raw.date;
+      }
+    }
+    const groups = Array.from(map.values());
+    for (const g of groups) {
+      if (g.strategies.length > 1) {
+        const order = (sk) => {
+          const idx = STRATS.indexOf(sk);
+          return idx < 0 ? 99 : idx;
+        };
+        const pairs = g.strategies.map((sk, idx) => ({ sk, short: g.strategyShorts[idx], item: g.items[idx] }));
+        pairs.sort((a, b) => order(a.sk) - order(b.sk));
+        g.strategies = pairs.map((p) => p.sk);
+        g.strategyShorts = pairs.map((p) => p.short);
+        g.items = pairs.map((p) => p.item);
+      }
+    }
+    return groups.sort((a, b) => a.i - b.i || (a.action === b.action ? 0 : a.action === 'buy' ? -1 : 1));
+  }
+
+  function signalGroupLabel(group) {
+    const action = normalizeAction(group && group.action);
+    const arrow = action === 'buy' ? '▲' : '▼';
+    const price = Number(group && group.price);
+    const priceText = Number.isFinite(price) ? `$${price.toFixed(2)}` : '—';
+    const count = (group && Array.isArray(group.strategies)) ? group.strategies.length : 0;
+    if (count >= 3) return `3/3全共振${arrow} ${priceText}`;
+    if (count === 2) return `2/3共振${arrow} ${priceText}`;
+    const short = (group && group.strategyShorts && group.strategyShorts[0])
+      || STRATEGY_SHORT[group && group.strategies && group.strategies[0]]
+      || '';
+    return `${short}${arrow} ${priceText}`;
+  }
+
+  function estimateSignalLabelWidth(text, fontSize) {
+    const fs = Number.isFinite(Number(fontSize)) && Number(fontSize) > 0 ? Number(fontSize) : 10;
+    let w = 0;
+    for (const ch of String(text || '')) {
+      if (/[\u2e80-\u9fff\uff00-\uffef]/.test(ch)) w += fs;
+      else if (ch === '▲' || ch === '▼') w += fs;
+      else if (ch === ' ') w += fs * 0.3;
+      else if (ch === '.' || ch === '/' || ch === '$') w += fs * 0.55;
+      else w += fs * 0.62;
+    }
+    return w;
+  }
+
+  function layoutSignalLabels(items, opts) {
+    const o = opts || {};
+    const threshold = o.threshold != null ? Number(o.threshold) : 58;
+    const step = o.step != null ? Number(o.step) : 14;
+    const lineH = o.lineH != null ? Number(o.lineH) : 14;
+    const minY = o.minY != null ? Number(o.minY) : -Infinity;
+    const maxY = o.maxY != null ? Number(o.maxY) : Infinity;
+    const placed = [];
+    const out = [];
+    const sorted = items.slice().sort((a, b) => a.x - b.x || a.baseY - b.baseY);
+    for (const it of sorted) {
+      const baseY = Number(it.baseY);
+      const x = Number(it.x);
+      const fontSize = Number(it.fontSize);
+      const explicitH = Number(it.height);
+      const hasMetrics = (Number.isFinite(fontSize) && fontSize > 0) || Number.isFinite(explicitH);
+      const width = Number.isFinite(Number(it.width)) && Number(it.width) > 0
+        ? Number(it.width)
+        : (Number.isFinite(fontSize) && fontSize > 0 ? estimateSignalLabelWidth(it.text, fontSize) + 2 : 0);
+      const height = Number.isFinite(explicitH) && explicitH > 0
+        ? explicitH
+        : (Number.isFinite(fontSize) && fontSize > 0 ? fontSize + 5 : lineH);
+      const dirBase = it.action === 'sell' ? 1 : -1;
+      const collides = (y) => placed.some((p) => {
+        const hReq = Math.max(threshold, (p.width + width) / 2 + (p.hasMetrics && hasMetrics ? 3 : 0));
+        const vReq = Math.max(lineH, (p.height + height) / 2 + (p.hasMetrics && hasMetrics ? 1.5 : 0));
+        return Math.abs(p.x - x) < hReq && Math.abs(p.y - y) < vReq;
+      });
+      let chosen = null;
+      for (let level = 0; level <= 10 && chosen == null; level++) {
+        const y = clamp(level === 0 ? baseY : baseY + dirBase * level * step, minY, maxY);
+        if (!collides(y)) chosen = y;
+      }
+      if (chosen == null) {
+        for (let level = 1; level <= 10 && chosen == null; level++) {
+          const y = clamp(baseY - dirBase * level * step, minY, maxY);
+          if (!collides(y)) chosen = y;
+        }
+      }
+      if (chosen == null) chosen = clamp(baseY + dirBase * step * 2, minY, maxY);
+      const offset = Math.round((chosen - baseY) * 100) / 100;
+      const res = {
+        ...it,
+        baseY,
+        y: chosen,
+        offset,
+        leader: Math.abs(offset) >= 0.5,
+        level: Math.round(Math.abs(offset) / step),
+      };
+      placed.push({ x, y: chosen, width, height, hasMetrics });
+      out.push(res);
+    }
+    return out;
+  }
+
+  function regimeOf(data) {
+    if (data && data.regime && data.regime.label) return data.regime;
+    const lat = data && data.latest;
+    if (!lat) return null;
+    const close = Number(lat.close);
+    const ma200 = Number(lat.ma200);
+    const ma50 = Number(lat.ma50);
+    const ma20 = Number(lat.ma20);
+    const w = data.chart && data.chart.window2y;
+    const stArr = w && w.supertrend;
+    const stLast = Array.isArray(stArr) && stArr.length ? Number(stArr[stArr.length - 1]) : NaN;
+    const strategies = lat.strategies || {};
+    const longCount = STRATS.filter((k) => strategies[k] && strategies[k].signal === 'long').length;
+    const fmt = (v) => (Number.isFinite(v) ? `$${v.toFixed(2)}` : '—');
+    const above = Number.isFinite(close) && Number.isFinite(ma200) && close >= ma200;
+    const reboundCond = (Number.isFinite(ma50) && close >= ma50)
+      || (Number.isFinite(stLast) && close >= stLast)
+      || longCount >= 1;
+    const base = {
+      close: Number.isFinite(close) ? close : null,
+      ma200: Number.isFinite(ma200) ? ma200 : null,
+      ma50: Number.isFinite(ma50) ? ma50 : null,
+      ma20: Number.isFinite(ma20) ? ma20 : null,
+      supertrend: Number.isFinite(stLast) ? stLast : null,
+      ma200DistancePct: Number.isFinite(close) && Number.isFinite(ma200) && ma200 > 0 ? Math.round((close / ma200 - 1) * 10000) / 100 : null,
+      longCount,
+      aboveMa200: above,
+    };
+    if (above) {
+      return {
+        ...base,
+        key: 'bull',
+        tone: 'up',
+        label: 'MA200 上方 · 多头趋势',
+        summary: `处于牛市趋势区间；MA200（${fmt(ma200)}）下方才触发减半防守`,
+        confirmLevel: Number.isFinite(ma200) ? ma200 : null,
+        defenseLevel: Number.isFinite(ma20) ? ma20 : null,
+      };
+    }
+    if (Number.isFinite(close) && Number.isFinite(ma200) && close < ma200 && reboundCond) {
+      return {
+        ...base,
+        key: 'rebound',
+        tone: 'warn',
+        label: 'MA200 下方 · 右侧反弹修复',
+        summary: `当前属反弹修复而非趋势反转；站稳 MA200（${fmt(ma200)}）确认反转，跌破 MA20 ${fmt(ma20)} / 超趋 ${fmt(stLast)} 警惕二次探底`,
+        confirmLevel: Number.isFinite(ma200) ? ma200 : null,
+        defenseLevel: Number.isFinite(ma20) ? ma20 : (Number.isFinite(stLast) ? stLast : null),
+      };
+    }
+    return {
+      ...base,
+      key: 'defense',
+      tone: 'down',
+      label: 'MA200 下方 · 弱势防守区',
+      summary: `处于空头防守区间，三策略按纪律保留 50% 底仓防大回撤；关注 MA20（${fmt(ma20)}）企稳与左侧超卖信号`,
+      confirmLevel: Number.isFinite(ma200) ? ma200 : null,
+      defenseLevel: Number.isFinite(ma20) ? ma20 : null,
+    };
+  }
+
+  function readLeftReference() {
+    try {
+      const raw = localStorage.getItem(LEFT_SNAPSHOT_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      if (!saved || saved.symbol !== 'QQQ' || !saved.data || saved.data.available === false) return null;
+      const data = saved.data;
+      const asOf = data.asOf ? String(data.asOf).slice(0, 10) : '';
+      const recent = Array.isArray(data.signalsRecent) ? data.signalsRecent : [];
+      const sig = recent.length ? recent[0] : null;
+      if (sig) {
+        const type = String(sig.type || '').toLowerCase();
+        const side = sig.side || (/^(b|bull|warn_buy)/.test(type) ? 'buy' : 'sell');
+        const shortLabel = sig.shortLabel || sig.label || sig.type || '信号';
+        const date = sig.date ? `（${dateShort(sig.date)}）` : '';
+        return {
+          tone: side === 'buy' ? 'up' : 'down',
+          label: `禅动 QQQ ${shortLabel} ${side === 'buy' ? '活跃' : '警示'}${date}`,
+          meta: asOf ? `本地快照截至 ${asOf}` : '本地快照',
+        };
+      }
+      if (data.kpis && data.kpis.bottomDiv) {
+        return { tone: 'up', label: '禅动 QQQ 底背离支撑', meta: asOf ? `本地快照截至 ${asOf}` : '本地快照' };
+      }
+      return { tone: 'neutral', label: '禅动 QQQ 中性', meta: asOf ? `本地快照截至 ${asOf}` : '本地快照' };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function renderRegimeBar(data) {
+    const r = regimeOf(data);
+    if (!r) return '';
+    const tone = r.tone === 'up' || r.tone === 'down' ? r.tone : 'warn';
+    return `<div class="q3s-regime q3s-regime-${esc(tone)}" data-q3s-regime="${esc(r.key || '')}" role="status">
+      <span class="q3s-regime-pill">${esc(r.label)}</span>
+      <span class="q3s-regime-text">${esc(r.summary)}</span>
+    </div>`;
+  }
 
   function readCost() {
     try {
@@ -66,7 +307,21 @@
 
   function indicatorOn(state, id) {
     const ind = (state && state.indicators) || {};
-    return ind[id] !== false && indicatorAllowed(id, state && state.strategyFilter);
+    return ind[id] !== false;
+  }
+
+  function indicatorFocused(state, id) {
+    if (!indicatorOn(state, id)) return false;
+    const filter = (state && state.strategyFilter) || 'all';
+    if (filter === 'all') return true;
+    return SHARED_INDICATORS.includes(id) || (STRATEGY_INDICATORS[filter] || []).includes(id);
+  }
+
+  function indicatorFaded(state, id) {
+    const filter = (state && state.strategyFilter) || 'all';
+    if (filter === 'all') return false;
+    if (SHARED_INDICATORS.includes(id)) return false;
+    return !(STRATEGY_INDICATORS[filter] || []).includes(id);
   }
 
   function trendSlice(data, range) {
@@ -87,7 +342,13 @@
     const signals = {};
     for (const k of STRATS) {
       const list = (w.signals && w.signals[k]) || [];
-      signals[k] = list.filter((x) => x.i >= start).map((x) => ({ ...x, i: x.i - start }));
+      signals[k] = list.filter((x) => x.i >= start).map((x) => ({
+        ...x,
+        i: x.i - start,
+        action: normalizeAction(x.action),
+        strategyKey: x.strategyKey || k,
+        strategyShort: x.strategyShort || STRATEGY_SHORT[k] || k,
+      }));
     }
     return {
       dates: sl(w.dates), close: sl(w.close), ma20: sl(w.ma20), ma50: sl(w.ma50), ma200: sl(w.ma200),
@@ -173,6 +434,7 @@
       <div class="q3s-panel-head">
         <div class="q3s-panel-title">QQQ 走势与三策略预测点位图 <span class="q3s-muted">（${esc((w && w.dates && w.dates[0]) || '')} 至 ${esc((w && w.dates && w.dates[w.dates.length - 1]) || '')} · 右侧虚线为下一交易日触发/防线参考）</span></div>
       </div>
+      ${renderRegimeBar(data)}
       <div class="q3s-controls">
         <div class="q3s-control-group"><span class="q3s-ctrl-label">时间</span><div class="q3s-seg" role="tablist" aria-label="走势时间范围">${rangeTabs}</div></div>
         <div class="q3s-control-group"><span class="q3s-ctrl-label">策略</span><div class="q3s-seg q3s-strat-seg" role="group" aria-label="按策略筛选指标">${stratTabs}</div></div>
@@ -303,6 +565,10 @@
       { label: `收盘 $${num(close, 2)} ≤ 成本 -5% 补仓线 $${num(costCover, 2)} → 补至满仓`, pass: costCover > 0 && close <= costCover },
       { label: `收盘 $${num(close, 2)} ≥ MA200 $${num(ma200, 2)} → 看空也不卖`, pass: Number.isFinite(ma200) && close >= ma200 },
     ];
+    const leftRef = readLeftReference();
+    const leftHtml = leftRef
+      ? `<span class="q3s-plan-left-badge q3s-plan-left-badge-${esc(leftRef.tone)}">${esc(leftRef.label)}</span>${leftRef.meta ? `<span class="q3s-plan-left-meta">${esc(leftRef.meta)}</span>` : ''}`
+      : `<a class="q3s-plan-left-link" href="${LEFT_LINK}">查看 策略与风控 · 禅动 QQQ 预B 与买卖力道 →</a>`;
 
     return `
       <div class="q3s-plan-intro">
@@ -322,6 +588,17 @@
           <div class="q3s-plan-extra q3s-plan-emph">只要收盘在 MA200 上方，即使策略看空也坚决不卖${maAbove ? `；当前收盘 $${num(close, 2)} 在 MA200 上方` : `；当前收盘 $${num(close, 2)} 低于 MA200（${distTo(ma200)}），仅当策略看空时触发减半`}</div>
         </article>
       </div>
+      <aside class="q3s-plan-left" data-q3s-left-card aria-label="左侧防洗盘对照">
+        <div class="q3s-plan-left-title">左侧防洗盘对照 <span class="q3s-muted">右侧守纪律 · 左侧防误杀</span></div>
+        <div class="q3s-plan-left-row">
+          <span class="q3s-plan-left-tag">右侧纪律</span>
+          <p>三策略永不清仓，最坏保留 50% 底仓；若低位误杀后继续回落，触及「较持仓成本 -5%」($${esc(num(costCover, 2))}) 自动补回满仓，防止踏空。</p>
+        </div>
+        <div class="q3s-plan-left-row">
+          <span class="q3s-plan-left-tag">左侧参考</span>
+          ${leftHtml}
+        </div>
+      </aside>
       <div class="q3s-consensus">
         <div><span>当前共识</span><b>${fullCount}/3 满仓看多${halfCount ? ` · ${halfCount}/3 半仓` : ''} · 收盘${maAbove ? '站上' : '低于'} MA200 ${distTo(ma200)}</b></div>
         <div><span>最近加仓触发</span><b>${nearestAdd ? `${esc(nearestAdd.name)} $${num(nearestAdd.p, 2)}（${distTo(nearestAdd.p)}）` : '—'}</b></div>
@@ -572,7 +849,8 @@
       { key: 'turtle10H', ind: 't10', text: `海龟10H $${num(levels.turtle10H, 2)}`, val: levels.turtle10H, cls: 'lv-t10' },
       { key: 'turtle5L', ind: 't5', text: `海龟5L $${num(levels.turtle5L, 2)}`, val: levels.turtle5L, cls: 'lv-t5' },
       { key: 'ma200', ind: 'ma200', text: `MA200 防线 $${num(levels.ma200, 2)}`, val: levels.ma200, cls: 'lv-ma200' },
-    ].filter((x) => showWith(x.ind) && Number.isFinite(Number(x.val)) && Number(x.val) > 0);
+    ].filter((x) => showWith(x.ind) && Number.isFinite(Number(x.val)) && Number(x.val) > 0)
+      .map((x) => ({ ...x, faded: indicatorFaded(state, x.ind) }));
 
     const vals = [];
     const scaleSeries = [];
@@ -637,71 +915,85 @@
     let levelSvg = '';
     for (const lv of placed) {
       const y = clamp(yOf(Number(lv.val)), padT, padT + plotH);
-      levelSvg += `<line class="q3s-level ${esc(lv.cls)}" x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}"/>`;
-      levelSvg += `<text class="q3s-level-label ${esc(lv.cls)}" x="${W - padR + 6}" y="${lv.y.toFixed(1)}" text-anchor="start" dominant-baseline="middle">${esc(lv.text)}</text>`;
+      const fadedCls = lv.faded ? ' q3s-faded' : '';
+      levelSvg += `<line class="q3s-level ${esc(lv.cls)}${fadedCls}" x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}"/>`;
+      levelSvg += `<text class="q3s-level-label ${esc(lv.cls)}${fadedCls}" x="${W - padR + 6}" y="${lv.y.toFixed(1)}" text-anchor="start" dominant-baseline="middle">${esc(lv.text)}</text>`;
     }
 
     // 主线
     let lines = '';
-    const addLine = (arr, cls, startIdx = vStart) => {
+    const addLine = (arr, cls, startIdx = vStart, faded = false) => {
       const d = pathOf(arr, startIdx);
-      if (d) lines += `<path class="q3s-line ${cls}" d="${d}"/>`;
+      if (d) lines += `<path class="q3s-line ${cls}${faded ? ' q3s-faded' : ''}" d="${d}"/>`;
     };
-    if (showWith('t10')) addLine(visT10, 'q3s-t10');
-    if (showWith('t5')) addLine(visT5, 'q3s-t5');
-    if (showWith('ma200')) addLine(visMa200, 'q3s-ma200');
-    if (showWith('ma50')) addLine(visMa50, 'q3s-ma50');
-    if (showWith('ma20')) addLine(visMa20, 'q3s-ma20');
-    if (showWith('st')) addLine(visSt, 'q3s-st');
-    if (showWith('close')) addLine(visClose, 'q3s-close');
+    if (showWith('t10')) addLine(visT10, 'q3s-t10', vStart, indicatorFaded(state, 't10'));
+    if (showWith('t5')) addLine(visT5, 'q3s-t5', vStart, indicatorFaded(state, 't5'));
+    if (showWith('ma200')) addLine(visMa200, 'q3s-ma200', vStart, indicatorFaded(state, 'ma200'));
+    if (showWith('ma50')) addLine(visMa50, 'q3s-ma50', vStart, indicatorFaded(state, 'ma50'));
+    if (showWith('ma20')) addLine(visMa20, 'q3s-ma20', vStart, indicatorFaded(state, 'ma20'));
+    if (showWith('st')) addLine(visSt, 'q3s-st', vStart, indicatorFaded(state, 'st'));
+    if (showWith('close')) addLine(visClose, 'q3s-close', vStart, indicatorFaded(state, 'close'));
 
-    // 历史加/减仓标记（放大三角 + 点位价格标签）
+    // 历史加/减仓标记：同日同向多策略合并 + 策略归属标签 + 相邻标签错位引线
     let sigSvg = '';
     let sigLabelSvg = '';
     if (showWith('signals')) {
-      const activeStrats = filter === 'all' ? STRATS : STRATS.filter((k) => k === filter);
-      const kindOffset = { supertrend: -10, ma50_20: 0, turtle: 10 };
-      const useOffset = filter === 'all';
-      const placedLabels = [];
-      const labelOverlaps = (x, y) => placedLabels.some((p) => Math.abs(p.x - x) < 52 && Math.abs(p.y - y) < 12);
-      const labelDy = compact ? [0, -12, 12, -24, 24] : [0, -12, 12, -24, 24, -36, 36, -48, 48, -60, 60];
-      const placeLabel = (x, baseY) => {
-        const minY = padT + 8;
-        const maxY = padT + plotH - 8;
-        for (const dy of labelDy) {
-          const y = clamp(baseY + dy, minY, maxY);
-          if (!labelOverlaps(x, y)) { placedLabels.push({ x, y }); return y; }
-        }
-        return null;
-      };
+      const groups = groupSignals(model.signals, { vStart, vEnd });
       const labels = [];
-      for (const k of activeStrats) {
-        const list = (model.signals && model.signals[k]) || [];
-        for (const sig of list) {
-          if (sig.i < vStart || sig.i > vEnd) continue;
-          const price = Number(sig.price);
-          if (!Number.isFinite(price) || price <= 0) continue;
-          const x = xOf(sig.i);
-          const y = yOf(price) + (useOffset ? (kindOffset[k] || 0) : 0);
-          if (sig.action === 'add') {
-            sigSvg += `<path class="q3s-sig q3s-sig-add q3s-sig-${esc(k)}" d="M${x.toFixed(1)},${(y - 12).toFixed(1)} l7,12 h-14 z"/>`;
-            labels.push({ x, y: y - 16, text: `$${num(price, 2)}`, action: 'add' });
-          } else if (sig.action === 'reduce') {
-            sigSvg += `<path class="q3s-sig q3s-sig-reduce q3s-sig-${esc(k)}" d="M${x.toFixed(1)},${(y + 12).toFixed(1)} l7,-12 h-14 z"/>`;
-            labels.push({ x, y: y + 20, text: `$${num(price, 2)}`, action: 'reduce' });
-          }
+      for (const g of groups) {
+        const x = xOf(g.i);
+        const price = Number(g.price);
+        const y = yOf(price);
+        const count = g.strategies.length;
+        const faded = filter !== 'all' && !g.strategies.includes(filter);
+        const fadedCls = faded ? ' q3s-faded' : '';
+        const actionCls = g.action === 'buy' ? 'add' : 'reduce';
+        const triH = count >= 3 ? 18 : count === 2 ? 15 : 12;
+        const halfW = count >= 3 ? 11 : count === 2 ? 9 : 7;
+        const d = g.action === 'buy'
+          ? `M${x.toFixed(1)},${(y - triH).toFixed(1)} l${halfW},${triH} h-${halfW * 2} z`
+          : `M${x.toFixed(1)},${(y + triH).toFixed(1)} l${halfW},-${triH} h-${halfW * 2} z`;
+        if (count >= 3) {
+          const haloCy = g.action === 'buy' ? y - triH * 0.42 : y + triH * 0.42;
+          sigSvg += `<circle class="q3s-sig-halo q3s-sig-halo-${actionCls}${fadedCls}" cx="${x.toFixed(1)}" cy="${haloCy.toFixed(1)}" r="${triH + 5}"/>`;
         }
+        sigSvg += `<path class="q3s-sig q3s-sig-${actionCls} q3s-sig-count-${count}${fadedCls}" d="${d}"/>`;
+        const text = signalGroupLabel(g);
+        const fontSize = count >= 3 ? (compact ? 10 : 11) : count === 2 ? (compact ? 9.5 : 10.5) : (compact ? 9 : 10);
+        const labelW = estimateSignalLabelWidth(text, fontSize) + 2;
+        const baseY = g.action === 'buy' ? y - triH - 8 : y + triH + 8;
+        const half = Math.min(labelW / 2, Math.max(16, plotW / 2 - 2));
+        const lx = clamp(x, padL + half, padL + plotW - half);
+        labels.push({
+          x: lx,
+          anchorX: x,
+          anchorY: g.action === 'buy' ? y - triH : y + triH,
+          baseY,
+          action: g.action,
+          text,
+          fontSize,
+          width: labelW,
+          height: fontSize + 5,
+          group: g,
+          faded,
+        });
       }
-      labels.sort((a, b) => a.x - b.x || a.y - b.y);
-      const labelKeys = new Set();
-      for (const lb of labels) {
-        const lx = clamp(lb.x, padL + 26, padL + plotW - 26);
-        const key = `${lb.action}|${lb.text}|${Math.round(lb.x / 18)}`;
-        if (labelKeys.has(key)) continue;
-        labelKeys.add(key);
-        const ly = placeLabel(lx, lb.y);
-        if (ly == null) continue;
-        sigLabelSvg += `<text class="q3s-sig-label q3s-sig-label-${esc(lb.action)}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" dominant-baseline="middle">${esc(lb.text)}</text>`;
+      const laid = layoutSignalLabels(labels, {
+        threshold: 58,
+        step: 18,
+        lineH: 17,
+        minY: padT + 10,
+        maxY: padT + plotH - 10,
+      });
+      for (const lb of laid) {
+        const fadedCls = lb.faded ? ' q3s-faded' : '';
+        if (lb.leader) {
+          const dy = lb.action === 'buy' ? 6 : -6;
+          sigLabelSvg += `<line class="q3s-sig-leader${fadedCls}" x1="${lb.anchorX.toFixed(1)}" y1="${lb.anchorY.toFixed(1)}" x2="${lb.x.toFixed(1)}" y2="${(lb.y + dy).toFixed(1)}"/>`;
+        }
+        const count = lb.group.strategies.length;
+        const extraCls = `${count >= 2 ? ' q3s-sig-label-merged' : ''}${count >= 3 ? ' q3s-sig-label-full' : ''}`;
+        sigLabelSvg += `<text class="q3s-sig-label q3s-sig-label-${lb.action}${extraCls}${fadedCls}" x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle" dominant-baseline="middle">${esc(lb.text)}</text>`;
       }
     }
 
@@ -751,30 +1043,69 @@
       const dot = svgEl.querySelector('.q3s-cross-dot');
       if (cross) { cross.setAttribute('x1', xx.toFixed(1)); cross.setAttribute('x2', xx.toFixed(1)); cross.style.display = ''; }
       if (dot) { dot.setAttribute('cx', xx.toFixed(1)); dot.setAttribute('cy', yy.toFixed(1)); dot.style.display = ''; }
-      const filter = state.strategyFilter || 'all';
-      const activeStrats = filter === 'all' ? STRATS : STRATS.filter((k) => k === filter);
-      const stBits = activeStrats.map((k) => {
+      const m = g.model;
+      const stBits = STRATS.map((k) => {
         const st = g.states[k] || {};
         const sig = st.signal && st.signal[local];
         const exp = st.exposure && st.exposure[local];
-        const nm = k === 'supertrend' ? '超趋' : k === 'ma50_20' ? '均线' : '海龟';
+        const nm = STRATEGY_SHORT[k] || k;
         const long = sig === 1 || sig === 'long';
         return `<span class="q3s-tip-item q3s-tip-${long ? 'long' : 'short'}"><i>${nm}</i><b class="q3s-dir q3s-dir-${long ? 'long' : 'short'}">${long ? '看多' : '看空'}</b> · ${exp != null ? Math.round(Number(exp)) + '%' : '—'}</span>`;
       }).join('');
+      const daySigs = [];
+      for (const k of STRATS) {
+        const list = (m && m.signals && m.signals[k]) || [];
+        for (const s of list) {
+          if (s.date !== date) continue;
+          daySigs.push({
+            ...s,
+            strategyKey: s.strategyKey || k,
+            strategyShort: s.strategyShort || STRATEGY_SHORT[k] || k,
+            action: normalizeAction(s.action),
+          });
+        }
+      }
+      const sigMap = new Map();
+      for (const s of daySigs) {
+        if (s.action !== 'buy' && s.action !== 'sell') continue;
+        const expArr = m && m.states && m.states[s.strategyKey] && m.states[s.strategyKey].exposure;
+        const prev = expArr && s.i > 0 ? Number(expArr[s.i - 1]) : null;
+        const to = Number(s.targetPos != null ? s.targetPos : (s.positionPct != null ? s.positionPct : (s.action === 'buy' ? 100 : 50)));
+        const from = Number.isFinite(prev) ? Math.round(prev) : (s.action === 'buy' ? Math.max(0, to - 50) : Math.min(100, to + 50));
+        const key = `${s.action}|${from}|${to}`;
+        let entry = sigMap.get(key);
+        if (!entry) { entry = { action: s.action, from, to, names: [] }; sigMap.set(key, entry); }
+        if (!entry.names.includes(s.strategyShort)) entry.names.push(s.strategyShort);
+      }
+      const dayParts = [];
+      for (const e of sigMap.values()) {
+        dayParts.push(`${e.names.join('+')} 触发${e.action === 'buy' ? '补满' : '减半'} (${e.from}% → ${e.to}%)`);
+      }
+      const daySigText = dayParts.length ? `当日信号：${dayParts.join('；')}` : '';
+      const ma200Val = Number(m && m.ma200 && m.ma200[idx]);
+      const closeNum = Number(closeVal);
+      const belowMa200Day = Number.isFinite(ma200Val) && ma200Val > 0 && closeNum < ma200Val;
+      const distMa200Pct = belowMa200Day ? (closeNum / ma200Val - 1) * 100 : 0;
+      const belowSell = daySigs.some((s) => s.action === 'sell' && (s.belowMa200 || belowMa200Day));
+      const showDisciplineNote = daySigs.length > 0 && (belowSell || (belowMa200Day && distMa200Pct <= -5));
       const footBits = [];
-      if (indicatorOn(state, 'st')) footBits.push(`翻转 $${num(g.levels.supertrendFlip, 2)}`);
-      if (indicatorOn(state, 'ma50')) footBits.push(`MA50 $${num(g.levels.ma50, 2)}`);
-      if (indicatorOn(state, 't10')) footBits.push(`10H $${num(g.levels.turtle10H, 2)}`);
-      if (indicatorOn(state, 'ma200')) footBits.push(`MA200 $${num(g.levels.ma200, 2)}`);
+      if (indicatorFocused(state, 'st')) footBits.push(`翻转 $${num(g.levels.supertrendFlip, 2)}`);
+      if (indicatorFocused(state, 'ma50')) footBits.push(`MA50 $${num(g.levels.ma50, 2)}`);
+      if (indicatorFocused(state, 't10')) footBits.push(`10H $${num(g.levels.turtle10H, 2)}`);
+      if (indicatorFocused(state, 'ma200')) footBits.push(`MA200 $${num(g.levels.ma200, 2)}`);
       const tip = wrap.querySelector('[data-q3s-tip]');
       if (tip) {
         tip.hidden = false;
         tip.innerHTML = `<div class="q3s-tip-head"><b>${esc(date)}</b><span>QQQ $${esc(num(closeVal, 2))}</span></div>
+          ${daySigText ? `<div class="q3s-tip-signals">${esc(daySigText)}</div>` : ''}
           <div class="q3s-tip-grid">${stBits}</div>
-          ${footBits.length ? `<div class="q3s-tip-foot">${esc(footBits.join(' · '))}</div>` : ''}`;
-        const left = clamp(px + 12, 4, Math.max(4, g.W - (g.compact ? 190 : 250)));
+          ${footBits.length ? `<div class="q3s-tip-foot">${esc(footBits.join(' · '))}</div>` : ''}
+          ${showDisciplineNote ? `<div class="q3s-tip-note">${esc(DISCIPLINE_NOTE)}</div>` : ''}`;
+        const tipH = tip.offsetHeight || (g.compact ? 110 : 100);
+        const tipW = tip.offsetWidth || (g.compact ? 200 : 260);
+        const left = clamp(px + 12, 4, Math.max(4, g.W - tipW - 4));
         tip.style.left = `${left}px`;
-        tip.style.top = `${Math.max(4, Math.min(py - 10, g.H - (g.compact ? 92 : 84)))}px`;
+        tip.style.top = `${clamp(py - 10, 4, Math.max(4, g.H - tipH - 4))}px`;
       }
       const read = host.querySelector('[data-q3s-readout="trend"]');
       if (read) read.innerHTML = `<span class="q3s-rd-date">${esc(date)}</span><span>QQQ <b>$${esc(num(closeVal, 2))}</b></span>${stBits}`;
@@ -1043,7 +1374,7 @@
     mount(box, { node: true });
   }
 
-  window.SiteQqqTop3Strategy = {
+  const A = {
     render: (containerEl, data) => {
       if (!containerEl) return;
       bind(containerEl);
@@ -1064,7 +1395,13 @@
       if (host && typeof host._q3sRun === 'function') return host._q3sRun(!!force);
       return null;
     },
+    _test: { groupSignals, signalGroupLabel, layoutSignalLabels, regimeOf, normalizeAction },
   };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { groupSignals, signalGroupLabel, layoutSignalLabels, regimeOf, normalizeAction };
+  }
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  window.SiteQqqTop3Strategy = A;
 
   function boot() {
     if (document.getElementById('qqqTop3StrategyBox')) mount(document.getElementById('qqqTop3StrategyBox'));
