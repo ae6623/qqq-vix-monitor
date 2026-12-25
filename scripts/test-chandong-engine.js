@@ -1,6 +1,6 @@
 'use strict';
 
-/* 离线单测：禅动引擎因果性、三阶买卖点、背离、杠杆折扣、回测统计 */
+/* 离线单测：量化引擎因果性、三阶买卖点、背离、杠杆折扣、回测统计 */
 const assert = require('assert');
 const engine = require('../lib/chandong-engine');
 const breadth = require('../lib/chandong-breadth');

@@ -185,13 +185,13 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   setTimeout(refreshCftcSpeculative, cftcSpecWarmed ? 16000 : 19000);
   setInterval(refreshCftcSpeculative, CFTC_SPEC_REFRESH_MS);
 
-  // 17. 禅动 · 美股买卖点分析（/m5 模块 2）：启动读 SQLite 预热，后台刷新 QQQ，之后每 15 分钟一次
+  // 17. 量化 · 美股买卖点分析（/m5 模块 2）：启动读 SQLite 预热，后台刷新 QQQ，之后每 15 分钟一次
   const CHANDONG_REFRESH_MS = 15 * 60 * 1000;
   function refreshChandong() {
     return getChandong({ symbol: 'QQQ', force: true }).catch((e) => console.warn('[chandong] 刷新失败:', e.message));
   }
   const cdWarmed = warmupChandong();
-  console.log(`[cache] 禅动买卖点 SQLite 预热=${cdWarmed ? 'yes' : 'no'}`);
+  console.log(`[cache] 量化买卖点 SQLite 预热=${cdWarmed ? 'yes' : 'no'}`);
   setTimeout(refreshChandong, cdWarmed ? 17000 : 20000);
   setInterval(refreshChandong, CHANDONG_REFRESH_MS);
 }

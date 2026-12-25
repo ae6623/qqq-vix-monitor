@@ -1,6 +1,6 @@
 'use strict';
 
-/* 策略与风控 · 禅动美股买卖点分析系统共享组件（--cd-* 语义 token，单一来源）。
+/* 策略与风控 · 量化美股买卖点分析系统共享组件（--cd-* 语义 token，单一来源）。
  * 数据契约：GET /api/chandong?symbol=QQQ 与 GET /api/chandong/scan?symbols=...
  * 导出：window.SiteChandongSignal.render(containerEl, data, options)
  * options: { onSymbol(symbol, force), onScan(symbols, force) }，缺省时组件自行 fetch 兜底。 */
@@ -26,7 +26,7 @@
     { id: 'redline', label: '主力红线' },
     { id: 'channel', label: '回归通道' },
     { id: 'zhongshu', label: '缠论中枢' },
-    { id: 'signals', label: '禅动买卖点' },
+    { id: 'signals', label: '量化买卖点' },
     { id: 'volumeProfile', label: '筹码峰' },
   ];
   const FILTERS = [
@@ -1012,7 +1012,7 @@
       strokeSeries(ctxM, ov.redLine, yMap, C.redline, 2.2, [], 1);
     }
 
-    // 禅动买卖点
+    // 量化买卖点
     if (st.layers.signals) {
       ctxM.save();
       ctxM.textAlign = 'center';
@@ -1639,7 +1639,7 @@
       <div class="cd-card-head">
         <div>
           <div class="cd-eyebrow">RECENT SIGNALS · 信号流水</div>
-          <div class="cd-card-title">近期禅动买卖点信号流水</div>
+          <div class="cd-card-title">近期量化买卖点信号流水</div>
         </div>
         <span class="cd-badge">最近 ${list.length} 条</span>
       </div>
@@ -1785,8 +1785,8 @@
               <th>主力红线</th>
               <th>通道位置</th>
               <th>力道净值</th>
-              <th>日线禅动</th>
-              <th>30F 禅动</th>
+              <th>日线量化</th>
+              <th>30F 量化</th>
               <th>状态</th>
             </tr>
           </thead>
@@ -1933,10 +1933,10 @@
 
   function emptyHtml(st) {
     const data = st.data || {};
-    const err = data.error ? String(data.error) : '当前标的暂时无法生成禅动买卖点分析，请稍后重试或切换标的。';
+    const err = data.error ? String(data.error) : '当前标的暂时无法生成量化买卖点分析，请稍后重试或切换标的。';
     return `<section class="cd-card">
       <div class="cd-empty-card">
-        <div class="cd-empty-title">${st.pending ? '正在获取三周期行情…' : '禅动买卖点暂时无法生成'}</div>
+        <div class="cd-empty-title">${st.pending ? '正在获取三周期行情…' : '量化买卖点暂时无法生成'}</div>
         <div class="cd-empty-sub">${esc(err)}</div>
         <div class="cd-empty-actions">
           <button class="cd-btn cd-btn-primary" type="button" data-cd-action="retry"${st.pending ? ' disabled' : ''}>重新分析</button>

@@ -835,11 +835,11 @@ async function loadChandong(symbol, force) {
     if (seq !== chandongSeq) return null;
     const cached = chandongCache.get(sym);
     if (cached) {
-      const fallback = { ...cached, stale: true, errors: ['无法连接禅动接口：' + e.message] };
+      const fallback = { ...cached, stale: true, errors: ['无法连接量化接口：' + e.message] };
       window.SiteChandongSignal.render(host, fallback, chandongOptions);
       return fallback;
     }
-    const err = { available: false, error: '无法连接禅动买卖点接口：' + e.message };
+    const err = { available: false, error: '无法连接量化买卖点接口：' + e.message };
     window.SiteChandongSignal.render(host, err, chandongOptions);
     return err;
   }
