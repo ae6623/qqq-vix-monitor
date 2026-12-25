@@ -20,6 +20,7 @@ const { scheduleAligned } = require('../lib/schedule');
 const { getLihuo, warmupLihuo } = require('../lib/lihuo');
 const { getRallyDriver, warmupRallyDriver } = require('../lib/rally-driver');
 const { getStrategyLab, warmupStrategyLab } = require('../lib/strategy-lab');
+const { getCftcSpeculative, warmupCftcSpeculative } = require('../lib/cftc-speculative');
 const { getVolState, getFearGreed, getOverlay, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 function startScheduler({ DATA_DIR, warmFromDisk }) {
@@ -172,6 +173,16 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   console.log(`[cache] 多策略回测 SQLite 预热=${labWarmed ? 'yes' : 'no'}`);
   setTimeout(refreshStrategyLab, labWarmed ? 15000 : 18000);
   setInterval(refreshStrategyLab, STRATEGY_LAB_REFRESH_MS);
+
+  // 16. CFTC 全球资产投机资金持仓（/flows 模块 5）：启动即读 SQLite 预热，后台刷当年 ZIP，之后每 6 小时一次
+  const CFTC_SPEC_REFRESH_MS = 6 * 60 * 60 * 1000;
+  function refreshCftcSpeculative() {
+    return getCftcSpeculative({ force: true }).catch((e) => console.warn('[cftc-speculative] 刷新失败:', e.message));
+  }
+  const cftcSpecWarmed = warmupCftcSpeculative();
+  console.log(`[cache] CFTC 投机持仓 SQLite 预热=${cftcSpecWarmed ? 'yes' : 'no'}`);
+  setTimeout(refreshCftcSpeculative, cftcSpecWarmed ? 16000 : 19000);
+  setInterval(refreshCftcSpeculative, CFTC_SPEC_REFRESH_MS);
 }
 
 module.exports = { startScheduler };

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>资金流与仓位 · CTA 动量 + CFTC 机构持仓</title>
+<title>资金流与仓位 · CTA 动量 + CFTC 机构与投机持仓</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Crect x='12' y='14' width='16' height='5' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='32' y='14' width='20' height='5' rx='2.5' fill='%23f5b942'/%3E%3Crect x='12' y='24' width='40' height='5' rx='2.5' fill='%2338bdf8'/%3E%3Crect x='12' y='34' width='24' height='5' rx='2.5' fill='%23f5b942'/%3E%3Crect x='12' y='44' width='40' height='5' rx='2.5' fill='%23f5b942'/%3E%3C/svg%3E">
 <!-- SHELL:HEAD -->
 </head>
@@ -15,7 +15,7 @@
     <img class="brand-mark brand-logo" src="/logo.png" alt="落雨" width="46" height="46">
     <div>
       <h1><span class="brand-site">落雨</span><span class="brand-dot"></span>资金流 <span>与仓位</span></h1>
-      <p class="brand-sub">CTA 趋势与系统性仓位 · 跨资产/品种动量 · CFTC 机构持仓</p>
+      <p class="brand-sub">CTA 趋势与系统性仓位 · 跨资产/品种动量 · CFTC 机构与投机持仓</p>
     </div>
   </div>
   <div class="top-actions">
@@ -118,6 +118,13 @@
     <div class="liq-split">Asset Managers（养老金/共同基金/长线资管）与 Leveraged Funds（对冲基金/CTA）每周二截面、周五发布。点击任意合约展开近 52 周对冲基金净头寸（千手）与 QQQ 叠加对比。</div>
   </section>
 
+  <!-- 5. CFTC 全球资产投机资金持仓（TFF Futures Only · Leveraged Funds） -->
+  <section id="cftcSpeculative" class="card liq-card" data-fold-title="CFTC | 全球资产投机资金持仓" data-fold-sub="Leveraged Funds · TFF Futures Only · 纳斯达克100 / 标普500 / BTC / 10年期美债 · 5年分位与最近52周净头寸">
+    <div id="cftcSpecRoot">
+      <div class="liq-loading">加载中…</div>
+    </div>
+  </section>
+
   <footer class="foot">
     <div class="foot-grid">
       <div>
@@ -127,15 +134,15 @@
       </div>
       <div>
         <h3>单位约定</h3>
-        <p>价格为各品种期货连续合约 / 指数的报价单位，涨跌幅与波动率为百分数，权重为相对倍数。QQQ 叠加为展开窗口首日归一化的累计涨跌（%），走右轴。</p>
+        <p>价格为各品种期货连续合约 / 指数的报价单位，涨跌幅与波动率为百分数，权重为相对倍数。QQQ 叠加为展开窗口首日归一化的累计涨跌（%），走右轴。CFTC 投机持仓多头、空头、净头寸与周度变化单位为「手」，净头寸 = 多头 − 空头，Δ净 = Δ多 − Δ空；5 年分位按近 260 期周度报告计算；52 周净头寸折线纵轴单位为万手。</p>
       </div>
       <div>
         <h3>数据来源</h3>
-        <p>Yahoo Finance 日线：ES=F（标普 500 期货）、NQ=F（纳指 100 期货）、ZB=F（美债 30Y 期货）、CL=F（WTI 原油）、GC=F（黄金）、DX-Y.NYB（美元指数）、JPY=X（USD/JPY）与 QQQ。FRED 辅助序列 BAMLH0A0HYM2（HY OAS）与 DGS10（美债 10Y），随快照 30 分钟采集。</p>
+        <p>Yahoo Finance 日线：ES=F（标普 500 期货）、NQ=F（纳指 100 期货）、ZB=F（美债 30Y 期货）、CL=F（WTI 原油）、GC=F（黄金）、DX-Y.NYB（美元指数）、JPY=X（USD/JPY）与 QQQ。FRED 辅助序列 BAMLH0A0HYM2（HY OAS）与 DGS10（美债 10Y），随快照 30 分钟采集。CFTC 持仓：美国商品期货交易委员会（CFTC）官方 TFF Futures Only 年度报告（`FutFinYY.txt`）及 Socrata Open Data API 兜底，覆盖纳斯达克100（20974+ / 209742）、标普500（13874+ / 13874A）、BTC（133741）与 10 年期美债（043602）的 Leveraged Funds 持仓。</p>
       </div>
       <div>
         <h3>风险提示</h3>
-        <p>Yahoo 期货为连续合约、非复权，换月跳空会污染均线与突破信号，跨月边界的趋势分需打折看待。本页是基于公开日线计算的 CTA 方向与仓位代理，不是机构真实持仓（COT 周度数据暂未纳入），不构成投资建议。</p>
+        <p>Yahoo 期货为连续合约、非复权，换月跳空会污染均线与突破信号，跨月边界的趋势分需打折看待。本页是基于公开日线计算的 CTA 方向与仓位代理；CFTC 持仓为周度历史截面，存在发布滞后，不构成投资建议。</p>
       </div>
       <div class="foot-legend">
         <h3>标签说明与配色</h3>

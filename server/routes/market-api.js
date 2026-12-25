@@ -10,6 +10,7 @@ const { getCommodities } = require('../../lib/commodities');
 const { getFed } = require('../../lib/fed');
 const { getInstitutional } = require('../../lib/institutional');
 const { getBuybacks } = require('../../lib/buybacks');
+const { getCftcSpeculative } = require('../../lib/cftc-speculative');
 const { getEtf } = require('../../lib/etf');
 const { getEtfMidterm } = require('../../lib/etf-midterm');
 const { getLihuo } = require('../../lib/lihuo');
@@ -22,6 +23,7 @@ let commJson = { key: '', body: '' };
 let fedJson = { key: '', body: '' };
 let instJson = { key: '', body: '' };
 let buybacksJson = { key: '', body: '' };
+let cftcSpecJson = { key: '', body: '' };
 let etfJson = { key: '', body: '' };
 let etfMidtermJson = { key: '', body: '' };
 let lihuoJson = { key: '', body: '' };
@@ -102,6 +104,26 @@ function createMarketRoutes() {
         return send(res, 200, instJson.body);
       } catch (e) {
         return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+      }
+    }
+    if (url.pathname === '/api/cftc-speculative') {
+      try {
+        const force = url.searchParams.get('refresh') === '1';
+        const out = await getCftcSpeculative({ force });
+        const key = `${out.updatedAt}|${out.asOf}|${out.prevDate}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+        if (cftcSpecJson.key !== key) cftcSpecJson = { key, body: JSON.stringify(out) };
+        return send(res, 200, cftcSpecJson.body);
+      } catch (e) {
+        const out = {
+          asOf: null,
+          prevDate: null,
+          scope: 'Leveraged Funds · TFF Futures Only',
+          stale: true,
+          updatedAt: new Date().toISOString(),
+          items: [],
+          errors: [String(e.message || e)],
+        };
+        return send(res, 200, JSON.stringify(out));
       }
     }
     if (url.pathname === '/api/buybacks') {

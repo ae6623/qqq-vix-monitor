@@ -20,7 +20,7 @@
 | 2 | 策略与风控（M5+） | `/m5` | 波动率告警亮了几条？现在该拿多少仓位？五个灯里几个亮着？ |
 | 3 | 波动率与情绪 | `/vol` | 现在市场有多怕？波动率风险与金融/AI 动态指向哪边？ |
 | 4 | 纳指先行与结构 | `/leading` | 半导体、Mag7、广度与风格因子是否支持 QQQ 继续走强？ |
-| 5 | 资金流与仓位 | `/flows` | CTA 在做多还是做空？CFTC 资管与对冲基金仓位如何？ |
+| 5 | 资金流与仓位 | `/flows` | CTA 在做多还是做空？CFTC 资管与 Leveraged Funds 投机仓位如何？ |
 | 6 | 美元流动性与利率 | `/liquidity` | 美联储放水还是收水？路径与双重使命、收益率曲线、信用、日元套息、美债回购如何？ |
 | 7 | 宏观大宗定价 | `/commodities` | 原油/黄金/白银/铜如何给纳指定价？ |
 | 8 | 九紫离火 | `/lihuo` | 水命 × 离火运的干支择日与离火核心资产强弱（命理研究模块） |
@@ -87,6 +87,7 @@
 - **跨资产趋势温度**：股指 / 利率 / 商品 / 外汇
 - **7 品种信号**：趋势分、突破通道、波动目标仓位、1/5 日流向、买卖动作与驱动归因
 - **CFTC 官方周度持仓**：华尔街机构真实持仓（资管 vs 对冲基金）近 55 周，点击展开 52 周对冲基金净头寸与 QQQ 叠加
+- **CFTC 全球资产投机资金持仓（Leveraged Funds · TFF Futures Only）**：纳斯达克100 / 标普500 / BTC / 10 年期美债四标的增减仓拆解、5 年分位（股指口径调整暂缺）、最近 52 周净头寸折线与悬停明细
 
 ### 6. 美元流动性与利率（`/liquidity`）
 
@@ -235,7 +236,7 @@ rm data/dashboard.db && node server.js
 | `/m5` | `index.html` + `app.js` | `/api/state`、`/api/vol/alerts`、`/api/vol/state`、`/api/fear-greed` | 状态缓存（`state-cache.json`）+ `vol-core.js` + `vol-alerts.js` |
 | `/vol` | `vol.html` + `vol.js` + `market-panels.js` | `/api/vol/state`、`/api/fear-greed`、`/api/vol/overlay`、`/api/vol/alerts`、`/api/institutional`（news） | `vol-core.js`、`vol-data.js`、`fear-greed.js`、`vol-alerts.js`、`institutional.js` |
 | `/leading` | `leading.html` + `leading.js` + `market-panels.js` | `/api/leading`、`/api/institutional`（factors） | `leading.js`（SOXX/SOXL · Mag7+MU · 四维先行）、`institutional.js` |
-| `/flows` | `flows.html` + `cta.js` + `flows.js` + `market-panels.js` | `/api/cta`、`/api/institutional`（cot） | `cta.js`、`institutional.js`（CFTC） |
+| `/flows` | `flows.html` + `cta.js` + `cftc-speculative.js` + `flows.js` + `market-panels.js` | `/api/cta`、`/api/institutional`（cot）、`/api/cftc-speculative` | `cta.js`、`cftc-speculative.js`、`institutional.js`（CFTC） |
 | `/liquidity` | `liquidity.html` + `liquidity.js` + `fed.js` + `buybacks.js` | `/api/liquidity`、`/api/fed`、`/api/buybacks` | `liquidity.js`、`fed.js`、`buybacks.js` |
 | `/commodities` | `commodities.html` + `commodities.js` | `/api/commodities` | `commodities.js` |
 | `/lihuo` | `lihuo.html` + `lihuo.js` | `/api/lihuo` | `lihuo.js` |
@@ -247,6 +248,7 @@ rm data/dashboard.db && node server.js
 | 数据 | TTL | 位置 |
 |---|---|---|
 | 波动率快照 / 各模块快照（流动性、先行、机构、CTA、大宗、美联储、美债回购、九紫离火） | 30 分钟 | 内存 + SQLite `kv` |
+| CFTC 全球资产投机资金持仓（年度 ZIP + 聚合快照） | 快照 / 当年分片 6 小时；历史年份分片 30 天 | 内存 + SQLite `kv`（`cftc-speculative-v1` / `cftc-tff-year-<year>`） |
 | 纳指 ETF 快照 | 15 分钟（09:00 起整点对齐） | 内存 + SQLite `kv` |
 | 情绪指数 | 10 分钟 | 内存 + SQLite |
 | 日线 | 12 小时 | 内存 + SQLite `daily_closes` |
@@ -281,6 +283,7 @@ rm data/dashboard.db && node server.js
 | GET | `/api/institutional` | 机构持仓、风格因子与 36 条动态 |
 | GET | `/api/liquidity` | 全球流动性、收益率曲线、信贷周期与套息 |
 | GET | `/api/cta` | CTA 动量与跨资产趋势 |
+| GET | `/api/cftc-speculative?refresh=1` | CFTC TFF Futures Only Leveraged Funds 四标的持仓、增减仓拆解、5 年分位与 52 周历史 |
 | GET | `/api/commodities` | 大宗商品监控快照 |
 | GET | `/api/fed` | 美联储政策路径与双重使命 |
 | GET | `/api/buybacks` | 美债回购与基差套利 |
@@ -305,7 +308,7 @@ rm data/dashboard.db && node server.js
 | CNN | Fear & Greed Index（当前值 + 120 天历史） |
 | FRED | DFF、BAA10Y、DFII10、WALCL / TGA / RRP / SOFR、收益率曲线、信用利差、PCE / 就业、DEXCHUS 等 |
 | 美国财政部 Fiscal Data / TreasuryDirect / 日本财务省 | 美债回购操作明细、10Y 拍卖、日本 JGB 2Y/10Y 收益率 |
-| CFTC | 官方周度 TFF 持仓与年度 ZIP 历史报告 |
+| CFTC | 官方周度 TFF 持仓、年度 ZIP（TFF Futures Only 五年历史）与 Socrata 兜底（纳斯达克100 / 标普500 / BTC / 10 年期美债） |
 | 多源 RSS/Atom | 36 条金融与 AI 动态（翻译使用百度翻译，可配置密钥） |
 
 所有模块遵循「服务端采集 + 缓存 + 前端只渲染」原则；缺失数据明确显示「未获取 / 数据不足」，不编造历史 IOPV、PCF 额度或概率。
@@ -373,6 +376,7 @@ rm data/dashboard.db && node server.js
 
 | 日期 | 核心迭代变化 |
 |---|---|
+| 2026-12-25 | 资金流与仓位新增模块 5「CFTC 全球资产投机资金持仓」（纳斯达克100 / 标普500 / BTC / 10 年期美债 Leveraged Funds 持仓，年度 ZIP 按年缓存 + Socrata 兜底，多空增减仓拆解 / 5 年分位 / 近 52 周净头寸折线，全主题共享组件）；细节优化 |
 | 2026-12-24 | 策略与风控模块 2 新增「多策略回测与实盘加减仓引擎」（2011–2026 16 年 11 组 24 套策略、四格决策卡 / 精准触发价 / 逐年与样本外校验，共享组件全主题适配）；策略库新增「杠杆做多（不做空）」Tab 并默认选中（4 套仅做多策略真实回测、仓位恒 ≥ 0%）；策略库信号确认写明方向/触发条件并整行高亮已满足条件；策略库样本外校验改 ✅/❌ 并通过行加温柔浅红底；策略库逐年收益对比默认仅列跑赢年份并支持展开全部与全年涨跌列；修复不加杠杆口径下全部筛选点不动；全站顶部导航第 3 位新增「A股监控」Tab（`/ashare`，iframe 嵌入）；修复全站（含五风格主题页、根路径与旧路由跳转）sharecode 透传回归；细节优化 |
 | 2026-12-23 | 纳指 ETF 预判 V2 重构为配置化多因子引擎并接入 161130 场内均价因子，升级为溢价走廊与杀溢价回归专版（按标的溢价天花板与高溢价钝化 Beta、国泰-华夏价差走廊、161130 均价锚、实时天花板警示胶囊，旧溢价轨迹/结构因子默认关闭），新增成交额区间与盘中 U 型量价拟合因子（5/10/20 日均额四象限 + 15 分钟进度拟合与天花板分流 + 停牌/零成交安全门控），旧页与五主题页共享因子贡献拆解；修复 V2 动态溢价双计与因子权重（正交溢价输入、T-1 历史、暂停申购去惩罚与组上限、双擎同向阻尼、161130 置信度提权、V2 复盘回退）；旧页底部新增 V1/V2 实时预判算法说明、昨日整点实例与逐步代入计算说明；策略与风控新增上涨驱动力拆解模块（5 维模型、三窗口切换、多源日线交集与 VIX 复用、全主题共享组件）；新增因子引擎单测与双视口验收；精简 README/AGENTS 更新说明并归档详细记录；细节优化 |
 | 2026-12-22 | 非 ETF Tab 重组为 8 个并完成架构分层重构 Phase 1–6；新增线上 SQLite 备份下载；纳指 ETF V1/V2 校准、半点槽位、方向箭头与共享复盘增强；细节优化 |

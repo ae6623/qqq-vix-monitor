@@ -73,7 +73,7 @@
     {
       href: '/flows', label: '资金流与仓位', aliases: ['/cta.html', '/institutional.html'],
       title: '资金流与仓位', titleSub: 'Positioning & Flows',
-      sub: 'CTA 趋势与系统性仓位 · 跨资产/品种动量 · CFTC 机构持仓（资管 vs 对冲基金）',
+      sub: 'CTA 趋势与系统性仓位 · 跨资产/品种动量 · CFTC 机构持仓与全球资产投机资金持仓',
       hasQqq: true, tickerId: 'ctaTicker',
     },
     {
@@ -214,6 +214,7 @@
       ['跨资产温度', '#ctaRegime', 'thermometer'],
       ['品种信号', '#ctaSignals', 'pulse'],
       ['CFTC 持仓', '#cftc', 'table'],
+      ['CFTC 投机持仓', '#cftcSpeculative', 'chart'],
     ],
     '/liquidity': [
       ['放水收水', '#liqLens', 'waves'],
@@ -317,6 +318,7 @@
     ctaVerdict: { code: 'cta.overview.verdict', name: '趋势综合判定' },
     ctaRegime: { code: 'cta.overview.regime', name: '跨资产温度' },
     ctaSignals: { code: 'cta.signals.main', name: '品种信号' },
+    cftcSpeculative: { code: 'flows.cftc.speculative', name: 'CFTC全球资产投机资金持仓' },
     instVerdict: { code: 'institutional.overview.verdict', name: '机构态度判定' },
     instCftc: { code: 'institutional.cftc.main', name: '持仓报告' },
     instStyle: { code: 'institutional.style.main', name: '风格因子' },
