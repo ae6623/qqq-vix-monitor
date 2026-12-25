@@ -1,0 +1,400 @@
+'use strict';
+
+/**
+ * 全站统一策略契约、注册表、评估器与策略说明接口/前端挂载离线单测。
+ * 运行：node scripts/test-strategies.js
+ */
+
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const { Readable } = require('stream');
+const strategies = require('../lib/strategies');
+const { OUTPUT_FIELDS, INPUT_FIELDS, CONTRACT_VERSION } = require('../lib/strategies/contract');
+const { createStrategyRoutes } = require('../server/routes/strategy-api');
+
+const ROOT = path.join(__dirname, '..');
+const results = [];
+async function test(name, fn) {
+  try {
+    await fn();
+    results.push({ name, ok: true });
+    console.log(`PASS  ${name}`);
+  } catch (e) {
+    results.push({ name, ok: false, err: e });
+    console.log(`FAIL  ${name}\n      ${e && e.stack ? e.stack.split('\n').slice(0, 5).join('\n      ') : e}`);
+  }
+}
+
+function weekdayDates(n, start = '2023-01-02') {
+  const out = [];
+  let t = Date.parse(start + 'T00:00:00Z');
+  while (out.length < n) {
+    const d = new Date(t);
+    const day = d.getUTCDay();
+    if (day !== 0 && day !== 6) out.push(d.toISOString().slice(0, 10));
+    t += 86400000;
+  }
+  return out;
+}
+
+function syntheticBars(n, start = '2023-01-02') {
+  const dates = weekdayDates(n, start);
+  return dates.map((date, i) => {
+    const close = 100 + i * 0.16 + 11 * Math.sin(i / 9) + 5 * Math.sin(i / 23);
+    const high = close * 1.012;
+    const low = close * 0.988;
+    const open = i === 0 ? close : (100 + (i - 1) * 0.16 + 11 * Math.sin((i - 1) / 9) + 5 * Math.sin((i - 1) / 23));
+    return { date, open: Number(open.toFixed(2)), high: Number(high.toFixed(2)), low: Number(low.toFixed(2)), close: Number(close.toFixed(2)), volume: 1000000 + i * 1000 };
+  });
+}
+
+function callRoute(route, method, urlPath, body) {
+  return new Promise((resolve, reject) => {
+    const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]);
+    req.method = method;
+    req.url = urlPath;
+    req.headers = { host: '127.0.0.1:8787' };
+    const chunks = [];
+    let status = 0;
+    const res = {
+      writeHead(s) { status = s; },
+      end(c) {
+        if (c != null) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(String(c)));
+        let json = null;
+        try { json = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch (_) { /* ignore */ }
+        resolve({ status, json });
+      },
+    };
+    route.handleStrategy(req, res, new URL(urlPath, 'http://127.0.0.1:8787'))
+      .then((handled) => { if (handled === false) resolve({ status: 0, handled: false }); })
+      .catch(reject);
+  });
+}
+
+const EXPECTED_GROUPS = {
+  etf_forecast: 1,
+  qqq_top3: 4,
+  quant: 4,
+  strategy_lab: 1,
+  rally_driver: 1,
+  m5: 1,
+  cta: 1,
+};
+
+(async () => {
+  await test('注册表契约：13 个策略、7 个分组、说明文档不含 evaluate 函数', () => {
+    assert.equal(strategies.CONTRACT_VERSION, CONTRACT_VERSION);
+    assert.equal(strategies.STRATEGIES.length, 13);
+    const cat = strategies.buildCatalog();
+    assert.equal(cat.ok, true);
+    assert.equal(cat.count, 13);
+    assert.deepEqual(cat.contract.inputFields, INPUT_FIELDS);
+    assert.deepEqual(cat.contract.outputFields, OUTPUT_FIELDS);
+    assert.deepEqual(cat.contract.signals, ['bullish', 'bearish', 'neutral']);
+    assert.equal(cat.strategies.length, 13);
+    const groupCounts = {};
+    for (const s of cat.strategies) {
+      assert.equal(typeof s.evaluate, 'undefined', `${s.id} 不应暴露 evaluate`);
+      assert.ok(s.id && s.group && s.groupLabel && s.name && s.summary && s.definition, `${s.id} 元数据缺失`);
+      assert.ok(Array.isArray(s.standards) && s.standards.length >= 2, `${s.id} 标准不足`);
+      assert.ok(Array.isArray(s.formulas) && s.formulas.length >= 1, `${s.id} 缺少公式`);
+      for (const f of s.formulas) assert.ok(f.name && f.expr, `${s.id} 公式字段缺失`);
+      assert.ok(s.example && s.example.scenario && s.example.result, `${s.id} 缺少示例`);
+      assert.ok(s.tab && s.tab.href && s.tab.label && s.tab.module, `${s.id} 缺少 Tab 信息`);
+      assert.ok(String(s.tab.anchor).startsWith('#'), `${s.id} 锚点必须以 # 开头`);
+      assert.ok(s.codeRef && s.codeRef.file, `${s.id} 缺少 codeRef`);
+      assert.ok(fs.existsSync(path.join(ROOT, s.codeRef.file)), `${s.id} codeRef.file 不存在: ${s.codeRef.file}`);
+      if (s.codeRef.core) {
+        const coreFile = s.codeRef.core.split('#')[0];
+        assert.ok(fs.existsSync(path.join(ROOT, coreFile)), `${s.id} codeRef.core 不存在: ${coreFile}`);
+      }
+      if (s.id === 'strategy_lab') assert.equal(s.variants.length, 24, '策略库应列出 24 套变体');
+      groupCounts[s.group] = (groupCounts[s.group] || 0) + 1;
+    }
+    assert.deepEqual(groupCounts, EXPECTED_GROUPS);
+    assert.equal(cat.groups.length, 7);
+    for (const g of cat.groups) assert.equal(g.strategies.length, EXPECTED_GROUPS[g.id]);
+    assert.ok(cat.tabs.length >= 3);
+    for (const t of cat.tabs) assert.ok(t.href && t.label && typeof t.themeAnchors === 'object');
+    assert.ok(cat.tabs.some((t) => t.href === '/etf' && t.themeAnchors['#qqqTop3StrategyBox'] === '#qqqTop3StrategyThemeBox'));
+  });
+
+  await test('响应统一信封：所有字段齐全、signal 枚举合法、出错返回 ok:false 不抛出', () => {
+    const out = strategies.evaluateStrategy('m5_tier', { state: { t1: true, t2: true, m1: true, m2: true, m3: true } });
+    for (const key of OUTPUT_FIELDS) assert.ok(Object.prototype.hasOwnProperty.call(out, key), `缺少输出字段 ${key}`);
+    assert.equal(out.ok, true);
+    assert.equal(out.strategyId, 'm5_tier');
+    assert.ok(['bullish', 'bearish', 'neutral'].includes(out.signal));
+    assert.ok(Array.isArray(out.reasons) && out.reasons.length > 0);
+    const bad = strategies.evaluateStrategy('qqq_supertrend', { bars: [] });
+    assert.equal(bad.ok, false);
+    assert.equal(bad.strategyId, 'qqq_supertrend');
+    assert.ok(bad.error && bad.error.includes('30 根'));
+    assert.throws(() => strategies.evaluateStrategy('not_exist', {}), (e) => e && e.code === 'STRATEGY_NOT_FOUND');
+  });
+
+  await test('M5+ 五档仓位：技术灯 × 宏观灯 × 战术试仓映射正确', () => {
+    const tier1 = strategies.evaluateStrategy('m5_tier', { state: { t1: true, t2: true, m1: true, m2: true, m3: true, tacticalHits: 0 } });
+    assert.equal(tier1.metrics.tier, 1);
+    assert.equal(tier1.signal, 'bullish');
+    assert.equal(tier1.exposure, 1.5);
+    assert.equal(tier1.score, 90);
+    assert.equal(tier1.metrics.targetPosition, 'TQQQ');
+
+    const tier2 = strategies.evaluateStrategy('m5_tier', { state: { t1: true, t2: true, m1: true, m2: true, m3: false, tacticalHits: 0 } });
+    assert.equal(tier2.metrics.tier, 2);
+    assert.equal(tier2.signal, 'bullish');
+    assert.equal(tier2.exposure, 1);
+    assert.equal(tier2.score, 75);
+
+    const tier4 = strategies.evaluateStrategy('m5_tier', { state: { t1: false, m1: false, m2: false, m3: false, tacticalHits: 2 } });
+    assert.equal(tier4.metrics.tier, 4);
+    assert.equal(tier4.signal, 'neutral');
+    assert.equal(tier4.exposure, 0.3);
+    assert.equal(tier4.metrics.targetPosition, 'MIX_30_70');
+
+    const tier5 = strategies.evaluateStrategy('m5_tier', { state: {} });
+    assert.equal(tier5.metrics.tier, 5);
+    assert.equal(tier5.signal, 'bearish');
+    assert.equal(tier5.exposure, 0);
+    assert.equal(tier5.metrics.alloc, '100% 现金 / 短债');
+  });
+
+  await test('QQQ 共用仓位纪律：MA200 下方减仓与超卖暂缓', () => {
+    const reduced = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 1, cost: 100 },
+      market: { kind: 'supertrend', signal: -1, close: 96, ma200: 100, ma20: 100 },
+    });
+    assert.equal(reduced.ok, true);
+    assert.equal(reduced.exposure, 0.5);
+    assert.equal(reduced.signal, 'bearish');
+    const held = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 1, cost: 100 },
+      market: { kind: 'supertrend', signal: -1, close: 90, ma200: 100, ma20: 100 },
+    });
+    assert.equal(held.ok, true);
+    assert.equal(held.exposure, 1);
+  });
+
+  await test('QQQ 三策略统一求值：超级趋势 / 50-20 均线 / 海龟突破', () => {
+    const bars = syntheticBars(330);
+    for (const id of ['qqq_supertrend', 'qqq_ma50_20', 'qqq_turtle']) {
+      const out = strategies.evaluateStrategy(id, { bars });
+      assert.equal(out.ok, true, `${id} 应求值成功: ${out.error}`);
+      assert.equal(out.strategyId, id);
+      assert.equal(out.asOf, bars[bars.length - 1].date);
+      assert.ok(['bullish', 'bearish', 'neutral'].includes(out.signal));
+      assert.ok(Number.isFinite(out.score) && out.score >= 0 && out.score <= 100, `${id} score 越界: ${out.score}`);
+      assert.ok(Number.isFinite(out.exposure) && out.exposure >= 0 && out.exposure <= 1);
+      assert.ok(out.metrics && out.metrics.nextTrigger && typeof out.metrics.nextTrigger === 'object', `${id} 缺少 nextTrigger`);
+      assert.ok(out.detail && out.detail.latest, `${id} 缺少 detail.latest`);
+    }
+    const sma = strategies.evaluateStrategy('qqq_ma50_20', { bars });
+    assert.ok(Number.isFinite(sma.metrics.ma20) && Number.isFinite(sma.metrics.ma50) && Number.isFinite(sma.metrics.ma200));
+  });
+
+  await test('量化三周期共振与三阶六级买卖点：日/周序列求值', () => {
+    const bars = syntheticBars(150, '2024-01-02');
+    const weekly = bars.filter((_, i) => i % 5 === 4);
+    const res = strategies.evaluateStrategy('quant_resonance', { symbol: 'QQQ', daily: bars, weekly });
+    assert.equal(res.ok, true, `共振求值失败: ${res.error}`);
+    assert.ok(Number.isFinite(res.score) && res.score >= 0 && res.score <= 100);
+    assert.ok(res.metrics.verdict && res.metrics.resonance);
+    assert.ok(['bullish', 'bearish', 'neutral'].includes(res.signal));
+
+    const sig = strategies.evaluateStrategy('quant_signals', { bars });
+    assert.equal(sig.ok, true, `买卖点求值失败: ${sig.error}`);
+    assert.ok(Number.isFinite(sig.metrics.totalSignals));
+    assert.ok(sig.metrics.latestDate === null || /^\d{4}-\d{2}-\d{2}/.test(String(sig.metrics.latestDate)));
+    assert.ok(Array.isArray(sig.detail.signalsTail));
+  });
+
+  await test('买卖力道 2.0 与 McClellan 1.0 广度定锚', () => {
+    const f2 = strategies.evaluateStrategy('quant_force2', {
+      points: [
+        { d: '2026-12-24', p50: 62, p200: 55 },
+        { d: '2026-12-23', p50: 58, p200: 54 },
+        { d: '2026-12-22', p50: 52, p200: 54 },
+      ],
+    });
+    assert.equal(f2.ok, true);
+    assert.equal(f2.signal, 'bullish');
+    assert.equal(f2.score, 19.8);
+    assert.equal(f2.reasons[0], '偏多健康');
+    assert.equal(f2.metrics.turningDown, false);
+
+    const rows = Array.from({ length: 80 }, (_, i) => {
+      const date = new Date(Date.UTC(2026, 8, 1) + i * 86400000).toISOString().slice(0, 10);
+      return { d: date, netAdvPct: -20 + i * 0.8 };
+    });
+    const mc = strategies.evaluateStrategy('quant_mcclellan', { rows });
+    assert.equal(mc.ok, true, `McClellan 求值失败: ${mc.error}`);
+    assert.ok(Number.isFinite(mc.score));
+    assert.ok(['bullish', 'bearish', 'neutral'].includes(mc.signal));
+    assert.ok(Array.isArray(mc.detail.history) && mc.detail.history.length > 0);
+  });
+
+  await test('策略库 24 套变体回测：R1 求值与日线不足降级', () => {
+    const bars = syntheticBars(300, '2024-01-02');
+    const out = strategies.evaluateStrategy('strategy_lab', { bars, params: { strategyId: 'R1' } });
+    assert.equal(out.ok, true, `策略库求值失败: ${out.error}`);
+    assert.equal(out.metrics.strategyId, 'R1');
+    assert.equal(out.metrics.group, 'rec_nolev');
+    assert.ok(Number.isFinite(out.metrics.cumReturnPct));
+    assert.equal(typeof out.metrics.oosPassed, 'boolean');
+    assert.equal(out.detail.weightSeriesTail.length, 20);
+    const bad = strategies.evaluateStrategy('strategy_lab', { bars: bars.slice(0, 100) });
+    assert.equal(bad.ok, false);
+    assert.ok(bad.error.includes('250'));
+  });
+
+  await test('上涨驱动力拆解：空头回补主导夹具与统一信封', () => {
+    const aligned = Array.from({ length: 6 }, (_, i) => {
+      const k = i / 5;
+      const lerp = (a, b) => a + (b - a) * k;
+      const vols = [100e6, 73.25e6, 73.25e6, 73.25e6, 73.25e6, 42e6];
+      return {
+        date: `2026-12-${String(17 + i).padStart(2, '0')}`,
+        spy: lerp(100, 105.83), spyVol: vols[i], rsp: lerp(100, 103.41), hyg: lerp(100, 100.07),
+        arkk: lerp(100, 109.03), xlp: lerp(100, 100.45), vix: lerp(25, 16.95),
+      };
+    });
+    const out = strategies.evaluateStrategy('rally_driver', { aligned, params: { window: 5 } });
+    assert.equal(out.ok, true, `上涨驱动力求值失败: ${out.error}`);
+    assert.equal(out.metrics.regime, 'short_cover');
+    assert.equal(out.metrics.windowDays, 5);
+    assert.equal(out.signal, 'neutral');
+    assert.ok(out.metrics.shortCoverPct > 80);
+    assert.ok(out.detail.diagnosis.dims.length === 5);
+  });
+
+  await test('CTA 四维趋势与系统性仓位判定', () => {
+    const items = Array.from({ length: 5 }, (_, i) => ({
+      symbol: ['ES', 'NQ', 'GC', 'CL', 'ZN'][i],
+      assetClass: i < 2 ? '股指' : '商品',
+      trendScore: 3, effectivePos: 0.9, flow5d: 0.2, volWeight: 1,
+      breakout20: '向上突破', breakout55: '向上突破',
+    }));
+    const out = strategies.evaluateStrategy('cta_trend', {
+      context: {
+        summary: { avgTrendScore: 3, equityFlow5d: 0.2, breakoutsUp: 5, breakoutsDown: 0, longs: 5, shorts: 0, neutrals: 0 },
+        items,
+        macro: { hyOas: { change: 0.05 } },
+      },
+    });
+    assert.equal(out.ok, true, `CTA 求值失败: ${out.error}`);
+    assert.equal(out.metrics.verdict, '明确做多趋势');
+    assert.equal(out.metrics.tone, 'up');
+    assert.equal(out.metrics.dirScore, 3);
+    assert.equal(out.metrics.env, 'smooth');
+    assert.equal(out.signal, 'bullish');
+    assert.equal(out.score, 100);
+    assert.equal(out.metrics.indicators.length, 4);
+    const empty = strategies.evaluateStrategy('cta_trend', { context: { items: [] } });
+    assert.equal(empty.ok, false);
+  });
+
+  await test('纳指 ETF V2 多因子引擎：夹具求值与缺失入参降级', () => {
+    const nowSec = Math.floor(Date.parse('2026-12-23T02:00:00Z') / 1000);
+    const hist = (step) => Array.from({ length: 21 }, (_, i) => ({ v: 100 + i * step }));
+    const ctx = {
+      etfs: [
+        { code: '513100', shortName: '国泰纳指', premiumPct: 8, iopvSource: 'eastmoney', quality: { iopvSource: 'eastmoney' }, chgPct: 1.2, volRatio: 1.2, hist: hist(0.5) },
+        { code: '513300', shortName: '华夏纳指', premiumPct: 6, iopvSource: 'eastmoney', quality: { iopvSource: 'eastmoney' }, chgPct: 1.1, volRatio: 1.1, hist: hist(0.4) },
+        { code: '159509', shortName: '纳指科技', premiumPct: 20, iopvSource: 'eastmoney', quality: { iopvSource: 'eastmoney' }, chgPct: 1.5, volRatio: 1.3, hist: hist(0.8) },
+      ],
+      analytics: { fx: { chg1dPct: 0.1 }, items: [] },
+      qqqDate: '2026-12-22', qqqLatest: 500, qqq1dPct: 1.2,
+      qqqExtended: {
+        available: true, session: 'pre', extDeltaPct: 0.3, extTs: nowSec - 60, extVolume: 200000,
+        usTradeDate: '2026-12-22', regChgPct: 1.2, regPrice: 500,
+      },
+      nq00y: { available: true, postUsCloseDeltaPct: 0.28, quoteAt: nowSec - 30 },
+      haltMap: {}, preAnchorDeltaPct: null, preAnchorDamped: false, lockPreAnchor: false,
+      windowLabel: 'test', phase: 'pm', phaseLabel: '盘中', progress: 0.5, spotAnchored: true,
+      lof161130: {
+        available: true, status: 'active', price: 1.5, chgPct: 1.8, delta15mPct: 0.2,
+        momentumAvailable: true, turnoverYi: 1.5, confidence: 0.8, halted: false, reason: 'ok', momentumWeight15m: 0.20,
+      },
+      bjtDate: '2026-12-23', nowSec, isWeekday: true, prevCnTradeDate: '2026-12-22',
+    };
+    const out = strategies.evaluateStrategy('etf_v2_forecast', { context: ctx });
+    assert.equal(out.ok, true, `ETF V2 求值失败: ${out.error}`);
+    assert.ok(out.metrics.direction && typeof out.metrics.direction === 'string');
+    assert.equal(out.metrics.itemCount, 3);
+    assert.ok(Array.isArray(out.metrics.activeFactors) && out.metrics.activeFactors.length > 0);
+    assert.ok(['bullish', 'bearish', 'neutral'].includes(out.signal));
+    const bad = strategies.evaluateStrategy('etf_v2_forecast', {});
+    assert.equal(bad.ok, false);
+  });
+
+  await test('策略 API 路由：目录 GET、求值 POST、404/405/400 与未匹配返回 false', async () => {
+    const route = createStrategyRoutes();
+    const cat = await callRoute(route, 'GET', '/api/strategies');
+    assert.equal(cat.status, 200);
+    assert.equal(cat.json.ok, true);
+    assert.equal(cat.json.count, 13);
+    assert.equal(cat.json.strategies.length, 13);
+    assert.ok(cat.json.strategies.every((s) => typeof s.evaluate === 'undefined'));
+
+    const ev = await callRoute(route, 'POST', '/api/strategies/evaluate', {
+      id: 'm5_tier', input: { state: { t1: true, t2: true, m1: true, m2: true, m3: false } },
+    });
+    assert.equal(ev.status, 200);
+    assert.equal(ev.json.ok, true);
+    assert.equal(ev.json.strategyId, 'm5_tier');
+    assert.equal(ev.json.signal, 'bullish');
+    assert.equal(ev.json.score, 75);
+    assert.equal(ev.json.exposure, 1);
+    assert.equal(ev.json.metrics.tier, 2);
+
+    const nf = await callRoute(route, 'POST', '/api/strategies/evaluate', { id: 'nope', input: {} });
+    assert.equal(nf.status, 404);
+    assert.equal(nf.json.ok, false);
+    assert.ok(nf.json.error.includes('未知策略'));
+
+    const badMethod = await callRoute(route, 'GET', '/api/strategies/evaluate');
+    assert.equal(badMethod.status, 405);
+
+    const noId = await callRoute(route, 'POST', '/api/strategies/evaluate', { input: {} });
+    assert.equal(noId.status, 400);
+
+    const pass = await callRoute(route, 'GET', '/api/other');
+    assert.equal(pass.handled, false);
+  });
+
+  await test('策略说明前端共享挂载：页脚入口、旧页外壳与五主题页引用', () => {
+    const htmlShell = require('../server/html-shell');
+    for (const page of ['etf.html', 'index.html', 'flows.html', 'vol.html', 'leading.html', 'liquidity.html']) {
+      const head = htmlShell.buildHead(page);
+      const scripts = htmlShell.buildScripts(page);
+      assert.ok(head.includes('/strategy-guide.css'), `${page} 缺少 strategy-guide.css`);
+      assert.ok(scripts.includes('/strategy-guide.js'), `${page} 缺少 strategy-guide.js`);
+      if (scripts.includes('/site-footer.js')) {
+        assert.ok(scripts.indexOf('/site-footer.js') < scripts.indexOf('/strategy-guide.js'), `${page} 脚本顺序应为 footer 后加载 guide`);
+      }
+    }
+    const themes = ['v1-editorial.html', 'v2-terminal.html', 'v3-briefing.html', 'v4-tqqq.html', 'v5-cyberhud.html'];
+    for (const file of themes) {
+      const html = fs.readFileSync(path.join(ROOT, 'public', 'etf-themed', file), 'utf8');
+      assert.ok(html.includes('href="/strategy-guide.css"'), `${file} 缺少 strategy-guide.css`);
+      assert.ok(html.includes('src="/strategy-guide.js"'), `${file} 缺少 strategy-guide.js`);
+    }
+    const footer = fs.readFileSync(path.join(ROOT, 'public', 'site-footer.js'), 'utf8');
+    assert.ok(footer.includes('data-strategy-guide-open'), '页脚缺少策略说明入口');
+    assert.ok(footer.includes('aria-controls="strategyGuideModal"'));
+    const guide = fs.readFileSync(path.join(ROOT, 'public', 'strategy-guide.js'), 'utf8');
+    new Function(guide);
+    assert.ok(guide.includes('/api/strategies'));
+    assert.ok(guide.includes('data-sg-anchor'));
+    assert.ok(guide.includes('strategyGuideModal'));
+    const css = fs.readFileSync(path.join(ROOT, 'public', 'strategy-guide.css'), 'utf8');
+    assert.ok(css.includes('.sg-modal.is-open'));
+    assert.ok(css.includes('prefers-reduced-motion'));
+  });
+
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\n${results.length - failed.length}/${results.length} passed`);
+  if (failed.length) process.exit(1);
+})();

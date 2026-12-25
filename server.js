@@ -18,6 +18,7 @@ const { send, serveFile } = require('./server/middleware');
 const { createOpsRoutes } = require('./server/routes/ops-api');
 const { createVolM5Routes } = require('./server/routes/vol-m5-api');
 const { createMarketRoutes } = require('./server/routes/market-api');
+const { createStrategyRoutes } = require('./server/routes/strategy-api');
 const { createPagesRoutes } = require('./server/routes/pages');
 const { startScheduler } = require('./server/scheduler');
 
@@ -208,11 +209,13 @@ function dispatch(req, res) {
   const ops = createOpsRoutes(ctx);
   const volM5 = createVolM5Routes(ctx);
   const market = createMarketRoutes();
+  const strategy = createStrategyRoutes();
   const pages = createPagesRoutes(ctx);
 
   return (async () => {
     if (await ops.handleOps(req, res, url) !== false) return;
     if (await volM5.handleVolM5(req, res, url) !== false) return;
+    if (await strategy.handleStrategy(req, res, url) !== false) return;
     if (await market.handleMarket(req, res, url) !== false) return;
     return pages.handlePages(req, res, url);
   })();
