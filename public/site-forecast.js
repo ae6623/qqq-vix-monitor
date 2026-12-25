@@ -1068,8 +1068,9 @@
     if (p1._sfcNode && p1._sfcOpen == null) p1._sfcOpen = true;
     if (playIntro) p1._sfcOpen = true;
     renderPanel(p1, fc, etfs, 'v1', width, hasV2 ? fcV2 : null);
+    let p2 = null;
     if (hasV2) {
-      const p2 = ensurePanelEl(container, 'v2');
+      p2 = ensurePanelEl(container, 'v2');
       p2._sfcNode = nodes && nodes.v2 ? nodes.v2 : null;
       if (playIntro) p2._sfcOpen = false;
       renderPanel(p2, fcV2, etfs, 'v2', width, fc);
@@ -1078,10 +1079,56 @@
         container._sfcIntroDone = true;
         playNodeIntro(container, p1, p2);
       }
+      renderViewSwitcher(container, p1, p2);
     } else {
       const staleP2 = container.querySelector(':scope > .sfc-panel[data-sfc-ver="v2"]');
       if (staleP2) staleP2.remove();
+      const staleSw = container.querySelector(':scope > .sfc-view-bar');
+      if (staleSw) staleSw.remove();
+      p1.hidden = false;
     }
+  }
+
+  function getSavedViewMode() {
+    try {
+      const v = localStorage.getItem('__sfc_view_mode');
+      return (v === 'v2' || v === 'v1' || v === 'all') ? v : 'all';
+    } catch { return 'all'; }
+  }
+
+  function applyViewMode(bar, p1, p2, mode) {
+    if (p1) p1.hidden = mode === 'v2';
+    if (p2) p2.hidden = mode === 'v1';
+    if (bar) {
+      bar.querySelectorAll('[data-sfc-view]').forEach((btn) => {
+        const on = btn.getAttribute('data-sfc-view') === mode;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+  }
+
+  function renderViewSwitcher(container, p1, p2) {
+    let bar = container.querySelector(':scope > .sfc-view-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'sfc-view-bar';
+      bar.setAttribute('role', 'group');
+      bar.setAttribute('aria-label', '预判版本视图切换');
+      bar.innerHTML = '<span class="sfc-view-label">视图切换</span>'
+        + '<button type="button" class="sfc-view-btn" data-sfc-view="all">V1 + V2 对比</button>'
+        + '<button type="button" class="sfc-view-btn" data-sfc-view="v2">仅看 V2 升级版</button>'
+        + '<button type="button" class="sfc-view-btn" data-sfc-view="v1">仅看 V1 经典版</button>';
+      bar.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-sfc-view]');
+        if (!btn) return;
+        const mode = btn.getAttribute('data-sfc-view');
+        try { localStorage.setItem('__sfc_view_mode', mode); } catch { /* ignore */ }
+        applyViewMode(bar, p1, p2, mode);
+      });
+      container.insertBefore(bar, container.firstChild);
+    }
+    applyViewMode(bar, p1, p2, getSavedViewMode());
   }
 
   // ===== 主题页自动挂载（旧页 /etf 由 etf.js 主动调用 render） =====

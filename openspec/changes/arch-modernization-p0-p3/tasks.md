@@ -32,11 +32,11 @@
 
 ## 阶段 P2：CSS 现代化与重点页面体验升级
 
-- [ ] **P2.1** 完善 `public/styles/tokens.css` 语义 Token（`--c-up-bg` / `--c-down-bg` / `--c-warn-bg` / `--c-chart-grid` / `--c-chart-axis` / `--c-tooltip-bg` 等），确保 6 套主题自动继承
-- [ ] **P2.2** 优化 `/etf` 实时预判模块（`public/site-forecast.{js,css}`）：新增 V1/V2 视图紧凑切换胶囊（`全部对比` / `仅看 V2` / `仅看 V1`，记忆用户选择）+ `< 640px` 移动端表格卡片化防挤压
-- [ ] **P2.3** 优化 `/m5` 禅动全池扫描模块（`public/chandong-signal.{js,css}`）：新增快捷信号筛选胶囊（`全部` / `买点(B/预B)` / `卖点(S/预S)` / `观察池`）
-- [ ] **P2.4** 优化 `/ashare` 页面（`public/ashare.{html,js,css}`）：iframe `100dvh` 视口自适应、加载骨架态与“新窗口打开”快捷入口
-- [ ] **P2.5** P2 阶段验证（单测 + `lint-arch.js`）并 commit + push
+- [x] **P2.1** 完善 `public/styles/tokens.css` 语义 Token（`--c-up-bg` / `--c-down-bg` / `--c-warn-bg` / `--c-chart-grid` / `--c-chart-axis` / `--c-tooltip-bg` 等），确保 6 套主题自动继承
+- [x] **P2.2** 优化 `/etf` 实时预判模块（`public/site-forecast.{js,css}`）：新增 V1/V2 视图紧凑切换胶囊（`全部对比` / `仅看 V2` / `仅看 V1`，记忆用户选择）+ `< 640px` 移动端表格卡片化防挤压
+- [x] **P2.3** 优化 `/m5` 禅动全池扫描模块（`public/chandong-signal.{js,css}`）：新增快捷信号筛选胶囊（`全部` / `买点(B/预B)` / `卖点(S/预S)` / `观察池`）
+- [x] **P2.4** 优化 `/ashare` 页面（`public/ashare.{html,js,css}`）：iframe `100dvh` 视口自适应、加载骨架态与“新窗口打开”快捷入口
+- [x] **P2.5** P2 阶段验证（单测 + `lint-arch.js`）并 commit + push
 
 ## 阶段 P3：共享 SVG 图表原语引擎与服务端解耦
 

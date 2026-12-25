@@ -41,11 +41,43 @@
 .ashare-frame-wrap {
   position: relative;
   width: 100%;
-  height: clamp(640px, calc(100vh - 280px), 1400px);
+  height: clamp(640px, calc(100dvh - 240px), 1400px);
   min-height: 640px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid var(--c-border, var(--line));
+  border-radius: var(--r-md, 12px);
   overflow: hidden;
+  background: var(--c-surface, var(--bg-2));
+}
+
+.ashare-loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--c-muted, var(--muted));
+  background: var(--c-surface, var(--bg-2));
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+  z-index: 2;
+  pointer-events: none;
+}
+.ashare-frame-wrap:not(.is-loading) .ashare-loader {
+  opacity: 0;
+  visibility: hidden;
+}
+.ashare-spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--c-border-strong, var(--line-strong));
+  border-top-color: var(--c-accent, var(--sky));
+  animation: ashareSpin 0.8s linear infinite;
+}
+@keyframes ashareSpin {
+  to { transform: rotate(360deg); }
 }
 
 .ashare-frame {

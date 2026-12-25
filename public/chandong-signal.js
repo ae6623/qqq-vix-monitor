@@ -35,6 +35,7 @@
     { id: 'sell_zone', label: '卖点/预警S' },
     { id: 'divergence', label: '力道背离预警' },
     { id: 'aboveRed', label: '站稳红线上方' },
+    { id: 'custom', label: '自定义观察池' },
   ];
   const PLAN_KINDS = { entry: true, add: true, profit: true, stop: true };
   const STATES = new WeakMap();
@@ -1667,7 +1668,9 @@
     for (const sym of custom) {
       watchChips.push(`<span class="cd-watch-chip is-custom" title="自定义观察标的">${esc(sym)}<button type="button" data-cd-remove-watch="${esc(sym)}" aria-label="移出观察池 ${esc(sym)}" title="移出观察池">×</button></span>`);
     }
-    const flagOn = (flags, id) => {
+    const customSet = new Set(custom);
+    const flagOn = (flags, id, row) => {
+      if (id === 'custom') return !!(row && customSet.has(String(row.symbol || '').toUpperCase()));
       const f = flags || {};
       if (id === 'buy_zone') return !!(f.buy_zone != null ? f.buy_zone : f.buy);
       if (id === 'sell_zone') return !!(f.sell_zone != null ? f.sell_zone : f.sell);
@@ -1675,14 +1678,14 @@
     };
     const countFor = (id) => {
       if (id === 'all') return rows.length;
-      return rows.filter((r) => r && flagOn(r.flags, id)).length;
+      return rows.filter((r) => r && flagOn(r.flags, id, r)).length;
     };
     const filterBtns = FILTERS.map((f) => {
       const on = st.filter === f.id;
       return `<button type="button" class="cd-filter-btn${on ? ' is-active' : ''}" data-cd-filter="${f.id}" aria-pressed="${on ? 'true' : 'false'}">${esc(f.label)}<span class="cd-filter-count">(${countFor(f.id)})</span></button>`;
     }).join('');
     const activeFilter = FILTERS.some((f) => f.id === st.filter) ? st.filter : 'all';
-    const visibleRows = activeFilter === 'all' ? rows : rows.filter((r) => r && flagOn(r.flags, activeFilter));
+    const visibleRows = activeFilter === 'all' ? rows : rows.filter((r) => r && flagOn(r.flags, activeFilter, r));
     const curSym = st.data && st.data.symbol ? String(st.data.symbol).toUpperCase() : '';
     const scanTime = scan ? fmtDateTime(scan.scannedAt || scan.updatedAt) : '';
     const scanErrors = scan && Array.isArray(scan.errors) ? scan.errors.filter(Boolean) : [];

@@ -6,9 +6,14 @@ html[data-theme] {
   /* 语义颜色 */
   --c-up: var(--rose, #f87171);
   --c-down: var(--emerald, #34d399);
+  --c-up-bg: rgba(248, 113, 113, 0.14);
+  --c-down-bg: rgba(52, 211, 153, 0.14);
+  --c-warn-bg: rgba(251, 191, 36, 0.14);
+  --c-accent-bg: rgba(56, 189, 248, 0.14);
   --c-bg: var(--bg);
   --c-surface: var(--card-solid, var(--bg-2));
   --c-surface-2: var(--bg-2);
+  --c-surface-elev: var(--card, var(--bg-2));
   --c-text: var(--text);
   --c-muted: var(--muted);
   --c-muted-2: var(--muted-2);
@@ -18,6 +23,9 @@ html[data-theme] {
   --c-warn: var(--amber);
   --c-danger: var(--rose);
   --c-ok: var(--emerald);
+  --c-chart-grid: var(--line);
+  --c-chart-axis: var(--muted-2);
+  --c-tooltip-bg: var(--card-solid, var(--bg-2));
 
   /* 语义间距/圆角/字体 */
   --s-1: 4px;
