@@ -72,7 +72,7 @@ test('最近已完成美股交易日：收盘前回退、收盘后取当日、�
   assert.strictEqual(q3.latestCompletedUsTradingDate(new Date('2026-12-21T13:00:00Z')), '2026-12-18');
 });
 
-test('超级趋势：MA20 ± ATR 波动率通道滞回（上轨 2×ATR 过热 / 下轨 1.6×ATR 低吸）', () => {
+test('超级趋势：MA20 ± ATR 波动率通道滞回（上轨 1.5×ATR 过热 / 下轨 1.1×ATR 低吸）', () => {
   const bars = makeCyclicBars(520);
   const closes = bars.map((b) => b.close);
   const ma20 = q3.calcSma(closes, 20);
@@ -82,8 +82,8 @@ test('超级趋势：MA20 ± ATR 波动率通道滞回（上轨 2×ATR 过热 / 
   assert.ok(!('rawDir' in st) && !('streak' in st), '不再输出旧的原始方向/连续确认字段');
   for (let i = 1; i < bars.length; i++) {
     if (ma20[i] == null || atr[i] == null) continue;
-    const upper = ma20[i] + 2 * atr[i];
-    const lower = ma20[i] - 1.6 * atr[i];
+    const upper = ma20[i] + q3.ST_MULTIPLIER * atr[i];
+    const lower = ma20[i] - q3.ST_LOWER_MULTIPLIER * atr[i];
     assert.ok(Math.abs(st.finalUpper[i] - upper) < 1e-9);
     assert.ok(Math.abs(st.finalLower[i] - lower) < 1e-9);
     assert.strictEqual(st.line[i], st.dir[i] === 1 ? upper : lower);
@@ -94,15 +94,15 @@ test('超级趋势：MA20 ± ATR 波动率通道滞回（上轨 2×ATR 过热 / 
   }
 });
 
-test('50-20 均线：正乖离过热（1.045 / 1.06）与负乖离超卖（0.965 / 0.96）阈值', () => {
+test('50-20 均线：正乖离过热（1.026 / 1.028）与负乖离超卖（0.982 / 0.98）阈值', () => {
   const mk = (arr) => arr.map((c, i) => ({ date: `d${i}`, open: c, high: c + 1, low: c - 1, close: c }));
   const base = new Array(60).fill(100);
-  assert.strictEqual(q3.runMa5020(mk(base.concat([108]))).sig[60], -1, '≥ MA20×1.045 且 ≥ MA50×1.06 才过热');
-  assert.strictEqual(q3.runMa5020(mk(base.concat([105]))).sig[60], 1, '未同时达到双阈值不过热');
-  const low = q3.runMa5020(mk(base.concat([108, 90])));
+  assert.strictEqual(q3.runMa5020(mk(base.concat([104]))).sig[60], -1, '≥ MA20×1.026 且 ≥ MA50×1.028 才过热');
+  assert.strictEqual(q3.runMa5020(mk(base.concat([102]))).sig[60], 1, '未同时达到双阈值不过热');
+  const low = q3.runMa5020(mk(base.concat([104, 96])));
   assert.strictEqual(low.sig[60], -1);
-  assert.strictEqual(low.sig[61], 1, '≤ MA20×0.965 或 ≤ MA50×0.96 回到低吸区');
-  const notLow = q3.runMa5020(mk(base.concat([108, 99])));
+  assert.strictEqual(low.sig[61], 1, '≤ MA20×0.982 或 ≤ MA50×0.98 回到低吸区');
+  const notLow = q3.runMa5020(mk(base.concat([104, 99.5])));
   assert.strictEqual(notLow.sig[60], -1);
   assert.strictEqual(notLow.sig[61], -1, '未达到超卖阈值维持过热区');
   const cyclicInd = q3.calcIndicators(makeCyclicBars(520));
@@ -114,56 +114,62 @@ test('50-20 均线：正乖离过热（1.045 / 1.06）与负乖离超卖（0.965
     const m50 = cyclicInd.ma.ma50[i];
     if (m20 == null || m50 == null || c === prev) continue;
     const close = cyclicInd.closes[i];
-    if (c === -1) assert.ok(close >= m20 * 1.045 && close >= m50 * 1.06);
-    else assert.ok(close <= m20 * 0.965 || close <= m50 * 0.96);
+    if (c === -1) assert.ok(close >= m20 * q3.MA_OVERHEAT_SHORT && close >= m50 * q3.MA_OVERHEAT_LONG);
+    else assert.ok(close <= m20 * q3.MA_OVERSOLD_SHORT || close <= m50 * q3.MA_OVERSOLD_LONG);
   }
 });
 
-test('海龟通道：10 日高 + MA20×1.04 过热减半，5 日低 + MA20×0.97 低吸补满', () => {
+test('海龟通道：10 日高 + MA20×1.022 过热减半，5 日低 + MA20×0.988 低吸补满', () => {
   const bars = makeTurtleBars();
   const ind = q3.calcIndicators(bars);
   const run = q3.runTurtle(bars, ind, 0);
   assert.deepStrictEqual(Object.keys(run), ['sig']);
   assert.strictEqual(run.sig[59], 1);
-  assert.strictEqual(run.sig[60], -1, '创 10 日新高且 ≥ MA20×1.04 转过热');
-  assert.strictEqual(run.sig[61], 1, '创 5 日新低且 ≤ MA20×0.97 转低吸（同日低吸优先）');
+  assert.strictEqual(run.sig[60], -1, '创 10 日新高且 ≥ MA20×1.022 转过热');
+  assert.strictEqual(run.sig[61], 1, '创 5 日新低且 ≤ MA20×0.988 转低吸（同日低吸优先）');
 
-  const weakHigh = q3.runTurtle(makeTurtleBars({ close60: 102 }), q3.calcIndicators(makeTurtleBars({ close60: 102 })), 0);
-  assert.strictEqual(weakHigh.sig[60], 1, '仅创 10 日高但未达 MA20×1.04 不过热');
-  const weakLow = q3.runTurtle(makeTurtleBars({ close61: 98.8 }), q3.calcIndicators(makeTurtleBars({ close61: 98.8 })), 0);
-  assert.strictEqual(weakLow.sig[61], -1, '仅跌破 5 日低但未达 MA20×0.97 不低吸');
+  const weakHigh = q3.runTurtle(makeTurtleBars({ close60: 101.5 }), q3.calcIndicators(makeTurtleBars({ close60: 101.5 })), 0);
+  assert.strictEqual(weakHigh.sig[60], 1, '仅创 10 日高但未达 MA20×1.022 不过热');
+  const weakLow = q3.runTurtle(makeTurtleBars({ close61: 99.6 }), q3.calcIndicators(makeTurtleBars({ close61: 99.6 })), 0);
+  assert.strictEqual(weakLow.sig[61], -1, '仅跌破 5 日低但未达 MA20×0.988 不低吸');
 });
 
-test('共用仓位门控：过热减半需盈利 ≥ +5% 且站稳 MA200×1.02', () => {
+test('共用仓位门控：过热减半需 MA20≥MA50、盈利 ≥ +2% 且站稳 MA200', () => {
   const reduce = q3.decidePosition('supertrend', { exposure: 1, cost: 100, profitTaken: false, profitPrice: null }, {
-    signal: -1, close: 110, ma20: 105, ma200: 100,
+    signal: -1, close: 110, ma20: 105, ma50: 102, ma200: 100,
   });
   assert.strictEqual(reduce.target, 0.5);
   assert.strictEqual(reduce.action, 'reduce');
   assert.strictEqual(reduce.profitTaken, true);
   assert.match(reduce.reason, /波段高位过热止盈/);
-  assert.match(reduce.reason, /\+5%/);
+  assert.match(reduce.reason, /\+2%/);
+
+  const bearAlign = q3.decidePosition('supertrend', { exposure: 1, cost: 100, profitTaken: false, profitPrice: null }, {
+    signal: -1, close: 110, ma20: 100, ma50: 105, ma200: 95,
+  });
+  assert.strictEqual(bearAlign.target, 1);
+  assert.strictEqual(bearAlign.action, 'hold', 'MA20 < MA50 空头反弹初期不提前止盈');
 
   const lowProfit = q3.decidePosition('supertrend', { exposure: 1, cost: 100, profitTaken: false, profitPrice: null }, {
-    signal: -1, close: 104, ma20: 100, ma200: 90,
+    signal: -1, close: 101.5, ma20: 100, ma50: 99, ma200: 90,
   });
   assert.strictEqual(lowProfit.target, 1);
-  assert.strictEqual(lowProfit.action, 'hold', '盈利不足 +5% 不提前止盈');
+  assert.strictEqual(lowProfit.action, 'hold', '盈利不足 +2% 不提前止盈');
 
   const belowGuard = q3.decidePosition('supertrend', { exposure: 1, cost: 100, profitTaken: false, profitPrice: null }, {
-    signal: -1, close: 110, ma20: 105, ma200: 109,
+    signal: -1, close: 110, ma20: 105, ma50: 102, ma200: 112,
   });
   assert.strictEqual(belowGuard.target, 1);
-  assert.strictEqual(belowGuard.action, 'hold', '未站稳 MA200×1.02 不减半');
+  assert.strictEqual(belowGuard.action, 'hold', '未站稳 MA200 不减半');
 
   const half = q3.decidePosition('turtle', { exposure: 0.5, cost: 100, profitTaken: true, profitPrice: 110 }, {
-    signal: -1, close: 120, ma20: 110, ma200: 100,
+    signal: -1, close: 120, ma20: 110, ma50: 105, ma200: 100,
   });
   assert.strictEqual(half.target, 0.5);
   assert.strictEqual(half.action, 'hold');
 });
 
-test('共用仓位门控：低吸补满需低于前次止盈价 2% 或 ≤ MA20×0.96，或较成本 ≤ -5%', () => {
+test('共用仓位门控：低吸补满需低于前次止盈价 2% 或 ≤ MA20×0.985，或较成本 ≤ -5%', () => {
   const reentry = q3.decidePosition('ma50_20', { exposure: 0.5, cost: 100, profitTaken: true, profitPrice: 102 }, {
     signal: 1, close: 99.5, ma20: 100, ma200: 90,
   });
@@ -176,14 +182,14 @@ test('共用仓位门控：低吸补满需低于前次止盈价 2% 或 ≤ MA20�
     signal: 1, close: 100, ma20: 100, ma200: 90,
   });
   assert.strictEqual(blocked.target, 0.5);
-  assert.strictEqual(blocked.action, 'hold', '未回踩 2% 且未深度超卖不追高');
+  assert.strictEqual(blocked.action, 'hold', '未回踩 2% 且未超卖不追高');
 
   const deep = q3.decidePosition('supertrend', { exposure: 0.5, cost: 100, profitTaken: true, profitPrice: 90 }, {
-    signal: 1, close: 95, ma20: 100, ma200: 90,
+    signal: 1, close: 98, ma20: 100, ma200: 90,
   });
   assert.strictEqual(deep.target, 1);
-  assert.strictEqual(deep.action, 'add', '≤ MA20×0.96 深度超卖可补满');
-  assert.match(deep.reason, /深度超卖/);
+  assert.strictEqual(deep.action, 'add', '≤ MA20×0.985 超卖可补满');
+  assert.match(deep.reason, /超卖回踩确认/);
 
   const cover = q3.decidePosition('turtle', { exposure: 0.5, cost: 100, profitTaken: false, profitPrice: null }, {
     signal: -1, close: 94, ma20: 105, ma200: 120,
@@ -277,10 +283,10 @@ test('快照结构：三策略波段状态、门控规则、触发价与图表�
   }
   const stRules = snap.latest.strategies.supertrend.rules;
   assert.ok(stRules.checks.some((c) => /上轨/.test(c.label)) && stRules.checks.some((c) => /下轨/.test(c.label)));
-  assert.match(stRules.formula, /1\.6×ATR/);
+  assert.match(stRules.formula, /1\.1×ATR/);
   const maRules = snap.latest.strategies.ma50_20.rules;
-  assert.ok(maRules.checks.some((c) => /1\.045/.test(c.label)) && maRules.checks.some((c) => /1\.06/.test(c.label)));
-  assert.ok(maRules.checks.some((c) => /0\.965/.test(c.label)) && maRules.checks.some((c) => /0\.96/.test(c.label)));
+  assert.ok(maRules.checks.some((c) => /1\.026/.test(c.label)) && maRules.checks.some((c) => /1\.028/.test(c.label)));
+  assert.ok(maRules.checks.some((c) => /0\.982/.test(c.label)) && maRules.checks.some((c) => /0\.98/.test(c.label)));
   const tuRules = snap.latest.strategies.turtle.rules;
   assert.ok(tuRules.checks.some((c) => /前 10 日高/.test(c.label)) && tuRules.checks.some((c) => /前 5 日低/.test(c.label)));
   assert.ok(!tuRules.checks.some((c) => /周度检查日|ATR 止损/.test(c.label)));
@@ -290,23 +296,23 @@ test('快照结构：三策略波段状态、门控规则、触发价与图表�
     assert.ok(snap.latest.strategies[k].rules.checks.some((c) => /低吸补仓门控/.test(c.label)));
   }
 
-  assert.strictEqual(snap.params.supertrend.multiplier, 2);
-  assert.strictEqual(snap.params.supertrend.lowerMultiplier, 1.6);
+  assert.strictEqual(snap.params.supertrend.multiplier, 1.5);
+  assert.strictEqual(snap.params.supertrend.lowerMultiplier, 1.1);
   assert.ok(!('confirmDays' in snap.params.supertrend));
-  assert.strictEqual(snap.params.ma.overheatShort, 1.045);
-  assert.strictEqual(snap.params.ma.overheatLong, 1.06);
-  assert.strictEqual(snap.params.ma.oversoldShort, 0.965);
-  assert.strictEqual(snap.params.ma.oversoldLong, 0.96);
-  assert.strictEqual(snap.params.turtle.overheatMa20, 1.04);
-  assert.strictEqual(snap.params.turtle.oversoldMa20, 0.97);
-  assert.deepStrictEqual(snap.params.profitGate, { minProfitPct: 0.05, ma200Guard: 1.02, reentryDiscount: 0.98, deepOversoldMul: 0.96 });
+  assert.strictEqual(snap.params.ma.overheatShort, 1.026);
+  assert.strictEqual(snap.params.ma.overheatLong, 1.028);
+  assert.strictEqual(snap.params.ma.oversoldShort, 0.982);
+  assert.strictEqual(snap.params.ma.oversoldLong, 0.98);
+  assert.strictEqual(snap.params.turtle.overheatMa20, 1.022);
+  assert.strictEqual(snap.params.turtle.oversoldMa20, 0.988);
+  assert.deepStrictEqual(snap.params.profitGate, { minProfitPct: 0.02, ma200Guard: 1, reentryDiscount: 0.98, deepOversoldMul: 0.985 });
   assert.ok(!('takeProfitMul' in snap.params) && !('takeProfitMul' in snap.positionPlan));
 
   const sf = snap.positionPlan.sharedFormula;
   assert.match(sf, /永不清仓/);
-  assert.match(sf, /\+5%/);
-  assert.match(sf, /MA200×1\.02/);
-  assert.match(sf, /2%|MA20×0\.96/);
+  assert.match(sf, /\+2%/);
+  assert.match(sf, /MA200×1/);
+  assert.match(sf, /2%|MA20×0\.985/);
   assert.match(sf, /-5%/);
 
   assert.strictEqual(snap.chart.levels.ma20, snap.latest.ma20);
@@ -355,8 +361,8 @@ test('状态定调：MA200 上方多头 / 下方右侧反弹修复 / 弱势防�
   assert.strictEqual(bull.key, 'bull');
   assert.strictEqual(bull.tone, 'up');
   assert.strictEqual(bull.label, 'MA200 上方 · 多头趋势');
-  assert.match(bull.summary, /MA200（\$680）×1\.02/);
-  assert.match(bull.summary, /盈利 ≥ \+5%/);
+  assert.match(bull.summary, /MA200（\$680）×1/);
+  assert.match(bull.summary, /盈利 ≥ \+2%/);
   assert.strictEqual(bull.confirmLevel, 680);
 
   const rebound = q3.buildRegime({ close: 650, ma200: 680, ma50: 640, ma20: 630, supertrend: 645, longCount: 1 });
@@ -373,7 +379,7 @@ test('状态定调：MA200 上方多头 / 下方右侧反弹修复 / 弱势防�
   assert.strictEqual(defense.label, 'MA200 下方 · 弱势防守区');
   assert.match(defense.summary, /永不清仓（50%–100% 滚动做 T）/);
   assert.match(defense.summary, /MA20（\$630）企稳/);
-  assert.match(defense.summary, /盈利 ≥ \+5%/);
+  assert.match(defense.summary, /盈利 ≥ \+2%/);
 
   const reboundByMa50 = q3.buildRegime({ close: 650, ma200: 680, ma50: 645, ma20: 630, supertrend: 700, longCount: 0 });
   assert.strictEqual(reboundByMa50.key, 'rebound');
@@ -579,8 +585,8 @@ test('三策略回测回归锁（左侧波段引擎基线）：flat 260 / cycle 
       buyHold: { annualized: 0.00195, maxDrawdown: -0.50199, calmar: 0.0039, beatYears: null, hash: '1cb6890bc23b381fb9c3bedcb0bb54baf233dfcfcee86345e1328f86270010a8' },
     },
     cycle: {
-      supertrend: { annualized: 0.09935, maxDrawdown: -0.17552, calmar: 0.566, beatYears: 0, hash: '77b7ee989895f57e6248e78ef9936a006f04e14e1784640eec734b56749a1ebf' },
-      ma50_20: { annualized: 0.11, maxDrawdown: -0.20787, calmar: 0.5292, beatYears: 0, hash: '996b78723cd0006549f8a72935e72e38d966c22897e237bd479ead8ef0fd03e1' },
+      supertrend: { annualized: 0.06396, maxDrawdown: -0.19669, calmar: 0.3252, beatYears: 0, hash: 'c4a7ca4f7641a6f47121fe46886a8cc376c73020acef2bd8b913e73563ccf6cc' },
+      ma50_20: { annualized: 0.07477, maxDrawdown: -0.1978, calmar: 0.378, beatYears: 0, hash: '5003bc6fcd69cfd8b1790ade80649b1376d43b7692d98ac61771cf76b05af23b' },
       turtle: { annualized: 0.15487, maxDrawdown: -0.20787, calmar: 0.745, beatYears: 0, hash: '910fd1e6ba5fd5facf46263aa70d88f576fe5ccf08bee26407c4e8745463514a' },
       buyHold: { annualized: 0.15487, maxDrawdown: -0.20787, calmar: 0.745, beatYears: null, hash: '910fd1e6ba5fd5facf46263aa70d88f576fe5ccf08bee26407c4e8745463514a' },
     },
