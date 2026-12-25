@@ -26,8 +26,8 @@ const PAGE_SHELL = {
     js: ['etf-diff.js', 'site-forecast.js', 'etf-review.js', 'modules/etf/etf-format.js', 'modules/etf/etf-render.js', 'modules/etf/etf-forecast.js', 'modules/etf/etf-kill5d.js', 'modules/etf/etf-charts.js', 'etf.js', 'modules/etf-peers/peers-utils.js', 'etf-peers.js', 'etf-midterm.js'],
   },
   'index.html': {
-    css: ['rally-driver.css', 'strategy-lab.css', 'market-panels.css'],
-    js: ['rally-driver.js', 'strategy-lab.js', 'app.js'],
+    css: ['rally-driver.css', 'strategy-lab.css', 'chandong-signal.css', 'market-panels.css'],
+    js: ['rally-driver.js', 'strategy-lab.js', 'chandong-signal.js', 'app.js'],
   },
   'vol.html': {
     css: ['vol.css', 'market-panels.css'],

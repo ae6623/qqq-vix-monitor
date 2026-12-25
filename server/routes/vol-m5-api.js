@@ -6,6 +6,7 @@ const { fetchFearGreed, RATING_CN } = require('../../lib/fear-greed');
 const { readAlerts: volReadAlerts } = require('../../lib/vol-alerts');
 const { getRallyDriver } = require('../../lib/rally-driver');
 const { getStrategyLab } = require('../../lib/strategy-lab');
+const { getChandong, getChandongScan } = require('../../lib/chandong');
 const apiCache = require('../../lib/api-cache');
 const { send } = require('../middleware');
 
@@ -77,6 +78,30 @@ function createVolM5Routes(ctx) {
       } catch (e) {
         const error = String((e && e.message) || e || 'unknown').replace(/\s+/g, ' ').slice(0, 160);
         return send(res, 200, JSON.stringify({ available: false, stale: true, error }));
+      }
+    }
+
+    if (url.pathname === '/api/chandong') {
+      try {
+        const symbol = url.searchParams.get('symbol') || 'QQQ';
+        const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('force') === '1';
+        const out = await getChandong({ symbol, force });
+        return send(res, 200, JSON.stringify(out));
+      } catch (e) {
+        const error = String((e && e.message) || e || 'unknown').replace(/\s+/g, ' ').slice(0, 160);
+        return send(res, 200, JSON.stringify({ available: false, stale: true, error }));
+      }
+    }
+
+    if (url.pathname === '/api/chandong/scan') {
+      try {
+        const symbols = url.searchParams.get('symbols') || '';
+        const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('force') === '1';
+        const out = await getChandongScan({ symbols, force });
+        return send(res, 200, JSON.stringify(out));
+      } catch (e) {
+        const error = String((e && e.message) || e || 'unknown').replace(/\s+/g, ' ').slice(0, 160);
+        return send(res, 200, JSON.stringify({ available: false, stale: true, rows: [], error }));
       }
     }
 

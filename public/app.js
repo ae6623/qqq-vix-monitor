@@ -784,6 +784,67 @@ async function loadStrategyLab(force) {
   }
 }
 
+let chandongSymbol = 'QQQ';
+let chandongSeq = 0;
+const chandongCache = new Map();
+
+async function fetchChandong(symbol, force) {
+  const res = await fetch('/api/chandong?symbol=' + encodeURIComponent(symbol) + (force ? '&refresh=1' : ''), { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+async function fetchChandongScan(symbols, force) {
+  const list = Array.isArray(symbols) && symbols.length ? '?symbols=' + encodeURIComponent(symbols.join(',')) : '';
+  let url = '/api/chandong/scan';
+  if (list) url += list + (force ? '&refresh=1' : '');
+  else if (force) url += '?refresh=1';
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+const chandongOptions = {
+  onSymbol: (symbol, force) => loadChandong(symbol, force),
+  onScan: (symbols, force) => fetchChandongScan(symbols, force),
+};
+
+async function loadChandong(symbol, force) {
+  const host = $('m5ChandongSignalBody');
+  if (!host || !window.SiteChandongSignal) return;
+  const sym = String(symbol || chandongSymbol || 'QQQ').trim().toUpperCase() || 'QQQ';
+  chandongSymbol = sym;
+  const seq = ++chandongSeq;
+  try {
+    const data = await fetchChandong(sym, force);
+    if (seq !== chandongSeq) return data;
+    if (data && data.available !== false) {
+      chandongCache.set(sym, data);
+      window.SiteChandongSignal.render(host, data, chandongOptions);
+      return data;
+    }
+    const cached = chandongCache.get(sym);
+    if (cached) {
+      const fallback = { ...cached, stale: true, errors: data && data.error ? [String(data.error)] : cached.errors };
+      window.SiteChandongSignal.render(host, fallback, chandongOptions);
+      return fallback;
+    }
+    window.SiteChandongSignal.render(host, data && typeof data === 'object' ? data : { available: false, error: '数据暂不可用' }, chandongOptions);
+    return data;
+  } catch (e) {
+    if (seq !== chandongSeq) return null;
+    const cached = chandongCache.get(sym);
+    if (cached) {
+      const fallback = { ...cached, stale: true, errors: ['无法连接禅动接口：' + e.message] };
+      window.SiteChandongSignal.render(host, fallback, chandongOptions);
+      return fallback;
+    }
+    const err = { available: false, error: '无法连接禅动买卖点接口：' + e.message };
+    window.SiteChandongSignal.render(host, err, chandongOptions);
+    return err;
+  }
+}
+
 async function load(force) {
   const btn = $('refreshBtn');
   btn.classList.add('loading');
@@ -811,7 +872,7 @@ async function load(force) {
   }
 }
 
-$('refreshBtn').addEventListener('click', () => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); loadStrategyLab(true); });
+$('refreshBtn').addEventListener('click', () => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); loadStrategyLab(true); loadChandong(chandongSymbol, true); });
 
 let resizeTimer = null;
 window.addEventListener('resize', () => {
@@ -824,6 +885,11 @@ window.addEventListener('resize', () => {
 
 document.addEventListener('site:moduleexpand', (e) => {
   const id = e.detail && e.detail.id;
+  if (id === 'm5ChandongSignal') {
+    const host = $('m5ChandongSignalBody');
+    if (host && window.SiteChandongSignal) window.SiteChandongSignal.redraw(host);
+    return;
+  }
   if (!currentState || (id !== 'm5Charts' && id !== 'm5Macro')) return;
   renderCharts(currentState);
 });
@@ -833,5 +899,6 @@ loadPulse();
 loadVolAlerts();
 loadRallyDriver(false);
 loadStrategyLab(false);
+loadChandong('QQQ', false);
 // 每 30 分钟强制回源一次，拉 QQQ 最新价（?refresh=1 忽略 raw 缓存直连上游）
-setInterval(() => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); loadStrategyLab(true); }, 30 * 60 * 1000);
+setInterval(() => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); loadStrategyLab(true); loadChandong(chandongSymbol, true); }, 30 * 60 * 1000);
