@@ -5,10 +5,7 @@
 (function initSiteCftcSpeculative(global) {
   if (global.SiteCftcSpeculative) return;
 
-  const esc = (s) => String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-
+  const { esc } = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : require('./core/dom-utils');
   function fmtInt(n) {
     if (n == null || !Number.isFinite(Number(n))) return '--';
     return String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');

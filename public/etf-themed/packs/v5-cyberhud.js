@@ -8,9 +8,7 @@
       const visibleSeries = { "513100": true, "513300": true, "159509": true };
       let apiData = window.__etfApiData || null;
 
-      function esc(v) {
-        return String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-      }
+      const { esc } = window.AppDom;
       function fmtSignedPctV(v) {
         if (v == null || !Number.isFinite(Number(v))) return "—";
         const n = Number(v);

@@ -3,10 +3,7 @@
   'use strict';
 
   const CFG = window.SITE_CONFIG || {};
-  const esc = (s) => String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-
+  const { esc } = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : require('./core/dom-utils');
   function mount() {
     const old = document.querySelector('footer.site-foot');
     if (old) old.remove();

@@ -3,10 +3,7 @@
   'use strict';
   if (window.SiteChart) return;
 
-  function esc(v) {
-    return String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-
+  const { esc } = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : require('./core/dom-utils');
   function cssVar(name, fallback) {
     const raw = getComputedStyle(document.documentElement).getPropertyValue(name);
     const s = String(raw || '').trim();

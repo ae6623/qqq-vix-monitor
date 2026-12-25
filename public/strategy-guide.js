@@ -5,10 +5,7 @@
   if (window.__strategyGuideReady) return;
   window.__strategyGuideReady = true;
 
-  const esc = (s) => String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-
+  const { esc } = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : require('./core/dom-utils');
   let modal = null;
   let bodyEl = null;
   let chipsEl = null;

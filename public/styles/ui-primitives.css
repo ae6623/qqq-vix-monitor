@@ -1,0 +1,139 @@
+/* 全站通用 UI 复合原语样式（纯语义 Token，零硬编码颜色、零强制覆盖，自动适配 6 套主题） */
+
+.uip-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2, 8px);
+  padding: var(--s-5, 20px) var(--s-4, 16px);
+  border-radius: var(--r-md, 12px);
+  border: 1px dashed var(--c-border, var(--line));
+  background: var(--c-surface, var(--bg-2));
+  color: var(--c-muted, var(--muted));
+  font-size: 12px;
+  line-height: 1.5;
+}
+.uip-state.is-error {
+  border-color: var(--c-danger, var(--rose));
+  background: var(--c-up-bg);
+  color: var(--c-text, var(--text));
+}
+.uip-spin {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--c-border-strong, var(--line-strong));
+  border-top-color: var(--c-accent, var(--sky));
+  animation: uipSpin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes uipSpin {
+  to { transform: rotate(360deg); }
+}
+.uip-retry {
+  appearance: none;
+  border: 1px solid var(--c-accent, var(--sky));
+  background: var(--c-accent-bg);
+  color: var(--c-text, var(--text));
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.uip-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.uip-pill-label {
+  font-size: 11px;
+  color: var(--c-muted-2, var(--muted-2));
+  margin-right: 2px;
+}
+.uip-pill {
+  appearance: none;
+  border: 1px solid var(--c-border, var(--line));
+  background: var(--c-surface, transparent);
+  color: var(--c-muted, var(--muted));
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+}
+.uip-pill:hover {
+  border-color: var(--c-accent, var(--sky));
+  color: var(--c-text, var(--text));
+}
+.uip-pill.is-active {
+  border-color: var(--c-accent, var(--sky));
+  background: var(--c-accent-bg);
+  color: var(--c-text, var(--text));
+  font-weight: 600;
+}
+.uip-pill-count {
+  margin-left: 3px;
+  opacity: 0.78;
+}
+
+.uip-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--s-2, 8px);
+}
+.uip-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s-2, 8px) var(--s-3, 12px);
+  border-radius: var(--r-sm, 8px);
+  border: 1px solid var(--c-border, var(--line));
+  background: var(--c-surface, var(--bg-2));
+}
+.uip-kpi-label {
+  font-size: 11px;
+  color: var(--c-muted-2, var(--muted-2));
+}
+.uip-kpi-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-text, var(--text));
+  font-variant-numeric: tabular-nums;
+}
+.uip-kpi.is-up .uip-kpi-val { color: var(--c-up, var(--rose)); }
+.uip-kpi.is-down .uip-kpi-val { color: var(--c-down, var(--emerald)); }
+.uip-kpi.is-warn .uip-kpi-val { color: var(--c-warn, var(--amber)); }
+.uip-kpi-sub {
+  font-size: 11px;
+  color: var(--c-muted, var(--muted));
+}
+
+.uip-term {
+  position: relative;
+  border-bottom: 1px dashed var(--c-muted-2, var(--muted-2));
+  cursor: help;
+}
+.uip-term:hover::after,
+.uip-term:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(280px, 80vw);
+  padding: 6px 10px;
+  border-radius: var(--r-sm, 8px);
+  border: 1px solid var(--c-border-strong, var(--line-strong));
+  background: var(--c-tooltip-bg, var(--bg-2));
+  color: var(--c-text, var(--text));
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: normal;
+  z-index: 40;
+  pointer-events: none;
+}

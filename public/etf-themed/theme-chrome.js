@@ -12,10 +12,7 @@
   const TABS = (CFG.TABS || []).map((t) => [t.href, t.label]);
   const ETF_TAB = (CFG.TABS || []).find((t) => t.href === '/etf') || {};
 
-  const esc = (s) => String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-
+  const { esc } = window.AppDom;
   const packKey = (() => {
     const dp = document.documentElement.dataset.pack;
     if (dp && PACKS[dp]) return dp;

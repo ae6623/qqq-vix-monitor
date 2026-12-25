@@ -11,14 +11,7 @@
   const stateMap = new WeakMap();
   const D = global.AppDom || {};
 
-  const esc = D.esc || function fallbackEsc(str) {
-    return String(str == null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  };
-
+  const { esc } = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : require('./core/dom-utils');
   function isNum(v) {
     return v != null && Number.isFinite(Number(v));
   }

@@ -9,8 +9,7 @@ let fng = null;
 const fmt = (n, d = 2) => (n == null || Number.isNaN(n) ? '--' : Number(n).toFixed(d));
 const pct = (n) => (n == null ? '--' : (n > 0 ? '+' : '') + Number(n).toFixed(2) + '%');
 const cls = (n) => (n > 0 ? 'up' : n < 0 ? 'down' : 'flat');
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
+const { esc } = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : require('./core/dom-utils');
 const RATING_CN = { 'extreme fear': '极度恐惧', fear: '恐惧', neutral: '中性', greed: '贪婪', 'extreme greed': '极度贪婪' };
 
 const newsPanel = window.MarketPanels ? window.MarketPanels.mountNews('volNews') : null;

@@ -10,7 +10,7 @@ const ROOT = path.join(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 
 const BASELINE = {
-  maxEscDefs: 25,
+  maxEscDefs: 1,
   maxImportant: 487,
   maxHardcodedHex: 2073,
 };

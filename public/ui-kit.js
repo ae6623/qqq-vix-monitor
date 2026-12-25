@@ -7,14 +7,7 @@
 (function initUIKit(global) {
   const $ = (id) => document.getElementById(id);
 
-  function esc(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
+  const { esc } = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : require('./core/dom-utils');
   function fmtNum(n, d = 2) {
     if (n == null || Number.isNaN(n)) return '--';
     return Number(n).toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d });

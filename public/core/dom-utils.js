@@ -5,14 +5,15 @@
  * 现有页面脚本中的同名工具与此处语义完全一致，禁止再复制第二份。
  */
 (function initAppDom(global) {
-  const $ = (id) => document.getElementById(id);
+  const $ = (id) => (typeof document !== 'undefined' ? document.getElementById(id) : null);
 
   function esc(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   function fmtNum(n, d = 2) {
@@ -88,14 +89,18 @@
     fmtDate, fmtTime, fmtDateTime, debounce, rafThrottle,
   };
 
-  global.AppDom = AppDom;
-  if (global.App) {
-    global.App.dom = { $, esc, debounce, rafThrottle };
-    global.App.fmt = { fmtNum, pctStr, signedStr, toneCls, fmtDate, fmtTime, fmtDateTime };
-  }
-  if (global.UIKit) {
-    for (const k of Object.keys(AppDom)) {
-      if (global.UIKit[k] == null) global.UIKit[k] = AppDom[k];
+  if (typeof module === 'object' && module.exports) {
+    module.exports = AppDom;
+  } else {
+    global.AppDom = AppDom;
+    if (global.App) {
+      global.App.dom = { $, esc, debounce, rafThrottle };
+      global.App.fmt = { fmtNum, pctStr, signedStr, toneCls, fmtDate, fmtTime, fmtDateTime };
+    }
+    if (global.UIKit) {
+      for (const k of Object.keys(AppDom)) {
+        if (global.UIKit[k] == null) global.UIKit[k] = AppDom[k];
+      }
     }
   }
-})(window);
+})(typeof window !== 'undefined' ? window : globalThis);

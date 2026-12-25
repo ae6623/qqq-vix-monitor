@@ -7,10 +7,7 @@
 (function initSiteChandongSignal(global) {
   if (global.SiteChandongSignal) return;
 
-  const esc = (s) => String(s == null ? '' : s)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-
+  const { esc } = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : require('./core/dom-utils');
   const SYMBOL_RE = /^[A-Z][A-Z0-9.-]{0,14}$/;
   const STORAGE_KEY = 'chandong-watchlist-v1';
   const PERIODS = [
@@ -581,6 +578,9 @@
   }
 
   function clearBrush(st) {
+    if (st.zoomHost && global.ChartTimeBrush && typeof global.ChartTimeBrush.clear === 'function') {
+      try { global.ChartTimeBrush.clear(st.zoomHost); } catch (_) { /* 忽略 */ }
+    }
     if (st.brushCtrl) {
       try { st.brushCtrl.destroy(); } catch (_) { /* 忽略 */ }
       st.brushCtrl = null;
@@ -637,47 +637,28 @@
 
   function syncTimeBrush(container, st, root, chart, xv, nAll, baseKey) {
     const hostEl = root.querySelector('[data-cd-brush]');
-    if (!hostEl) return;
-    const UI = global.UIKit;
-    const minPts = Math.max(2, Math.min(CHART_MIN_POINTS, nAll - 1));
-    const minSpan = Math.max(minPts, Math.ceil(nAll / CHART_MAX_ZOOM));
-    if (!UI || typeof UI.mountTimeBrush !== 'function' || nAll <= minSpan) {
-      clearBrush(st);
-      hostEl.innerHTML = '';
-      return;
-    }
-    if (st.brushHost !== hostEl || st.brushKey !== baseKey) {
-      clearBrush(st);
-      hostEl.innerHTML = '';
+    const stack = container.querySelector('[data-cd-chart-stack]');
+    if (!hostEl || !stack) return;
+    if (global.ChartTimeBrush && typeof global.ChartTimeBrush.sync === 'function') {
       const dates = (chart.bars || []).map((b) => String((b && b.t) || '').slice(0, 10));
-      const ctrl = UI.mountTimeBrush(hostEl, {
+      const ctrl = global.ChartTimeBrush.sync(stack, hostEl, {
         dates,
-        startIdx: xv.vs,
-        endIdx: xv.ve,
-        minSpan,
-        onChange: (s, e) => {
-          const stack = container.querySelector('[data-cd-chart-stack]');
-          if (!stack || !global.ChartZoom) return;
-          const curChart = chartFor(st);
-          const total = curChart && Array.isArray(curChart.bars) ? curChart.bars.length : nAll;
-          if (!(total > 1)) return;
-          const zst = global.ChartZoom.state(stack);
-          const sp = Math.max(minSpan, Math.min(total, e - s + 1));
-          zst.xZoom = Math.max(1, total / sp);
-          zst.xCenter = clamp(((s + e) / 2) / (total - 1), 0, 1);
+        baseKey,
+        minPoints: CHART_MIN_POINTS,
+        maxZoom: CHART_MAX_ZOOM,
+        onChange: () => {
           st.hoverVisIdx = null;
           st.hoverFullIdx = null;
           scheduleCharts(container, st, false);
         },
       });
-      if (ctrl) {
-        st.brushCtrl = ctrl;
-        st.brushHost = hostEl;
-        st.brushKey = baseKey;
-      }
-    } else if (st.brushCtrl && !st.brushCtrl.isDragging()) {
-      st.brushCtrl.setRange(xv.vs, xv.ve);
+      st.brushCtrl = ctrl;
+      st.brushHost = ctrl ? hostEl : null;
+      st.brushKey = ctrl ? baseKey : null;
+      return;
     }
+    clearBrush(st);
+    hostEl.innerHTML = '';
   }
 
   function drawCharts(container, st) {

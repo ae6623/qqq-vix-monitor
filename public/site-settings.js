@@ -6,9 +6,7 @@
     if (!cfgBtn || cfgBtn.dataset.siteSettingsMounted === '1') return false;
     if (document.getElementById('cfgModal')) return false;
     cfgBtn.dataset.siteSettingsMounted = '1';
-    const esc = (s) => String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const { esc } = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : require('./core/dom-utils');
     const SRC_LABEL = { db: 'SQLite', '.env': '.env', env: '环境变量', unset: '未配置' };
     const modal = document.createElement('div');
     modal.className = 'cfg-modal';

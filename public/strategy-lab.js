@@ -9,15 +9,7 @@
   if (global.SiteStrategyLab) return;
 
   const D = global.AppDom || {};
-  const esc = D.esc || function fallbackEsc(str) {
-    return String(str == null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  };
-
+  const { esc } = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : require('./core/dom-utils');
   const STATES = new WeakMap();
 
   const ZONE_TONE = {

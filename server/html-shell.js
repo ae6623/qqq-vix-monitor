@@ -13,10 +13,10 @@ const { compressBody } = require('./middleware');
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const ANALYTICS_CDN = '<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>';
 
-const BASE_CSS = ['styles/layers.css', 'styles/tokens.css', 'styles.css', 'components.css', 'ui-chart.css', 'pin-banner.css', 'page-rail.css'];
+const BASE_CSS = ['styles/layers.css', 'styles/tokens.css', 'styles/ui-primitives.css', 'styles.css', 'components.css', 'ui-chart.css', 'pin-banner.css', 'page-rail.css'];
 const THEME_CSS = ['themes.css', 'site-header.css', 'site-settings.css', 'site-footer.css', 'site-fold.css', 'strategy-guide.css'];
 const ETF_CSS = ['etf-peers.css'];
-const BASE_JS = ['core/app-runtime.js', 'core/dom-utils.js', 'core/api-client.js', 'core/svg-chart-kit.js', 'config/page-modules.js', 'chart-zoom.js', 'ui-kit.js', 'core/chart-time-brush.js', 'site-query.js', 'site-config.js', 'site-header.js', 'site-settings.js', 'site-footer.js',
+const BASE_JS = ['core/app-runtime.js', 'core/dom-utils.js', 'core/api-client.js', 'core/ui-primitives.js', 'core/svg-chart-kit.js', 'config/page-modules.js', 'chart-zoom.js', 'ui-kit.js', 'core/chart-time-brush.js', 'site-query.js', 'site-config.js', 'site-header.js', 'site-settings.js', 'site-footer.js',
   'site-analytics.js', 'pin-banner.js', 'page-rail.js', 'nav.js', 'etf-node.js', 'site-module-fold.js', 'strategy-guide.js'];
 
 const PAGE_SHELL = {
@@ -156,6 +156,7 @@ const THEMED_COMMON_CSS = [
   'etf-themed/pack-overrides.css',
   'styles/layers.css',
   'styles/tokens.css',
+  'styles/ui-primitives.css',
   'etf-themed/theme-chrome.css',
   'site-header.css',
   'site-settings.css',
@@ -179,6 +180,7 @@ const THEMED_PRE_JS = [
   'core/app-runtime.js',
   'core/dom-utils.js',
   'core/api-client.js',
+  'core/ui-primitives.js',
   'core/svg-chart-kit.js',
   'config/page-modules.js',
   'etf-themed/data.js',

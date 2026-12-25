@@ -61,7 +61,7 @@ function callRoute(route, method, urlPath, body) {
     assert.equal(data.docsSource, 'openspec/specs/components/spec.md');
     assert.equal(data.pageCount, 18);
     assert.equal(data.categories.length, 5);
-    assert.equal(data.components.length, 28);
+    assert.equal(data.components.length, 32);
     const ids = new Set();
     const cats = new Set(data.categories.map((c) => c.id));
     assert.equal(cats.size, 5);
@@ -108,7 +108,7 @@ function callRoute(route, method, urlPath, body) {
       assert.ok(fs.statSync(abs).size > 4000, `${c.id} 截图文件过小：${abs}`);
     }
     const noImages = data.components.filter((c) => !c.image);
-    assert.equal(noImages.length, 8);
+    assert.equal(noImages.length, 12);
     for (const c of noImages) assert.ok(c.global, `${c.id} 无截图时应提供 global 代码入口`);
   });
 
@@ -132,7 +132,7 @@ function callRoute(route, method, urlPath, body) {
     assert.equal(get.headers['Content-Type'], 'application/json; charset=utf-8');
     assert.equal(get.headers['Cache-Control'], 'no-store');
     assert.equal(get.json.ok, true);
-    assert.equal(get.json.components.length, 28);
+    assert.equal(get.json.components.length, 32);
     assert.equal(get.json.categories.length, 5);
     assert.equal(get.json.page.path, '/api');
 
@@ -165,11 +165,21 @@ function callRoute(route, method, urlPath, body) {
 
     const rendered = htmlShell.renderPage('api.html');
     assert.ok(!rendered.includes('<!-- SHELL:HEAD -->') && !rendered.includes('<!-- SHELL:SCRIPTS -->'));
-    const expectedCss = ['/styles/layers.css', '/themes.css', '/site-header.css', '/site-footer.css', '/strategy-guide.css', '/component-library.css'];
-    const expectedJs = ['/core/app-runtime.js', '/site-config.js', '/site-footer.js', '/nav.js', '/site-module-fold.js', '/strategy-guide.js', '/component-library.js'];
-    for (const asset of expectedCss) assert.ok(rendered.includes(`href="${asset}"`), `api.html 缺少样式 ${asset}`);
-    for (const asset of expectedJs) assert.ok(rendered.includes(`src="${asset}"`), `api.html 缺少脚本 ${asset}`);
-    assert.ok(rendered.indexOf('/component-library.css') < rendered.indexOf('/themes.css'), '页面私有 CSS 应在主题 CSS 之前');
+    assert.ok(rendered.includes('/assets/bundle/core.css') && rendered.includes('/assets/bundle/theme-ui.css') && rendered.includes('/assets/bundle/core.js'), '合并模式应注入核心 bundle');
+    assert.ok(rendered.includes('href="/component-library.css"') && rendered.includes('src="/component-library.js"'));
+    assert.ok(rendered.indexOf('/component-library.css') < rendered.indexOf('/assets/bundle/theme-ui.css'), '页面私有 CSS 应在主题 CSS 之前');
+    const prevBundle = process.env.NO_ASSET_BUNDLE;
+    process.env.NO_ASSET_BUNDLE = '1';
+    try {
+      const unbundled = htmlShell.renderPage('api.html');
+      const expectedCss = ['/styles/layers.css', '/styles/ui-primitives.css', '/themes.css', '/site-header.css', '/site-footer.css', '/strategy-guide.css', '/component-library.css'];
+      const expectedJs = ['/core/app-runtime.js', '/core/ui-primitives.js', '/core/chart-time-brush.js', '/site-config.js', '/site-footer.js', '/nav.js', '/site-module-fold.js', '/strategy-guide.js', '/component-library.js'];
+      for (const asset of expectedCss) assert.ok(unbundled.includes(`href="${asset}"`), `api.html 缺少样式 ${asset}`);
+      for (const asset of expectedJs) assert.ok(unbundled.includes(`src="${asset}"`), `api.html 缺少脚本 ${asset}`);
+    } finally {
+      if (prevBundle == null) delete process.env.NO_ASSET_BUNDLE;
+      else process.env.NO_ASSET_BUNDLE = prevBundle;
+    }
   });
 
   await test('服务端路由与静态 MIME 已登记组件库页/接口/图片', () => {

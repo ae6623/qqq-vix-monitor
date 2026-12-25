@@ -24,8 +24,7 @@ const fmtSigned = (n, d = 2) => {
 const fmtPct = (n, d = 2) => fmtSigned(n, d) + '%';
 const fmtPp = (n) => fmtSigned(n, 2) + 'pp';
 const clsOf = (n) => (Number(n) > 0 ? 'up' : Number(n) < 0 ? 'down' : 'flat');
-const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
+const { esc } = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : require('./core/dom-utils');
 function timeLabel(iso) {
   if (!iso) return '--';
   const d = new Date(iso);
