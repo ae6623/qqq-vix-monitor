@@ -174,10 +174,15 @@ test('无前视：修改未来收盘价不影响此前仓位，收益只由 t �
   }
   const adj = [100, 110, 121];
   const w = [1, 0, 1];
-  const stats = lab.computeStats(adj, ['2010-12-31', '2011-01-03', '2011-01-04'], w);
+  const stats = lab.computeStats(adj, ['2010-12-31', '2011-01-03', '2011-01-04'], w, { applyCosts: false });
   near(stats.cumReturnPct, 10, 0.11, '2011 起首日仅 w[1] 生效'); // w[1]=0 -> 只有 2010 基线不产生收益
-  const stats2 = lab.computeStats([100, 100, 110], ['2010-12-31', '2011-01-03', '2011-01-04'], [9, 1, 0]);
+  const stats2 = lab.computeStats([100, 100, 110], ['2010-12-31', '2011-01-03', '2011-01-04'], [9, 1, 0], { applyCosts: false });
   near(stats2.cumReturnPct, 10, 0.11, 'w[0] 不计入 2011 收益');
+  // 开启真实摩擦成本（双边 5bp + 4.5% 融资成本）时，高换手/高杠杆应严格低于零成本收益，且输出 Sharpe/Calmar/换手率
+  const statsWithCost = lab.computeStats([100, 100, 110], ['2010-12-31', '2011-01-03', '2011-01-04'], [9, 1, 0], { applyCosts: true });
+  assert.ok(statsWithCost.cumReturnPct < stats2.cumReturnPct, '扣减换手与融资成本后收益应严格低于零成本');
+  assert.ok(Number.isFinite(statsWithCost.annualTurnover) && statsWithCost.annualTurnover > 0, '应输出年化换手率');
+  assert.ok('sharpe' in statsWithCost && 'calmar' in statsWithCost && 'cagrPct' in statsWithCost, '应输出 Sharpe/Calmar/CAGR');
 });
 
 test('MA200 多头保护：baseFloor 仅在大盘位于 MA200 上方生效；杠杆策略在 MA200 上方禁止做空 + 波动率目标仓位', () => {

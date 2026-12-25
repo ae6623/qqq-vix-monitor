@@ -73,29 +73,38 @@ function callRoute(route, method, urlPath, body) {
 }
 
 const EXPECTED_GROUPS = {
-  etf_forecast: 1,
+  etf_forecast: 4,
   qqq_top3: 4,
   quant: 4,
   strategy_lab: 1,
   rally_driver: 1,
   m5: 1,
   cta: 1,
+  volatility: 1,
+  leading: 1,
+  flows: 2,
+  macro_liquidity: 2,
+  treasury_rates: 2,
+  commodities: 1,
+  thematic: 1,
 };
 
 (async () => {
-  await test('注册表契约：13 个策略、7 个分组、说明文档不含 evaluate 函数', () => {
+  await test('注册表契约：26 个策略、14 个分组、category 枚举合法且不含 evaluate 函数', () => {
     assert.equal(strategies.CONTRACT_VERSION, CONTRACT_VERSION);
-    assert.equal(strategies.STRATEGIES.length, 13);
+    assert.equal(strategies.STRATEGIES.length, 26);
     const cat = strategies.buildCatalog();
     assert.equal(cat.ok, true);
-    assert.equal(cat.count, 13);
+    assert.equal(cat.count, 26);
     assert.deepEqual(cat.contract.inputFields, INPUT_FIELDS);
     assert.deepEqual(cat.contract.outputFields, OUTPUT_FIELDS);
     assert.deepEqual(cat.contract.signals, ['bullish', 'bearish', 'neutral']);
-    assert.equal(cat.strategies.length, 13);
+    assert.deepEqual(cat.contract.categories, ['quant', 'macro', 'thematic']);
+    assert.equal(cat.strategies.length, 26);
     const groupCounts = {};
     for (const s of cat.strategies) {
       assert.equal(typeof s.evaluate, 'undefined', `${s.id} 不应暴露 evaluate`);
+      assert.ok(['quant', 'macro', 'thematic'].includes(s.category), `${s.id} category 非法: ${s.category}`);
       assert.ok(s.id && s.group && s.groupLabel && s.name && s.summary && s.definition, `${s.id} 元数据缺失`);
       assert.ok(Array.isArray(s.standards) && s.standards.length >= 2, `${s.id} 标准不足`);
       assert.ok(Array.isArray(s.formulas) && s.formulas.length >= 1, `${s.id} 缺少公式`);
@@ -113,9 +122,9 @@ const EXPECTED_GROUPS = {
       groupCounts[s.group] = (groupCounts[s.group] || 0) + 1;
     }
     assert.deepEqual(groupCounts, EXPECTED_GROUPS);
-    assert.equal(cat.groups.length, 7);
+    assert.equal(cat.groups.length, 14);
     for (const g of cat.groups) assert.equal(g.strategies.length, EXPECTED_GROUPS[g.id]);
-    assert.ok(cat.tabs.length >= 3);
+    assert.ok(cat.tabs.length >= 7);
     for (const t of cat.tabs) assert.ok(t.href && t.label && typeof t.themeAnchors === 'object');
     assert.ok(cat.tabs.some((t) => t.href === '/etf' && t.themeAnchors['#qqqTop3StrategyBox'] === '#qqqTop3StrategyThemeBox'));
   });
@@ -405,8 +414,8 @@ const EXPECTED_GROUPS = {
     const cat = await callRoute(route, 'GET', '/api/strategies');
     assert.equal(cat.status, 200);
     assert.equal(cat.json.ok, true);
-    assert.equal(cat.json.count, 13);
-    assert.equal(cat.json.strategies.length, 13);
+    assert.equal(cat.json.count, 26);
+    assert.equal(cat.json.strategies.length, 26);
     assert.ok(cat.json.strategies.every((s) => typeof s.evaluate === 'undefined'));
 
     const ev = await callRoute(route, 'POST', '/api/strategies/evaluate', {
@@ -493,6 +502,212 @@ const EXPECTED_GROUPS = {
     const css = fs.readFileSync(path.join(ROOT, 'public', 'strategy-guide.css'), 'utf8');
     assert.ok(css.includes('.sg-modal.is-open'));
     assert.ok(css.includes('prefers-reduced-motion'));
+  });
+
+  await test('新增 13 套策略求值与 P0 量化修复回归（基差符号反转 / 同标的VRP / 萨姆规则 / CTA避险反向 / AVGO替代ANT）', () => {
+    // 1. P0 基差交易符号方向修复：净多(levNet>0, levPct1y=95%) 绝不触发 crowdedShort；极端净空(levNet=-260K, levPct1y=5%) 必须触发
+    const longBasis = strategies.evaluateStrategy('treasury_basis_trade', {
+      context: {
+        ust10y: { levNet: 120000, levPct1y: 95, oi: 2000000 },
+        macro: { dgs10: { latest: 4.1, chg20dBp: 0 }, move: { latest: 85 }, sofrIorbBp: 0 },
+      },
+    });
+    assert.equal(longBasis.ok, true);
+    assert.equal(longBasis.metrics.crowdedShort, false, '净多头不可误报为极端净空拥挤');
+
+    const shortStress = strategies.evaluateStrategy('treasury_basis_trade', {
+      context: {
+        ust10y: { levNet: -260000, levPct1y: 5, shortCrowdPct: 95, oi: 2000000 },
+        macro: { dgs10: { latest: 4.45, chg20dBp: 22 }, move: { latest: 122 }, sofrIorbBp: 7 },
+      },
+    });
+    assert.equal(shortStress.ok, true);
+    assert.equal(shortStress.metrics.crowdedShort, true);
+    assert.equal(shortStress.signal, 'bearish');
+    assert.equal(shortStress.metrics.shortCrowdPct, 95);
+
+    // 2. P0 波动率风控：同标的 VRP (VXN - QQQ_RV20) + VVIX >= 110 风险升级
+    const volCalm = strategies.evaluateStrategy('vol_regime_verdict', {
+      context: {
+        snapshot: {
+          spot: { '^VIX': { price: 15 }, '^VVIX': { price: 92 }, '^VXN': { price: 20 } },
+          equity: { QQQ: { rv20: 19 }, SPY: { rv20: 14 } },
+          term: { state: 'contango', ratio3m: 0.88, slope3m6m: 1.5 },
+          alerts: [],
+        },
+      },
+    });
+    assert.equal(volCalm.ok, true);
+    assert.equal(volCalm.metrics.vrpBasis, 'VXN−QQQ_RV20');
+    assert.equal(volCalm.metrics.vrpQqq, 1);
+    assert.equal(volCalm.metrics.vrpSpy, 1);
+    assert.equal(volCalm.signal, 'bullish');
+
+    const volVvixWarn = strategies.evaluateStrategy('vol_regime_verdict', {
+      context: {
+        snapshot: {
+          spot: { '^VIX': { price: 16 }, '^VVIX': { price: 118 }, '^VXN': { price: 20 } },
+          equity: { QQQ: { rv20: 19 }, SPY: { rv20: 14 } },
+          term: { state: 'contango', ratio3m: 0.9, slope3m6m: 1.2 },
+          alerts: [],
+        },
+      },
+    });
+    assert.equal(volVvixWarn.ok, true);
+    assert.ok(volVvixWarn.metrics.risk >= 1, 'VVIX ≥ 110 应计入风控风险分');
+
+    // 3. P0 CTA 避险资产反向计分：避险资产(ZB/GC/DX)多头但股指(ES/NQ)空头 → 风险对齐应偏空
+    const ctaRiskOff = strategies.evaluateStrategy('cta_trend', {
+      context: {
+        summary: { avgTrendScore: 0.5, equityFlow5d: -0.2, qqqRegime: '共振杀跌' },
+        items: [
+          { key: 'es', assetClass: '股指', trendScore: -3, effectivePos: -1.0, volWeight: 1.0, breakout20: '向下跌破20日低点' },
+          { key: 'nq', assetClass: '股指', trendScore: -3, effectivePos: -1.0, volWeight: 1.0, breakout20: '向下跌破20日低点' },
+          { key: 'zb', assetClass: '利率', trendScore: 3, effectivePos: 1.0, volWeight: 1.0, breakout20: '向上突破20日高点' },
+          { key: 'gc', assetClass: '商品', trendScore: 3, effectivePos: 1.0, volWeight: 1.0, breakout20: '向上突破20日高点' },
+          { key: 'dx', assetClass: '外汇', trendScore: 3, effectivePos: 1.0, volWeight: 1.0, breakout20: '向上突破20日高点' },
+        ],
+      },
+    });
+    assert.equal(ctaRiskOff.ok, true);
+    assert.equal(ctaRiskOff.signal, 'bearish', '避险资产大涨而股指大跌时 CTA 风险偏好应判偏空');
+    assert.ok(ctaRiskOff.metrics.riskAlignedAvgScore < -1);
+
+    // 4. P1 美联储萨姆规则衰退预警覆盖
+    const unrateRows = Array.from({ length: 16 }, (_, i) => ({
+      d: `2025-${String((i % 12) + 1).padStart(2, '0')}-01`,
+      v: i < 13 ? 3.7 : 4.4,
+    }));
+    const fedRecession = strategies.evaluateStrategy('fed_policy_path', {
+      context: { effr: 4.5, spread2yBp: -45, corePceYoy: { latest: 2.1 }, unrate: { latest: 4.4 }, unrateRows },
+    });
+    assert.equal(fedRecession.ok, true);
+    assert.equal(fedRecession.metrics.sahmTriggered, true);
+    assert.equal(fedRecession.signal, 'bearish', '萨姆规则触发应转为衰退式降息预警(bearish)');
+
+    // 5. 其余新增策略统一信封冒烟
+    const etf4d = strategies.evaluateStrategy('etf_4d_verdict', {
+      context: {
+        etfs: [
+          { code: '513100', premiumPct: 2.0, sgState: 'open', volRatio: 0.8, turnoverYi: 10, chg20dPct: 1 },
+          { code: '513300', premiumPct: 1.8, sgState: 'open', volRatio: 0, halted: true, turnoverYi: 0, chg20dPct: 1 },
+        ],
+        qqq20dPct: 5,
+      },
+    });
+    assert.equal(etf4d.ok, true);
+    assert.equal(etf4d.signal, 'bullish');
+
+    const kill5d = strategies.evaluateStrategy('etf_kill5d_prob', {
+      context: { code: '513100', name: '国泰纳指', premiumPct: 12, sgState: 'paused', volRatio: 1.5, premHist: [] },
+    });
+    assert.equal(kill5d.ok, true);
+
+    const bars60 = syntheticBars(65, '2026-09-01').map((b) => ({ d: b.date, c: b.close }));
+    const proj = strategies.evaluateStrategy('etf_peers_projection', {
+      context: {
+        items: [{ code: '513100', name: '国泰纳指', price: bars60[bars60.length - 1].c, core: true, benchmark: '纳斯达克100' }],
+        histByCode: { '513100': bars60 },
+        computeBacktest: false,
+      },
+    });
+    assert.equal(proj.ok, true);
+
+    const lead = strategies.evaluateStrategy('leading_qqq_4d', {
+      context: {
+        semi: { cards: [{ key: 'SOXX', trendScore: 3, chg20dPct: 6 }, { key: 'SOXL', chg20dPct: 18 }], rel20d: 2 },
+        indicators: [
+          { key: 'QQQE_QQQ', chg20dPct: 1.2 },
+          { key: 'XLY_XLP', chg20dPct: 1.1 },
+          { key: 'IWM', trendScore: 2 },
+          { key: 'HYG_LQD', chg20dPct: 0.6 },
+          { key: 'HG_GC', chg20dPct: 1.5 },
+          { key: 'BTC', trendScore: 2, chg20dPct: 8 },
+        ],
+        mag7: Array.from({ length: 7 }, () => ({ distMa20Pct: 2, distMa60Pct: 4 })),
+        dfii10: { chg20dBp: -5 },
+      },
+    });
+    assert.equal(lead.ok, true);
+    assert.equal(lead.signal, 'bullish');
+
+    const cftcOut = strategies.evaluateStrategy('cftc_speculative_pos', {
+      context: {
+        assetId: 'ust10y',
+        rows: [
+          { d: '2026-12-14', long: 30000, short: 55000, oi: 100000 },
+          { d: '2026-12-21', long: 30000, short: 60000, oi: 100000 },
+        ],
+      },
+    });
+    assert.equal(cftcOut.ok, true);
+    assert.equal(cftcOut.metrics.netPctOi, -30);
+
+    const instOut = strategies.evaluateStrategy('inst_attitude_4d', {
+      context: {
+        cot: [{ key: 'nq', name: '纳指', amNet: 50000, amChg1w: 2000, amPct1y: 72, lfNet: 10000, lfChg1w: 6000, oi: 300000, lfPct1y: 65 }],
+        factors: [
+          { key: 'XLK_XLU', chg20dPct: 2.5 },
+          { key: 'SPLV_SPHB', chg20dPct: -1.5 },
+          { key: 'HYG_IEF', chg20dPct: 0.8 },
+          { key: 'AIQ', trendScore: 2, chg20dPct: 4 },
+        ],
+      },
+    });
+    assert.equal(instOut.ok, true);
+    assert.equal(instOut.signal, 'bullish');
+
+    const liqOut = strategies.evaluateStrategy('liquidity_lens_rating', {
+      context: {
+        rows: [
+          { key: 'net', change: 80, latestDate: '2026-12-23', hist: [{ d: '2026-11-20', v: 6000 }, { d: '2026-12-23', v: 6085 }] },
+          { key: 'walcl', tag: '扩表', hist: [{ d: '2026-11-20', v: 7000 }, { d: '2026-12-23', v: 7050 }] },
+          { key: 'wresbal', latest: 3200 },
+          { key: 'sofr_iorb', latest: 1, latestDate: '2026-12-23' },
+          { key: 'hy_oas', change: -8, latestDate: '2026-12-23' },
+          { key: 'dxy', change: -0.8, latestDate: '2026-12-23' },
+        ],
+      },
+    });
+    assert.equal(liqOut.ok, true);
+    assert.equal(liqOut.signal, 'bullish');
+
+    const bbOut = strategies.evaluateStrategy('treasury_buybacks_4d', {
+      context: {
+        summary: { last30dB: 14, prev30dB: 10, last30dOps: 6, last90dOps: 15, last90dB: 30, last90dLongB: 14, last90dLongSharePct: 46, avgOfferToMax: 2.1, avgFillPct: 100 },
+        macro: { dgs30: { latest: 4.5, d20bp: -14 }, move: { latest: 84 } },
+      },
+    });
+    assert.equal(bbOut.ok, true);
+    assert.equal(bbOut.signal, 'bullish');
+
+    const commOut = strategies.evaluateStrategy('commodities_macro_4d', {
+      context: {
+        items: [
+          { key: 'CL', close: 65, chg20dPct: -8, trendScore: -2, rsi14: 35 },
+          { key: 'GC', close: 2600, trendScore: -2, rsi14: 45 },
+          { key: 'HG', close: 4.5, trendScore: 2 },
+        ],
+        ratios: [
+          { key: 'GC_SI', value: 82, chg20dPct: -3 },
+          { key: 'HG_GC', value: 1.7, chg20dPct: 3 },
+          { key: 'CRACK_321', value: 24, pctRank: 72 },
+        ],
+        dxyStat: { close: 102, chg20dPct: -1.4 },
+        dfii10Stat: { chg20dBp: -4 },
+      },
+    });
+    assert.equal(commOut.ok, true);
+    assert.equal(commOut.signal, 'bullish');
+
+    const lihuoMod = require('../lib/lihuo');
+    assert.ok(lihuoMod.LIHUO_ASSETS.some((a) => a.symbol === 'AVGO'), '离火资产应使用公开上市标的 AVGO');
+    assert.ok(!lihuoMod.LIHUO_ASSETS.some((a) => a.symbol === 'ANT'), '离火资产不应包含未上市标的 ANT');
+    const lhOut = strategies.evaluateStrategy('lihuo_wuxing_verdict', {
+      context: { date: '2026-12-26', assets: [{ symbol: 'NVDA', score: 75 }, { symbol: 'AVGO', score: 72 }], qqq20d: 3.5 },
+    });
+    assert.equal(lhOut.ok, true);
+    assert.equal(lhOut.metrics.fireIndex, 74);
   });
 
   const failed = results.filter((r) => !r.ok);

@@ -176,17 +176,18 @@ test('下一交易日触发价闭合：超趋双轨 / 均线解析阈值 / 海�
   const tInd = q3.calcIndicators(tb);
   const tSim = q3.simulateStrategy('turtle', tb, tInd);
   const tTrig = q3.computeNextTriggers('turtle', tb, tInd, tSim);
+  assert.strictEqual(tTrig.triggerMode, 'pos20_prev2');
   assert.ok(Number.isFinite(tTrig.breakoutPrice) && Number.isFinite(tTrig.exitPrice));
   assert.ok(Number.isFinite(tTrig.maOverheatPrice) && Number.isFinite(tTrig.maOversoldPrice));
-  assert.strictEqual(tTrig.shortPrice, Math.max(tTrig.breakoutPrice, tTrig.maOverheatPrice));
-  assert.strictEqual(tTrig.longPrice, Math.min(tTrig.exitPrice, tTrig.maOversoldPrice));
+  assert.strictEqual(tTrig.shortPrice, tTrig.exitPrice);
+  assert.strictEqual(tTrig.longPrice, tTrig.breakoutPrice);
   assert.ok(!('stopPrice' in tTrig) && !('nextCheckDate' in tTrig));
 
-  const tuTrig = { breakoutPrice: 110, exitPrice: 95, maOverheatPrice: 105, maOversoldPrice: 98 };
-  assert.deepStrictEqual(q3.checkNextTrigger('turtle', tuTrig, 111), { lowBuy: false, highTrim: true });
+  const tuTrig = { triggerMode: 'pos20_prev2', breakoutPrice: 97, exitPrice: 108, maOverheatPrice: 100, maOversoldPrice: 101, atTopActive: true, atBotActive: true };
+  assert.deepStrictEqual(q3.checkNextTrigger('turtle', tuTrig, 107), { lowBuy: false, highTrim: true });
   assert.deepStrictEqual(q3.checkNextTrigger('turtle', tuTrig, 109), { lowBuy: false, highTrim: false });
-  assert.deepStrictEqual(q3.checkNextTrigger('turtle', tuTrig, 94), { lowBuy: true, highTrim: false });
-  assert.deepStrictEqual(q3.checkNextTrigger('turtle', tuTrig, 96), { lowBuy: false, highTrim: false });
+  assert.deepStrictEqual(q3.checkNextTrigger('turtle', tuTrig, 98), { lowBuy: true, highTrim: false });
+  assert.deepStrictEqual(q3.checkNextTrigger('turtle', { ...tuTrig, atTopActive: false, atBotActive: false }, 107), { lowBuy: false, highTrim: false });
 });
 
 test('快照结构：三策略波段状态、门控规则、触发价与图表序列完整', () => {
@@ -269,14 +270,15 @@ test('统计与数据清洗：回撤/年化字段、无效行丢弃与主源优�
   assert.strictEqual(merged[1].close, 111);
 });
 
-test('状态定调：MA200 上方多头 / 下方右侧反弹修复 / 弱势防守区三态（新波段口径）', () => {
+test('状态定调：MA200 上方多头 / 下方右侧反弹修复 / 弱势防守区三态（v8 四档波段口径）', () => {
   const bull = q3.buildRegime({ close: 700, ma200: 680, ma50: 690, ma20: 685, supertrend: 688, longCount: 3 });
   assert.strictEqual(bull.key, 'bull');
   assert.strictEqual(bull.tone, 'up');
   assert.strictEqual(bull.label, 'MA200 上方 · 多头趋势');
-  assert.match(bull.summary, /MA200（\$680）×1/);
-  assert.match(bull.summary, /盈利 ≥ \+2%/);
-  assert.match(bull.summary, /MA20 ≥ MA50/);
+  assert.match(bull.summary, /MA200（\$680）上方/);
+  assert.match(bull.summary, /40%–100%/);
+  assert.match(bull.summary, /MA20（\$685）/);
+  assert.match(bull.summary, /MA20×1\.01/);
   assert.strictEqual(bull.confirmLevel, 680);
 
   const rebound = q3.buildRegime({ close: 650, ma200: 680, ma50: 640, ma20: 630, supertrend: 645, longCount: 1 });
@@ -285,17 +287,16 @@ test('状态定调：MA200 上方多头 / 下方右侧反弹修复 / 弱势防�
   assert.strictEqual(rebound.label, 'MA200 下方 · 右侧反弹修复');
   assert.match(rebound.summary, /反弹修复而非趋势反转/);
   assert.match(rebound.summary, /站稳 MA200（\$680）确认反转/);
-  assert.match(rebound.summary, /低位超卖可按波段补满/);
-  assert.match(rebound.summary, /MA20 ≥ MA50/);
+  assert.match(rebound.summary, /40%–100%/);
+  assert.match(rebound.summary, /MA20（\$630）/);
 
   const defense = q3.buildRegime({ close: 610, ma200: 680, ma50: 640, ma20: 630, supertrend: 645, longCount: 0 });
   assert.strictEqual(defense.key, 'defense');
   assert.strictEqual(defense.tone, 'down');
   assert.strictEqual(defense.label, 'MA200 下方 · 弱势防守区');
-  assert.match(defense.summary, /永不清仓（50%–100% 滚动做 T）/);
-  assert.match(defense.summary, /MA20（\$630）企稳/);
-  assert.match(defense.summary, /盈利 ≥ \+2%/);
-  assert.match(defense.summary, /MA20 ≥ MA50/);
+  assert.match(defense.summary, /永不清仓（40%–100% 滚动做 T）/);
+  assert.match(defense.summary, /MA20（\$630）/);
+  assert.match(defense.summary, /同向冷却 10 日/);
 
   const reboundByMa50 = q3.buildRegime({ close: 650, ma200: 680, ma50: 645, ma20: 630, supertrend: 700, longCount: 0 });
   assert.strictEqual(reboundByMa50.key, 'rebound');
