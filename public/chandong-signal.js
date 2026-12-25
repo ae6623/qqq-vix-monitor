@@ -1922,15 +1922,11 @@
       </div>
       ${chartCardHtml(data, st)}
       <div class="cd-deep-grid">
-        <div class="cd-col-stack">
-          ${riskCardHtml(data.risk)}
-          ${planCardHtml(data.plan, data.position)}
-        </div>
-        <div class="cd-col-stack">
-          ${levelsCardHtml(data.levels, data.price)}
-          ${backtestCardHtml(data.backtest)}
-          ${signalsCardHtml(data.signalsRecent)}
-        </div>
+        ${riskCardHtml(data.risk)}
+        ${planCardHtml(data.plan, data.position)}
+        ${levelsCardHtml(data.levels, data.price)}
+        ${backtestCardHtml(data.backtest)}
+        ${signalsCardHtml(data.signalsRecent)}
       </div>
       ${radarSectionHtml(st)}`;
   }
