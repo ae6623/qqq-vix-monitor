@@ -4,6 +4,7 @@
   const LEVELS = [1, 1.5, 2, 3, 4, 6, 8];
   const MAX_ZOOM = LEVELS[LEVELS.length - 1];
   const DEFAULT_MIN_POINTS = 6;
+  const WHEEL_LOCK_MS = 650;
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -288,7 +289,11 @@
       if (yv) yv.textContent = fmt(st.yZoom);
     }
     const surface = getSurfaceOfHost(host, o);
-    if (surface && surface.classList) surface.classList.toggle('cz-can-pan', vr.zoom > 1.001);
+    if (surface && surface.classList) {
+      surface.classList.add('cz-bound');
+      surface.classList.toggle('cz-can-pan', vr.zoom > 1.001);
+    }
+    host.classList.add('cz-bound');
     host.classList.toggle('cz-can-pan', vr.zoom > 1.001);
   }
 
@@ -368,6 +373,7 @@
       else if (ay) applyButton(host, 'y', ay);
     }, { signal: sig });
 
+    let lastWheelZoomAt = 0;
     host.addEventListener('wheel', (ev) => {
       if (!alive()) return;
       const o = current();
@@ -375,17 +381,28 @@
       const total = getTotalOf(host);
       if (!(total > 1)) return;
       const currentSt = state(host);
+      const now = Date.now();
+      const lockMs = o.wheelLockMs != null ? Number(o.wheelLockMs) : WHEEL_LOCK_MS;
       if (ev.shiftKey) {
         const d = Math.abs(ev.deltaY) >= Math.abs(ev.deltaX) ? ev.deltaY : ev.deltaX;
         if (!d) return;
         ev.preventDefault();
+        lastWheelZoomAt = now;
         applyYFactor(currentSt, Math.exp(-clamp(d, -240, 240) * 0.0018));
         schedule(host, 'y');
         return;
       }
       const vr = view(total, currentSt, getMinPointsOf(host), maxZoomOf(o.maxZoom));
-      if (!ev.ctrlKey && ev.deltaY > 0 && vr.zoom <= 1.001) return;
+      if (!ev.ctrlKey && ev.deltaY > 0 && vr.zoom <= 1.001) {
+        // 刚刚在图内缩放回 ×1 后的惯性冷却期内继续拦截默认滚动，防止滚轮/触控板惯性把页面甩到下面
+        if (lockMs > 0 && (now - lastWheelZoomAt) < lockMs) {
+          ev.preventDefault();
+          lastWheelZoomAt = now;
+        }
+        return;
+      }
       ev.preventDefault();
+      lastWheelZoomAt = now;
       const f = fracAt(host, ev.clientX);
       const factor = Math.exp(-clamp(ev.deltaY, -240, 240) * (ev.ctrlKey ? 0.008 : 0.0018));
       applyX(currentSt, currentSt.xZoom * factor, f, total, getMinPointsOf(host), maxZoomOf(o.maxZoom));

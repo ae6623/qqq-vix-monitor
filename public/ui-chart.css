@@ -355,3 +355,9 @@ svg.is-panning,
     display: none;
   }
 }
+
+/* 防止图内缩放/平移手势穿透触发页面滚动 */
+.cz-bound,
+.cz-can-pan {
+  overscroll-behavior: contain;
+}

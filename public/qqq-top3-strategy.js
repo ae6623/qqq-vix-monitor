@@ -465,6 +465,7 @@
         <div class="q3s-chart-stage" data-q3s-stage></div>
         <div class="q3s-tip" data-q3s-tip hidden></div>
       </div>
+      <div class="q3s-brush" data-q3s-brush="trend"></div>
       <div class="q3s-readout" data-q3s-readout="trend">悬停图表查看当日收盘、三策略状态与触发点位；点击指标或策略可筛选保留项</div>
     </div>`;
   }
@@ -498,6 +499,7 @@
         <div class="q3s-chart-stage" data-q3s-stage></div>
         <div class="q3s-tip" data-q3s-tip hidden></div>
       </div>
+      <div class="q3s-brush" data-q3s-brush="perf"></div>
       <div class="q3s-readout" data-q3s-readout="perf">悬停图表查看各策略净值与回撤</div>
       <div class="q3s-stat-table"><table><thead><tr><th>口径</th>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
       <div class="q3s-note">近期样本周频净值对照，未计交易税费与滑点；仅供参考。</div>
@@ -1174,6 +1176,15 @@
         onChange: () => paintTrend(host),
       });
     }
+    const brushEl = host.querySelector('[data-q3s-brush="trend"]');
+    if (brushEl && window.ChartTimeBrush) {
+      window.ChartTimeBrush.sync(wrap, brushEl, {
+        dates: model.dates,
+        baseKey,
+        minPoints: 6,
+        onChange: () => paintTrend(host),
+      });
+    }
   }
 
   function paintPerf(host) {
@@ -1358,6 +1369,15 @@
         svgSelector: 'svg.q3s-perf-svg',
         hitSelector: '.q3s-plot-hit',
         getTotal: () => bt.dates.length,
+        minPoints: 6,
+        onChange: () => paintPerf(host),
+      });
+    }
+    const brushEl = host.querySelector('[data-q3s-brush="perf"]');
+    if (brushEl && window.ChartTimeBrush) {
+      window.ChartTimeBrush.sync(wrap, brushEl, {
+        dates: bt.dates,
+        baseKey,
         minPoints: 6,
         onChange: () => paintPerf(host),
       });
