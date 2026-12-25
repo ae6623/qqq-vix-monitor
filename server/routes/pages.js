@@ -4,8 +4,18 @@
 
 const path = require('path');
 const { getPackFeedsJson } = require('../../lib/etf-pack-feed');
-const { etagOf, send, serveFile } = require('../middleware');
-const { PAGE_SHELL, renderPage } = require('../html-shell');
+const { etagOf, send, sendCompressed, serveFile } = require('../middleware');
+const { PAGE_SHELL, THEMED_SHELL, renderPage, renderThemedPage } = require('../html-shell');
+
+function serveHtmlString(req, res, html) {
+  const etag = etagOf(html);
+  const inm = req && req.headers ? req.headers['if-none-match'] : '';
+  if (inm && String(inm).split(',').map((x) => x.trim()).includes(etag)) {
+    res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' });
+    return res.end();
+  }
+  return sendCompressed(req, res, 200, html, 'text/html; charset=utf-8', { ETag: etag, 'Cache-Control': 'no-cache' });
+}
 
 function serveShellPage(req, res, page) {
   let html;
@@ -14,13 +24,17 @@ function serveShellPage(req, res, page) {
   } catch (e) {
     return send(res, 404, 'not found', 'text/plain');
   }
-  const etag = etagOf(html);
-  const inm = req && req.headers ? req.headers['if-none-match'] : '';
-  if (inm && String(inm).split(',').map((x) => x.trim()).includes(etag)) {
-    res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
-    return res.end();
+  return serveHtmlString(req, res, html);
+}
+
+function serveThemedPage(req, res, file) {
+  let html;
+  try {
+    html = renderThemedPage(file);
+  } catch (e) {
+    return send(res, 404, 'not found', 'text/plain');
   }
-  return send(res, 200, html, 'text/html; charset=utf-8', { ETag: etag, 'Cache-Control': 'no-cache' });
+  return serveHtmlString(req, res, html);
 }
 
 // 线上网关会剥离 302 Location 中的 sharecode，站内路由跳转改由浏览器保留 query/hash 后再跳。
@@ -100,7 +114,7 @@ function createPagesRoutes(ctx) {
       '/etf/cyberhud': 'v5-cyberhud.html',
     };
     if (ETF_THEME_PAGES[url.pathname]) {
-      return serveFile(req, res, path.join(PUBLIC_DIR, 'etf-themed', ETF_THEME_PAGES[url.pathname]));
+      return serveThemedPage(req, res, ETF_THEME_PAGES[url.pathname]);
     }
 
     if (url.pathname === '/data/public_etf.json'

@@ -4,6 +4,10 @@
 
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
+
+const COMPRESSIBLE_RE = /^(?:text\/|application\/(?:javascript|json)|image\/svg\+xml)/i;
+const COMPRESS_MIN_BYTES = 1024;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -28,6 +32,26 @@ function etagOf(str) {
   return `W/"${str.length.toString(16)}-${h.toString(16)}"`;
 }
 
+function pickEncoding(req) {
+  const ae = req && req.headers ? String(req.headers['accept-encoding'] || '') : '';
+  if (!ae) return '';
+  if (/\bbr\b/i.test(ae)) return 'br';
+  if (/\bgzip\b/i.test(ae)) return 'gzip';
+  return '';
+}
+
+function compressBody(buf, encoding) {
+  if (encoding === 'br') {
+    return zlib.brotliCompressSync(buf, {
+      params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 },
+    });
+  }
+  if (encoding === 'gzip') {
+    return zlib.gzipSync(buf, { level: 6 });
+  }
+  return buf;
+}
+
 function send(res, status, body, type, extraHeaders) {
   res.writeHead(status, {
     'Content-Type': type || 'application/json; charset=utf-8',
@@ -37,19 +61,43 @@ function send(res, status, body, type, extraHeaders) {
   res.end(body);
 }
 
+function sendCompressed(req, res, status, body, type, extraHeaders) {
+  const ct = type || 'application/json; charset=utf-8';
+  const buf = Buffer.isBuffer(body) ? body : Buffer.from(String(body == null ? '' : body), 'utf8');
+  const headers = {
+    'Content-Type': ct,
+    'Cache-Control': 'no-store',
+    ...(extraHeaders || {}),
+  };
+  const enc = COMPRESSIBLE_RE.test(ct) && buf.length >= COMPRESS_MIN_BYTES ? pickEncoding(req) : '';
+  if (enc) {
+    const out = compressBody(buf, enc);
+    headers['Content-Encoding'] = enc;
+    headers.Vary = headers.Vary ? `${headers.Vary}, Accept-Encoding` : 'Accept-Encoding';
+    headers['Content-Length'] = out.length;
+    res.writeHead(status, headers);
+    return res.end(out);
+  }
+  res.writeHead(status, headers);
+  return res.end(buf);
+}
+
 function serveFile(req, res, filePath) {
   fs.stat(filePath, (err, st) => {
     if (err || !st.isFile()) return send(res, 404, 'not found', 'text/plain');
     const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
     const inm = req && req.headers ? req.headers['if-none-match'] : '';
     if (inm && String(inm).split(',').map((x) => x.trim()).includes(etag)) {
-      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
+      res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding' });
       return res.end();
     }
     fs.readFile(filePath, (err2, data) => {
       if (err2) return send(res, 404, 'not found', 'text/plain');
       const ext = path.extname(filePath).toLowerCase();
-      send(res, 200, data, MIME[ext] || 'application/octet-stream', { ETag: etag, 'Cache-Control': 'no-cache' });
+      sendCompressed(req, res, 200, data, MIME[ext] || 'application/octet-stream', {
+        ETag: etag,
+        'Cache-Control': 'no-cache',
+      });
     });
   });
 }
@@ -96,4 +144,4 @@ function createCachedJsonRoute({ fetcher, cacheKey, send: sendFn }) {
   };
 }
 
-module.exports = { MIME, etagOf, send, serveFile, readJsonBody, createCachedJsonRoute };
+module.exports = { MIME, etagOf, send, sendCompressed, pickEncoding, compressBody, serveFile, readJsonBody, createCachedJsonRoute };
