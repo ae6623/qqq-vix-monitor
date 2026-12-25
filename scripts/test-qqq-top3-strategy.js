@@ -148,7 +148,13 @@ test('快照结构：三策略状态、MA200 防线、下一触发价与图表�
   for (const k of ['supertrend', 'ma50_20', 'turtle']) {
     const s = snap.latest.strategies[k];
     assert.ok(s && s.badge && s.nextTrigger && s.positionPct != null);
+    assert.ok(s.rules && typeof s.rules.formula === 'string' && s.rules.formula.length > 10);
+    assert.ok(Array.isArray(s.rules.checks) && s.rules.checks.length >= 4);
+    assert.ok(s.rules.checks.every((c) => typeof c.label === 'string' && c.label.length > 0 && typeof c.pass === 'boolean'));
   }
+  assert.ok(snap.latest.strategies.supertrend.rules.checks.some((c) => /连续/.test(c.label)));
+  assert.ok(snap.latest.strategies.turtle.rules.checks.some((c) => /周度检查日/.test(c.label)));
+  assert.ok(typeof snap.positionPlan.sharedFormula === 'string' && /MA200/.test(snap.positionPlan.sharedFormula));
   assert.ok(Number.isFinite(snap.latest.strategies.supertrend.nextTrigger.flipPrice));
   assert.ok(Number.isFinite(snap.latest.strategies.ma50_20.nextTrigger.longPrice));
   assert.ok(Number.isFinite(snap.latest.strategies.ma50_20.nextTrigger.shortPrice));

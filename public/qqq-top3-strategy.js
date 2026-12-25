@@ -7,12 +7,18 @@
   const DESC = '近 2 年 QQQ 走势、三策略触发点位与可执行仓位计划';
   const COST_KEY = '__qqq_top3_cost_v1';
   const RANGES = [['6M', '6M', 126], ['1Y', '1Y', 252], ['2Y', '2Y', 504]];
-  const LAYERS = [
-    ['supertrend', '超级趋势线'],
-    ['ma', 'MA50 / MA20'],
-    ['turtle', '海龟通道'],
-    ['signals', '加减仓信号'],
+  const INDICATORS = [
+    ['close', 'QQQ 收盘'], ['ma200', 'MA200 防线'], ['st', '超级趋势线'],
+    ['ma50', 'MA50'], ['ma20', 'MA20'], ['t10', '海龟 10H'], ['t5', '海龟 5L'], ['signals', '加减仓信号'],
   ];
+  const SHARED_INDICATORS = ['close', 'ma200'];
+  const STRATEGY_INDICATORS = {
+    supertrend: ['st', 'signals'],
+    ma50_20: ['ma50', 'ma20', 'signals'],
+    turtle: ['t10', 't5', 'signals'],
+  };
+  const STRATEGY_NAMES = { all: '全部策略', supertrend: '超级趋势', ma50_20: '50-20 均线', turtle: '海龟突破' };
+  const DEFAULT_INDICATORS = { close: true, ma200: true, st: true, ma50: true, ma20: true, t10: true, t5: true, signals: true };
   const STRATS = ['supertrend', 'ma50_20', 'turtle'];
   const STAT_KEYS = ['annualized', 'maxDrawdown', 'calmar', 'beatYears'];
   const STAT_HEAD = ['年化', '最大回撤', '年化÷回撤', '跑赢年数'];
@@ -46,10 +52,21 @@
     host._q3sState = {
       view: 'trend',
       range: '1Y',
-      layers: { supertrend: true, ma: true, turtle: true, signals: true },
+      strategyFilter: 'all',
+      indicators: { ...DEFAULT_INDICATORS },
       cost: saved || (data && data.positionPlan && data.positionPlan.defaultCost) || (data && data.latest && data.latest.close) || 0,
       costTouched: !!saved,
     };
+  }
+
+  function indicatorAllowed(id, filter) {
+    if (!filter || filter === 'all') return true;
+    return SHARED_INDICATORS.includes(id) || (STRATEGY_INDICATORS[filter] || []).includes(id);
+  }
+
+  function indicatorOn(state, id) {
+    const ind = (state && state.indicators) || {};
+    return ind[id] !== false && indicatorAllowed(id, state && state.strategyFilter);
   }
 
   function trendSlice(data, range) {
@@ -80,8 +97,9 @@
     };
   }
 
-  function renderTop(data) {
+  function renderTop(data, state) {
     const lat = data.latest;
+    const filter = (state && state.strategyFilter) || 'all';
     const cards = STRATS.map((k) => {
       const s = lat.strategies[k];
       const trig = s.nextTrigger || {};
@@ -106,7 +124,8 @@
         ];
       }
       const sigTone = s.signal === 'long' ? 'long' : 'short';
-      return `<article class="q3s-card q3s-card-${esc(k)}" data-q3s-card="${esc(k)}">
+      const active = filter === k;
+      return `<article class="q3s-card q3s-card-${esc(k)} q3s-card-${esc(sigTone)}${active ? ' is-active' : ''}" data-q3s-card="${esc(k)}" role="button" tabindex="0" aria-pressed="${active}" title="点击只看${esc(s.name || k)}指标；再次点击恢复全部">
         <div class="q3s-card-head">
           <div><h4>${esc(s.name || k)}</h4><span class="q3s-card-reason">${esc(s.reason || '')}</span></div>
           <span class="q3s-badge q3s-badge-${esc(sigTone)}">${esc(s.badge || signalLabel(s.signal))}</span>
@@ -131,33 +150,39 @@
     </div>`;
   }
 
-  function renderLayerBoxes(state) {
-    return LAYERS.map(([k, label]) => `<label class="q3s-layer"><input type="checkbox" data-q3s-layer="${esc(k)}"${state.layers[k] ? ' checked' : ''}><span>${esc(label)}</span></label>`).join('');
+  function renderIndicatorLegend(state) {
+    const filter = state.strategyFilter || 'all';
+    const items = INDICATORS.map(([id, label]) => {
+      const allowed = indicatorAllowed(id, filter);
+      const on = state.indicators[id] !== false && allowed;
+      const cls = `q3s-lg-item q3s-ind-btn${on ? ' is-on' : ' is-off'}${allowed ? '' : ' is-filtered'}`;
+      const title = allowed
+        ? (on ? '点击隐藏该指标' : '点击显示该指标')
+        : `当前仅显示${STRATEGY_NAMES[filter] || filter}指标，点击恢复全部并显示`;
+      return `<button type="button" class="${cls}" data-q3s-ind="${esc(id)}" aria-pressed="${on}" title="${esc(title)}"><i class="q3s-swatch q3s-sw-${esc(id)}"></i>${esc(label)}</button>`;
+    }).join('');
+    return `${items}<span class="q3s-legend-hint">点击指标保留 / 隐藏，默认全显示</span>`;
   }
 
   function renderTrendPanel(data, state) {
     const w = data.chart && data.chart.window2y;
+    const filter = state.strategyFilter || 'all';
     const rangeTabs = RANGES.map(([k, label]) => `<button type="button" class="q3s-tab${state.range === k ? ' active' : ''}" data-q3s-range="${esc(k)}">${esc(label)}</button>`).join('');
-    const L = state.layers || {};
-    const legend = [
-      ['close', 'QQQ 收盘', true], ['ma200', 'MA200 防线', true],
-      ['st', '超级趋势线', L.supertrend], ['ma50', 'MA50', L.ma], ['ma20', 'MA20', L.ma],
-      ['t10', '海龟 10H', L.turtle], ['t5', '海龟 5L', L.turtle],
-    ].filter((x) => x[2]).map((x) => `<span class="q3s-lg-item"><i class="q3s-swatch q3s-sw-${esc(x[0])}"></i>${esc(x[1])}</span>`).join('');
+    const stratTabs = ['all', ...STRATS].map((k) => `<button type="button" class="q3s-schip${filter === k ? ' active' : ''}" data-q3s-strategy="${esc(k)}" aria-pressed="${filter === k}">${esc(STRATEGY_NAMES[k])}</button>`).join('');
     return `<div class="q3s-view-panel${state.view === 'trend' ? ' active' : ''}" data-q3s-panel="trend">
       <div class="q3s-panel-head">
         <div class="q3s-panel-title">QQQ 走势与三策略预测点位图 <span class="q3s-muted">（${esc((w && w.dates && w.dates[0]) || '')} 至 ${esc((w && w.dates && w.dates[w.dates.length - 1]) || '')} · 右侧虚线为下一交易日触发/防线参考）</span></div>
       </div>
       <div class="q3s-controls">
-        <div class="q3s-seg" role="tablist" aria-label="走势时间范围">${rangeTabs}</div>
-        <div class="q3s-layers">${renderLayerBoxes(state)}</div>
+        <div class="q3s-control-group"><span class="q3s-ctrl-label">时间</span><div class="q3s-seg" role="tablist" aria-label="走势时间范围">${rangeTabs}</div></div>
+        <div class="q3s-control-group"><span class="q3s-ctrl-label">策略</span><div class="q3s-seg q3s-strat-seg" role="group" aria-label="按策略筛选指标">${stratTabs}</div></div>
       </div>
-      <div class="q3s-legend q3s-trend-legend">${legend}</div>
+      <div class="q3s-legend q3s-trend-legend" role="group" aria-label="点击指标保留或隐藏">${renderIndicatorLegend(state)}</div>
       <div class="q3s-chart-wrap q3s-trend-wrap" data-q3s-wrap="trend">
         <div class="q3s-chart-stage" data-q3s-stage></div>
         <div class="q3s-tip" data-q3s-tip hidden></div>
       </div>
-      <div class="q3s-readout" data-q3s-readout="trend">悬停图表查看当日收盘、三策略状态与触发点位</div>
+      <div class="q3s-readout" data-q3s-readout="trend">悬停图表查看当日收盘、三策略状态与触发点位；点击指标或策略可筛选保留项</div>
     </div>`;
   }
 
@@ -194,6 +219,14 @@
       <div class="q3s-stat-table"><table><thead><tr><th>口径</th>${head}</tr></thead><tbody>${rows.join('')}</tbody></table></div>
       <div class="q3s-note">近期样本周频净值对照，未计交易税费与滑点；仅供参考。</div>
     </div>`;
+  }
+
+  function renderChecks(list) {
+    if (!Array.isArray(list) || !list.length) return '';
+    return `<ul class="q3s-checks">${list.map((c) => {
+      const pass = !!c.pass;
+      return `<li class="q3s-check ${pass ? 'is-pass' : 'is-fail'}"><span class="q3s-check-mark" role="img" aria-label="${pass ? '符合' : '不符合'}">${pass ? '✅' : '❌'}</span><span class="q3s-check-text">${esc(c.label)}</span></li>`;
+    }).join('')}</ul>`;
   }
 
   function planBodyHtml(data, cost) {
@@ -237,11 +270,14 @@
     ];
     const cards = planCards.map((x) => {
       const s = x.s || {};
+      const rules = s.rules || {};
       return `<article class="q3s-plan-card">
         <div class="q3s-plan-card-head"><h4>${esc(x.name)}</h4><span class="q3s-badge q3s-badge-${s.signal === 'long' ? 'long' : 'short'}">${esc(s.badge || '')}</span></div>
         <div class="q3s-plan-status">当前仓位 <b>${esc(String(s.positionPct ?? '—'))}%</b> · 成本 <b>$${num(s.cost, 2)}</b></div>
         <div class="q3s-plan-row q3s-plan-add"><span>加至满仓</span><b>${esc(x.add)}</b></div>
         <div class="q3s-plan-row q3s-plan-reduce"><span>减至半仓</span><b>${esc(x.reduce)}</b></div>
+        ${rules.formula ? `<div class="q3s-plan-formula"><span>算法口径</span>${esc(rules.formula)}</div>` : ''}
+        ${rules.checks ? `<div class="q3s-plan-checks-title">当前计算条件（✅ 符合 / ❌ 不符合）</div>${renderChecks(rules.checks)}` : ''}
         <div class="q3s-plan-extra">${esc(x.extra)}</div>
       </article>`;
     }).join('');
@@ -261,8 +297,19 @@
     const nearestAdd = sortByDist(addPts)[0];
     const nearestRed = sortByDist(redPts)[0];
     const maAbove = Number.isFinite(ma200) && close >= ma200;
+    const sharedFormula = pp.sharedFormula || '三策略共用仓位规则：初始满仓 100%；看空且收盘低于 MA200 → 减至半仓 50%；看空但收盘仍在 MA200 上方 → 坚决不卖；成本 +20% 止盈减至 50%，成本 -5% 补回满仓 100%。';
+    const sharedChecks = [
+      { label: `收盘 $${num(close, 2)} ≥ 成本 +20% 止盈线 $${num(costTake, 2)} → 止盈减半`, pass: costTake > 0 && close >= costTake },
+      { label: `收盘 $${num(close, 2)} ≤ 成本 -5% 补仓线 $${num(costCover, 2)} → 补至满仓`, pass: costCover > 0 && close <= costCover },
+      { label: `收盘 $${num(close, 2)} ≥ MA200 $${num(ma200, 2)} → 看空也不卖`, pass: Number.isFinite(ma200) && close >= ma200 },
+    ];
 
     return `
+      <div class="q3s-plan-intro">
+        <div class="q3s-plan-intro-title">计算说明：这些策略和条件怎么算出来的</div>
+        <p>${esc(sharedFormula)}</p>
+        <p class="q3s-plan-intro-note">各策略按当日收盘核对下方「当前计算条件」：✅ 表示该条件当前成立，❌ 表示当前不成立；触发价按下一交易日收盘确认。</p>
+      </div>
       <div class="q3s-plan-grid">
         ${cards}
         <article class="q3s-plan-card q3s-plan-shared">
@@ -270,6 +317,8 @@
           <div class="q3s-plan-row q3s-plan-add"><span>成本 -5% 补至满仓</span><b>$${esc(num(costCover, 2))}（${esc(distTo(costCover))}）</b></div>
           <div class="q3s-plan-row q3s-plan-reduce"><span>成本 +20% 止盈减半</span><b>$${esc(num(costTake, 2))}（${esc(distTo(costTake))}）</b></div>
           <div class="q3s-plan-row q3s-plan-ma200"><span>MA200 防线</span><b>$${esc(num(ma200, 2))}（${esc(distTo(ma200))}）</b></div>
+          <div class="q3s-plan-checks-title">当前成本条件（✅ 符合 / ❌ 不符合）</div>
+          ${renderChecks(sharedChecks)}
           <div class="q3s-plan-extra q3s-plan-emph">只要收盘在 MA200 上方，即使策略看空也坚决不卖${maAbove ? `；当前收盘 $${num(close, 2)} 在 MA200 上方` : `；当前收盘 $${num(close, 2)} 低于 MA200（${distTo(ma200)}），仅当策略看空时触发减半`}</div>
         </article>
       </div>
@@ -296,9 +345,15 @@
     </section>`;
   }
 
-  function renderInner(data, state) {
+  function renderInner(data, state, showHead) {
+    const head = showHead
+      ? `<div class="q3s-module-head">${window.EtfNode
+        ? window.EtfNode.headHtml('⑥', TITLE, { sub: DESC })
+        : `<span class="etp-node-idx" aria-hidden="true">⑥</span><span class="etp-node-title">${esc(TITLE)}</span><span class="etp-node-sub">${esc(DESC)}</span>`}</div>`
+      : '';
     return `<div class="q3s-inner">
-      ${renderTop(data)}
+      ${head}
+      ${renderTop(data, state)}
       <div class="q3s-chart-panel">
         <div class="q3s-view-tabs" role="tablist" aria-label="图表视图">
           <button type="button" class="q3s-vtab${state.view === 'trend' ? ' active' : ''}" data-q3s-view="trend">走势与预测点位图</button>
@@ -322,17 +377,17 @@
       const wasOpen = !!(prev && prev.open);
       const sum = window.EtfNode
         ? window.EtfNode.summaryHtml('⑥', TITLE, {
-          pillHtml: `<span class="q3s-pill">${esc(state.view === 'trend' ? `${state.range} · 点位` : '净值对照')}</span>`,
+          pillHtml: `<span class="q3s-pill">${esc(state.view === 'trend' ? `${state.range} · ${STRATEGY_NAMES[state.strategyFilter || 'all']}` : '净值对照')}</span>`,
           subHtml: `<span class="etp-node-sub">${esc(DESC)}</span>`,
         })
         : `<span class="etp-node-title">${esc(TITLE)}</span>`;
       host.innerHTML = `<details class="etp-fold etp-node-fold etf-page-node q3s-node" id="qqqTop3StrategyCard"${wasOpen ? ' open' : ''}>
         <summary class="etp-fold-summary">${sum}</summary>
-        <div class="etp-fold-body etf-page-node-body">${renderInner(data, state)}</div>
+        <div class="etp-fold-body etf-page-node-body">${renderInner(data, state, false)}</div>
       </details>`;
       wrap = host.querySelector('#qqqTop3StrategyCard');
     } else {
-      host.innerHTML = `<div class="q3s-node q3s-theme-node">${renderInner(data, state)}</div>`;
+      host.innerHTML = `<div class="q3s-node q3s-theme-node">${renderInner(data, state, true)}</div>`;
       wrap = host.querySelector('.q3s-theme-node');
     }
     if (!wrap) return;
@@ -346,7 +401,8 @@
   function xAxisTicks(dates, W, padL, padR) {
     const n = dates.length;
     if (!n) return [];
-    const count = W < 560 ? 4 : 6;
+    const plotW = Math.max(60, W - padL - padR);
+    const count = Math.min(n, Math.max(3, Math.min(8, Math.round(plotW / 90) + 1)));
     const out = [];
     for (let k = 0; k < count; k++) {
       const idx = count === 1 ? 0 : Math.round((k * (n - 1)) / (count - 1));
@@ -424,6 +480,40 @@
         if (r && r !== state.range) { state.range = r; render(host); }
         return;
       }
+      const indBtn = ev.target.closest('[data-q3s-ind]');
+      if (indBtn) {
+        const id = indBtn.getAttribute('data-q3s-ind');
+        const filter = state.strategyFilter || 'all';
+        if (!indicatorAllowed(id, filter)) {
+          state.strategyFilter = 'all';
+          state.indicators[id] = true;
+        } else {
+          state.indicators[id] = state.indicators[id] === false;
+        }
+        if (state.view !== 'trend') state.view = 'trend';
+        render(host);
+        return;
+      }
+      const stratBtn = ev.target.closest('[data-q3s-strategy]');
+      if (stratBtn) {
+        const k = stratBtn.getAttribute('data-q3s-strategy');
+        if (k && k !== state.strategyFilter) {
+          state.strategyFilter = k;
+          if (state.view !== 'trend') state.view = 'trend';
+          render(host);
+        }
+        return;
+      }
+      const card = ev.target.closest('[data-q3s-card]');
+      if (card && host.contains(card)) {
+        const k = card.getAttribute('data-q3s-card');
+        if (k) {
+          state.strategyFilter = state.strategyFilter === k ? 'all' : k;
+          if (state.view !== 'trend') state.view = 'trend';
+          render(host);
+        }
+        return;
+      }
       const reset = ev.target.closest('[data-q3s-cost-reset]');
       if (reset) {
         const pp = host._q3sData.positionPlan || {};
@@ -436,13 +526,12 @@
         if (body) body.innerHTML = planBodyHtml(host._q3sData, state.cost);
       }
     });
-    host.addEventListener('change', (ev) => {
-      const cb = ev.target.closest && ev.target.closest('[data-q3s-layer]');
-      if (!cb) return;
-      const state = host._q3sState;
-      if (!state) return;
-      state.layers[cb.getAttribute('data-q3s-layer')] = !!cb.checked;
-      paintTrend(host);
+    host.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      const card = ev.target.closest && ev.target.closest('[data-q3s-card]');
+      if (!card) return;
+      ev.preventDefault();
+      card.click();
     });
     host.addEventListener('input', (ev) => {
       const input = ev.target.closest && ev.target.closest('[data-q3s-cost]');
@@ -490,10 +579,10 @@
     const compact = W < 560;
     const padL = compact ? 40 : 52;
     const padR = compact ? 96 : 128;
-    const padT = compact ? 24 : 28;
-    const padB = compact ? 28 : 32;
+    const padT = compact ? 26 : 30;
+    const padB = compact ? 34 : 40;
     const plotW = Math.max(80, W - padL - padR);
-    const basePlotH = compact ? 220 : 310;
+    const basePlotH = compact ? 300 : 440;
     const plotH = Math.round(basePlotH * yZoom);
     const H = padT + padB + plotH;
 
@@ -501,27 +590,39 @@
     const visDates = slice(model.dates);
     const visClose = slice(model.close);
     const visMa200 = slice(model.ma200);
-    const layers = state.layers || {};
-    const visSt = layers.supertrend ? slice(model.supertrend) : [];
-    const visMa50 = layers.ma ? slice(model.ma50) : [];
-    const visMa20 = layers.ma ? slice(model.ma20) : [];
-    const visT10 = layers.turtle ? slice(model.donchian10H) : [];
-    const visT5 = layers.turtle ? slice(model.donchian5L) : [];
+    const filter = state.strategyFilter || 'all';
+    const showWith = (ind) => indicatorOn(state, ind);
+    const visSt = showWith('st') ? slice(model.supertrend) : [];
+    const visMa50 = showWith('ma50') ? slice(model.ma50) : [];
+    const visMa20 = showWith('ma20') ? slice(model.ma20) : [];
+    const visT10 = showWith('t10') ? slice(model.donchian10H) : [];
+    const visT5 = showWith('t5') ? slice(model.donchian5L) : [];
     const levels = model.levels || {};
     const levelDefs = [
-      { key: 'supertrendFlip', text: `超趋翻转 $${num(levels.supertrendFlip, 2)}`, val: levels.supertrendFlip, cls: 'lv-st' },
-      { key: 'ma50', text: `MA50 $${num(levels.ma50, 2)}`, val: levels.ma50, cls: 'lv-ma50' },
-      { key: 'ma20', text: `MA20 $${num(levels.ma20, 2)}`, val: levels.ma20, cls: 'lv-ma20' },
-      { key: 'turtle10H', text: `海龟10H $${num(levels.turtle10H, 2)}`, val: levels.turtle10H, cls: 'lv-t10' },
-      { key: 'turtle5L', text: `海龟5L $${num(levels.turtle5L, 2)}`, val: levels.turtle5L, cls: 'lv-t5' },
-      { key: 'ma200', text: `MA200 防线 $${num(levels.ma200, 2)}`, val: levels.ma200, cls: 'lv-ma200' },
-    ].filter((x) => Number.isFinite(Number(x.val)) && Number(x.val) > 0);
+      { key: 'supertrendFlip', ind: 'st', text: `超趋翻转 $${num(levels.supertrendFlip, 2)}`, val: levels.supertrendFlip, cls: 'lv-st' },
+      { key: 'ma50', ind: 'ma50', text: `MA50 $${num(levels.ma50, 2)}`, val: levels.ma50, cls: 'lv-ma50' },
+      { key: 'ma20', ind: 'ma20', text: `MA20 $${num(levels.ma20, 2)}`, val: levels.ma20, cls: 'lv-ma20' },
+      { key: 'turtle10H', ind: 't10', text: `海龟10H $${num(levels.turtle10H, 2)}`, val: levels.turtle10H, cls: 'lv-t10' },
+      { key: 'turtle5L', ind: 't5', text: `海龟5L $${num(levels.turtle5L, 2)}`, val: levels.turtle5L, cls: 'lv-t5' },
+      { key: 'ma200', ind: 'ma200', text: `MA200 防线 $${num(levels.ma200, 2)}`, val: levels.ma200, cls: 'lv-ma200' },
+    ].filter((x) => showWith(x.ind) && Number.isFinite(Number(x.val)) && Number(x.val) > 0);
 
     const vals = [];
-    for (const arr of [visClose, visMa200, visSt, visMa50, visMa20, visT10, visT5]) {
+    const scaleSeries = [];
+    if (showWith('close')) scaleSeries.push(visClose);
+    if (showWith('ma200')) scaleSeries.push(visMa200);
+    if (showWith('st')) scaleSeries.push(visSt);
+    if (showWith('ma50')) scaleSeries.push(visMa50);
+    if (showWith('ma20')) scaleSeries.push(visMa20);
+    if (showWith('t10')) scaleSeries.push(visT10);
+    if (showWith('t5')) scaleSeries.push(visT5);
+    for (const arr of scaleSeries) {
       for (const v of arr) if (Number.isFinite(Number(v)) && Number(v) > 0) vals.push(Number(v));
     }
     for (const lv of levelDefs) vals.push(Number(lv.val));
+    if (!vals.length) {
+      for (const v of visClose) if (Number.isFinite(Number(v)) && Number(v) > 0) vals.push(Number(v));
+    }
     if (!vals.length) {
       stage.innerHTML = '<div class="q3s-empty">暂无有效点位数据</div>';
       return;
@@ -579,53 +680,79 @@
       const d = pathOf(arr, startIdx);
       if (d) lines += `<path class="q3s-line ${cls}" d="${d}"/>`;
     };
-    if (layers.turtle) {
-      addLine(visT10, 'q3s-t10');
-      addLine(visT5, 'q3s-t5');
-    }
-    addLine(visMa200, 'q3s-ma200');
-    if (layers.ma) {
-      addLine(visMa50, 'q3s-ma50');
-      addLine(visMa20, 'q3s-ma20');
-    }
-    if (layers.supertrend) addLine(visSt, 'q3s-st');
-    addLine(visClose, 'q3s-close');
+    if (showWith('t10')) addLine(visT10, 'q3s-t10');
+    if (showWith('t5')) addLine(visT5, 'q3s-t5');
+    if (showWith('ma200')) addLine(visMa200, 'q3s-ma200');
+    if (showWith('ma50')) addLine(visMa50, 'q3s-ma50');
+    if (showWith('ma20')) addLine(visMa20, 'q3s-ma20');
+    if (showWith('st')) addLine(visSt, 'q3s-st');
+    if (showWith('close')) addLine(visClose, 'q3s-close');
 
-    // 历史加/减仓标记
+    // 历史加/减仓标记（放大三角 + 点位价格标签）
     let sigSvg = '';
-    if (layers.signals) {
-      const kindOffset = { supertrend: -7, ma50_20: 0, turtle: 7 };
-      for (const k of STRATS) {
+    let sigLabelSvg = '';
+    if (showWith('signals')) {
+      const activeStrats = filter === 'all' ? STRATS : STRATS.filter((k) => k === filter);
+      const kindOffset = { supertrend: -10, ma50_20: 0, turtle: 10 };
+      const useOffset = filter === 'all';
+      const placedLabels = [];
+      const labelOverlaps = (x, y) => placedLabels.some((p) => Math.abs(p.x - x) < 52 && Math.abs(p.y - y) < 12);
+      const labelDy = compact ? [0, -12, 12, -24, 24] : [0, -12, 12, -24, 24, -36, 36, -48, 48, -60, 60];
+      const placeLabel = (x, baseY) => {
+        const minY = padT + 8;
+        const maxY = padT + plotH - 8;
+        for (const dy of labelDy) {
+          const y = clamp(baseY + dy, minY, maxY);
+          if (!labelOverlaps(x, y)) { placedLabels.push({ x, y }); return y; }
+        }
+        return null;
+      };
+      const labels = [];
+      for (const k of activeStrats) {
         const list = (model.signals && model.signals[k]) || [];
         for (const sig of list) {
           if (sig.i < vStart || sig.i > vEnd) continue;
           const price = Number(sig.price);
           if (!Number.isFinite(price) || price <= 0) continue;
           const x = xOf(sig.i);
-          const y = yOf(price) + (kindOffset[k] || 0);
+          const y = yOf(price) + (useOffset ? (kindOffset[k] || 0) : 0);
           if (sig.action === 'add') {
-            sigSvg += `<path class="q3s-sig q3s-sig-add q3s-sig-${esc(k)}" d="M${x.toFixed(1)},${(y - 5).toFixed(1)} l4.5,6.5 h-9 z"/>`;
+            sigSvg += `<path class="q3s-sig q3s-sig-add q3s-sig-${esc(k)}" d="M${x.toFixed(1)},${(y - 12).toFixed(1)} l7,12 h-14 z"/>`;
+            labels.push({ x, y: y - 16, text: `$${num(price, 2)}`, action: 'add' });
           } else if (sig.action === 'reduce') {
-            sigSvg += `<path class="q3s-sig q3s-sig-reduce q3s-sig-${esc(k)}" d="M${x.toFixed(1)},${(y + 5).toFixed(1)} l4.5,-6.5 h-9 z"/>`;
+            sigSvg += `<path class="q3s-sig q3s-sig-reduce q3s-sig-${esc(k)}" d="M${x.toFixed(1)},${(y + 12).toFixed(1)} l7,-12 h-14 z"/>`;
+            labels.push({ x, y: y + 20, text: `$${num(price, 2)}`, action: 'reduce' });
           }
         }
+      }
+      labels.sort((a, b) => a.x - b.x || a.y - b.y);
+      const labelKeys = new Set();
+      for (const lb of labels) {
+        const lx = clamp(lb.x, padL + 26, padL + plotW - 26);
+        const key = `${lb.action}|${lb.text}|${Math.round(lb.x / 18)}`;
+        if (labelKeys.has(key)) continue;
+        labelKeys.add(key);
+        const ly = placeLabel(lx, lb.y);
+        if (ly == null) continue;
+        sigLabelSvg += `<text class="q3s-sig-label q3s-sig-label-${esc(lb.action)}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" dominant-baseline="middle">${esc(lb.text)}</text>`;
       }
     }
 
     // x 轴日期刻度
     const xt = xAxisTicks(visDates, W, padL, padR);
-    let xTicks = '';
+    let xTicks = `<line class="q3s-axis-base" x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}"/>`;
     for (const t of xt) {
       const x = xOf(vStart + t.idx).toFixed(1);
       xTicks += `<line class="q3s-grid-v" x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}"/>`;
-      xTicks += `<text class="q3s-axis-x" x="${x}" y="${H - 8}" text-anchor="middle">${esc(dateShort(t.label))}</text>`;
+      xTicks += `<line class="q3s-axis-tick" x1="${x}" y1="${padT + plotH}" x2="${x}" y2="${padT + plotH + 5}"/>`;
+      xTicks += `<text class="q3s-axis-x" x="${x}" y="${H - 10}" text-anchor="middle">${esc(dateShort(t.label))}</text>`;
     }
 
     const svg = `<svg class="q3s-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="QQQ 走势与三策略预测点位图">
       <g class="q3s-grid-layer">${grid}${xTicks}</g>
       <g class="q3s-level-layer">${levelSvg}</g>
       <g class="q3s-line-layer">${lines}</g>
-      <g class="q3s-sig-layer">${sigSvg}</g>
+      <g class="q3s-sig-layer">${sigSvg}${sigLabelSvg}</g>
       <line class="q3s-cross" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" style="display:none"/>
       <circle class="q3s-cross-dot" cx="0" cy="0" r="3.5" style="display:none"/>
       <rect class="q3s-plot-hit" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent"/>
@@ -638,7 +765,7 @@
     };
     wrap._q3sRect = null;
     const readout = host.querySelector('[data-q3s-readout="trend"]');
-    if (readout) readout.textContent = '悬停图表查看当日收盘、三策略状态与触发点位';
+    if (readout) readout.textContent = '悬停图表查看当日收盘、策略状态与触发点位；点击指标或策略可筛选保留项';
 
     wrap._q3sMove = (px, py) => {
       const g = wrap._q3sGeom;
@@ -657,19 +784,27 @@
       const dot = svgEl.querySelector('.q3s-cross-dot');
       if (cross) { cross.setAttribute('x1', xx.toFixed(1)); cross.setAttribute('x2', xx.toFixed(1)); cross.style.display = ''; }
       if (dot) { dot.setAttribute('cx', xx.toFixed(1)); dot.setAttribute('cy', yy.toFixed(1)); dot.style.display = ''; }
-      const stBits = STRATS.map((k) => {
+      const filter = state.strategyFilter || 'all';
+      const activeStrats = filter === 'all' ? STRATS : STRATS.filter((k) => k === filter);
+      const stBits = activeStrats.map((k) => {
         const st = g.states[k] || {};
         const sig = st.signal && st.signal[local];
         const exp = st.exposure && st.exposure[local];
         const nm = k === 'supertrend' ? '超趋' : k === 'ma50_20' ? '均线' : '海龟';
-        return `<span class="q3s-tip-item"><i>${nm}</i>${esc(sig === 1 || sig === 'long' ? '看多' : '看空')} · ${exp != null ? Math.round(Number(exp)) + '%' : '—'}</span>`;
+        const long = sig === 1 || sig === 'long';
+        return `<span class="q3s-tip-item q3s-tip-${long ? 'long' : 'short'}"><i>${nm}</i><b class="q3s-dir q3s-dir-${long ? 'long' : 'short'}">${long ? '看多' : '看空'}</b> · ${exp != null ? Math.round(Number(exp)) + '%' : '—'}</span>`;
       }).join('');
+      const footBits = [];
+      if (indicatorOn(state, 'st')) footBits.push(`翻转 $${num(g.levels.supertrendFlip, 2)}`);
+      if (indicatorOn(state, 'ma50')) footBits.push(`MA50 $${num(g.levels.ma50, 2)}`);
+      if (indicatorOn(state, 't10')) footBits.push(`10H $${num(g.levels.turtle10H, 2)}`);
+      if (indicatorOn(state, 'ma200')) footBits.push(`MA200 $${num(g.levels.ma200, 2)}`);
       const tip = wrap.querySelector('[data-q3s-tip]');
       if (tip) {
         tip.hidden = false;
         tip.innerHTML = `<div class="q3s-tip-head"><b>${esc(date)}</b><span>QQQ $${esc(num(closeVal, 2))}</span></div>
           <div class="q3s-tip-grid">${stBits}</div>
-          <div class="q3s-tip-foot">翻转 $${esc(num(g.levels.supertrendFlip, 2))} · MA50 $${esc(num(g.levels.ma50, 2))} · 10H $${esc(num(g.levels.turtle10H, 2))} · MA200 $${esc(num(g.levels.ma200, 2))}</div>`;
+          ${footBits.length ? `<div class="q3s-tip-foot">${esc(footBits.join(' · '))}</div>` : ''}`;
         const left = clamp(px + 12, 4, Math.max(4, g.W - (g.compact ? 190 : 250)));
         tip.style.left = `${left}px`;
         tip.style.top = `${Math.max(4, Math.min(py - 10, g.H - (g.compact ? 92 : 84)))}px`;

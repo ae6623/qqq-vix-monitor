@@ -107,8 +107,8 @@
 ## QQQ 三大稳健策略模块（`qqq-top3-strategy.css` / `qqq-top3-strategy.js`）
 
 - 旧页 `/etf?theme=default`（编号折叠节点 ⑥）与 5 个主题页必须共用 `/qqq-top3-strategy.css` + `/qqq-top3-strategy.js`（`window.SiteQqqTop3Strategy`），主题页加载顺序为 `qqq-top3-strategy.css` 在 `etf-review.css` 之后、`etf-midterm.css` 之前，`qqq-top3-strategy.js` 在 `site-module-fold.js` 之后、`etf-midterm.js` 之前；禁止为某个主题复制渲染或样式。
-- 主题页由 `SiteQqqTop3Strategy.mountTheme()` 在 `#etfForecastModule` 所在外层折叠节点之后、`#etfMidtermThemeBox` 之前插入唯一宿主 `#qqqTop3StrategyThemeBox`（非折叠卡片，不占顶层编号）；数据来自 `/api/qqq-top3-strategy`，公共刷新按钮经 `theme-chrome.js` 的 `refreshAll()` 联动 `SiteQqqTop3Strategy.refresh(true)`；`SITE_CONFIG.PACKS[pack].subs` 在「今日预判」之后登记 `['QQQ三策略', '#qqqTop3StrategyThemeBox', 'trend']`。
-- 内容与旧页同源：三策略状态与下一触发价卡、双视图手写 SVG（近期走势 6M/1Y/2Y + 图层开关 + 6 条参考位 + 历史信号 + 共享 `ChartZoom` + rAF 悬停；近期样本周频净值与水下回撤 + 4 列绩效表）、自定义成本仓位计划（`localStorage['__qqq_top3_cost_v1']`）、数据源标签（腾讯 / 新浪 / Yahoo / 东方财富 / SQLite）与近期样本口径免责声明；配色只走 `--q3s-*` token（默认暗色 + `html[data-theme="editorial|briefing|tqqq"]` 浅色 + `html[data-pack="v1".."v5"]` 五主题覆盖），涨红 `#f87171` / 跌绿 `#34d399`，桌面 1440×900 / 手机 390×844 零 console error、零横向溢出。
+- 主题页由 `SiteQqqTop3Strategy.mountTheme()` 在 `#etfForecastModule` 所在外层折叠节点之后、`#etfMidtermThemeBox` 之前插入唯一宿主 `#qqqTop3StrategyThemeBox`（非折叠卡片，不占顶层折叠编号，但顶部必须复用共享 `EtfNode.headHtml('⑥', TITLE, { sub })` 渲染 ⑥ 编号 + 标题副标题栏，禁止复制标题样式）；数据来自 `/api/qqq-top3-strategy`，公共刷新按钮经 `theme-chrome.js` 的 `refreshAll()` 联动 `SiteQqqTop3Strategy.refresh(true)`；`SITE_CONFIG.PACKS[pack].subs` 在「今日预判」之后登记 `['QQQ三策略', '#qqqTop3StrategyThemeBox', 'trend']`。
+- 内容与旧页同源：三策略状态与下一触发价卡（看多红/看空绿高亮，卡片/策略胶囊可筛选）、双视图手写 SVG（近期走势 6M/1Y/2Y，桌面 440px / 手机 300px，自适应 3–8 个时间刻度与横轴基线，默认全开 7 条指标线与 6 条参考位，信号三角 14×12 + `$点位` 防重叠标签，图例按钮点击保留/去掉指标 + 策略筛选仅保留公共基线（收盘/MA200）与所选策略指标；近期样本周频净值与水下回撤 + 4 列绩效表）、自定义成本仓位计划（顶部共用规则说明、每策略公式与逐条 ✅/❌、成本纪律动态条件，`localStorage['__qqq_top3_cost_v1']`）、数据源标签（腾讯 / 新浪 / Yahoo / 东方财富 / SQLite）与近期样本口径免责声明；配色只走 `--q3s-*` token（默认暗色 + `html[data-theme="editorial|briefing|tqqq"]` 浅色 + `html[data-pack="v1".."v5"]` 五主题覆盖），涨红 `#f87171` / 跌绿 `#34d399`，桌面 1440×900 / 手机 390×844 零 console error、零横向溢出。
 
 ## 中期选举走势对比模块（`etf-midterm.css` / `etf-midterm.js`）
 
