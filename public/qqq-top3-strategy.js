@@ -8,7 +8,7 @@
   const COST_KEY = '__qqq_top3_cost_v1';
   const RANGES = [['6M', '6M', 126], ['1Y', '1Y', 252], ['2Y', '2Y', 504]];
   const INDICATORS = [
-    ['close', 'QQQ 收盘'], ['ma200', 'MA200 防线'], ['st', '超级趋势线'],
+    ['close', 'QQQ 收盘'], ['ma200', 'MA200 门控线'], ['st', '超级趋势线'],
     ['ma50', 'MA50'], ['ma20', 'MA20'], ['t10', '海龟 10H'], ['t5', '海龟 5L'], ['signals', '加减仓信号'],
   ];
   const SHARED_INDICATORS = ['close', 'ma200'];
@@ -21,7 +21,7 @@
   const STRATEGY_SHORT = { supertrend: '超趋', ma50_20: '均线', turtle: '海龟' };
   const LEFT_SNAPSHOT_KEY = 'chandong-snapshot-v1';
   const LEFT_LINK = '/m5#m5ChandongSignal';
-  const DISCIPLINE_NOTE = '右侧纪律：MA200 下方减至 50% 防大回撤（永不清仓）；震荡底防洗盘请同步对照左侧信号（禅动 预B / M5+ 恐慌试仓）。';
+  const DISCIPLINE_NOTE = '波段纪律：永不清仓（50%–100% 滚动做 T）；高位过热仅盈利 ≥ +5% 且站稳 MA200×1.02 时减半止盈，低位超卖回踩补满；震荡底防洗盘请同步对照左侧信号（禅动 预B / M5+ 恐慌试仓）。';
   const DEFAULT_INDICATORS = { close: true, ma200: true, st: true, ma50: true, ma20: true, t10: true, t5: true, signals: true };
   const STRATS = ['supertrend', 'ma50_20', 'turtle'];
   const STAT_KEYS = ['annualized', 'maxDrawdown', 'calmar', 'beatYears'];
@@ -37,7 +37,8 @@
   const dateShort = (s) => String(s || '').replace(/^\d{4}-/, '');
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const toneOf = (v) => (v == null || !Number.isFinite(Number(v)) || Math.abs(Number(v)) < 0.005 ? 'flat' : Number(v) > 0 ? 'up' : 'down');
-  const signalLabel = (sig) => (sig === 'long' || sig === 1 ? '看多' : '看空');
+  const signalLabel = (sig) => (sig === 'long' || sig === 1 ? '低吸区' : '过热区');
+  const zoneLabel = (z) => (z === 'high' ? '过热区' : '低吸区');
   const SOURCE_LABEL = { tencent: '腾讯', sina: '新浪', yahoo: 'Yahoo', eastmoney: '东方财富', sqlite: 'SQLite' };
   const sourceLabel = (s) => String(s || 'tencent').split('+').map((x) => SOURCE_LABEL[x] || x).join(' + ');
 
@@ -65,7 +66,7 @@
         const key = date ? `${date}|${action}` : `${i}|${action}`;
         let g = map.get(key);
         if (!g) {
-          g = { key, date, action, i, price, strategies: [], strategyShorts: [], items: [], belowMa200: !!raw.belowMa200 };
+          g = { key, date, action, i, price, strategies: [], strategyShorts: [], items: [] };
           map.set(key, g);
         }
         const sk = raw.strategyKey || k;
@@ -74,7 +75,6 @@
           g.strategyShorts.push(raw.strategyShort || STRATEGY_SHORT[sk] || sk);
           g.items.push(raw);
         }
-        if (raw.belowMa200) g.belowMa200 = true;
         if (raw.date && !g.date) g.date = raw.date;
       }
     }
@@ -191,6 +191,11 @@
     const strategies = lat.strategies || {};
     const longCount = STRATS.filter((k) => strategies[k] && strategies[k].signal === 'long').length;
     const fmt = (v) => (Number.isFinite(v) ? `$${v.toFixed(2)}` : '—');
+    const gate = (data.params && data.params.profitGate) || {};
+    const gateGuard = gate.ma200Guard == null ? NaN : Number(gate.ma200Guard);
+    const gateMinPct = gate.minProfitPct == null ? NaN : Math.round(Number(gate.minProfitPct) * 100);
+    const guardText = Number.isFinite(gateGuard) ? `MA200（${fmt(ma200)}）×${gateGuard}` : `MA200（${fmt(ma200)}）`;
+    const profitText = Number.isFinite(gateMinPct) ? `+${gateMinPct}%` : '门控要求';
     const above = Number.isFinite(close) && Number.isFinite(ma200) && close >= ma200;
     const reboundCond = (Number.isFinite(ma50) && close >= ma50)
       || (Number.isFinite(stLast) && close >= stLast)
@@ -211,7 +216,7 @@
         key: 'bull',
         tone: 'up',
         label: 'MA200 上方 · 多头趋势',
-        summary: `处于牛市趋势区间；MA200（${fmt(ma200)}）下方才触发减半防守`,
+        summary: `处于牛市趋势区间；仅当收盘站稳 ${guardText} 且盈利 ≥ ${profitText} 时，高位过热才减半止盈`,
         confirmLevel: Number.isFinite(ma200) ? ma200 : null,
         defenseLevel: Number.isFinite(ma20) ? ma20 : null,
       };
@@ -222,7 +227,7 @@
         key: 'rebound',
         tone: 'warn',
         label: 'MA200 下方 · 右侧反弹修复',
-        summary: `当前属反弹修复而非趋势反转；站稳 MA200（${fmt(ma200)}）确认反转，跌破 MA20 ${fmt(ma20)} / 超趋 ${fmt(stLast)} 警惕二次探底`,
+        summary: `当前属反弹修复而非趋势反转；站稳 MA200（${fmt(ma200)}）确认反转，低位超卖可按波段补满，过热减半仍受 ${guardText} 门控约束`,
         confirmLevel: Number.isFinite(ma200) ? ma200 : null,
         defenseLevel: Number.isFinite(ma20) ? ma20 : (Number.isFinite(stLast) ? stLast : null),
       };
@@ -232,7 +237,7 @@
       key: 'defense',
       tone: 'down',
       label: 'MA200 下方 · 弱势防守区',
-      summary: `处于空头防守区间，三策略按纪律保留 50% 底仓防大回撤；关注 MA20（${fmt(ma20)}）企稳与左侧超卖信号`,
+      summary: `处于弱势防守区间，三策略永不清仓（50%–100% 滚动做 T）；关注 MA20（${fmt(ma20)}）企稳与低位超卖回踩信号，过热减半需盈利 ≥ ${profitText} 且站稳 ${guardText}`,
       confirmLevel: Number.isFinite(ma200) ? ma200 : null,
       defenseLevel: Number.isFinite(ma20) ? ma20 : null,
     };
@@ -367,21 +372,21 @@
       let lines = [];
       if (k === 'supertrend') {
         lines = [
-          `<div class="q3s-kv"><span>翻转触发价</span><b class="q3s-sky">$${esc(num(trig.flipPrice, 2))}</b><em class="${toneOf(trig.flipDistancePct)}">${esc(pct(trig.flipDistancePct))}</em></div>`,
-          `<div class="q3s-kv"><span>连续确认</span><b>${esc(String(trig.streakDays ?? s.streakDays ?? '—'))} 天${esc(signalLabel(trig.confirmedDir || s.signal))}</b></div>`,
-          `<div class="q3s-kv"><span>当前口径</span><span>${esc((trig.rawDir || s.rawSignal) === 'long' ? '原始向上' : '原始向下')} / ${esc(signalLabel(trig.confirmedDir || s.signal))}</span></div>`,
+          `<div class="q3s-kv"><span>过热减半轨</span><b class="q3s-sky">$${esc(num(trig.upperPrice, 2))}</b><em class="${toneOf(trig.upperDistancePct)}">${esc(pct(trig.upperDistancePct))}</em></div>`,
+          `<div class="q3s-kv"><span>超卖低吸轨</span><b class="q3s-cyan">$${esc(num(trig.lowerPrice, 2))}</b><em class="${toneOf(trig.lowerDistancePct)}">${esc(pct(trig.lowerDistancePct))}</em></div>`,
+          `<div class="q3s-kv"><span>当前区域</span><span>${esc(zoneLabel(trig.zone || s.zone))}</span></div>`,
         ];
       } else if (k === 'ma50_20') {
         lines = [
-          `<div class="q3s-kv"><span>看多均线阈值</span><b class="q3s-amber">$${esc(num(trig.longPrice, 2))}</b><em class="${toneOf(trig.longDistancePct)}">${esc(pct(trig.longDistancePct))}</em></div>`,
-          `<div class="q3s-kv"><span>看空均线阈值</span><b class="q3s-amber2">$${esc(num(trig.shortPrice, 2))}</b><em class="${toneOf(trig.shortDistancePct)}">${esc(pct(trig.shortDistancePct))}</em></div>`,
+          `<div class="q3s-kv"><span>低吸买满阈值</span><b class="q3s-amber">$${esc(num(trig.longPrice, 2))}</b><em class="${toneOf(trig.longDistancePct)}">${esc(pct(trig.longDistancePct))}</em></div>`,
+          `<div class="q3s-kv"><span>过热减半阈值</span><b class="q3s-amber2">$${esc(num(trig.shortPrice, 2))}</b><em class="${toneOf(trig.shortDistancePct)}">${esc(pct(trig.shortDistancePct))}</em></div>`,
           `<div class="q3s-kv"><span>均线位置</span><span>MA50 $${esc(num(trig.ma50, 2))} · MA20 $${esc(num(trig.ma20, 2))}</span></div>`,
         ];
       } else {
         lines = [
-          `<div class="q3s-kv"><span>突破 10 日高</span><b class="q3s-purple">$${esc(num(trig.breakoutPrice, 2))}</b><em class="${toneOf(trig.breakoutDistancePct)}">${esc(pct(trig.breakoutDistancePct))}</em></div>`,
-          `<div class="q3s-kv"><span>防守 5 日低</span><b class="q3s-cyan">$${esc(num(trig.exitPrice, 2))}</b><em class="${toneOf(trig.exitDistancePct)}">${esc(pct(trig.exitDistancePct))}</em></div>`,
-          `<div class="q3s-kv"><span>2ATR 止损</span><b class="q3s-down">$${esc(num(trig.stopPrice, 2))}</b><em class="${toneOf(trig.stopDistancePct)}">${esc(pct(trig.stopDistancePct))}</em></div>`,
+          `<div class="q3s-kv"><span>过热减半阈值</span><b class="q3s-purple">$${esc(num(trig.shortPrice, 2))}</b><em class="${toneOf(trig.shortDistancePct)}">${esc(pct(trig.shortDistancePct))}</em></div>`,
+          `<div class="q3s-kv"><span>超卖低吸阈值</span><b class="q3s-cyan">$${esc(num(trig.longPrice, 2))}</b><em class="${toneOf(trig.longDistancePct)}">${esc(pct(trig.longDistancePct))}</em></div>`,
+          `<div class="q3s-kv"><span>通道位置</span><span>10日高 $${esc(num(trig.breakoutPrice, 2))} · 5日低 $${esc(num(trig.exitPrice, 2))}</span></div>`,
         ];
       }
       const sigTone = s.signal === 'long' ? 'long' : 'short';
@@ -405,7 +410,7 @@
           <em class="${toneOf(lat.chgPct)}">${esc(pct(lat.chgPct))}</em>
           <span class="q3s-muted">${esc(lat.date || data.asOf || '')}</span>
         </div>
-        <div class="q3s-top-sub">MA200 防线 <b>$${esc(num(lat.ma200, 2))}</b>（距现价 ${esc(pct(lat.ma200DistancePct))}） · 数据源 ${esc(sourceLabel(data.source))}${data.stale ? ' · 缓存兜底' : ''}</div>
+        <div class="q3s-top-sub">MA200 门控线 <b>$${esc(num(lat.ma200, 2))}</b>（距现价 ${esc(pct(lat.ma200DistancePct))}） · 数据源 ${esc(sourceLabel(data.source))}${data.stale ? ' · 缓存兜底' : ''}</div>
       </div>
       <div class="q3s-cards">${cards}</div>
     </div>`;
@@ -432,7 +437,7 @@
     const stratTabs = ['all', ...STRATS].map((k) => `<button type="button" class="q3s-schip${filter === k ? ' active' : ''}" data-q3s-strategy="${esc(k)}" aria-pressed="${filter === k}">${esc(STRATEGY_NAMES[k])}</button>`).join('');
     return `<div class="q3s-view-panel${state.view === 'trend' ? ' active' : ''}" data-q3s-panel="trend">
       <div class="q3s-panel-head">
-        <div class="q3s-panel-title">QQQ 走势与三策略预测点位图 <span class="q3s-muted">（${esc((w && w.dates && w.dates[0]) || '')} 至 ${esc((w && w.dates && w.dates[w.dates.length - 1]) || '')} · 右侧虚线为下一交易日触发/防线参考）</span></div>
+        <div class="q3s-panel-title">QQQ 走势与三策略预测点位图 <span class="q3s-muted">（${esc((w && w.dates && w.dates[0]) || '')} 至 ${esc((w && w.dates && w.dates[w.dates.length - 1]) || '')} · 右侧虚线为下一交易日触发/门控参考）</span></div>
       </div>
       ${renderRegimeBar(data)}
       <div class="q3s-controls">
@@ -497,41 +502,51 @@
     const c = Number(cost) > 0 ? Number(cost) : Number(data.positionPlan && data.positionPlan.defaultCost) || close;
     const pp = data.positionPlan || {};
     const params = data.params || {};
-    const confirmDays = Number(params.supertrend && params.supertrend.confirmDays) || 2;
-    const overheatedMul = Number(params.overheatedMul) || 1.08;
-    const oversoldMul = Number(params.oversoldMul) || 0.95;
-    const takeMul = Number(pp.takeProfitMul) || 1.2;
-    const coverMul = Number(pp.coverMul) || 0.95;
-    const costTake = c * takeMul;
+    const stP = params.supertrend || {};
+    const maP = params.ma || {};
+    const tuP = params.turtle || {};
+    const pg = pp.profitGate || params.profitGate || {};
+    const pnum = (v) => (v == null ? NaN : Number(v));
+    const fmtParam = (v) => (Number.isFinite(pnum(v)) ? String(pnum(v)) : '—');
+    const minProfitPct = pnum(pg.minProfitPct);
+    const ma200Guard = pnum(pg.ma200Guard);
+    const reentryDiscount = pnum(pg.reentryDiscount);
+    const deepOversoldMul = pnum(pg.deepOversoldMul);
+    const coverMul = pnum(pp.coverMul);
+    const profitMul = 1 + minProfitPct;
+    const costProfit = c * profitMul;
     const costCover = c * coverMul;
     const ma200 = Number(lat.ma200);
+    const ma200Gate = Number.isFinite(ma200) && ma200 > 0 ? ma200 * ma200Guard : NaN;
     const distTo = (p) => (p > 0 && close > 0 ? pct((p / close - 1) * 100) : '—');
-    const toneTo = (p) => (p > 0 && close > 0 ? toneOf((p / close - 1) * 100) : 'flat');
     const st = lat.strategies.supertrend || {};
     const ma = lat.strategies.ma50_20 || {};
     const tu = lat.strategies.turtle || {};
     const stT = st.nextTrigger || {};
     const maT = ma.nextTrigger || {};
     const tuT = tu.nextTrigger || {};
+    const profitPctLabel = Number.isFinite(minProfitPct) ? `${Math.round(minProfitPct * 100)}%` : '—';
+    const reentryPctLabel = Number.isFinite(reentryDiscount) ? `${Math.round((1 - reentryDiscount) * 100)}%` : '—';
+    const coverPctLabel = Number.isFinite(coverMul) ? `${Math.round((1 - coverMul) * 100)}%` : '—';
 
     const planCards = [
       {
         key: 'supertrend', name: '超级趋势', s: st,
-        add: `收盘翻转向上 / 触发价 $${num(stT.flipPrice, 2)}（${distTo(stT.flipPrice)}）`,
-        reduce: `收盘跌破翻转价 $${num(stT.flipPrice, 2)}（${distTo(stT.flipPrice)}）`,
-        extra: `原始方向 ${esc((stT.rawDir || st.rawSignal) === 'long' ? '向上' : '向下')} · 已连续确认 ${esc(String(stT.streakDays ?? st.streakDays ?? '—'))} 天（需连续 ${esc(String(confirmDays))} 天）`,
+        add: `收盘 ≤ 下轨 $${num(stT.lowerPrice, 2)}（${distTo(stT.lowerPrice)}）→ 超卖低吸补满`,
+        reduce: `收盘 ≥ 上轨 $${num(stT.upperPrice, 2)}（${distTo(stT.upperPrice)}）→ 高位过热减半`,
+        extra: `波动率轨道：上轨 = MA20 + ${esc(fmtParam(stP.multiplier))}×ATR，下轨 = MA20 − ${esc(fmtParam(stP.lowerMultiplier))}×ATR；当前${esc(zoneLabel(stT.zone || st.zone))}`,
       },
       {
         key: 'ma50_20', name: '50-20 均线', s: ma,
-        add: `收盘站上均线多头阈值 $${num(maT.longPrice, 2)}（${distTo(maT.longPrice)}）`,
-        reduce: `收盘跌破均线空头阈值 $${num(maT.shortPrice, 2)}（${distTo(maT.shortPrice)}）`,
-        extra: `MA50 $${num(maT.ma50, 2)} · MA20 $${num(maT.ma20, 2)}；多头需同时站上 MA20 且（MA20 ≥ MA50 或站上 MA50），空头需同时跌破两者；止盈后需等下一次新看多信号再补仓`,
+        add: `收盘 ≤ 低吸阈值 $${num(maT.longPrice, 2)}（${distTo(maT.longPrice)}）→ 超卖低吸补满`,
+        reduce: `收盘 ≥ 过热阈值 $${num(maT.shortPrice, 2)}（${distTo(maT.shortPrice)}）→ 高位过热减半`,
+        extra: `MA50 $${num(maT.ma50, 2)} · MA20 $${num(maT.ma20, 2)}；过热需 ≥ MA20×${esc(fmtParam(maP.overheatShort))} 且 ≥ MA50×${esc(fmtParam(maP.overheatLong))}，低吸需 ≤ MA20×${esc(fmtParam(maP.oversoldShort))} 或 ≤ MA50×${esc(fmtParam(maP.oversoldLong))}`,
       },
       {
         key: 'turtle', name: '海龟突破', s: tu,
-        add: `突破 10 日高 $${num(tuT.breakoutPrice, 2)}（${distTo(tuT.breakoutPrice)}，周五收盘确认）`,
-        reduce: `跌破 5 日低 $${num(tuT.exitPrice, 2)}（${distTo(tuT.exitPrice)}，周五收盘）或 2ATR 止损 $${num(tuT.stopPrice, 2)}（${distTo(tuT.stopPrice)}，每日生效）`,
-        extra: `下次周度检查 ${esc(tuT.nextCheckDate || '—')} · 最新建仓成本 $${num(tu.cost, 2)}`,
+        add: `收盘 < ${esc(fmtParam(tuP.exitLow))} 日低 $${num(tuT.exitPrice, 2)} 且 ≤ MA20×${esc(fmtParam(tuP.oversoldMa20))}（低吸阈值 $${num(tuT.longPrice, 2)}，${distTo(tuT.longPrice)}）→ 超卖低吸补满`,
+        reduce: `收盘 > ${esc(fmtParam(tuP.entryHigh))} 日高 $${num(tuT.breakoutPrice, 2)} 且 ≥ MA20×${esc(fmtParam(tuP.overheatMa20))}（过热阈值 $${num(tuT.shortPrice, 2)}，${distTo(tuT.shortPrice)}）→ 高位过热减半`,
+        extra: `通道 ${esc(fmtParam(tuP.entryHigh))} 日高 $${num(tuT.breakoutPrice, 2)} / ${esc(fmtParam(tuP.exitLow))} 日低 $${num(tuT.exitPrice, 2)}；无周度检查与 ATR 止损 · 最新成本 $${num(tu.cost, 2)}`,
       },
     ];
     const cards = planCards.map((x) => {
@@ -540,8 +555,8 @@
       return `<article class="q3s-plan-card">
         <div class="q3s-plan-card-head"><h4>${esc(x.name)}</h4><span class="q3s-badge q3s-badge-${s.signal === 'long' ? 'long' : 'short'}">${esc(s.badge || '')}</span></div>
         <div class="q3s-plan-status">当前仓位 <b>${esc(String(s.positionPct ?? '—'))}%</b> · 成本 <b>$${num(s.cost, 2)}</b></div>
-        <div class="q3s-plan-row q3s-plan-add"><span>加至满仓</span><b>${esc(x.add)}</b></div>
-        <div class="q3s-plan-row q3s-plan-reduce"><span>减至半仓</span><b>${esc(x.reduce)}</b></div>
+        <div class="q3s-plan-row q3s-plan-add"><span>低吸补满</span><b>${esc(x.add)}</b></div>
+        <div class="q3s-plan-row q3s-plan-reduce"><span>过热减半</span><b>${esc(x.reduce)}</b></div>
         ${rules.formula ? `<div class="q3s-plan-formula"><span>算法口径</span>${esc(rules.formula)}</div>` : ''}
         ${rules.checks ? `<div class="q3s-plan-checks-title">当前计算条件（✅ 符合 / ❌ 不符合）</div>${renderChecks(rules.checks)}` : ''}
         <div class="q3s-plan-extra">${esc(x.extra)}</div>
@@ -551,28 +566,35 @@
     const fullCount = STRATS.filter((k) => Number(lat.strategies[k] && lat.strategies[k].positionPct) >= 75).length;
     const halfCount = STRATS.length - fullCount;
     const addPts = [
-      { name: '超趋翻转价', p: stT.flipPrice }, { name: '均线多阈值', p: maT.longPrice },
-      { name: '海龟10H', p: tuT.breakoutPrice }, { name: '成本×0.95', p: costCover },
+      { name: '超趋低吸轨', p: stT.lowerPrice }, { name: '均线低吸阈值', p: maT.longPrice },
+      { name: '海龟低吸阈值', p: tuT.longPrice }, { name: '成本×0.95', p: costCover },
     ].filter((x) => Number.isFinite(Number(x.p)));
     const redPts = [
-      { name: '超趋翻转价', p: stT.flipPrice }, { name: '均线空阈值', p: maT.shortPrice },
-      { name: '海龟5L', p: tuT.exitPrice }, { name: '成本×1.20', p: costTake },
-      { name: 'MA200防线', p: ma200 },
+      { name: '超趋过热轨', p: stT.upperPrice }, { name: '均线过热阈值', p: maT.shortPrice },
+      { name: '海龟过热阈值', p: tuT.shortPrice }, { name: 'MA200门控线', p: ma200Gate },
     ].filter((x) => Number.isFinite(Number(x.p)));
     const sortByDist = (arr) => arr.slice().sort((a, b) => Math.abs(Number(a.p) / close - 1) - Math.abs(Number(b.p) / close - 1));
     const nearestAdd = sortByDist(addPts)[0];
     const nearestRed = sortByDist(redPts)[0];
     const maAbove = Number.isFinite(ma200) && close >= ma200;
-    const sharedFormula = pp.sharedFormula || '三策略共用仓位规则：初始满仓 100%；看空且收盘低于 MA200 → 减至半仓 50%（收盘低于 MA20×0.95 超卖时暂缓割肉）；看空但收盘仍在 MA200 上方 → 坚决不卖；较成本 +20% 且趋势转弱或收盘 ≥ MA20×1.08 过热 → 止盈减至 50%；成本 -5% 补回满仓 100%。';
+    const sharedFormula = pp.sharedFormula || '三策略共用波段纪律：永不清仓（50%–100% 滚动做 T）；高位过热减半与低位超卖补满均按服务端下发参数执行，详见下方各策略计算条件。';
     const ma20Val = Number(lat.ma20);
-    const overheated = Number.isFinite(ma20Val) && ma20Val > 0 && close >= ma20Val * overheatedMul;
-    const oversold = Number.isFinite(ma20Val) && ma20Val > 0 && close < ma20Val * oversoldMul;
+    const deepOversoldLine = Number.isFinite(ma20Val) && ma20Val > 0 ? ma20Val * deepOversoldMul : NaN;
+    const deepOversold = Number.isFinite(deepOversoldLine) && close <= deepOversoldLine;
+    const profitList = STRATS.map((k) => Number(lat.strategies[k] && lat.strategies[k].profitPrice)).filter((v) => Number.isFinite(v) && v > 0);
+    const reentryLineText = profitList.length ? profitList.map((v) => `$${num(v, 2)}`).join(' / ') : '暂无';
+    const reentryDiscountLine = profitList.length ? `（${profitList.map((v) => `$${num(v * reentryDiscount, 2)}`).join(' / ')}）` : '';
+    const reentryPass = !profitList.length || profitList.some((v) => close <= v * reentryDiscount);
+    const ma200GatePass = !Number.isFinite(ma200Gate) || close >= ma200Gate;
+    const profitGatePass = (c <= 0 || close >= costProfit) && ma200GatePass;
     const sharedChecks = [
-      { label: `收盘 $${num(close, 2)} ≥ 成本 +20% 止盈线 $${num(costTake, 2)} 且（趋势转弱或收盘 ≥ MA20×${num(overheatedMul, 2)} 过热）→ 止盈减半`, pass: costTake > 0 && close >= costTake && (ma.signal === 'short' || overheated) },
-      { label: `收盘 $${num(close, 2)} ≤ 成本 -5% 补仓线 $${num(costCover, 2)} → 补至满仓`, pass: costCover > 0 && close <= costCover },
-      { label: `收盘 $${num(close, 2)} ≥ MA200 $${num(ma200, 2)} → 看空也不卖`, pass: Number.isFinite(ma200) && close >= ma200 },
-      { label: `收盘 $${num(close, 2)} < MA20×${num(oversoldMul, 2)} 超卖线 $${num(Number.isFinite(ma20Val) ? ma20Val * oversoldMul : NaN, 2)} → 跌破 MA200 时暂缓割肉`, pass: oversold },
+      { label: `过热减半门控：收盘 $${num(close, 2)} ≥ 成本 +${profitPctLabel} 止盈线 $${num(costProfit, 2)} 且 ≥ MA200×${num(ma200Guard, 2)} 门控线 $${num(ma200Gate, 2)}`, pass: profitGatePass },
+      { label: `低吸补满门控：收盘 $${num(close, 2)} ≤ 前次止盈价 ${reentryLineText} × ${num(reentryDiscount, 2)} ${reentryDiscountLine}（低至 -${reentryPctLabel}），或 ≤ MA20×${num(deepOversoldMul, 2)} 深度超卖线 $${num(deepOversoldLine, 2)}`, pass: reentryPass || deepOversold },
+      { label: `成本回撤补仓：收盘 $${num(close, 2)} ≤ 成本×${num(coverMul, 2)} 补仓线 $${num(costCover, 2)} → 补至满仓`, pass: costCover > 0 && close <= costCover },
     ];
+    const gateText = profitGatePass
+      ? `当前收盘 $${num(close, 2)} 已同时满足成本 +${profitPctLabel}（$${num(costProfit, 2)}）与 MA200×${num(ma200Guard, 2)} 门控（$${num(ma200Gate, 2)}），高位过热时可减至半仓 50% 止盈`
+      : `当前收盘 $${num(close, 2)} 尚未同时满足成本 +${profitPctLabel}（$${num(costProfit, 2)}）与 MA200×${num(ma200Guard, 2)} 门控（$${num(ma200Gate, 2)}），高位过热暂维持当前仓位，不提前止盈`;
     const leftRef = readLeftReference();
     const leftHtml = leftRef
       ? `<span class="q3s-plan-left-badge q3s-plan-left-badge-${esc(leftRef.tone)}">${esc(leftRef.label)}</span>${leftRef.meta ? `<span class="q3s-plan-left-meta">${esc(leftRef.meta)}</span>` : ''}`
@@ -587,20 +609,20 @@
       <div class="q3s-plan-grid">
         ${cards}
         <article class="q3s-plan-card q3s-plan-shared">
-          <div class="q3s-plan-card-head"><h4>通用成本纪律（三策略共用）</h4><span class="q3s-pill">成本 $${esc(num(c, 2))}</span></div>
-          <div class="q3s-plan-row q3s-plan-add"><span>成本 -5% 补至满仓</span><b>$${esc(num(costCover, 2))}（${esc(distTo(costCover))}）</b></div>
-          <div class="q3s-plan-row q3s-plan-reduce"><span>成本 +20% 且转弱/过热 止盈减半</span><b>$${esc(num(costTake, 2))}（${esc(distTo(costTake))}）</b></div>
-          <div class="q3s-plan-row q3s-plan-ma200"><span>MA200 防线</span><b>$${esc(num(ma200, 2))}（${esc(distTo(ma200))}）</b></div>
-          <div class="q3s-plan-checks-title">当前成本条件（✅ 符合 / ❌ 不符合）</div>
+          <div class="q3s-plan-card-head"><h4>通用波段纪律（三策略共用）</h4><span class="q3s-pill">成本 $${esc(num(c, 2))}</span></div>
+          <div class="q3s-plan-row q3s-plan-add"><span>成本 -${esc(coverPctLabel)} 补至满仓</span><b>$${esc(num(costCover, 2))}（${esc(distTo(costCover))}）</b></div>
+          <div class="q3s-plan-row q3s-plan-reduce"><span>过热减半门控：成本 +${esc(profitPctLabel)} 且 MA200×${esc(num(ma200Guard, 2))}</span><b>$${esc(num(costProfit, 2))} / $${esc(num(ma200Gate, 2))}（${esc(distTo(ma200Gate))}）</b></div>
+          <div class="q3s-plan-row q3s-plan-ma200"><span>MA200 门控线（×${esc(num(ma200Guard, 2))}）</span><b>$${esc(num(ma200Gate, 2))}（${esc(distTo(ma200Gate))}）</b></div>
+          <div class="q3s-plan-checks-title">当前共用门控条件（✅ 符合 / ❌ 不符合）</div>
           ${renderChecks(sharedChecks)}
-          <div class="q3s-plan-extra q3s-plan-emph">只要收盘在 MA200 上方，即使策略看空也坚决不卖${maAbove ? `；当前收盘 $${num(close, 2)} 在 MA200 上方` : `；当前收盘 $${num(close, 2)} 低于 MA200（${distTo(ma200)}），策略看空时触发减半；若收盘 < MA20×${num(oversoldMul, 2)} 属超卖则暂缓割肉`}</div>
+          <div class="q3s-plan-extra q3s-plan-emph">永不清仓（50%–100% 滚动做 T）：${esc(gateText)}。</div>
         </article>
       </div>
       <aside class="q3s-plan-left" data-q3s-left-card aria-label="左侧防洗盘对照">
-        <div class="q3s-plan-left-title">左侧防洗盘对照 <span class="q3s-muted">右侧守纪律 · 左侧防误杀</span></div>
+        <div class="q3s-plan-left-title">左侧防洗盘对照 <span class="q3s-muted">波段纪律 · 左侧防误杀</span></div>
         <div class="q3s-plan-left-row">
-          <span class="q3s-plan-left-tag">右侧纪律</span>
-          <p>三策略永不清仓，最坏保留 50% 底仓；若低位误杀后继续回落，触及「较持仓成本 -5%」($${esc(num(costCover, 2))}) 自动补回满仓，防止踏空。</p>
+          <span class="q3s-plan-left-tag">波段纪律</span>
+          <p>三策略永不清仓，仅 50% / 100% 两档滚动做 T；高位过热须盈利 ≥ +${esc(profitPctLabel)} 且站稳 MA200×${esc(num(ma200Guard, 2))} 才减半，低位回踩前次止盈价 ${esc(reentryPctLabel)} / ≤ MA20×${esc(num(deepOversoldMul, 2))} / 较成本 -${esc(coverPctLabel)}（$${esc(num(costCover, 2))}）补回满仓。</p>
         </div>
         <div class="q3s-plan-left-row">
           <span class="q3s-plan-left-tag">左侧参考</span>
@@ -608,7 +630,7 @@
         </div>
       </aside>
       <div class="q3s-consensus">
-        <div><span>当前共识</span><b>${fullCount}/3 满仓看多${halfCount ? ` · ${halfCount}/3 半仓` : ''} · 收盘${maAbove ? '站上' : '低于'} MA200 ${distTo(ma200)}</b></div>
+        <div><span>当前共识</span><b>${fullCount}/3 满仓${halfCount ? ` · ${halfCount}/3 半仓` : ''} · 收盘${maAbove ? '站上' : '低于'} MA200 ${distTo(ma200)}</b></div>
         <div><span>最近加仓触发</span><b>${nearestAdd ? `${esc(nearestAdd.name)} $${num(nearestAdd.p, 2)}（${distTo(nearestAdd.p)}）` : '—'}</b></div>
         <div><span>最近减仓触发</span><b>${nearestRed ? `${esc(nearestRed.name)} $${num(nearestRed.p, 2)}（${distTo(nearestRed.p)}）` : '—'}</b></div>
       </div>`;
@@ -851,12 +873,12 @@
     const visT5 = showWith('t5') ? slice(model.donchian5L) : [];
     const levels = model.levels || {};
     const levelDefs = [
-      { key: 'supertrendFlip', ind: 'st', text: `超趋翻转 $${num(levels.supertrendFlip, 2)}`, val: levels.supertrendFlip, cls: 'lv-st' },
+      { key: 'supertrendFlip', ind: 'st', text: `超趋轨道 $${num(levels.supertrendFlip, 2)}`, val: levels.supertrendFlip, cls: 'lv-st' },
       { key: 'ma50', ind: 'ma50', text: `MA50 $${num(levels.ma50, 2)}`, val: levels.ma50, cls: 'lv-ma50' },
       { key: 'ma20', ind: 'ma20', text: `MA20 $${num(levels.ma20, 2)}`, val: levels.ma20, cls: 'lv-ma20' },
       { key: 'turtle10H', ind: 't10', text: `海龟10H $${num(levels.turtle10H, 2)}`, val: levels.turtle10H, cls: 'lv-t10' },
       { key: 'turtle5L', ind: 't5', text: `海龟5L $${num(levels.turtle5L, 2)}`, val: levels.turtle5L, cls: 'lv-t5' },
-      { key: 'ma200', ind: 'ma200', text: `MA200 防线 $${num(levels.ma200, 2)}`, val: levels.ma200, cls: 'lv-ma200' },
+      { key: 'ma200', ind: 'ma200', text: `MA200 门控 $${num(levels.ma200, 2)}`, val: levels.ma200, cls: 'lv-ma200' },
     ].filter((x) => showWith(x.ind) && Number.isFinite(Number(x.val)) && Number(x.val) > 0)
       .map((x) => ({ ...x, faded: indicatorFaded(state, x.ind) }));
 
@@ -1058,7 +1080,7 @@
         const exp = st.exposure && st.exposure[local];
         const nm = STRATEGY_SHORT[k] || k;
         const long = sig === 1 || sig === 'long';
-        return `<span class="q3s-tip-item q3s-tip-${long ? 'long' : 'short'}"><i>${nm}</i><b class="q3s-dir q3s-dir-${long ? 'long' : 'short'}">${long ? '看多' : '看空'}</b> · ${exp != null ? Math.round(Number(exp)) + '%' : '—'}</span>`;
+        return `<span class="q3s-tip-item q3s-tip-${long ? 'long' : 'short'}"><i>${nm}</i><b class="q3s-dir q3s-dir-${long ? 'long' : 'short'}">${long ? '低吸区' : '过热区'}</b> · ${exp != null ? Math.round(Number(exp)) + '%' : '—'}</span>`;
       }).join('');
       const daySigs = [];
       for (const k of STRATS) {
@@ -1090,14 +1112,9 @@
         dayParts.push(`${e.names.join('+')} 触发${e.action === 'buy' ? '补满' : '减半'} (${e.from}% → ${e.to}%)`);
       }
       const daySigText = dayParts.length ? `当日信号：${dayParts.join('；')}` : '';
-      const ma200Val = Number(m && m.ma200 && m.ma200[idx]);
-      const closeNum = Number(closeVal);
-      const belowMa200Day = Number.isFinite(ma200Val) && ma200Val > 0 && closeNum < ma200Val;
-      const distMa200Pct = belowMa200Day ? (closeNum / ma200Val - 1) * 100 : 0;
-      const belowSell = daySigs.some((s) => s.action === 'sell' && (s.belowMa200 || belowMa200Day));
-      const showDisciplineNote = daySigs.length > 0 && (belowSell || (belowMa200Day && distMa200Pct <= -5));
+      const showDisciplineNote = daySigs.length > 0;
       const footBits = [];
-      if (indicatorFocused(state, 'st')) footBits.push(`翻转 $${num(g.levels.supertrendFlip, 2)}`);
+      if (indicatorFocused(state, 'st')) footBits.push(`超趋轨 $${num(g.levels.supertrendFlip, 2)}`);
       if (indicatorFocused(state, 'ma50')) footBits.push(`MA50 $${num(g.levels.ma50, 2)}`);
       if (indicatorFocused(state, 't10')) footBits.push(`10H $${num(g.levels.turtle10H, 2)}`);
       if (indicatorFocused(state, 'ma200')) footBits.push(`MA200 $${num(g.levels.ma200, 2)}`);

@@ -161,20 +161,52 @@ const EXPECTED_GROUPS = {
     assert.equal(tier5.metrics.alloc, '100% 现金 / 短债');
   });
 
-  await test('QQQ 共用仓位纪律：MA200 下方减仓与超卖暂缓', () => {
+  await test('QQQ 共用波段门控：过热减半需盈利 ≥ +5% 且站稳 MA200×1.02，低吸补满需回踩 2% 或深度超卖', () => {
     const reduced = strategies.evaluateStrategy('qqq_position_overlay', {
       state: { exposure: 1, cost: 100 },
-      market: { kind: 'supertrend', signal: -1, close: 96, ma200: 100, ma20: 100 },
+      market: { kind: 'supertrend', signal: -1, close: 110, ma200: 100, ma20: 105 },
     });
     assert.equal(reduced.ok, true);
     assert.equal(reduced.exposure, 0.5);
     assert.equal(reduced.signal, 'bearish');
-    const held = strategies.evaluateStrategy('qqq_position_overlay', {
+    assert.equal(reduced.metrics.action, 'reduce');
+    assert.equal(reduced.metrics.profitTaken, true);
+
+    const lowProfit = strategies.evaluateStrategy('qqq_position_overlay', {
       state: { exposure: 1, cost: 100 },
-      market: { kind: 'supertrend', signal: -1, close: 90, ma200: 100, ma20: 100 },
+      market: { kind: 'supertrend', signal: -1, close: 104, ma200: 90, ma20: 100 },
     });
-    assert.equal(held.ok, true);
-    assert.equal(held.exposure, 1);
+    assert.equal(lowProfit.ok, true);
+    assert.equal(lowProfit.exposure, 1, '盈利不足 +5% 不止盈');
+
+    const belowGuard = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 1, cost: 100 },
+      market: { kind: 'supertrend', signal: -1, close: 110, ma200: 109, ma20: 105 },
+    });
+    assert.equal(belowGuard.ok, true);
+    assert.equal(belowGuard.exposure, 1, '未站稳 MA200×1.02 不减半');
+
+    const blockedBuy = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 0.5, cost: 100, profitTaken: true, profitPrice: 101 },
+      market: { kind: 'ma50_20', signal: 1, close: 100, ma200: 90, ma20: 100 },
+    });
+    assert.equal(blockedBuy.ok, true);
+    assert.equal(blockedBuy.exposure, 0.5, '未回踩前次止盈价 2% 不追高买回');
+
+    const reentryBuy = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 0.5, cost: 100, profitTaken: true, profitPrice: 102 },
+      market: { kind: 'ma50_20', signal: 1, close: 99.5, ma200: 90, ma20: 100 },
+    });
+    assert.equal(reentryBuy.ok, true);
+    assert.equal(reentryBuy.exposure, 1, '低于前次止盈价 2% 补满');
+    assert.equal(reentryBuy.metrics.profitTaken, false);
+
+    const deepBuy = strategies.evaluateStrategy('qqq_position_overlay', {
+      state: { exposure: 0.5, cost: 100, profitTaken: true, profitPrice: 90 },
+      market: { kind: 'turtle', signal: 1, close: 95, ma200: 90, ma20: 100 },
+    });
+    assert.equal(deepBuy.ok, true);
+    assert.equal(deepBuy.exposure, 1, '≤ MA20×0.96 深度超卖补满');
   });
 
   await test('QQQ 三策略统一求值：超级趋势 / 50-20 均线 / 海龟突破', () => {
