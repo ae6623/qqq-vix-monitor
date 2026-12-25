@@ -40,9 +40,9 @@
 
 ## 阶段 P3：共享 SVG 图表原语引擎与服务端解耦
 
-- [ ] **P3.1** 落地零依赖共享 SVG 图表原语引擎 `public/core/svg-chart-kit.js`（`niceTicks`、`createSvg`、`attachCrosshair` rAF 节流 + 跨图日期联动事件总线 `App.bus`），纳入 `BASE_JS` 并补单元测试 `scripts/test-svg-chart-kit.js`
-- [ ] **P3.2** 抽离独立 `lib/http-client.js`（统一导出 `curlGet` / `PROXY`），让 `lib/liquidity.js` 及其他模块复用该单一来源，消除业务模块对 `lib/liquidity.js` 的反向耦合
-- [ ] **P3.3** P3 阶段验证（全部单测 + `lint-arch.js`）并 commit + push
+- [x] **P3.1** 落地零依赖共享 SVG 图表原语引擎 `public/core/svg-chart-kit.js`（`niceTicks`、`createSvg`、`attachCrosshair` rAF 节流 + 跨图日期联动事件总线 `App.bus`），纳入 `BASE_JS` 并补单元测试 `scripts/test-svg-chart-kit.js`
+- [x] **P3.2** 抽离独立 `lib/http-client.js`（统一导出 `curlGet` / `PROXY`），让 `lib/liquidity.js` 及其他模块复用该单一来源，消除业务模块对 `lib/liquidity.js` 的反向耦合
+- [x] **P3.3** P3 阶段验证（全部单测 + `lint-arch.js`）并 commit + push
 
 ## 阶段 P4：全量验收、规范沉淀与收尾
 
