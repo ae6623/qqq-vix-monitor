@@ -9,6 +9,23 @@
     return Math.max(lo, Math.min(hi, v));
   }
 
+  function maxZoomOf(source) {
+    const v = Number(source);
+    if (Number.isFinite(v) && v > 1) return Math.min(64, Math.max(1, v));
+    return MAX_ZOOM;
+  }
+
+  function levelsFor(maxZoom) {
+    const mz = maxZoomOf(maxZoom);
+    if (mz <= MAX_ZOOM) return LEVELS.filter((v) => v < mz - 0.04).concat(mz);
+    const out = LEVELS.filter((v) => v < mz - 0.04);
+    [12, 16, 24, 32, 48].forEach((v) => {
+      if (v < mz - 0.04) out.push(v);
+    });
+    out.push(mz);
+    return out.filter((v, i) => out.indexOf(v) === i).sort((a, b) => a - b);
+  }
+
   function state(host) {
     if (!host) return { xZoom: 1, xCenter: 0.5, yZoom: 1, baseKey: null };
     if (!host._czState) {
@@ -37,12 +54,12 @@
     return Math.max(2, Math.min(Math.max(2, total || 2), mp));
   }
 
-  function view(total, st, minPoints) {
+  function view(total, st, minPoints, maxZoom) {
     const n = Math.max(0, Math.round(Number(total) || 0));
     if (!(n > 1)) return { vs: 0, ve: Math.max(0, n - 1), span: Math.max(1, n), zoom: 1 };
     const sObj = st || { xZoom: 1, xCenter: 0.5 };
     const mp = minPointsOf(minPoints, n);
-    const z = clamp(Number(sObj.xZoom) || 1, 1, MAX_ZOOM);
+    const z = clamp(Number(sObj.xZoom) || 1, 1, maxZoomOf(maxZoom));
     const span = Math.max(mp, Math.min(n, Math.round(n / z)));
     const centerIdx = clamp((sObj.xCenter == null ? 0.5 : Number(sObj.xCenter)) * (n - 1), 0, n - 1);
     let s = Math.round(centerIdx - (span - 1) / 2);
@@ -50,13 +67,13 @@
     return { vs: s, ve: s + span - 1, span, zoom: n / span };
   }
 
-  function applyX(st, nextZoom, anchorFrac, total, minPoints) {
+  function applyX(st, nextZoom, anchorFrac, total, minPoints, maxZoom) {
     const n = Math.max(0, Math.round(Number(total) || 0));
     if (!st || !(n > 1)) return;
-    const cur = view(n, st, minPoints);
+    const cur = view(n, st, minPoints, maxZoom);
     const f = clamp(anchorFrac == null ? 0.5 : Number(anchorFrac) || 0, 0, 1);
     const ci = cur.vs + f * (cur.ve - cur.vs);
-    const z = clamp(Number(nextZoom) || 1, 1, MAX_ZOOM);
+    const z = clamp(Number(nextZoom) || 1, 1, maxZoomOf(maxZoom));
     const mp = minPointsOf(minPoints, n);
     const span = Math.max(mp, Math.min(n, Math.round(n / z)));
     let s = Math.round(ci - f * (span - 1));
@@ -81,24 +98,26 @@
     resetY(st);
   }
 
-  function stepX(st, dir, total, minPoints) {
+  function stepX(st, dir, total, minPoints, maxZoom) {
     if (!st) return;
     const n = Math.max(0, Math.round(Number(total) || 0));
     if (!(n > 1)) return;
-    const cur = view(n, st, minPoints);
+    const mz = maxZoomOf(maxZoom);
+    const levels = levelsFor(mz);
+    const cur = view(n, st, minPoints, mz);
     let next;
     if (dir === 'out') {
       next = 1;
-      for (let i = 0; i < LEVELS.length; i++) {
-        if (LEVELS[i] < cur.zoom - 0.04) next = LEVELS[i];
+      for (let i = 0; i < levels.length; i++) {
+        if (levels[i] < cur.zoom - 0.04) next = levels[i];
       }
     } else {
-      next = MAX_ZOOM;
-      for (let i = 0; i < LEVELS.length; i++) {
-        if (LEVELS[i] > cur.zoom + 0.04) { next = LEVELS[i]; break; }
+      next = mz;
+      for (let i = 0; i < levels.length; i++) {
+        if (levels[i] > cur.zoom + 0.04) { next = levels[i]; break; }
       }
     }
-    applyX(st, next, 0.5, n, minPoints);
+    applyX(st, next, 0.5, n, minPoints, mz);
   }
 
   function stepY(st, dir) {
@@ -132,6 +151,7 @@
     const showX = opts.showX !== false;
     const showY = opts.showY !== false;
     const hint = opts.hint != null ? opts.hint : '滚轮/双指捏合缩放横轴 · 拖动平移 · 双击重置';
+    const ariaLabel = opts.ariaLabel || '折线图横轴缩放';
     const xExtraAttr = opts.xExtraAttr ? ` ${opts.xExtraAttr}="in"` : '';
     const xExtraAttrOut = opts.xExtraAttr ? ` ${opts.xExtraAttr}="out"` : '';
     const xExtraAttrReset = opts.xExtraAttr ? ` ${opts.xExtraAttr}="reset"` : '';
@@ -144,7 +164,7 @@
     const parts = [];
     if (hint) parts.push(`<span class="${hintClass}" title="滚轮或双指捏合缩放横轴，按住拖动平移，双击恢复">${hint}</span>`);
     if (showX) {
-      parts.push(`<span class="${labelClass}">横轴缩放</span><div class="${groupClass}" role="group" aria-label="折线图横轴缩放"><button type="button" class="${btnClass}" data-cz-x="in"${xExtraAttr} title="放大横轴（聚焦更短时间窗口）">+</button><button type="button" class="${btnClass}" data-cz-x="out"${xExtraAttrOut} title="缩小横轴（查看更长日期范围）">−</button><button type="button" class="${resetClass}" data-cz-x="reset"${xExtraAttrReset} title="恢复默认横轴">重置</button><span class="${xValClass}" data-cz-val="x" aria-live="polite">×1</span></div>`);
+      parts.push(`<span class="${labelClass}">横轴缩放</span><div class="${groupClass}" role="group" aria-label="${ariaLabel}"><button type="button" class="${btnClass}" data-cz-x="in"${xExtraAttr} title="放大横轴（聚焦更短时间窗口）">+</button><button type="button" class="${btnClass}" data-cz-x="out"${xExtraAttrOut} title="缩小横轴（查看更长日期范围）">−</button><button type="button" class="${resetClass}" data-cz-x="reset"${xExtraAttrReset} title="恢复默认横轴">重置</button><span class="${xValClass}" data-cz-val="x" aria-live="polite">×1</span></div>`);
     }
     if (showY) {
       parts.push(`<span class="${labelClass}">纵轴缩放</span><div class="${groupClass}" role="group" aria-label="折线图纵轴缩放"><button type="button" class="${btnClass}" data-cz-y="in"${yExtraAttr}${yLegacyIn} title="放大纵轴（自适应加高画布，拉开密集折线）">+</button><button type="button" class="${btnClass}" data-cz-y="out"${yExtraAttrOut}${yLegacyOut} title="缩小纵轴（自适应降低画布）">−</button><button type="button" class="${resetClass}" data-cz-y="reset"${yExtraAttrReset}${yLegacyReset} title="恢复默认纵轴">重置</button><span class="${yValClass}" data-cz-val="y" aria-live="polite">×1</span></div>`);
@@ -188,19 +208,16 @@
     return host;
   }
 
-  function getSvgOf(host) {
-    const o = host._czOpts || {};
-    if (typeof o.getSvg === 'function') return o.getSvg();
-    if (host.tagName && host.tagName.toLowerCase() === 'svg') return host;
-    if (o.svgSelector && host.querySelector) return host.querySelector(o.svgSelector);
-    if (host.querySelector) return host.querySelector('svg');
-    return null;
-  }
-
-  function getSvgOfHost(host, opts) {
+  function getSurfaceOfHost(host, opts) {
     const o = opts || host._czOpts || {};
+    if (typeof o.getSurface === 'function') return o.getSurface();
     if (typeof o.getSvg === 'function') return o.getSvg();
     if (host.tagName && host.tagName.toLowerCase() === 'svg') return host;
+    if (typeof o.canvas === 'function') {
+      const cv = o.canvas();
+      if (cv) return cv;
+    }
+    if (o.surfaceSelector && host.querySelector) return host.querySelector(o.surfaceSelector);
     if (o.svgSelector && host.querySelector) return host.querySelector(o.svgSelector);
     if (host.querySelector) return host.querySelector('svg');
     return null;
@@ -211,9 +228,9 @@
     if (!target || !target.closest) return false;
     if (o.controls && o.controls.contains && o.controls.contains(target)) return false;
     if (target.closest('[data-cz-tools], .ui-chart-tools, .etp-proj-tools, .chart-zoom-bar, .sfc-zoom-tools')) return false;
-    const svg = getSvgOfHost(host, o);
-    if (!svg) return false;
-    return svg === target || svg.contains(target);
+    const surface = getSurfaceOfHost(host, o);
+    if (!surface) return false;
+    return surface === target || surface.contains(target);
   }
 
   function fracAt(host, clientX) {
@@ -223,7 +240,7 @@
       if (f != null && Number.isFinite(Number(f))) return clamp(Number(f), 0, 1);
     }
     const hit = o.hitSelector && host.querySelector ? host.querySelector(o.hitSelector) : null;
-    const el = hit && hit.getBoundingClientRect().width > 0 ? hit : getSvgOfHost(host, o);
+    const el = hit && hit.getBoundingClientRect().width > 0 ? hit : getSurfaceOfHost(host, o);
     if (!el) return 0.5;
     const r = el.getBoundingClientRect();
     if (!(r.width > 0)) return 0.5;
@@ -234,7 +251,7 @@
     const o = host._czOpts || {};
     if (typeof o.getPlotPx === 'function') return Math.max(1, Number(o.getPlotPx()) || 1);
     const hit = o.hitSelector && host.querySelector ? host.querySelector(o.hitSelector) : null;
-    const el = hit && hit.getBoundingClientRect().width > 0 ? hit : getSvgOfHost(host, o);
+    const el = hit && hit.getBoundingClientRect().width > 0 ? hit : getSurfaceOfHost(host, o);
     const r = el ? el.getBoundingClientRect() : null;
     return Math.max(1, r ? r.width : 1);
   }
@@ -245,12 +262,13 @@
     const st = state(host);
     const total = getTotalOf(host);
     const minPoints = getMinPointsOf(host);
+    const maxZoom = maxZoomOf(o.maxZoom);
     const scope = getControlsOf(host);
-    const vr = view(total, st, minPoints);
+    const vr = view(total, st, minPoints, maxZoom);
     const hasData = total > 1;
     const minPts = minPointsOf(minPoints, total);
     const xAtBase = st.xZoom <= 1.001 || vr.zoom <= 1.001;
-    const xAtMax = hasData && (st.xZoom >= MAX_ZOOM - 0.01 || vr.span <= minPts);
+    const xAtMax = hasData && (st.xZoom >= maxZoom - 0.01 || vr.span <= minPts);
     const yAtMax = st.yZoom >= MAX_ZOOM - 0.01;
     const yAtBase = st.yZoom <= 1.001;
     const setDis = (sel, dis) => {
@@ -269,8 +287,8 @@
       const yv = scope.querySelector('[data-cz-val="y"]');
       if (yv) yv.textContent = fmt(st.yZoom);
     }
-    const svg = getSvgOfHost(host, o);
-    if (svg && svg.classList) svg.classList.toggle('cz-can-pan', vr.zoom > 1.001);
+    const surface = getSurfaceOfHost(host, o);
+    if (surface && surface.classList) surface.classList.toggle('cz-can-pan', vr.zoom > 1.001);
     host.classList.toggle('cz-can-pan', vr.zoom > 1.001);
   }
 
@@ -298,7 +316,7 @@
     const minPoints = getMinPointsOf(host);
     if (axis === 'x') {
       if (act === 'reset') resetX(st);
-      else if (total > 1) stepX(st, act, total, minPoints);
+      else if (total > 1) stepX(st, act, total, minPoints, maxZoomOf(o.maxZoom));
     } else if (axis === 'y') {
       if (act === 'reset') resetY(st);
       else stepY(st, act);
@@ -365,12 +383,12 @@
         schedule(host, 'y');
         return;
       }
-      const vr = view(total, currentSt, getMinPointsOf(host));
+      const vr = view(total, currentSt, getMinPointsOf(host), maxZoomOf(o.maxZoom));
       if (!ev.ctrlKey && ev.deltaY > 0 && vr.zoom <= 1.001) return;
       ev.preventDefault();
       const f = fracAt(host, ev.clientX);
       const factor = Math.exp(-clamp(ev.deltaY, -240, 240) * (ev.ctrlKey ? 0.008 : 0.0018));
-      applyX(currentSt, currentSt.xZoom * factor, f, total, getMinPointsOf(host));
+      applyX(currentSt, currentSt.xZoom * factor, f, total, getMinPointsOf(host), maxZoomOf(o.maxZoom));
       schedule(host, 'x');
     }, { signal: sig, passive: false });
 
@@ -391,7 +409,7 @@
       if (!inChart(host, ev.target, current())) return;
       const total = getTotalOf(host);
       if (!(total > 1)) return;
-      const vr = view(total, state(host), getMinPointsOf(host));
+      const vr = view(total, state(host), getMinPointsOf(host), maxZoomOf(current().maxZoom));
       if (vr.zoom <= 1.001) return;
       drag = {
         id: ev.pointerId,
@@ -408,8 +426,8 @@
     const endDrag = (ev) => {
       if (drag && ev && ev.pointerId != null && ev.pointerId !== drag.id) return;
       if (drag) {
-        const svg = getSvgOfHost(host, current());
-        if (svg && svg.classList) svg.classList.remove('is-panning');
+        const surface = getSurfaceOfHost(host, current());
+        if (surface && surface.classList) surface.classList.remove('is-panning');
         host.classList.remove('is-cz-panning');
         drag = null;
       }
@@ -429,8 +447,8 @@
       const stNow = state(host);
       stNow.xZoom = total / span;
       stNow.xCenter = (s + (span - 1) / 2) / (total - 1);
-      const svg = getSvgOfHost(host, current());
-      if (svg && svg.classList) svg.classList.add('is-panning');
+      const surface = getSurfaceOfHost(host, current());
+      if (surface && surface.classList) surface.classList.add('is-panning');
       host.classList.add('is-cz-panning');
       schedule(host, 'x');
     }, { signal: sig, passive: false });
@@ -464,7 +482,7 @@
       } else if (ev.touches.length === 1) {
         if (!inChart(host, ev.target, current())) return;
         const stNow = state(host);
-        const vr = view(total, stNow, getMinPointsOf(host));
+        const vr = view(total, stNow, getMinPointsOf(host), maxZoomOf(current().maxZoom));
         if (vr.zoom <= 1.001) return;
         const t = ev.touches[0];
         touchStart = {
@@ -486,8 +504,9 @@
         ev.preventDefault();
         const total = pinch.total;
         if (!(total > 1)) return;
+        const mz = maxZoomOf(current().maxZoom);
         const dist = Math.max(1, touchDist(ev.touches));
-        applyX(state(host), pinch.zoom * (dist / pinch.dist), pinch.f, total, getMinPointsOf(host));
+        applyX(state(host), pinch.zoom * (dist / pinch.dist), pinch.f, total, getMinPointsOf(host), mz);
         schedule(host, 'x');
         return;
       }
@@ -528,6 +547,7 @@
   window.ChartZoom = {
     LEVELS,
     MAX_ZOOM,
+    maxZoomOf,
     state,
     ensureBase,
     view,

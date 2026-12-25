@@ -6,7 +6,8 @@ const { fetchFearGreed, RATING_CN } = require('../../lib/fear-greed');
 const { readAlerts: volReadAlerts } = require('../../lib/vol-alerts');
 const { getRallyDriver } = require('../../lib/rally-driver');
 const { getStrategyLab } = require('../../lib/strategy-lab');
-const { getChandong, getChandongScan } = require('../../lib/chandong');
+const { getChandong, getChandongScan, getChandongBreadth } = require('../../lib/chandong');
+const { applyMarketBreadth } = require('../../lib/chandong-engine');
 const apiCache = require('../../lib/api-cache');
 const { send } = require('../middleware');
 
@@ -85,8 +86,15 @@ function createVolM5Routes(ctx) {
       try {
         const symbol = url.searchParams.get('symbol') || 'QQQ';
         const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('force') === '1';
-        const out = await getChandong({ symbol, force });
-        return send(res, 200, JSON.stringify(out));
+        const [out, breadth] = await Promise.all([
+          getChandong({ symbol, force }),
+          getChandongBreadth({ force }).catch((err) => {
+            const error = String((err && err.message) || err || 'unknown').replace(/\s+/g, ' ').slice(0, 160);
+            return { available: false, stale: true, error };
+          }),
+        ]);
+        const applied = out && out.available !== false ? applyMarketBreadth(out, breadth) : out;
+        return send(res, 200, JSON.stringify({ ...applied, marketBreadth: breadth }));
       } catch (e) {
         const error = String((e && e.message) || e || 'unknown').replace(/\s+/g, ' ').slice(0, 160);
         return send(res, 200, JSON.stringify({ available: false, stale: true, error }));

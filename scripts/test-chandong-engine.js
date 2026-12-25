@@ -3,6 +3,7 @@
 /* 离线单测：禅动引擎因果性、三阶买卖点、背离、杠杆折扣、回测统计 */
 const assert = require('assert');
 const engine = require('../lib/chandong-engine');
+const breadth = require('../lib/chandong-breadth');
 
 function genBars(n, seed = 1) {
   let x = seed;
@@ -93,27 +94,35 @@ test('因果性：截断后的指标值与原序列同位置完全一致', () =>
   }
 });
 
-test('三阶六级信号 B1/B2/B3/S1/S2/S3 与预B/预S 均可因果触发', () => {
+test('三阶六级信号 B1/B2/B3/S1/S2/S3 与 warn_buy/warn_sell 均可因果触发', () => {
   const counts = {};
   for (const s of sigs) counts[s.type] = (counts[s.type] || 0) + 1;
-  for (const t of ['pre_buy', 'pre_sell', 'B1', 'B2', 'B3', 'S1', 'S2', 'S3']) {
+  for (const t of ['warn_buy', 'warn_sell', 'B1', 'B2', 'B3', 'S1', 'S2', 'S3']) {
     assert((counts[t] || 0) > 0, `缺少 ${t}，实际=${JSON.stringify(counts)}`);
   }
+  assert(!counts.pre_buy && !counts.pre_sell, '不应再输出 pre_buy/pre_sell');
   assert(sigs.every((s) => s.idx >= 0 && s.idx < daily.length));
   assert(sigs.every((s) => s.side === engine.signalMeta(s.type).side));
   assert(sigs.every((s) => s.tier === engine.signalMeta(s.type).tier));
   assert(sigs.every((s) => s.shortLabel === engine.signalMeta(s.type).shortLabel));
-  assert.strictEqual(engine.signalMeta('pre_buy').tier, 'early');
-  assert.strictEqual(engine.signalMeta('pre_buy').shortLabel, '预B');
-  assert.strictEqual(engine.signalMeta('pre_buy').side, 'buy');
-  assert.strictEqual(engine.signalMeta('pre_sell').tier, 'early');
-  assert.strictEqual(engine.signalMeta('pre_sell').shortLabel, '预S');
-  assert.strictEqual(engine.signalMeta('pre_sell').side, 'sell');
+  assert.strictEqual(engine.signalMeta('warn_buy').tier, 'warn');
+  assert.strictEqual(engine.signalMeta('warn_buy').shortLabel, '预B');
+  assert.strictEqual(engine.signalMeta('warn_buy').label, '预警B');
+  assert.strictEqual(engine.signalMeta('warn_buy').side, 'buy');
+  assert.strictEqual(engine.signalMeta('warn_sell').tier, 'warn');
+  assert.strictEqual(engine.signalMeta('warn_sell').shortLabel, '预S');
+  assert.strictEqual(engine.signalMeta('warn_sell').label, '预警S');
+  assert.strictEqual(engine.signalMeta('warn_sell').side, 'sell');
+  assert.strictEqual(engine.signalMeta('pre_buy').tier, 'warn');
+  assert.strictEqual(engine.signalMeta('pre_sell').label, '预警S');
+  const warns = sigs.filter((s) => s.type === 'warn_buy' || s.type === 'warn_sell');
+  assert(warns.every((s) => s.tier === 'warn' && s.label === (s.type === 'warn_buy' ? '预警B' : '预警S')));
+  assert(warns.every((s) => Array.isArray(s.reasons) && s.reasons.length > 0 && s.reasons.join('；') === s.reason));
   assert(sigs.some((s) => s.reason && s.price > 0));
 });
 
-test('预警信号因果性：截断尾部 K 线不改变历史 预B/预S', () => {
-  const preSigs = sigs.filter((s) => s.type === 'pre_buy' || s.type === 'pre_sell');
+test('预警信号因果性：截断尾部 K 线不改变历史 预警B/预警S', () => {
+  const preSigs = sigs.filter((s) => s.type === 'warn_buy' || s.type === 'warn_sell');
   assert(preSigs.length > 0);
   for (const target of [preSigs[0], preSigs[preSigs.length - 1]]) {
     const cut = target.idx + 1;
@@ -126,7 +135,7 @@ test('预警信号因果性：截断尾部 K 线不改变历史 预B/预S', () =
   }
 });
 
-test('单根 K 线互斥优先级：已有确认/强信号时不叠加 预B/预S', () => {
+test('单根 K 线互斥优先级：已有确认/强信号时不叠加 预警B/预警S', () => {
   const byIdx = new Map();
   for (const s of sigs) {
     if (!byIdx.has(s.idx)) byIdx.set(s.idx, []);
@@ -134,8 +143,8 @@ test('单根 K 线互斥优先级：已有确认/强信号时不叠加 预B/预S
   }
   for (const [idx, list] of byIdx) {
     if (list.length <= 1) continue;
-    const hasConfirm = list.some((s) => s.tier !== 'early');
-    const hasEarly = list.some((s) => s.tier === 'early');
+    const hasConfirm = list.some((s) => s.tier !== 'warn');
+    const hasEarly = list.some((s) => s.tier === 'warn');
     assert(!(hasConfirm && hasEarly), `idx=${idx} 同根同时出现确认与预警: ${list.map((s) => s.type).join(',')}`);
   }
   assert.strictEqual(engine.signalMeta('B3').tier, 'strong');
@@ -144,7 +153,7 @@ test('单根 K 线互斥优先级：已有确认/强信号时不叠加 预B/预S
 });
 
 test('预警信号 4 根 K 线冷却期防刷屏', () => {
-  for (const type of ['pre_buy', 'pre_sell']) {
+  for (const type of ['warn_buy', 'warn_sell']) {
     const idxs = sigs.filter((s) => s.type === type).map((s) => s.idx);
     assert(idxs.length > 1, `${type} 样本不足`);
     for (let k = 1; k < idxs.length; k++) {
@@ -206,15 +215,16 @@ test('2 年回测：5/10/20 根胜率与均收益统计闭合', () => {
   assert.strictEqual(h5.avgRet, 10);
 });
 
-test('回测表独立包含 pre_buy / pre_sell 统计行与 5/10/20 根指标', () => {
+test('回测表独立包含 warn_buy / warn_sell 统计行与 5/10/20 根指标', () => {
   const bt = engine.backtestSignals(daily, sigs, [5, 10, 20]);
-  for (const type of ['pre_buy', 'pre_sell']) {
+  for (const type of ['warn_buy', 'warn_sell']) {
     const row = bt.byType[type];
     assert(row, `byType 缺少 ${type}`);
     assert.strictEqual(row.type, type);
-    assert.strictEqual(row.tier, 'early');
-    assert.strictEqual(row.side, type === 'pre_buy' ? 'buy' : 'sell');
-    assert(row.label.includes(type === 'pre_buy' ? '预B' : '预S'));
+    assert.strictEqual(row.tier, 'warn');
+    assert.strictEqual(row.side, type === 'warn_buy' ? 'buy' : 'sell');
+    assert.strictEqual(row.label, type === 'warn_buy' ? '预警B' : '预警S');
+    assert.strictEqual(row.shortLabel, type === 'warn_buy' ? '预B' : '预S');
     assert(row.count > 0);
     assert.strictEqual(row.horizons.length, 3);
     for (const h of row.horizons) {
@@ -226,7 +236,7 @@ test('回测表独立包含 pre_buy / pre_sell 统计行与 5/10/20 根指标', 
   }
   const manual = engine.backtestSignals(
     [{ t: 'd0', c: 100 }, { t: 'd1', c: 90 }, { t: 'd2', c: 95 }, { t: 'd3', c: 96 }, { t: 'd4', c: 97 }, { t: 'd5', c: 90 }],
-    [{ idx: 0, type: 'pre_buy', side: 'buy' }, { idx: 0, type: 'pre_sell', side: 'sell' }],
+    [{ idx: 0, type: 'warn_buy', side: 'buy' }, { idx: 0, type: 'warn_sell', side: 'sell' }],
     [5]
   );
   assert.strictEqual(manual.horizons[0].buyN, 1);
@@ -235,10 +245,10 @@ test('回测表独立包含 pre_buy / pre_sell 统计行与 5/10/20 根指标', 
   assert.strictEqual(manual.horizons[0].sellWinRate, 100);
 });
 
-test('预警评分微调：最新 3 根 预B +4 / 预S -5，风控与分批计划联动', () => {
-  for (const [type, expectedAdj, text] of [
-    ['pre_buy', 4, '预B'],
-    ['pre_sell', -5, '预S'],
+test('预警评分微调：最新 3 根 预警B +4 / 预警S -5，风控与分批计划联动', () => {
+  for (const [type, expectedAdj, shortText, label] of [
+    ['warn_buy', 4, '预B', '预警B'],
+    ['warn_sell', -5, '预S', '预警S'],
   ]) {
     const target = sigs.find((s) => s.type === type && s.idx > 120);
     assert(target, `缺少 ${type} 样本`);
@@ -249,18 +259,141 @@ test('预警评分微调：最新 3 根 预B +4 / 预S -5，风控与分批计�
       weekly: aggregateWeekly(partDaily),
       min30: [],
     });
-    assert.strictEqual(out.scoreAdjust.early, expectedAdj);
+    assert.strictEqual(out.scoreAdjust.warn, expectedAdj);
     assert.strictEqual(out.resonance.daily.latestSignal.type, type);
     const raw = (out.scoreParts.weekly * 25 + out.scoreParts.daily * 30 + out.scoreParts.force * 25) / 80;
     const expected = Math.round(Math.max(0, Math.min(100, raw + expectedAdj)));
     assert.strictEqual(out.score, expected);
-    assert(out.risk.warn.some((it) => it.title.includes(text) && it.detail.includes(text)));
-    assert(out.plan.summary.includes(text));
+    assert(out.risk.warn.some((it) => it.title.includes(label) && it.detail.includes(label) && it.detail.includes(shortText)));
+    assert(out.plan.summary.includes(shortText) && out.plan.summary.includes(label));
     assert(out.scan.latestSignal && out.scan.latestSignal.type === type);
-    assert.strictEqual(out.scan.latestSignal.tier, 'early');
-    if (type === 'pre_buy') assert.strictEqual(out.scan.flags.buy, true);
-    if (type === 'pre_sell') assert.strictEqual(out.scan.flags.sell, true);
+    assert.strictEqual(out.scan.latestSignal.tier, 'warn');
+    assert.strictEqual(out.scan.latestSignal.label, label);
+    if (type === 'warn_buy') assert.strictEqual(out.scan.flags.buy_zone, true);
+    if (type === 'warn_sell') assert.strictEqual(out.scan.flags.sell_zone, true);
+    assert.strictEqual(out.scan.flags.buy, out.scan.flags.buy_zone);
+    assert.strictEqual(out.scan.flags.sell, out.scan.flags.sell_zone);
   }
+});
+
+test('大盘买卖力道 2.0：公式、等价式、分档与拐头判定', () => {
+  assert.strictEqual(breadth.calcForce2(55, 60), 13);
+  const alt = 0.7 * (2 * 55 - 100) + 0.3 * (2 * 60 - 100);
+  assert(Math.abs(breadth.calcForce2(55, 60) - alt) < 1e-9);
+  assert.strictEqual(breadth.calcForce2(150, 150), 100);
+  assert.strictEqual(breadth.calcForce2(-50, -50), -100);
+  assert.strictEqual(breadth.classifyForce2(30).status, '多头强势');
+  assert.strictEqual(breadth.classifyForce2(29.9).status, '偏多健康');
+  assert.strictEqual(breadth.classifyForce2(9.9).status, '多空拉锯');
+  assert.strictEqual(breadth.classifyForce2(-9.9).status, '多空拉锯');
+  assert.strictEqual(breadth.classifyForce2(-10).status, '偏弱承压');
+  assert.strictEqual(breadth.classifyForce2(-29.9).status, '偏弱承压');
+  assert.strictEqual(breadth.classifyForce2(-30).status, '深度超卖/空头主导');
+  const series = breadth.buildForce2Series([
+    { d: '2026-01-01', p50: 50, p200: 50 },
+    { d: '2026-01-02', p50: 40, p200: 45 },
+    { d: '2026-01-03', p50: 35, p200: 40 },
+  ]);
+  assert.strictEqual(series.length, 3);
+  assert.strictEqual(series[2].turningDown, true);
+  assert(series[2].delta1d < 0);
+  assert.strictEqual(series[2].value, breadth.calcForce2(35, 40));
+});
+
+test('大盘买卖力道 1.0：McClellan 净上涨占比 EMA19/EMA39 与 k=1.51 递推', () => {
+  assert.strictEqual(breadth.netAdvPct(600, 400), 20);
+  assert.strictEqual(breadth.netAdvPct(300, 300), 0);
+  const ema = breadth.emaSeries([10, 20], 19);
+  assert.strictEqual(ema[0], 10);
+  assert(Math.abs(ema[1] - (10 + (2 / 20) * (20 - 10))) < 1e-9);
+  const res = breadth.calcMcClellan([
+    { d: '2026-01-01', netAdvPct: 0 },
+    { d: '2026-01-02', netAdvPct: 10 },
+    { d: '2026-01-03', netAdvPct: 0 },
+    { d: '2026-01-04', netAdvPct: -8 },
+  ], { k: 2 });
+  assert.strictEqual(res.k, 2);
+  assert.strictEqual(res.history.length, 4);
+  for (let i = 1; i < res.history.length; i++) {
+    const diff = res.history[i].value - res.history[i - 1].value;
+    assert(Math.abs(diff - 2 * res.history[i].osc) < 0.01, `递推不一致 i=${i}`);
+  }
+  const again = breadth.calcMcClellan([
+    { d: '2026-01-01', netAdvPct: 0 },
+    { d: '2026-01-02', netAdvPct: 10 },
+    { d: '2026-01-03', netAdvPct: 0 },
+    { d: '2026-01-04', netAdvPct: -8 },
+  ]);
+  assert.strictEqual(again.k, 1.51);
+  assert(again.history[3].value < res.history[3].value);
+  assert(again.status && again.tone);
+});
+
+test('代理口径广度：显式 sourceMode=proxy 且 P50/P200 与公式自洽', () => {
+  const dates = [];
+  for (let i = 0; i < 220; i++) dates.push(new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10));
+  const map = {};
+  const syms = new Set([].concat(breadth.PROXY_BASKETS.spx, breadth.PROXY_BASKETS.ndx, breadth.PROXY_BASKETS.market));
+  for (const sym of syms) {
+    map[sym] = dates.map((t, i) => {
+      const c = 100 + Math.sin((i + (sym.length % 7)) / 11) * 18 + i * 0.04;
+      return { t, o: c, h: c * 1.01, l: c * 0.99, c, v: 1000 };
+    });
+  }
+  const out = breadth.buildProxyPayload(map, { config: { k: 1.51 } });
+  assert.strictEqual(out.sourceMode, 'proxy');
+  assert.strictEqual(out.available, true);
+  assert(out.note.includes('代理口径'));
+  assert.strictEqual(out.spx.sourceMode, 'proxy');
+  assert(out.spx.available && out.spx.value === breadth.calcForce2(out.spx.p50, out.spx.p200));
+  assert(out.ndx.available && out.ndx.value === breadth.calcForce2(out.ndx.p50, out.ndx.p200));
+  assert(out.mcclellan.available && Number.isFinite(out.mcclellan.value));
+  assert(out.mcclellan.history.length >= 2);
+  assert(typeof out.asOf === 'string' && out.asOf.length >= 10);
+});
+
+test('大盘 2.0 风控联动：偏弱拐头置顶排雷 + 仓位上限 ×0.70 幂等；强势共振正向确认', () => {
+  const baseAnalysis = () => {
+    const pos = engine.positionPlan(70, false);
+    return {
+      symbol: 'SPY',
+      available: true,
+      score: 70,
+      isLeveraged: false,
+      position: pos,
+      risk: { pass: [{ title: 'P', detail: 'p' }], warn: [{ title: 'W', detail: 'w' }], items: [{ title: 'P' }, { title: 'W' }] },
+      plan: { summary: `最近信号 2026-01-01 多头结构，${pos.rangeLabel}仓位内分批执行。` },
+    };
+  };
+  const weakBreadth = {
+    available: true, sourceMode: 'proxy',
+    spx: { value: -12.4, delta1d: -2.5, turningDown: true, status: '偏弱承压', tone: 'down' },
+    ndx: { value: 25.2, delta1d: 1.3, turningDown: false, status: '偏多健康', tone: 'up' },
+    mcclellan: { value: 3, delta1d: -1 },
+  };
+  const basePos = engine.positionPlan(70, false);
+  const out = engine.applyMarketBreadth(baseAnalysis(), weakBreadth);
+  assert.strictEqual(out.risk.warn[0].code, 'breadth');
+  assert(out.risk.warn[0].detail.includes('大盘买卖力道 2.0（-12.4，较上日 -2.5）偏弱拐头，警惕个股假突破'));
+  assert(Math.abs(out.position.maxPct - basePos.maxPct * 0.7) < 1e-6);
+  assert.strictEqual(out.position.breadthFactor, 0.7);
+  assert(out.plan.summary.includes(out.position.rangeLabel));
+  assert(!out.plan.summary.includes(basePos.rangeLabel));
+  const twice = engine.applyMarketBreadth(out, weakBreadth);
+  assert.strictEqual(twice.position.maxPct, out.position.maxPct);
+  assert.strictEqual(twice.risk.warn.filter((it) => it.code === 'breadth').length, 1);
+  // QQQ 锚定 NDX：NDX 未偏弱拐头，不应触发排雷/折扣
+  const qqqBase = { ...baseAnalysis(), symbol: 'QQQ' };
+  const qqqOut = engine.applyMarketBreadth(qqqBase, weakBreadth);
+  assert.strictEqual(qqqOut.position.maxPct, basePos.maxPct);
+  assert(!qqqOut.risk.warn.some((it) => it.code === 'breadth'));
+  // 强势共振正向确认（QQQ -> NDX 25.2 +1.3）
+  assert(qqqOut.risk.pass.some((it) => it.code === 'breadth' && it.detail.includes('大盘买卖力道 2.0（+25.2）广度多头共振，支持右侧顺势持仓')));
+  // SPY 强势共振（SPX >= 20 且 delta > 0）
+  const strongSpy = { ...weakBreadth, spx: { value: 20, delta1d: 0.5, turningDown: false } };
+  const spyStrong = engine.applyMarketBreadth(baseAnalysis(), strongSpy);
+  assert(spyStrong.risk.pass.some((it) => it.code === 'breadth' && it.detail.includes('+20')));
+  assert.strictEqual(spyStrong.position.maxPct, basePos.maxPct);
 });
 
 test('缠论中枢因果确认且 ZG > ZD', () => {
@@ -306,7 +439,7 @@ test('30F 缺失优雅降级且综合分按剩余权重重归一化', () => {
   assert(out.score >= 0 && out.score <= 100);
   const weights = out.scoreWeights;
   assert.strictEqual(weights.intraday, 0);
-  const manual = Math.round((out.scoreParts.weekly * 25 + out.scoreParts.daily * 30 + out.scoreParts.force * 25) / 80 + (out.scoreAdjust.early || 0));
+  const manual = Math.round((out.scoreParts.weekly * 25 + out.scoreParts.daily * 30 + out.scoreParts.force * 25) / 80 + (out.scoreAdjust.warn || 0));
   assert.strictEqual(out.score, manual);
   assert(out.risk.items.some((it) => it.title.includes('30F')));
 });
@@ -315,8 +448,10 @@ test('扫描行标记：多头买点/高位警戒/背离/红线之上', () => {
   const out = engine.analyze({ symbol: 'QQQ', name: '纳指 100 ETF', daily, weekly, min30 });
   const row = engine.buildScanRow(out);
   assert(row && row.symbol === 'QQQ');
-  assert.strictEqual(typeof row.flags.buy, 'boolean');
-  assert.strictEqual(typeof row.flags.sell, 'boolean');
+  assert.strictEqual(typeof row.flags.buy_zone, 'boolean');
+  assert.strictEqual(typeof row.flags.sell_zone, 'boolean');
+  assert.strictEqual(row.flags.buy, row.flags.buy_zone);
+  assert.strictEqual(row.flags.sell, row.flags.sell_zone);
   assert.strictEqual(typeof row.flags.divergence, 'boolean');
   assert.strictEqual(row.flags.aboveRed, out.kpis.redLine.above);
   assert(row.verdict && row.resonance && row.stateLabel);
@@ -325,7 +460,7 @@ test('扫描行标记：多头买点/高位警戒/背离/红线之上', () => {
     assert(row.latestSignal30m && row.latestSignal30m.type === out.resonance.intraday.latestSignal.type);
     assert(row.latestSignal30m.tier === out.resonance.intraday.latestSignal.tier);
   }
-  assert(engine.SIGNAL_ORDER.indexOf('pre_buy') >= 0 && engine.SIGNAL_ORDER.indexOf('pre_sell') >= 0);
+  assert(engine.SIGNAL_ORDER.indexOf('warn_buy') >= 0 && engine.SIGNAL_ORDER.indexOf('warn_sell') >= 0);
 });
 
 console.log(`\n通过 ${passed}/${passed + failures.length}`);

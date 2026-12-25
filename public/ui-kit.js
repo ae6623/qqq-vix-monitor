@@ -252,6 +252,25 @@
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
+
+    return {
+      el,
+      isDragging: () => !!dragMode,
+      getRange: () => ({ startIdx: s, endIdx: e }),
+      setRange(ns, ne) {
+        const nextS = Math.max(0, Math.min(total - minSpan, Math.round(Number(ns))));
+        const nextE = Math.max(nextS + minSpan - 1, Math.min(total - 1, Math.round(Number(ne))));
+        if (nextS === s && nextE === e) return false;
+        s = nextS;
+        e = nextE;
+        syncUI();
+        return true;
+      },
+      destroy() {
+        if (rafId) cancelAnimationFrame(rafId);
+        if (el.parentNode) el.parentNode.removeChild(el);
+      },
+    };
   }
 
   /* -------- 公共单序列历史 K 线 + 均线 + 可选右轴 QQQ 叠加 -------- */

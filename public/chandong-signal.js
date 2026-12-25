@@ -19,7 +19,8 @@
     { id: 'weekly', label: '周线' },
   ];
   const PERIOD_LABEL = { daily: '日线', '30m': '30分钟', weekly: '周线' };
-  const ZOOMS = [65, 110, 160];
+  const CHART_MAX_ZOOM = 32;
+  const CHART_MIN_POINTS = 6;
   const LAYERS = [
     { id: 'ema', label: '8/21生命线' },
     { id: 'redline', label: '主力红线' },
@@ -30,8 +31,8 @@
   ];
   const FILTERS = [
     { id: 'all', label: '全部标的' },
-    { id: 'buy', label: '买点右侧多头' },
-    { id: 'sell', label: '卖点高位警戒' },
+    { id: 'buy_zone', label: '买点/预警B' },
+    { id: 'sell_zone', label: '卖点/预警S' },
     { id: 'divergence', label: '力道背离预警' },
     { id: 'aboveRed', label: '站稳红线上方' },
   ];
@@ -129,11 +130,14 @@
   }
   function signalMeta(sig) {
     const s = sig && typeof sig === 'object' ? sig : { type: sig };
-    const type = String(s.type || '');
-    const early = s.tier === 'early' || type === 'pre_buy' || type === 'pre_sell';
-    const side = s.side || (type === 'pre_buy' ? 'buy' : type === 'pre_sell' ? 'sell' : type.charAt(0) === 'S' ? 'sell' : 'buy');
-    const shortLabel = s.shortLabel || (type === 'pre_buy' ? '预B' : type === 'pre_sell' ? '预S' : type);
-    return { type, side, early, shortLabel, label: s.label || '' };
+    let type = String(s.type || '');
+    if (type === 'pre_buy') type = 'warn_buy';
+    else if (type === 'pre_sell') type = 'warn_sell';
+    const warn = s.tier === 'warn' || s.tier === 'early' || type === 'warn_buy' || type === 'warn_sell';
+    const side = s.side || (warn ? (type === 'warn_buy' ? 'buy' : 'sell') : type.charAt(0) === 'S' ? 'sell' : 'buy');
+    const shortLabel = s.shortLabel || (type === 'warn_buy' ? '预B' : type === 'warn_sell' ? '预S' : type);
+    const label = s.label || (type === 'warn_buy' ? '预警B' : type === 'warn_sell' ? '预警S' : '');
+    return { type, side, warn, early: warn, shortLabel, label };
   }
 
   function loadCustom() {
@@ -193,7 +197,6 @@
       lastSymbol: 'QQQ',
       inputValue: null,
       period: 'daily',
-      zoom: 110,
       layers: { ema: true, redline: true, channel: true, zhongshu: true, signals: true, volumeProfile: true },
       custom: loadCustom(),
       watchError: '',
@@ -211,6 +214,10 @@
       rectMain: null,
       rectSub: null,
       layout: null,
+      zoomHost: null,
+      brushCtrl: null,
+      brushHost: null,
+      brushKey: null,
     };
     STATES.set(container, st);
     bindEvents(container, st);
@@ -257,19 +264,6 @@
         const p = periodEl.getAttribute('data-cd-period');
         if (PERIOD_LABEL[p]) {
           st.period = p;
-          st.hoverVisIdx = null;
-          st.hoverFullIdx = null;
-          updateActiveControls(container, st);
-          scheduleCharts(container, st, true);
-        }
-        return;
-      }
-
-      const zoomEl = target.closest('[data-cd-zoom]');
-      if (zoomEl) {
-        const z = Number(zoomEl.getAttribute('data-cd-zoom'));
-        if (z > 0) {
-          st.zoom = z;
           st.hoverVisIdx = null;
           st.hoverFullIdx = null;
           updateActiveControls(container, st);
@@ -453,11 +447,6 @@
       el.classList.toggle('is-active', on);
       if (el.tagName === 'BUTTON') el.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    root.querySelectorAll('[data-cd-zoom]').forEach((el) => {
-      const on = Number(el.getAttribute('data-cd-zoom')) === st.zoom;
-      el.classList.toggle('is-active', on);
-      el.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
     root.querySelectorAll('[data-cd-layer]').forEach((el) => {
       const on = !!st.layers[el.getAttribute('data-cd-layer')];
       el.classList.toggle('is-on', on);
@@ -581,6 +570,114 @@
     return ctx;
   }
 
+  function chartBaseKey(st, chart) {
+    const bars = chart && Array.isArray(chart.bars) ? chart.bars : [];
+    const sym = st.data && st.data.symbol ? st.data.symbol : '';
+    const first = bars.length ? (bars[0] && bars[0].t) : '';
+    const last = bars.length ? (bars[bars.length - 1] && bars[bars.length - 1].t) : '';
+    return `${sym}|${st.period}|${bars.length}|${first}|${last}`;
+  }
+
+  function clearBrush(st) {
+    if (st.brushCtrl) {
+      try { st.brushCtrl.destroy(); } catch (_) { /* 忽略 */ }
+      st.brushCtrl = null;
+    }
+    st.brushHost = null;
+    st.brushKey = null;
+  }
+
+  function disposeChart(st) {
+    clearBrush(st);
+    if (st.zoomHost && global.ChartZoom && typeof global.ChartZoom.destroy === 'function') {
+      try { global.ChartZoom.destroy(st.zoomHost); } catch (_) { /* 忽略 */ }
+    }
+    st.zoomHost = null;
+  }
+
+  function bindChartZoom(container, st, stack, root, baseKey, chart, chartMinPts) {
+    const CZ = global.ChartZoom;
+    if (!CZ || typeof CZ.bind !== 'function') return;
+    const tools = root.querySelector('[data-cz-tools]');
+    st.zoomHost = stack;
+    CZ.bind(stack, {
+      baseKey,
+      controls: tools,
+      minPoints: chartMinPts,
+      maxZoom: CHART_MAX_ZOOM,
+      getSurface: () => stack,
+      getTotal: () => {
+        const c = chartFor(st);
+        const bars = c && Array.isArray(c.bars) ? c.bars : (chart && Array.isArray(chart.bars) ? chart.bars : []);
+        return bars.length;
+      },
+      getFrac: (clientX) => {
+        const rect = st.rectMain;
+        const lay = st.layout;
+        if (!rect || !lay || !(lay.innerW > 0)) return 0.5;
+        return clamp((clientX - rect.left - lay.pad.l) / lay.innerW, 0, 1);
+      },
+      getPlotPx: () => {
+        const lay = st.layout;
+        if (lay && lay.innerW > 0) return lay.innerW;
+        return st.rectMain && st.rectMain.width > 0 ? Math.max(1, st.rectMain.width) : 1;
+      },
+      onChange: (kind) => {
+        if (kind === 'x' || kind === 'all') {
+          st.hoverVisIdx = null;
+          st.hoverFullIdx = null;
+        }
+        scheduleCharts(container, st, false);
+      },
+    });
+    CZ.sync(stack);
+  }
+
+  function syncTimeBrush(container, st, root, chart, xv, nAll, baseKey) {
+    const hostEl = root.querySelector('[data-cd-brush]');
+    if (!hostEl) return;
+    const UI = global.UIKit;
+    const minPts = Math.max(2, Math.min(CHART_MIN_POINTS, nAll - 1));
+    const minSpan = Math.max(minPts, Math.ceil(nAll / CHART_MAX_ZOOM));
+    if (!UI || typeof UI.mountTimeBrush !== 'function' || nAll <= minSpan) {
+      clearBrush(st);
+      hostEl.innerHTML = '';
+      return;
+    }
+    if (st.brushHost !== hostEl || st.brushKey !== baseKey) {
+      clearBrush(st);
+      hostEl.innerHTML = '';
+      const dates = (chart.bars || []).map((b) => String((b && b.t) || '').slice(0, 10));
+      const ctrl = UI.mountTimeBrush(hostEl, {
+        dates,
+        startIdx: xv.vs,
+        endIdx: xv.ve,
+        minSpan,
+        onChange: (s, e) => {
+          const stack = container.querySelector('[data-cd-chart-stack]');
+          if (!stack || !global.ChartZoom) return;
+          const curChart = chartFor(st);
+          const total = curChart && Array.isArray(curChart.bars) ? curChart.bars.length : nAll;
+          if (!(total > 1)) return;
+          const zst = global.ChartZoom.state(stack);
+          const sp = Math.max(minSpan, Math.min(total, e - s + 1));
+          zst.xZoom = Math.max(1, total / sp);
+          zst.xCenter = clamp(((s + e) / 2) / (total - 1), 0, 1);
+          st.hoverVisIdx = null;
+          st.hoverFullIdx = null;
+          scheduleCharts(container, st, false);
+        },
+      });
+      if (ctrl) {
+        st.brushCtrl = ctrl;
+        st.brushHost = hostEl;
+        st.brushKey = baseKey;
+      }
+    } else if (st.brushCtrl && !st.brushCtrl.isDragging()) {
+      st.brushCtrl.setRange(xv.vs, xv.ve);
+    }
+  }
+
   function drawCharts(container, st) {
     const root = container.querySelector('.cd-root');
     if (!root) return;
@@ -592,8 +689,10 @@
     const hasBars = !!(chart && chart.available !== false && Array.isArray(chart.bars) && chart.bars.length);
     if (!hasBars) {
       st.layout = null;
+      st.viewEnd = null;
       st.rectMain = null;
       st.rectSub = null;
+      clearBrush(st);
       stack.classList.add('is-empty');
       const note = root.querySelector('[data-cd-chart-empty]');
       if (note) {
@@ -622,10 +721,20 @@
     const fontMuted = `10px ${font}`;
     const fontBold = `700 10px ${font}`;
 
+    const CZ = global.ChartZoom;
     const nAll = chart.bars.length;
-    const count = Math.max(1, Math.min(st.zoom, nAll));
-    const start = nAll - count;
-    const bars = chart.bars.slice(start);
+    const baseKey = chartBaseKey(st, chart);
+    const czState = CZ ? CZ.state(stack) : { xZoom: 1, xCenter: 0.5, yZoom: 1 };
+    if (CZ) {
+      const baseChanged = CZ.ensureBase(stack, baseKey);
+      if (baseChanged) CZ.resetY(czState);
+    }
+    const chartMinPts = Math.max(2, Math.min(CHART_MIN_POINTS, Math.max(2, nAll) - 1));
+    const xv = CZ ? CZ.view(nAll, czState, chartMinPts, CHART_MAX_ZOOM) : { vs: 0, ve: nAll - 1, span: nAll, zoom: 1 };
+    const start = clamp(xv.vs, 0, Math.max(0, nAll - 1));
+    const count = Math.max(1, Math.min(xv.span, nAll - start));
+    st.viewEnd = start + count - 1;
+    const bars = chart.bars.slice(start, start + count);
     const ovRaw = chart.overlay || {};
     const ov = {
       ema8: sliceArr(ovRaw.ema8, start, count),
@@ -653,7 +762,7 @@
         from: Math.max(0, Number(z.from) - start),
         to: Math.min(count - 1, Number(z.to) - start),
       }))
-      .filter((z) => Number.isFinite(z.from) && Number.isFinite(z.to) && z.to >= z.from);
+      .filter((z) => Number.isFinite(z.from) && Number.isFinite(z.to) && z.to >= z.from && z.to >= 0 && z.from < count);
 
     const slot = innerW / count;
     const xAt = (vi) => pad.l + (vi + 0.5) * slot;
@@ -674,9 +783,16 @@
     if (st.layers.zhongshu) for (const z of zones) { extend(z.zg); extend(z.zd); }
     if (!Number.isFinite(min) || !Number.isFinite(max)) return;
     if (min === max) { min *= 0.99; max *= 1.01; }
-    const span = max - min;
-    const lo = min - span * 0.06;
-    const hi = max + span * 0.06;
+    const priceSpan = max - min;
+    let lo = min - priceSpan * 0.06;
+    let hi = max + priceSpan * 0.06;
+    const yZoom = CZ ? clamp(Number(czState.yZoom) || 1, 1, CZ.MAX_ZOOM) : 1;
+    if (yZoom > 1.001) {
+      const mid = (lo + hi) / 2;
+      const half = (hi - lo) / (2 * yZoom);
+      lo = mid - half;
+      hi = mid + half;
+    }
     const yOf = (v) => pad.t + ((hi - v) / (hi - lo)) * mainInnerH;
 
     // 横向日期刻度
@@ -906,7 +1022,7 @@
         if (!b) continue;
         const meta = signalMeta(s);
         const x = xAt(vi);
-        if (meta.early) {
+        if (meta.warn) {
           const label = meta.shortLabel;
           ctxM.font = `700 9px ${font}`;
           ctxM.textBaseline = 'middle';
@@ -1052,9 +1168,11 @@
       ctxS.restore();
     }
 
-    st.layout = { pad, innerW, mainH, subH, visibleCount: count, startFull: start, slot };
+    st.layout = { pad, innerW, mainH, subH, visibleCount: count, startFull: start, slot, yZoom };
     st.rectMain = main.getBoundingClientRect();
     st.rectSub = sub.getBoundingClientRect();
+    bindChartZoom(container, st, stack, root, baseKey, chart, chartMinPts);
+    syncTimeBrush(container, st, root, chart, xv, nAll, baseKey);
   }
 
   function updateReadout(container, st, fullIdx) {
@@ -1070,7 +1188,9 @@
     const bars = chart.bars;
     const n = bars.length;
     let idx = fullIdx;
-    if (idx == null || idx < 0 || idx >= n) idx = n - 1;
+    if (idx == null || idx < 0 || idx >= n) {
+      idx = st.viewEnd != null && st.viewEnd >= 0 && st.viewEnd < n ? st.viewEnd : n - 1;
+    }
     const bar = bars[idx];
     if (!bar) return;
     const prev = idx > 0 ? bars[idx - 1] : null;
@@ -1096,7 +1216,7 @@
     parts.push(`<span>净力道 <b class="${signClass(net)}">${esc(fmtSigned(net, 3))}</b></span>`);
     if (sig) {
       const m = signalMeta(sig);
-      const cls = m.early ? 'is-pre' : (m.side === 'buy' ? 'is-up' : 'is-down');
+      const cls = m.warn ? 'is-pre' : (m.side === 'buy' ? 'is-up' : 'is-down');
       parts.push(`<span class="cd-readout-sig ${cls}">${esc(m.shortLabel)} ${esc(m.label || '')}</span>`);
     }
     if (topDiv) parts.push('<span class="cd-readout-div">顶背离预警</span>');
@@ -1208,7 +1328,7 @@
       <div class="cd-res-title">${esc(title)}</div>
       <div class="cd-res-sub">${esc(subtitle)}</div>
       ${avail ? `
-        <div class="cd-res-score"><b>${esc(fmt(t.score, 0))}</b><span>周期分</span>${sig ? (() => { const m = signalMeta(sig); return `<em class="${m.early ? 'is-pre' : ''}" title="${esc(m.label || '')}">${esc(m.shortLabel)} ${esc(shortDate(sig.date))}</em>`; })() : ''}</div>
+        <div class="cd-res-score"><b>${esc(fmt(t.score, 0))}</b><span>周期分</span>${sig ? (() => { const m = signalMeta(sig); return `<em class="${m.warn ? 'is-pre' : ''}" title="${esc(m.label || '')}">${esc(m.shortLabel)} ${esc(shortDate(sig.date))}</em>`; })() : ''}</div>
         <div class="cd-res-summary">${esc(t.summary || '')}</div>
         <div class="cd-res-meta">
           <span>红线 ${esc(fmt(t.redLine))}</span>
@@ -1284,7 +1404,13 @@
   function chartCardHtml(data, st) {
     const chart = chartFor(st);
     const periodBtns = PERIODS.map((p) => `<button type="button" class="${st.period === p.id ? 'is-active' : ''}" data-cd-period="${p.id}" aria-pressed="${st.period === p.id ? 'true' : 'false'}">${esc(p.label)}</button>`).join('');
-    const zoomBtns = ZOOMS.map((z) => `<button type="button" class="${st.zoom === z ? 'is-active' : ''}" data-cd-zoom="${z}" aria-pressed="${st.zoom === z ? 'true' : 'false'}">近${z}根</button>`).join('');
+    const zoomToolbar = global.ChartZoom && typeof global.ChartZoom.toolbar === 'function'
+      ? global.ChartZoom.toolbar({
+          toolsClass: 'ui-chart-tools cd-zoom-tools',
+          ariaLabel: 'K线图横轴缩放',
+          hint: '滚轮/双指缩放横轴 · Shift+滚轮缩放纵轴 · 拖动平移 · 拖动时间轴选区间',
+        })
+      : '<div class="ui-chart-tools cd-zoom-tools"><span class="ui-chart-hint">图表缩放组件暂不可用</span></div>';
     const layerBtns = LAYERS.map((l) => `<button type="button" class="cd-layer-btn${st.layers[l.id] ? ' is-on' : ''}" data-cd-layer="${l.id}" aria-pressed="${st.layers[l.id] ? 'true' : 'false'}">${esc(l.label)}</button>`).join('');
     const note = chart && chart.available === false
       ? (chart.note || '30F 暂缺，仅以日/周线共振')
@@ -1297,16 +1423,17 @@
         </div>
         <div class="cd-chart-head-right">
           <div class="cd-seg" role="group" aria-label="图表周期">${periodBtns}</div>
-          <div class="cd-seg" role="group" aria-label="窗口缩放">${zoomBtns}</div>
         </div>
       </div>
       <div class="cd-layers" role="group" aria-label="叠加图层">${layerBtns}</div>
+      <div class="cd-zoom-row">${zoomToolbar}</div>
       <div class="cd-readout" data-cd-readout><span>读数加载中…</span></div>
       <div class="cd-chart-stack" data-cd-chart-stack>
         <div class="cd-chart-pane cd-pane-main"><canvas data-cd-canvas="main" aria-label="K 线主图：蜡烛图、生命线、主力红线、回归通道、缠论中枢、买卖点与筹码峰"></canvas></div>
         <div class="cd-chart-pane cd-pane-sub"><div class="cd-sub-title">买卖力道 · 净力道柱 / 多空力道线 / 背离预警</div><canvas data-cd-canvas="sub" aria-label="同步买卖力道副图"></canvas></div>
         <div class="cd-chart-empty" data-cd-chart-empty>${esc(note)}</div>
       </div>
+      <div class="cd-brush-host" data-cd-brush></div>
       <div class="cd-chart-legend">
         <span class="cd-lg"><i class="cd-lg-ema8"></i>EMA8</span>
         <span class="cd-lg"><i class="cd-lg-ema21"></i>EMA21</span>
@@ -1316,7 +1443,7 @@
         <span class="cd-lg"><i class="cd-lg-poc"></i>筹码峰 POC</span>
         <span class="cd-lg"><i class="dot cd-lg-up"></i>买点 B1/B2/B3（涨红）</span>
         <span class="cd-lg"><i class="dot cd-lg-down"></i>卖点 S1/S2/S3（跌绿）</span>
-        <span class="cd-lg"><i class="dot cd-lg-pre"></i>预警 预B/预S（中性）</span>
+        <span class="cd-lg"><i class="dot cd-lg-pre"></i>预警B/预警S = 预B/预S（中性）</span>
         <span class="cd-lg"><i class="cd-lg-bull"></i>多头力道</span>
         <span class="cd-lg"><i class="cd-lg-bear"></i>空头力道</span>
       </div>
@@ -1460,8 +1587,8 @@
         const avg = num(cell.avgRet);
         return `<td><span>${esc(fmt(cell.winRate, 1))}%</span><small class="cd-bt-cell-sub ${signClass(avg)}">${cell.avgRet == null ? '—' : esc(fmtPct(avg))} <span class="cd-na">(${esc(String(cell.n == null ? 0 : cell.n))})</span></small></td>`;
       }).join('');
-      return `<tr class="${meta.early ? 'is-pre' : meta.side === 'buy' ? 'is-buy' : 'is-sell'}" data-cd-bt-type="${esc(t)}">
-        <td><span class="cd-sig-type ${meta.early ? 'is-pre' : (meta.side === 'buy' ? 'is-buy' : 'is-sell')}" title="${esc(info.label || '')}">${esc(meta.shortLabel)}</span></td>
+      return `<tr class="${meta.warn ? 'is-pre' : meta.side === 'buy' ? 'is-buy' : 'is-sell'}" data-cd-bt-type="${esc(t)}">
+        <td><span class="cd-sig-type ${meta.warn ? 'is-pre' : (meta.side === 'buy' ? 'is-buy' : 'is-sell')}" title="${esc(info.label || '')}">${esc(meta.shortLabel)}</span></td>
         <td>${esc(info.label || t)}</td>
         <td>${esc(String(info.count == null ? 0 : info.count))}</td>
         ${cells}
@@ -1481,14 +1608,14 @@
           <tbody>${rows || '<tr><td colspan="6" class="cd-scan-empty">近 2 年暂无足够回测样本</td></tr>'}</tbody>
         </table>
       </div>
-      <div class="cd-bt-sub-title">分信号类型回测（含 预B / 预S 一阶预警独立统计）</div>
+      <div class="cd-bt-sub-title">分信号类型回测（含 预警B / 预警S 一阶预警独立统计）</div>
       <div class="cd-table-wrap">
         <table class="cd-table cd-bt-table cd-bt-type-table">
           <thead><tr><th>类型</th><th>说明</th><th>样本</th>${horizonCols.map((hh) => `<th>${esc(String(hh))} 根 · 胜率 / 均涨跌</th>`).join('')}</tr></thead>
           <tbody>${typeRows || '<tr><td colspan="6" class="cd-scan-empty">暂无分类型回测样本</td></tr>'}</tbody>
         </table>
       </div>
-      <div class="cd-bt-note">买点未来 N 根收盘上涨计胜，卖点未来 N 根收盘下跌计胜；平均涨跌幅为原始价格变化（%）。预B 为左侧预警、预S 为高位预警，仅使用信号出现当时及历史 K 线，无未来函数。</div>
+      <div class="cd-bt-note">买点未来 N 根收盘上涨计胜，卖点未来 N 根收盘下跌计胜；平均涨跌幅为原始价格变化（%）。预警B（预B）为左侧预警、预警S（预S）为高位预警，仅使用信号出现当时及历史 K 线，无未来函数。</div>
     </section>`;
   }
 
@@ -1496,9 +1623,9 @@
     const list = Array.isArray(signalsRecent) ? signalsRecent : [];
     const rows = list.map((s) => {
       const m = signalMeta(s);
-      const typeCls = m.early ? 'is-pre' : (m.side === 'buy' ? 'is-buy' : 'is-sell');
-      const sideCls = m.early ? 'cd-side-pre' : (m.side === 'buy' ? 'cd-side-buy' : 'cd-side-sell');
-      const sideText = m.early ? (m.side === 'buy' ? '买点预警' : '卖点预警') : (m.side === 'buy' ? '买点' : '卖点');
+      const typeCls = m.warn ? 'is-pre' : (m.side === 'buy' ? 'is-buy' : 'is-sell');
+      const sideCls = m.warn ? 'cd-side-pre' : (m.side === 'buy' ? 'cd-side-buy' : 'cd-side-sell');
+      const sideText = m.warn ? (m.side === 'buy' ? '买点预警' : '卖点预警') : (m.side === 'buy' ? '买点' : '卖点');
       return `<tr>
         <td>${esc(String(s.date || '--').slice(0, 10))}</td>
         <td><span class="cd-sig-type ${typeCls}" title="${esc(m.label || '')}">${esc(m.shortLabel)}</span></td>
@@ -1539,16 +1666,22 @@
     for (const sym of custom) {
       watchChips.push(`<span class="cd-watch-chip is-custom" title="自定义观察标的">${esc(sym)}<button type="button" data-cd-remove-watch="${esc(sym)}" aria-label="移出观察池 ${esc(sym)}" title="移出观察池">×</button></span>`);
     }
+    const flagOn = (flags, id) => {
+      const f = flags || {};
+      if (id === 'buy_zone') return !!(f.buy_zone != null ? f.buy_zone : f.buy);
+      if (id === 'sell_zone') return !!(f.sell_zone != null ? f.sell_zone : f.sell);
+      return !!f[id];
+    };
     const countFor = (id) => {
       if (id === 'all') return rows.length;
-      return rows.filter((r) => r && r.flags && r.flags[id]).length;
+      return rows.filter((r) => r && flagOn(r.flags, id)).length;
     };
     const filterBtns = FILTERS.map((f) => {
       const on = st.filter === f.id;
       return `<button type="button" class="cd-filter-btn${on ? ' is-active' : ''}" data-cd-filter="${f.id}" aria-pressed="${on ? 'true' : 'false'}">${esc(f.label)}<span class="cd-filter-count">(${countFor(f.id)})</span></button>`;
     }).join('');
     const activeFilter = FILTERS.some((f) => f.id === st.filter) ? st.filter : 'all';
-    const visibleRows = activeFilter === 'all' ? rows : rows.filter((r) => r && r.flags && r.flags[activeFilter]);
+    const visibleRows = activeFilter === 'all' ? rows : rows.filter((r) => r && flagOn(r.flags, activeFilter));
     const curSym = st.data && st.data.symbol ? String(st.data.symbol).toUpperCase() : '';
     const scanTime = scan ? fmtDateTime(scan.scannedAt || scan.updatedAt) : '';
     const scanErrors = scan && Array.isArray(scan.errors) ? scan.errors.filter(Boolean) : [];
@@ -1574,7 +1707,7 @@
       const scanSigCell = (sig) => {
         if (!sig) return '—';
         const m = signalMeta(sig);
-        const cls = m.early ? 'is-pre' : (m.side === 'buy' ? 'is-buy' : 'is-sell');
+        const cls = m.warn ? 'is-pre' : (m.side === 'buy' ? 'is-buy' : 'is-sell');
         return `<span class="cd-sig-type ${cls}" title="${esc(m.label || '')}">${esc(m.shortLabel)}</span> <span class="cd-na">${esc(shortDate(sig.date))}</span>`;
       };
       bodyHtml = visibleRows.map((r) => {
@@ -1586,8 +1719,10 @@
         const net = num(r.netForce);
         const score = num(r.score);
         const scoreTone = r.verdictTone === 'up' ? 'cd-num-up' : r.verdictTone === 'down' ? 'cd-num-down' : 'cd-num-muted';
-        const stateCls = flags.buy ? 'is-buy' : flags.sell ? 'is-sell' : 'is-other';
-        const stateLabel = r.stateLabel || (flags.buy ? '右侧多头' : flags.sell ? '高位警戒' : flags.aboveRed ? '红线之上' : '等待信号');
+        const buyZone = flagOn(flags, 'buy_zone');
+        const sellZone = flagOn(flags, 'sell_zone');
+        const stateCls = buyZone ? 'is-buy' : sellZone ? 'is-sell' : 'is-other';
+        const stateLabel = r.stateLabel || (buyZone ? '右侧多头' : sellZone ? '高位警戒' : flags.aboveRed ? '红线之上' : '等待信号');
         const sigCell = scanSigCell(r.latestSignal);
         const sig30Cell = scanSigCell(r.latestSignal30m);
         const chan = num(r.channelPos);
@@ -1703,6 +1838,80 @@
     })();
   }
 
+  function breadthCardHtml(label, item, subText) {
+    const it = item && typeof item === 'object' ? item : {};
+    const available = it.available !== false && num(it.value) != null;
+    const tone = safeToneClass(it.tone);
+    const delta = num(it.delta1d);
+    const deltaHtml = delta == null
+      ? '<span class="cd-breadth-delta is-flat">日变 --</span>'
+      : `<span class="cd-breadth-delta ${changeClass(delta)}">日变 ${esc(fmtSigned(delta, 2))}</span>`;
+    return `<div class="cd-breadth-item">
+      <div class="cd-breadth-item-top">
+        <span class="cd-breadth-item-label">${esc(label || it.label || '')}</span>
+        <span class="cd-breadth-pill ${tone}">${esc(it.status || '数据暂缺')}</span>
+      </div>
+      <div class="cd-breadth-value-row">
+        <b class="cd-breadth-value ${available ? signClass(it.value) : 'cd-num-muted'}">${esc(available ? fmtSigned(it.value, 2) : '--')}</b>
+        ${deltaHtml}
+        ${it.turningDown ? '<span class="cd-breadth-turn">拐头向下</span>' : ''}
+      </div>
+      <div class="cd-breadth-sub">${esc(subText || '')}</div>
+    </div>`;
+  }
+
+  function breadthStripHtml(mb) {
+    if (!mb || typeof mb !== 'object') return '';
+    const spx = mb.spx && typeof mb.spx === 'object' ? mb.spx : {};
+    const ndx = mb.ndx && typeof mb.ndx === 'object' ? mb.ndx : {};
+    const mcc = mb.mcclellan && typeof mb.mcclellan === 'object' ? mb.mcclellan : {};
+    const stale = !!mb.stale;
+    const mode = String(mb.sourceMode || spx.sourceMode || '');
+    const modeLabel = mode === 'proxy' ? '代理口径' : mode === 'tradingview' ? 'TradingView 主源' : mode === 'unavailable' ? '暂不可用' : (mode || '口径未知');
+    const modeCls = mode === 'proxy' ? 'is-proxy' : mode === 'unavailable' ? 'is-stale' : 'is-live';
+    const asOf = mb.asOf ? `截至 ${String(mb.asOf).slice(0, 10)}` : '';
+    const errors = Array.isArray(mb.errors) ? mb.errors.filter(Boolean) : [];
+    const errorNote = errors.length
+      ? (mode === 'proxy' ? '主源暂不可用，已自动降级为代理口径' : mode === 'unavailable' ? '主源与代理口径暂不可用，等待下次刷新' : '')
+      : '';
+    const note = mb.note || spx.note || '';
+    const badges = [
+      `<span class="cd-breadth-mode ${modeCls}">${esc(modeLabel)}</span>`,
+      stale ? '<span class="cd-breadth-mode is-stale">STALE 旧缓存</span>' : '',
+      mb.cached ? '<span class="cd-breadth-mode">缓存命中</span>' : '',
+      asOf ? `<span class="cd-breadth-asof">${esc(asOf)}</span>` : '',
+    ].filter(Boolean).join('');
+    const spxSub = spx.available !== false && num(spx.p50) != null
+      ? `P50 ${fmt(spx.p50, 1)}% · P200 ${fmt(spx.p200, 1)}%`
+      : '等待站上 50/200 日均线比例数据';
+    const ndxSub = ndx.available !== false && num(ndx.p50) != null
+      ? `P50 ${fmt(ndx.p50, 1)}% · P200 ${fmt(ndx.p200, 1)}%`
+      : '等待站上 50/200 日均线比例数据';
+    const kVal = mcc.k != null ? mcc.k : mb.k;
+    const mccSub = mcc.available !== false && num(mcc.value) != null
+      ? `EMA19 ${fmtSigned(mcc.emaFast, 2)} − EMA39 ${fmtSigned(mcc.emaSlow, 2)} · k=${fmt(kVal, 2)}`
+      : `EMA19 − EMA39 累积递推 · k=${fmt(kVal, 2)}`;
+    return `<section class="cd-card cd-breadth" data-cd-breadth>
+      <div class="cd-breadth-head">
+        <div class="cd-breadth-title-wrap">
+          <span class="cd-eyebrow">MARKET BREADTH ANCHOR · 大盘广度定锚</span>
+          <span class="cd-breadth-title">大盘买卖力道定锚条</span>
+        </div>
+        <div class="cd-breadth-meta">${badges}</div>
+      </div>
+      <div class="cd-breadth-grid">
+        ${breadthCardHtml('标普力道 2.0', spx, spxSub)}
+        ${breadthCardHtml('纳指力道 2.0', ndx, ndxSub)}
+        ${breadthCardHtml('全市场力道 1.0', mcc, mccSub)}
+      </div>
+      <div class="cd-breadth-foot">
+        <span class="cd-breadth-rule">2.0 = 1.4×P50 + 0.6×P200 − 100；1.0 = McClellan 累积（净上涨占比 EMA19−EMA39 递推）</span>
+        ${note ? `<span class="cd-breadth-note">${esc(note)}</span>` : ''}
+        ${errorNote ? `<span class="cd-breadth-err">${esc(errorNote)}</span>` : ''}
+      </div>
+    </section>`;
+  }
+
   // 顶部两卡并排：定调卡 + 三周期共振矩阵
   function analysisLayoutHtml(st) {
     const data = st.data || {};
@@ -1813,6 +2022,7 @@
 
   function renderAll(container, st) {
     const data = st.data;
+    disposeChart(st);
     if (data && data.meta) st.lastMeta = data.meta;
     const available = !!(data && data.available !== false && data.symbol && data.charts);
     if (available) {
@@ -1821,7 +2031,7 @@
       if (!PERIOD_LABEL[st.period]) st.period = 'daily';
     }
     const inner = available ? analysisLayoutHtml(st) : emptyHtml(st);
-    container.innerHTML = `<div class="cd-root${st.pending ? ' is-loading' : ''}">${topHtml(st, available)}${inner}</div>`;
+    container.innerHTML = `<div class="cd-root${st.pending ? ' is-loading' : ''}">${topHtml(st, available)}${breadthStripHtml(data && data.marketBreadth)}${inner}</div>`;
     const root = container.querySelector('.cd-root');
     if (!root) return;
     if (available) {
@@ -1837,6 +2047,7 @@
         st.ro = null;
       }
       st.layout = null;
+      disposeChart(st);
     }
   }
 
