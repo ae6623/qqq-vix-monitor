@@ -153,7 +153,7 @@ html[data-theme="terminal"] {
   color: #f3f5f8 !important;
 }html[data-theme="terminal"] table { font-size: 12px; }html[data-theme="terminal"] th {
   background: #171a21 !important;
-  color: #717a8c !important;
+  color: var(--muted) !important;
   font-weight: 600;
   border-bottom: 1px solid rgba(255,255,255,.08) !important;
   font-family: "SF Mono", ui-monospace, Menlo, monospace;

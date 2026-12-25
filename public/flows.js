@@ -38,8 +38,9 @@
         renderCftcSpec({
           asOf: null,
           prevDate: null,
-          scope: 'Leveraged Funds · TFF Futures Only',
+          scope: 'Leveraged Funds · TFF Futures Only + Managed Money · Disaggregated Futures Only',
           stale: true,
+          groups: [],
           items: [],
           errors: [msg],
         });

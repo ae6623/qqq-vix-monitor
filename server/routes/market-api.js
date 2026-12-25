@@ -10,7 +10,7 @@ const { getCommodities } = require('../../lib/commodities');
 const { getFed } = require('../../lib/fed');
 const { getInstitutional } = require('../../lib/institutional');
 const { getBuybacks } = require('../../lib/buybacks');
-const { getCftcSpeculative } = require('../../lib/cftc-speculative');
+const { getCftcSpeculative, SCOPE: CFTC_SPEC_SCOPE } = require('../../lib/cftc-speculative');
 const { getEtf } = require('../../lib/etf');
 const { getEtfMidterm } = require('../../lib/etf-midterm');
 const { getLihuo } = require('../../lib/lihuo');
@@ -110,16 +110,18 @@ function createMarketRoutes() {
       try {
         const force = url.searchParams.get('refresh') === '1';
         const out = await getCftcSpeculative({ force });
-        const key = `${out.updatedAt}|${out.asOf}|${out.prevDate}|${out.cached}|${out.stale}|${(out.errors || []).join(';')}`;
+        const groupSig = (out.groups || []).map((g) => `${g.id}:${(g.items || []).length}`).join(',');
+        const key = `${out.updatedAt}|${out.asOf}|${out.prevDate}|${out.cached}|${out.stale}|${groupSig}|${(out.errors || []).join(';')}`;
         if (cftcSpecJson.key !== key) cftcSpecJson = { key, body: JSON.stringify(out) };
         return send(res, 200, cftcSpecJson.body);
       } catch (e) {
         const out = {
           asOf: null,
           prevDate: null,
-          scope: 'Leveraged Funds · TFF Futures Only',
+          scope: CFTC_SPEC_SCOPE,
           stale: true,
           updatedAt: new Date().toISOString(),
+          groups: [],
           items: [],
           errors: [String(e.message || e)],
         };

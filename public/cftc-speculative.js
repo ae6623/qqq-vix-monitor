@@ -40,6 +40,46 @@
     return { text: `${Number(v).toFixed(1)}%`, na: false };
   }
 
+  const GROUP_EYEBROWS = {
+    financial: 'TFF FUTURES ONLY · LEVERAGED FUNDS',
+    commodity: 'DISAGGREGATED FUTURES ONLY · MANAGED MONEY',
+  };
+
+  function normalizeGroups(snap) {
+    const raw = Array.isArray(snap && snap.groups) ? snap.groups : [];
+    const groups = raw
+      .filter((g) => g && typeof g === 'object')
+      .map((g, idx) => ({
+        id: String(g.id || `group-${idx}`),
+        label: String(g.label || g.id || ''),
+        scopeNote: String(g.scopeNote || ''),
+        items: Array.isArray(g.items) ? g.items.filter((it) => it && typeof it === 'object') : [],
+      }));
+    if (groups.length) return groups;
+    const items = Array.isArray(snap && snap.items) ? snap.items.filter((it) => it && typeof it === 'object') : [];
+    if (!items.length) return [];
+    return [{
+      id: 'financial',
+      label: '金融资产',
+      scopeNote: snap && snap.scope ? `口径与来源：${snap.scope}` : '',
+      items,
+    }];
+  }
+
+  function eyebrowFor(groups, active) {
+    const visible = active === 'all' ? groups : groups.filter((g) => g.id === active);
+    const tags = visible.map((g) => GROUP_EYEBROWS[g.id]).filter(Boolean);
+    return tags.length ? `CFTC · ${tags.join(' + ')}` : 'CFTC · FUTURES ONLY';
+  }
+
+  function filtersHtml(groups, active) {
+    const total = groups.reduce((n, g) => n + g.items.length, 0);
+    const btn = (id, label, count) => `<button type="button" class="cs-filter-btn${active === id ? ' is-active' : ''}" data-cs-filter="${esc(id)}" role="tab" aria-selected="${active === id ? 'true' : 'false'}">${esc(label)} <span class="cs-filter-count">(${count})</span></button>`;
+    const parts = [btn('all', '全部', total)];
+    for (const g of groups) parts.push(btn(g.id, g.label || g.id, g.items.length));
+    return `<div class="cs-filters" role="tablist" aria-label="CFTC 分组筛选">${parts.join('')}</div>`;
+  }
+
   function cardHtml(it, idx) {
     const has5 = it.hasFiveYearPct === true;
     const pct = it.pct5y || {};
@@ -155,7 +195,7 @@
   function notesHtml() {
     return `<div class="cs-notes">
       <div class="cs-note-row"><span class="cs-note-k">读图：</span><span>红=多头，青=空头，蓝=净头寸。变化 + 为增仓，− 为减仓。分位按近 5 年各期报告计算。</span></div>
-      <div class="cs-note-row"><span class="cs-note-k">口径：</span><span>Leveraged Funds（杠杆基金/对冲基金）；股指跨 2023 口径调整不报五年分位；来源：U.S. CFTC · TFF Futures Only · 净头寸 = 多头 − 空头。</span></div>
+      <div class="cs-note-row"><span class="cs-note-k">说明：</span><span>各分组投机口径与数据来源见组内注脚；净头寸 = 多头 − 空头，仅期货 (Futures Only)。</span></div>
       <div class="cs-note-brand">Palm Data Note</div>
     </div>`;
   }
@@ -321,16 +361,22 @@
 
   const roMap = new WeakMap();
 
-  function render(containerEl, data) {
+  function render(containerEl, data, opts) {
     if (!containerEl) return;
     const snap = data || {};
-    const items = Array.isArray(snap.items) ? snap.items : [];
+    containerEl._csData = snap;
+    const groups = normalizeGroups(snap);
+    const totalItems = groups.reduce((n, g) => n + g.items.length, 0);
+    const available = new Set(['all', ...groups.map((g) => g.id)]);
+    const active = available.has(containerEl._csGroupFilter) ? containerEl._csGroupFilter : 'all';
+    containerEl._csGroupFilter = active;
+
     const prevRo = roMap.get(containerEl);
     if (prevRo) { try { prevRo.disconnect(); } catch { /* ignore */ } }
 
     const head = `<div class="cs-head">
       <div class="cs-title-wrap">
-        <div class="cs-eyebrow">CFTC · TFF FUTURES ONLY · LEVERAGED FUNDS</div>
+        <div class="cs-eyebrow">${esc(eyebrowFor(groups, active))}</div>
         <h3 class="cs-title">CFTC | 全球资产投机资金持仓</h3>
         <div class="cs-subtitle">
           <span>持仓截至 ${esc(fmtAsOf(snap.asOf))}</span>
@@ -348,14 +394,49 @@
       </div>
     </div>`;
 
+    const chartItems = [];
     let body;
-    if (!items.length) {
+    if (!totalItems) {
       const err = Array.isArray(snap.errors) && snap.errors.length ? snap.errors[0] : '数据源暂不可用，请稍后刷新重试。';
       body = `<div class="cs-empty"><div class="cs-empty-title">暂无 CFTC 投机持仓数据</div><div class="cs-empty-sub">${esc(err)}</div></div>`;
     } else {
-      body = `<div class="cs-grid">${items.map((it, i) => cardHtml(it || {}, i)).join('')}</div>`;
+      const visibleGroups = active === 'all' ? groups : groups.filter((g) => g.id === active);
+      const sections = visibleGroups.map((g) => {
+        const cards = g.items.map((it) => {
+          const idx = chartItems.length;
+          chartItems.push(it);
+          return cardHtml(it, idx);
+        }).join('');
+        const content = g.items.length
+          ? `<div class="cs-grid">${cards}</div>`
+          : '<div class="cs-group-empty">该分组暂无可用数据</div>';
+        const scope = g.scopeNote ? `<div class="cs-group-scope">${esc(g.scopeNote)}</div>` : '';
+        return `<section class="cs-group-section" data-cs-group="${esc(g.id)}" aria-label="${esc(g.label || g.id)}">
+          <div class="cs-group-head">
+            <div class="cs-group-title">${esc(g.label || g.id)}</div>
+            <div class="cs-group-count">${g.items.length} 项</div>
+          </div>
+          ${content}
+          ${scope}
+        </section>`;
+      }).join('');
+      const filters = groups.length > 1 ? filtersHtml(groups, active) : '';
+      body = `${filters}<div class="cs-groups">${sections}</div>`;
     }
     containerEl.innerHTML = `<div class="cs-root" data-cs-root="1">${head}${body}${notesHtml()}</div>`;
+
+    containerEl.querySelectorAll('.cs-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.csFilter || 'all';
+        if (next === containerEl._csGroupFilter) return;
+        containerEl._csGroupFilter = next;
+        render(containerEl, containerEl._csData, { focusFilter: true });
+      });
+    });
+    if (opts && opts.focusFilter) {
+      const activeBtn = containerEl.querySelector('.cs-filter-btn.is-active');
+      if (activeBtn) activeBtn.focus();
+    }
 
     const hosts = Array.from(containerEl.querySelectorAll('.cs-chart-host'));
     if (!hosts.length) return;
@@ -365,7 +446,7 @@
     };
     hosts.forEach((host) => {
       const idx = Number(host.dataset.csChart);
-      const item = items[idx];
+      const item = chartItems[idx];
       if (!item) return;
       drawHost(host, item);
     });
@@ -375,7 +456,7 @@
         for (const entry of entries) {
           const host = entry.target;
           const idx = Number(host.dataset.csChart);
-          const item = items[idx];
+          const item = chartItems[idx];
           if (!item) continue;
           const w = Math.round(host.clientWidth || 0);
           const cur = host._csState && host._csState.width;
