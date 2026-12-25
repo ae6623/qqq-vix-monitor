@@ -47,6 +47,20 @@
   max-width: 960px;
 }
 
+.site-foot .foot-guide-links {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  max-width: 100%;
+}
+
+.site-foot a.sg-entry {
+  display: inline;
+  text-decoration: underline;
+}
+
 html[data-pack] .site-foot {
   display: flex;
   align-items: flex-start;

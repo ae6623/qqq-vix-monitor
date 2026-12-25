@@ -4,13 +4,13 @@
 
 ## 1. 配色
 
-- **全宽铺满（强制）**：全站 17 页主容器 `.wrap` 与共享顶部栏 `.topbar.site-header` / `.ticker.site-header` 不得设置 `max-width: 1440px` 等居中上限，统一 `max-width:none; width:100%`（保留左右内边距），宽屏下内容与顶部栏均铺满视口且左右对齐。
+- **全宽铺满（强制）**：全站 18 页主容器 `.wrap` 与共享顶部栏 `.topbar.site-header` / `.ticker.site-header` 不得设置 `max-width: 1440px` 等居中上限，统一 `max-width:none; width:100%`（保留左右内边距），宽屏下内容与顶部栏均铺满视口且左右对齐。
 
 - **涨跌色遵循 A 股习惯（强制）**：涨红 `#f87171`、跌绿 `#34d399`（默认暗色）。浅色主题使用各自深色可读变体（V1 `#cf1322`/`#147a50`、V3 `#b4232b`/`#1d6f42`、V4 `#c2333e`/`#087a52`），但语义永远是「涨 = 红、跌 = 绿」。
 - **五套主题 token 必须走 CSS 变量**：
   - 默认暗色 + 旧页主题层：`public/themes.css` 的 `html[data-theme]`；
   - 五风格主题页：`public/etf-themed/theme-chrome.css` 的 `html[data-pack="v1".."v5"]` 的 `--tc-*`；
-  - 语义别名层（全站 17 页）：`public/styles/tokens.css` 的 `--c-up/--c-down/--c-bg/--c-surface/--c-text/--c-muted/--c-border/--c-accent/--c-warn/--c-danger/--c-ok`（只引用既有主题变量，不重复定义色值）与间距 `--s-1..6`、圆角 `--r-sm/md/lg`、字体 `--font-sans/--font-mono`；级联层顺序在 `public/styles/layers.css`；
+  - 语义别名层（全站 18 页）：`public/styles/tokens.css` 的 `--c-up/--c-down/--c-bg/--c-surface/--c-text/--c-muted/--c-border/--c-accent/--c-warn/--c-danger/--c-ok`（只引用既有主题变量，不重复定义色值）与间距 `--s-1..6`、圆角 `--r-sm/md/lg`、字体 `--font-sans/--font-mono`；级联层顺序在 `public/styles/layers.css`；
   - ETF 模块隔离变量：`site-forecast.css`（`--sfc-*`）、`etf-peers.css`（`--etp-*`）。
   - 禁止在组件 JS 中写死主题色（档位色等业务语义色除外，且必须同时保证浅色主题可读）。
 - **对比度门槛**：正文/表头/按钮/涨跌数字与背景对比度 ≥ 4.5（WCAG AA）。浅色三主题（V1/V3/V4）禁止出现深底浅字或浅底浅字残留；警告色在浅色主题统一深琥珀（`#8a5300` 一类），不要用亮黄；V4 例外：所有警告/强调改为黑/白/中性灰（无黄色）。
@@ -18,7 +18,7 @@
 - 核心监控行/芯片的突出色只能用主题化背景 + 左侧强调条，**不得替换文字原 token 颜色**。
 - 旧页与主题页的涨跌色语义不得互相污染；主题页 `--tc-up/--tc-down` 按各风格定义。
 - **策略置顶条配色（强制）**：主题页 `.tc-pin .pin-num.accent/.sky/.warn` 必须用 `--tc-pin-*` 主题色着色（不得只留透明灰底），浅色主题用深色可读值；200/250 日线还差/高出百分比输出 `.pin-pct.pos`（绿）/`.pin-pct.neg`（红），即绿涨红跌；所有 chip/百分比在合成半透明背景后对比度 ≥ 4.5（实测 editorial 4.59–5.95、terminal/briefing 4.85–8.23、tqqq 4.80–5.95、cyberhud 4.50–6.60）。
-- **V1 研究年鉴分隔线（强制）**：V1 中性边框颜色唯一来源是 `public/site-header.css` 的 `html[data-theme="editorial"] { --v1-border: #8b92a0; }`（全站 17 页都加载）；`themes.css` V1 区块与主题页相关 token（`theme-chrome.css`/`site-forecast.css`/`etf-peers.css`/`v1-editorial.html`）必须引用 `var(--v1-border, #8b92a0)`，禁止再硬编码 `#1a1a1a`/`#4b5563`/`#4758e0` 中性边框；卡片上下 2px/3px 主线、`.card-head`/`th`/`.level-row.head`、`.ticker.site-header` 底线与内部结构（`.metric/.tier-card/.rule/.callout/.alert-row/.path/td/.action-box/.liq-table/.level-row/.progress` 等）统一为 `#8b92a0` 灰线；语义色（`action-box` 左侧红条、`.ui-verdict-summary` 左侧蓝条）保持原色。
+- **V1 研究年鉴分隔线（强制）**：V1 中性边框颜色唯一来源是 `public/site-header.css` 的 `html[data-theme="editorial"] { --v1-border: #8b92a0; }`（全站 18 页都加载）；`themes.css` V1 区块与主题页相关 token（`theme-chrome.css`/`site-forecast.css`/`etf-peers.css`/`v1-editorial.html`）必须引用 `var(--v1-border, #8b92a0)`，禁止再硬编码 `#1a1a1a`/`#4b5563`/`#4758e0` 中性边框；卡片上下 2px/3px 主线、`.card-head`/`th`/`.level-row.head`、`.ticker.site-header` 底线与内部结构（`.metric/.tier-card/.rule/.callout/.alert-row/.path/td/.action-box/.liq-table/.level-row/.progress` 等）统一为 `#8b92a0` 灰线；语义色（`action-box` 左侧红条、`.ui-verdict-summary` 左侧蓝条）保持原色。
 
 ## 2. 字体与排版
 
@@ -42,12 +42,12 @@
 - 必须同时验收两个视口：桌面 **1440×900**、手机 **390×844**。
 - `document.documentElement.scrollWidth === document.documentElement.clientWidth`（允许 1px 误差），桌面与手机都不能横向溢出。
 - 顶部全站导航（旧页与主题页统一 `.site-header .top-nav`）与窄屏页内锚点（`.tc-subnav`）必须 `flex-wrap: wrap` 换行铺开，不能横向滚动裁掉右侧 Tab。
-- 顶部右上角控件（刷新按钮、主题选择框）：所有 17 页/主题必须同一高度且纵向中心对齐（桌面 34px，V2 32px，手机 32px）；刷新按钮文字必须单行 `white-space:nowrap`、宽度随内容自适应，禁止被交付包内联 `40×40` 规则压成竖排两行。
-- 顶部操作栏统一（强制）：全部 17 页的 `.top-actions` 由共享 `SiteHeader` 组件生成，整组控件（LIVE 状态 / 时间 / QQQ 开关 / 设置 / 刷新 / 主题下拉）统一靠右对齐（`justify-content:flex-end`），禁止单按钮 `margin-left:auto` 或逐页覆盖；手机端各控件统一 32px 高、间距一致、`cfg-btn` 32×32，操作栏控件数量按页面能力由同一模板 opts 决定；手机端 LIVE 无背景/无边框、贴最左并完整显示，更新时间桌面固定右上角、无边框/底色且带 `YYYY-MM-DD HH:MM:SS`。
+- 顶部右上角控件（刷新按钮、主题选择框）：所有 18 页/主题必须同一高度且纵向中心对齐（桌面 34px，V2 32px，手机 32px）；刷新按钮文字必须单行 `white-space:nowrap`、宽度随内容自适应，禁止被交付包内联 `40×40` 规则压成竖排两行。
+- 顶部操作栏统一（强制）：全部 18 页的 `.top-actions` 由共享 `SiteHeader` 组件生成，整组控件（LIVE 状态 / 时间 / QQQ 开关 / 设置 / 刷新 / 主题下拉）统一靠右对齐（`justify-content:flex-end`），禁止单按钮 `margin-left:auto` 或逐页覆盖；手机端各控件统一 32px 高、间距一致、`cfg-btn` 32×32，操作栏控件数量按页面能力由同一模板 opts 决定；手机端 LIVE 无背景/无边框、贴最左并完整显示，更新时间桌面固定右上角、无边框/底色且带 `YYYY-MM-DD HH:MM:SS`。
 - QQQ 叠加开关配色（强制）：轨道/滑块用 `currentColor`，按钮底色/边框/圆角/阴影必须与同主题最右侧主题选择按钮一致（复用主题规则），禁止为主题逐个写死黄色或其他强调色。
 - V4（TQQQ）配色（强制）：严禁黄色/金黄色/酸黄系（`#f2da1d`、`#fff3b8`、`#fffbe6`、`#fff1db`、`#b96508`、`#f5b942` 等），原黄色强调位统一改为黑白（黑底白字或白底黑框/中性灰），语义涨跌红/绿与既有主题色保持；覆盖主题页、旧页 V4、预判/对比模块与共享壳层。
 - 顶部组件统一（强制）：旧页与五主题页使用同一套 `public/site-header.css` 与 DOM（`header.topbar.site-header` + `div.ticker.site-header`），品牌行（logo + 落雨 · 页面标题 副标题 + 说明）与独立第二行导航；V1–V5 的品牌字号/字重/圆点色/logo 边框阴影/顶栏底色/分隔线/导航带与激活态只由 `site-header.css` 按 `html[data-theme]` 提供，同主题 `/etf?theme=x` 与 `/etf/x` 顶部逐项属性必须 0 diff（V4 为黑框偏移 logo + 中性浅色顶带/导航带 + 黑底白字激活，全主题**禁止黄色**）。窄屏顶栏控件必须可压缩（QQQ 标签文案隐藏、liveText 截断、主题选择框限宽），grid 子项用 `minmax(0,1fr)`/`min-width:0`，装饰性绝对定位元素必须被容器裁剪，确保 320px 起无横向溢出。
-- 全站页内导航宽屏（≥1180px）为左侧悬浮竖向纯图标栏 `#pageRail`（宽 56px、38×38 按钮、圆角 20px、blur(18px)，仅悬停 title/aria-label），覆盖五风格主题页与全部 12 个旧页（含 `/etf?theme=default`）；窄屏隐藏侧栏，主题页保留顶部 `.tc-subnav`，旧页显示正文顶部 `.page-rail-mobile` 可换行胶囊锚点。侧栏必须与正文保持 ≥12px 间距且不遮挡内容；**配色必须跟随主题**：默认暗色与 V2/V5 用深色毛玻璃 + 亮图标（默认 `rgba(22,32,36,0.66)` + `#f1f5f9` + 薄荷绿 `#46dba2` 激活，4.89:1 / 7.11:1），V1/V3/V4 浅色主题必须用浅色透明框 + 深色图标 + 对应主题强调色激活（对比度 5.61 / 9.03 / 13.02）；V2/V5 分别用蓝/金主题强调色（5.13 / 8.65）。禁止浅色主题配深色栏，禁止浅色低对比图标。
+- 全站页内导航宽屏（≥1180px）为左侧悬浮竖向纯图标栏 `#pageRail`（宽 56px、38×38 按钮、圆角 20px、blur(18px)，仅悬停 title/aria-label），覆盖五风格主题页、全部 12 个旧页与组件库页 `/api`（含 `/etf?theme=default`）；窄屏隐藏侧栏，主题页保留顶部 `.tc-subnav`，旧页显示正文顶部 `.page-rail-mobile` 可换行胶囊锚点。侧栏必须与正文保持 ≥12px 间距且不遮挡内容；**配色必须跟随主题**：默认暗色与 V2/V5 用深色毛玻璃 + 亮图标（默认 `rgba(22,32,36,0.66)` + `#f1f5f9` + 薄荷绿 `#46dba2` 激活，4.89:1 / 7.11:1），V1/V3/V4 浅色主题必须用浅色透明框 + 深色图标 + 对应主题强调色激活（对比度 5.61 / 9.03 / 13.02）；V2/V5 分别用蓝/金主题强调色（5.13 / 8.65）。禁止浅色主题配深色栏，禁止浅色低对比图标。
 - 宽表格在窄屏用容器内横向滚动或列折叠，页面级不得溢出。
 - 图表尺寸：同页同类图表高度一致；SVG `viewBox` 宽度必须等于容器实际可用宽度（按容器 `clientWidth` 重建，容器尺寸变化由 `SiteChart` 的 `ResizeObserver` 自动重建），禁止固定 1400/460 等固定宽度后靠 CSS 拉伸导致宽屏文字与柱体被等比放大。全站折线/柱状/漏斗统一由 `public/site-chart.{js,css}` 的 `SiteChart` 组件渲染，尺寸只读 `site-chart.css` 的全局 `--chart-*`（主折线 `--chart-main-height: 270px`、柱状/漏斗 `--chart-height: 164px`、tick 10px、label 11px、legend 10.5px；主题差异仅在 `html[data-pack="v1".."v5"]` 覆盖颜色变量，包括浅色主题 `--chart-label-color`），新增/调整图表只改变量。ETF 预判历史折线图由共享 `site-forecast.css`/`site-forecast.js` 渲染，桌面约 320px / 手机约 236px；全市场走势图桌面 440px / 手机约 330px。预判模块禁止横向滚动条：不设 `min-width`、不使用 `overflow-x:auto`，`≤880px` 表头隐藏降为分组列表。
 - 盘中预测折线图标签防重叠：0%（昨收）基准虚线与两端最小/最大百分比标签之间至少保留 86px 横向间距（不足时动态扩展 minP/maxP 域），不得出现标签/虚线重叠。

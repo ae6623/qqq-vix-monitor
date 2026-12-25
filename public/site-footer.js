@@ -18,7 +18,10 @@
     const text = disclaimer ? `${version}（${disclaimer}）` : version;
     const notice = CFG.FOOTER_NOTICE || '';
     const noticeHtml = notice ? `<span class="foot-notice" id="footerNotice" role="note">${esc(notice)}</span>` : '';
-    footer.innerHTML = `<div class="site-foot-inner"><span class="ver-pill" id="appVer" title="当前部署版本">${esc(text)}</span><button type="button" class="sg-entry foot-guide-btn" id="footStrategyGuide" data-strategy-guide-open aria-haspopup="dialog" aria-controls="strategyGuideModal" title="查看全站策略定义、标准、公式、示例与所在模块锚点">策略说明</button><span class="visit-count" id="visitCount" title="访问次数为累计 PV；访问人数按访客去重；当前在线为近 5 分钟内有访问的访客"><span class="visit-pv">访问次数：--</span> · <span class="visit-uv">访问人数：--</span> · <span class="visit-online">当前在线：--</span></span><span class="top-module" id="topModule" title="按模块点击率（模块内点击次数 / 模块曝光次数）统计最高">最受欢迎的模块：--</span><span class="top-theme" id="topTheme" title="按主题维度统计累计访问次数最高（不含默认主题）">最受欢迎的主题：--</span>${noticeHtml}</div>`;
+    const libraryHref = window.SiteQuery && typeof window.SiteQuery.append === 'function'
+      ? window.SiteQuery.append('/api')
+      : '/api';
+    footer.innerHTML = `<div class="site-foot-inner"><span class="ver-pill" id="appVer" title="当前部署版本">${esc(text)}</span><span class="foot-guide-links"><button type="button" class="sg-entry foot-guide-btn" id="footStrategyGuide" data-strategy-guide-open aria-haspopup="dialog" aria-controls="strategyGuideModal" title="查看全站策略定义、标准、公式、示例与所在模块锚点">策略说明</button><a class="sg-entry foot-guide-link" id="footComponentLibrary" href="${esc(libraryHref)}" title="查看全站共享组件库、组件规范、调用说明与组件截图示例">组件库</a></span><span class="visit-count" id="visitCount" title="访问次数为累计 PV；访问人数按访客去重；当前在线为近 5 分钟内有访问的访客"><span class="visit-pv">访问次数：--</span> · <span class="visit-uv">访问人数：--</span> · <span class="visit-online">当前在线：--</span></span><span class="top-module" id="topModule" title="按模块点击率（模块内点击次数 / 模块曝光次数）统计最高">最受欢迎的模块：--</span><span class="top-theme" id="topTheme" title="按主题维度统计累计访问次数最高（不含默认主题）">最受欢迎的主题：--</span>${noticeHtml}</div>`;
     document.body.appendChild(footer);
     loadVisitCount();
     setTimeout(loadVisitCount, 2000);

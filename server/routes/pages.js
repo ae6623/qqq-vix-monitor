@@ -48,6 +48,10 @@ function createPagesRoutes(ctx) {
       return serveShellPage(req, res, 'vol.html');
     }
 
+    if (url.pathname === '/api' || url.pathname === '/api/') {
+      return serveShellPage(req, res, 'api.html');
+    }
+
     if (url.pathname === '/m5' || url.pathname === '/m5/') {
       return serveShellPage(req, res, 'index.html');
     }

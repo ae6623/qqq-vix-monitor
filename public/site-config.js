@@ -96,6 +96,23 @@
     },
   ];
 
+  // 非 Tab 辅助页（底部入口或独立文档页）：供 nav.js 读取标题与顶栏能力，不进入顶部主导航
+  const AUX_PAGES = {
+    '/api': {
+      href: '/api',
+      label: '组件库',
+      title: '组件库', titleSub: '与文档',
+      sub: '共享组件清单 · 组件规范 · 调用说明 · 真实截图示例',
+      hasQqq: false,
+      showLive: false,
+      showRefresh: false,
+      showSettings: true,
+      tickerId: 'apiTicker',
+      tickerClass: 'api-ticker',
+      tickerMarquee: false,
+    },
+  };
+
   const PACKS = {
     v1: {
       theme: 'editorial',
@@ -346,6 +363,9 @@
     lhMonitor: { code: 'lihuo.monitor.main', name: '离火监控' },
     lhCompare: { code: 'lihuo.compare.main', name: '强弱对比' },
     ashareFrame: { code: 'ashare.frame.main', name: 'A股监控嵌入' },
+    clHero: { code: 'api.overview.hero', name: '组件库概览' },
+    clCatalog: { code: 'api.catalog.main', name: '组件目录' },
+    clDocs: { code: 'api.docs.rules', name: '组件规范与维护' },
   };
 
   window.SITE_CONFIG = {
@@ -360,6 +380,7 @@
     THEMES,
     PACK_THEME_PATHS,
     TABS,
+    AUX_PAGES,
     PACKS,
     RAILS,
     ANALYTICS_MODULES,

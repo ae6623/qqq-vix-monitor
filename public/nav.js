@@ -59,7 +59,9 @@
     return Array.isArray(tab.aliases) && tab.aliases.some((a) => normPath(a) === curPath);
   };
 
-  const curTab = TABS.find(isActiveTab) || TABS[0];
+  const curTab = TABS.find(isActiveTab) || (CFG.AUX_PAGES || {})[curPath] || TABS[0];
+  const showLive = curTab.showLive !== false;
+  const refreshId = curTab.showRefresh === false ? undefined : 'refreshBtn';
 
   // 1. 统一渲染顶部 <header class="topbar">
   const header = document.querySelector('header.topbar');
@@ -70,10 +72,10 @@
       titleSub: curTab.titleSub,
       sub: curTab.sub,
       themeSelected: curTheme.id,
-      showLive: true,
+      showLive,
       hasQqq: !!curTab.hasQqq,
       showSettings: true,
-      refreshId: 'refreshBtn',
+      refreshId,
       themeSelectId: 'themeSelect',
     });
     const themeSelect = header.querySelector('#themeSelect');
@@ -117,7 +119,7 @@
   // 2.5 全站共享设置面板（site-settings.js）：旧页与主题页同一实现
   if (window.SiteSettings) {
     window.SiteSettings.mount(document.getElementById('cfgBtn'));
-    window.SiteSettings.runAfterConfigLoad({ refreshId: 'refreshBtn', cfgId: 'cfgBtn' });
+    window.SiteSettings.runAfterConfigLoad({ refreshId: refreshId || null, cfgId: 'cfgBtn' });
   }
 
   // 3. 统一渲染 <nav class="top-nav ticker-nav">，并确保右侧页面指标插槽存在
@@ -143,7 +145,7 @@
 
   // 右侧实时行情条：自动包裹为无缝交易所跑马灯（悬停暂停）
   const tickerEl = curTab.tickerId ? document.getElementById(curTab.tickerId) : null;
-  if (tickerEl && tickerEl.classList.contains('vol-ticker')) {
+  if (curTab.tickerMarquee !== false && tickerEl && tickerEl.classList.contains('vol-ticker')) {
     let wrapping = false;
     const wrapMarquee = () => {
       if (wrapping) return;

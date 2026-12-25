@@ -42,11 +42,11 @@
 - **持久化**：切换结果写入 `localStorage['__dashboard_theme']`，页面加载时读取并写入 `html[data-theme]`；支持 `?theme=<id>` 直选（优先级高于 localStorage）。
 - **语义色不随主题变**：涨红 `#f87171` / 跌绿 `#34d399`、误差正橙 `#fbbf24` / 负蓝 `#60a5fa` 保持全站统一。
 - **按钮响应式**：复用 `.refresh-btn` 样式；≤720px 隐藏主题名文案仅保留图标，桌面与手机均不得产生横向溢出。
-- **验收**：11 页两视口切换各主题后 `body` 计算背景/文字色与对应 token 一致，刷新后保持，console 零 error。
+- **验收**：全部旧页与组件库页 `/api` 两视口切换各主题后 `body` 计算背景/文字色与对应 token 一致，刷新后保持，console 零 error。
 
 ## 页脚（强制）
 
-全站 17 页共用同一条底部页脚，由共享组件 `public/site-footer.{js,css}` 统一注入 `<footer id="tcFooter" class="site-foot">`，内容为部署版本号一句话 `#appVer`（`APP_VERSION` + 括号免责声明），灰色纯文本、无背景色无边框。新增页面**不需要也不允许**手写版本号或重复页脚；版本号变更只改 `public/site-config.js` 一处。
+全站 18 页（旧页 + 组件库页 `/api` + 五风格主题页）共用同一条底部页脚，由共享组件 `public/site-footer.{js,css}` 统一注入 `<footer id="tcFooter" class="site-foot">`，内容为部署版本号 `#appVer`（`APP_VERSION` + 括号免责声明）、策略说明 `#footStrategyGuide` 与组件库 `#footComponentLibrary` 入口（共用 `.foot-guide-links` 分组）、访问统计 `#visitCount`、最受欢迎模块/主题与最下方免责声明 `#footerNotice`，灰色纯文本、无背景色无边框。新增页面**不需要也不允许**手写版本号、入口或重复页脚；版本号变更只改 `public/site-config.js` 一处。
 
 ## 区块顺序（强制）
 

@@ -32,6 +32,10 @@ const PAGE_SHELL = {
     css: ['vol.css', 'market-panels.css'],
     js: ['market-panels.js', 'vol.js'],
   },
+  'api.html': {
+    css: ['component-library.css'],
+    js: ['component-library.js'],
+  },
   'leading.html': {
     css: ['vol.css', 'liquidity.css', 'leading.css', 'market-panels.css'],
     js: ['market-panels.js', 'leading.js'],

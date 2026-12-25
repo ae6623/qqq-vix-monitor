@@ -15,17 +15,18 @@
 - **每次迭代先判断组件化**：改哪一块就先 grep/查 specs 是否已有共享组件或应抽取；颜色走 token、文案走配置、交互与渲染走共享组件，禁止逐页/逐主题复制或补丁。
 - **禁止屎上雕花**：不在重复实现上叠覆盖规则、`!important`、页面特判或硬编码；发现第二份实现先合并成组件再改需求，同类问题一次全量收敛。
 - **组件灵活**：用 options / 配置 / CSS 变量 / 语义 token 适配多页多主题多尺寸；新增页面或主题只改配置/变量，不写死页面判断。
-- 抽组件后必须删除旧实现、同步全部引用页面（11 旧页 + 5 主题页）与 specs；本次改动若新增硬编码/重复实现/单页特判且无书面理由，视为不合格禁止提交。
+- 抽组件后必须删除旧实现、同步全部引用页面（旧页 + 组件库页 /api + 5 主题页，共 18 页）与 specs；本次改动若新增硬编码/重复实现/单页特判且无书面理由，视为不合格禁止提交。
 
 ## 2. 服务端规则
 
-- 分层结构（强制）：`server.js` 仅保留入口装配、重启握手与监听；`dispatch(req,res)` 按 `ops-api` → `vol-m5-api` → `market-api` → `pages` 顺序分发（保持原路由匹配顺序）；HTTP/缓存辅助统一在 `server/middleware.js`（`send/readJsonBody/etagOf/serveFile/createCachedJsonRoute`）；运维接口在 `server/routes/ops-api.js`，波动率与 M5 接口在 `server/routes/vol-m5-api.js`，市场数据接口在 `server/routes/market-api.js`（模块级 JSON 缓存 key 指纹逐字保留），页面/旧路由兼容/主题页/数据桥接/静态兜底在 `server/routes/pages.js`；M5 状态构建与抓取解析在 `lib/m5-state.js`；启动预热与定时刷新在 `server/scheduler.js`；旧页公共 head/scripts 注入在 `server/html-shell.js`。新增路由必须挂到对应 `server/routes/*.js`，不得回写 `server.js` 单文件。
+- 分层结构（强制）：`server.js` 仅保留入口装配、重启握手与监听；`dispatch(req,res)` 按 `ops-api` → `vol-m5-api` → `strategy-api` → `component-api` → `market-api` → `pages` 顺序分发（保持原路由匹配顺序）；HTTP/缓存辅助统一在 `server/middleware.js`（`send/readJsonBody/etagOf/serveFile/createCachedJsonRoute`）；运维接口在 `server/routes/ops-api.js`，波动率与 M5 接口在 `server/routes/vol-m5-api.js`，市场数据接口在 `server/routes/market-api.js`（模块级 JSON 缓存 key 指纹逐字保留），页面/旧路由兼容/主题页/数据桥接/静态兜底在 `server/routes/pages.js`；M5 状态构建与抓取解析在 `lib/m5-state.js`；启动预热与定时刷新在 `server/scheduler.js`；旧页公共 head/scripts 注入在 `server/html-shell.js`。新增路由必须挂到对应 `server/routes/*.js`，不得回写 `server.js` 单文件。
 - **所有上游请求必须走缓存层**；请求处理函数禁止直接调用采集函数。
 - 新增数据源必须在 `openspec/specs/data-and-cache/spec.md` 的 TTL 表登记，TTL 与调度周期一致。
 - 上游失败返回旧快照并标 `stale: true`，不抛 500；错误信息短（主机名+错误码），不透传长 URL/HTML。
 - 响应体大对象用 `MemCache.json()` 缓存 `JSON.stringify` 结果。
 - 代理可选默认直连，禁止硬编码开发机代理；新源遇 403/418/429 先查请求头/访问约束，不要先改 TTL。
 - 派生指标在服务端计算，前端禁止重算；接口字段新增保持向后兼容（缺字段页面显示 `--`）。
+- 组件库注册表（强制）：`lib/component-library.js` 是组件文档（分类/清单/规范要点/调用说明/示例/截图/加载顺序/铁律/维护流程）的唯一事实来源，`server/routes/component-api.js` 提供 `GET /api/components`，组件库页 `/api`（`public/api.html` + `component-library.{js,css}`）只消费该接口；新增/修改共享组件必须同步更新注册表、`openspec/specs/components/spec.md`、必要截图（`node scripts/capture-component-shots.js`）并通过 `node scripts/test-component-library.js`；禁止在页面或文档复制第二份组件元数据。
 - 策略算法统一契约（强制）：跨模块策略核心统一在 `lib/strategies/` 维护——纯算法拆分到独立核心模块（`qqq-top3-core.js` / `strategy-lab.js` / `m5-tier.js` 等）并由原业务模块复用，适配模块通过 `contract.js` 的 `defineStrategy()` 注册到 `lib/strategies/index.js`；元数据必须完整（`id/group/groupLabel/name/summary/definition/standards/formulas/example/params/tab{href,label,module,anchor[,themeAnchor]}/codeRef`），求值函数只读统一入参（`bars/weeklyBars/min30Bars/series/points/rows/state/market/context/params`）并输出统一信封（`ok/strategyId/name/asOf/signal/score/exposure/confidence/reasons/metrics/detail/error`），禁止在求值函数内发起上游请求或读取页面状态；策略说明数据只从 `GET /api/strategies` 下发，禁止前端硬编码定义/公式/示例/锚点；新增或修改策略必须同步元数据、`scripts/test-strategies.js` 与既有策略单测。
 
 ## 3. 前端规则
@@ -33,10 +34,10 @@
 - DOM 查询统一 `const $ = (id) => document.getElementById(id)`；用户输入/上游文本插入 HTML 前必须 `esc()`。
 - 外部 JSON 与状态字段做空值/`Number.isFinite` 防护；异步竞态用签名或 in-flight 去重，避免旧响应覆盖新状态。
 - 图表 hover 必须 `requestAnimationFrame` 合并，缓存 `getBoundingClientRect` 并在 resize/重绘失效。
-- 共享组件与配置只用 `public/site-config.js`、`public/pin-banner.{js,css}`、`public/site-footer.{js,css}`、`public/strategy-guide.{js,css}` 等单一来源，禁止复制；新增公共脚本/样式只改 `server/html-shell.js` 的 `BASE_CSS/THEME_CSS/BASE_JS` 或 `PAGE_SHELL`（旧页）与主题页清单（主题页），不得逐页手写重复标签。
+- 共享组件与配置只用 `public/site-config.js`、`public/pin-banner.{js,css}`、`public/site-footer.{js,css}`、`public/strategy-guide.{js,css}`、`public/component-library.{js,css}`、`lib/component-library.js` 等单一来源，禁止复制；新增公共脚本/样式只改 `server/html-shell.js` 的 `BASE_CSS/THEME_CSS/BASE_JS` 或 `PAGE_SHELL`（旧页与组件库页 `/api`）与主题页清单（主题页），不得逐页手写重复标签。
 - 前端公共基建（强制）：`window.App`（`bus` 事件 `app:refresh`/`data:updated`/`node:expanded`/`theme:changed`/`viewport:resized` + `registry`）、`window.AppDom`（`$`/`esc`/`fmt*`/`toneCls` 唯一实现，挂回 `UIKit`）、`window.AppApi`（`getJson` fetch 去重 + 超时、`createCachedClient`）；新代码与迁移模块统一使用，禁止再复制第二套工具/事件总线/fetch 样板。
 - 样式分层：`public/styles/layers.css` 声明 `@layer reset, tokens, base, components, modules, pages, themes, overrides`，`public/styles/tokens.css` 是语义别名层唯一来源（`--c-*`/`--s-*`/`--r-*`/`--font-*`，颜色只引用既有主题变量不重复定义）；新样式优先用语义 token；`themes.css` 既有 `!important` 迁移前必须用计算样式基线验证零 diff。
-- 首屏壳层就绪门：全部 17 页加载 `site-header.css` 的 `html:not(.site-ready) body` 隐藏规则（3 秒 failsafe），共享 `etf-node.js` 在 `DOMContentLoaded` 标记 `html.site-ready`；禁止各页自行添加隐藏/显示脚本或内联样式。
+- 首屏壳层就绪门：全部 18 页加载 `site-header.css` 的 `html:not(.site-ready) body` 隐藏规则（3 秒 failsafe），共享 `etf-node.js` 在 `DOMContentLoaded` 标记 `html.site-ready`；禁止各页自行添加隐藏/显示脚本或内联样式。
 - 主题页扩展只加独立文件（`theme-chrome`、`etf-peers`）与共享组件（`site-forecast`、`site-chart` 等）并注入 DOM，不改交付包原有渲染逻辑。
 - 主题/视觉改动必须同时检查默认暗色与浅色主题（V1/V3/V4）以及深色 V2/V5；保留 A 股涨红跌绿语义。
 - 动效统一（强制）：折叠/展开、打开引导动效、自动滚动、策略说明弹层等交互动效必须实现在共享组件（`etf-node.js` / `site-forecast.js` / `site-module-fold.js` / `strategy-guide.js`）并对旧页与五主题页同时生效；禁止只在默认页接线导致主题页遗漏，新增页面/主题必须一并纳入同一动效验收。
