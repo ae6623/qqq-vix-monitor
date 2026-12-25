@@ -19,8 +19,9 @@
 
 ## 2. 服务端规则
 
-- 分层结构（强制）：`server.js` 仅保留入口装配、重启握手与监听；`dispatch(req,res)` 按 `ops-api` → `vol-m5-api` → `strategy-api` → `component-api` → `market-api` → `pages` 顺序分发（保持原路由匹配顺序）；HTTP/缓存辅助统一在 `server/middleware.js`（`send/readJsonBody/etagOf/serveFile/createCachedJsonRoute`）；运维接口在 `server/routes/ops-api.js`，波动率与 M5 接口在 `server/routes/vol-m5-api.js`，市场数据接口在 `server/routes/market-api.js`（模块级 JSON 缓存 key 指纹逐字保留），页面/旧路由兼容/主题页/数据桥接/静态兜底在 `server/routes/pages.js`；M5 状态构建与抓取解析在 `lib/m5-state.js`；启动预热与定时刷新在 `server/scheduler.js`；旧页公共 head/scripts 注入在 `server/html-shell.js`。新增路由必须挂到对应 `server/routes/*.js`，不得回写 `server.js` 单文件。
+- 分层结构（强制）：`server.js` 仅保留入口装配、重启握手与监听；`dispatch(req,res)` 按 `ops-api` → `vol-m5-api` → `strategy-api` → `component-api` → `market-api` → `pages` 顺序分发（保持原路由匹配顺序）；HTTP/缓存辅助统一在 `server/middleware.js`（`send/readJsonBody/etagOf/serveFile/createCachedJsonRoute`）；运维接口在 `server/routes/ops-api.js`，波动率与 M5 接口在 `server/routes/vol-m5-api.js`，市场数据接口在 `server/routes/market-api.js`（模块级 JSON 缓存 key 指纹逐字保留），页面/旧路由兼容/主题页/数据桥接/静态兜底在 `server/routes/pages.js`；M5 状态构建与抓取解析在 `lib/m5-state.js`；启动预热与定时刷新在 `server/scheduler.js`；页面壳层与静态资源输出统一经 `server/middleware.js`（原生 zlib Brotli/Gzip + ETag/304 + Vary）与 `server/html-shell.js`（`PAGE_SHELL`/`THEMED_SHELL`/`renderPage`/`renderThemedPage` + `/assets/bundle/*` 零构建内存合并，调试单文件可用 `NO_ASSET_BUNDLE=1`），旧页与 5 套主题页统一由壳层清单注入 head/scripts，禁止逐页手写公共 `<link>/<script>`；新增路由必须挂到对应 `server/routes/*.js`，不得回写 `server.js` 单文件。
 - **所有上游请求必须走缓存层**；请求处理函数禁止直接调用采集函数。
+- 上游 HTTP 抓取统一调用 `lib/http-client.js`（`PROXY`/`hostOf`/`buildCurlArgs`/`fetchGet`/`curlGet`），禁止业务模块反向依赖 `lib/liquidity.js`；存量直接依赖可另开 change 迁移。
 - 缓存基础设施单一来源（强制）：跨模块 SQLite 快照缓存统一复用 `lib/kv-cache.js`（L1 内存 + L2 `kv` + single-flight + stale-while-revalidate + normalize 回写保留原 `updated_at`），跨模块日线合并与空字段初始化统一走 `lib/local-history.js`，所有 Tab 数据缓存 key 必须登记到 `lib/cache-registry.js` 并通过 `GET /api/cache/stats.modules` 可巡检；禁止在模块内复制 `mem/memAt/inflight/readCache/writeCache` 样板或逐接口打空数组补丁；`m5-state`、`vol-alerts` 等非标准缓存也必须双写 SQLite `kv` 并接入启动预热。
 - 启动初始化与读路径（强制）：`server/scheduler.js` 启动即预热各模块磁盘缓存、告警缓存、M5 状态与本地历史；缺失日线由 `warmLocalHistories()` 用既有腾讯源补齐并写入 `daily_closes`，各模块后台刷新前等待 `localHistoryReady`；所有快照（含全池扫描）过期但存在旧值时立即返回旧值并标记 `cached:true, stale:true, refreshing:true` 后台刷新，不阻塞首屏。
 - 新增数据源必须在 `openspec/specs/data-and-cache/spec.md` 的 TTL 表登记，TTL 与调度周期一致。
@@ -36,9 +37,9 @@
 - DOM 查询统一 `const $ = (id) => document.getElementById(id)`；用户输入/上游文本插入 HTML 前必须 `esc()`。
 - 外部 JSON 与状态字段做空值/`Number.isFinite` 防护；异步竞态用签名或 in-flight 去重，避免旧响应覆盖新状态。
 - 图表 hover 必须 `requestAnimationFrame` 合并，缓存 `getBoundingClientRect` 并在 resize/重绘失效。
-- 共享组件与配置只用 `public/site-config.js`、`public/pin-banner.{js,css}`、`public/site-footer.{js,css}`、`public/strategy-guide.{js,css}`、`public/component-library.{js,css}`、`lib/component-library.js` 等单一来源，禁止复制；新增公共脚本/样式只改 `server/html-shell.js` 的 `BASE_CSS/THEME_CSS/BASE_JS` 或 `PAGE_SHELL`（旧页与组件库页 `/api`）与主题页清单（主题页），不得逐页手写重复标签。
-- 前端公共基建（强制）：`window.App`（`bus` 事件 `app:refresh`/`data:updated`/`node:expanded`/`theme:changed`/`viewport:resized` + `registry`）、`window.AppDom`（`$`/`esc`/`fmt*`/`toneCls` 唯一实现，挂回 `UIKit`）、`window.AppApi`（`getJson` fetch 去重 + 超时、`createCachedClient`）；新代码与迁移模块统一使用，禁止再复制第二套工具/事件总线/fetch 样板。
-- 样式分层：`public/styles/layers.css` 声明 `@layer reset, tokens, base, components, modules, pages, themes, overrides`，`public/styles/tokens.css` 是语义别名层唯一来源（`--c-*`/`--s-*`/`--r-*`/`--font-*`，颜色只引用既有主题变量不重复定义）；新样式优先用语义 token；`themes.css` 既有 `!important` 迁移前必须用计算样式基线验证零 diff。
+- 共享组件与配置只用 `public/site-config.js`、`public/pin-banner.{js,css}`、`public/site-footer.{js,css}`、`public/strategy-guide.{js,css}`、`public/component-library.{js,css}`、`public/core/{app-runtime,dom-utils,api-client,ui-primitives,svg-chart-kit,chart-time-brush}.js`、`public/config/page-modules.js`、`lib/component-library.js` 等单一来源，禁止复制；新增共享脚本/样式只改 `server/html-shell.js` 的 `BASE_CSS/THEME_CSS/BASE_JS/THEMED_COMMON_CSS/THEMED_PRE_JS/THEMED_POST_JS` 与 `PAGE_SHELL/THEMED_SHELL` 清单（自动注入 10 旧页 + 5 主题页），不得逐页手写重复标签；模块元数据登记到 `public/config/page-modules.js`。
+- 前端公共基建（强制）：统一运行时 `window.App = { bus, registry, dom, fmt, api, chart, pageModules, ui, timeBrush }`：`app-runtime.js` 提供 `bus`（事件 `app:refresh`/`data:updated`/`node:expanded`/`theme:changed`/`viewport:resized`/`chart:hover-date`）与 `registry`；`dom-utils.js` 挂 `App.dom`（`$`/`esc`/`debounce`/`rafThrottle`）与 `App.fmt` 并保持 `AppDom`（`esc` 全站唯一实现，禁止业务脚本重复定义，`lint-arch` 上限 1）/`UIKit` 兼容；`api-client.js` 挂 `App.api`（`getJson` 去重 + 超时、`createCachedClient`）并保留 `AppApi`；`svg-chart-kit.js` 挂 `App.chart`（`niceStep/niceTicks/scaleLinear/polylinePath/attachCrosshair`，尚无 `createSvg`）；`ui-primitives.js` 挂 `App.ui`（`stateBox/pillGroup/kpiStrip/termTip`）；`chart-time-brush.js` 挂 `App.timeBrush` 并桥接 `ChartZoom.syncBrush`；新代码与迁移模块统一使用，禁止再复制第二套工具/事件总线/fetch 样板。
+- 样式分层：`public/styles/layers.css` 声明 `@layer reset, tokens, base, components, modules, pages, themes, overrides`，`public/styles/tokens.css` 是语义别名层唯一来源（`--c-*`/`--s-*`/`--r-*`/`--font-*`，含 `--c-up-bg`/`--c-down-bg`/`--c-warn-bg`/`--c-accent-bg`/`--c-chart-grid`/`--c-chart-axis`/`--c-tooltip-bg` 等，颜色只引用既有主题变量不重复定义）；新样式必须用语义 token，禁止新增 `!important` 与业务 CSS 硬编码 Hex，提交前必须通过 `node scripts/lint-arch.js`（当前基线 `!important=487`、`hardcodedHex=2073`、`escDefs=1`，零增量债务）；`themes.css` 既有 `!important` 迁移前必须用计算样式基线验证零 diff。
 - 首屏壳层就绪门：全部 18 页加载 `site-header.css` 的 `html:not(.site-ready) body` 隐藏规则（3 秒 failsafe），共享 `etf-node.js` 在 `DOMContentLoaded` 标记 `html.site-ready`；禁止各页自行添加隐藏/显示脚本或内联样式。
 - 主题页扩展只加独立文件（`theme-chrome`、`etf-peers`）与共享组件（`site-forecast`、`site-chart` 等）并注入 DOM，不改交付包原有渲染逻辑。
 - 主题/视觉改动必须同时检查默认暗色与浅色主题（V1/V3/V4）以及深色 V2/V5；保留 A 股涨红跌绿语义。
@@ -55,7 +56,7 @@
 4. 先读 `openspec/specs/` 对应规范（视觉/组件/开发/测试/数据缓存/布局/主题页），**先改规范再改代码**（若引入新约束）。
 5. 实现：先抽/复用组件，再改业务；一次改动只解决一件事，小步提交。
 6. 测试：按 `openspec/specs/testing/spec.md` 跑完整验收矩阵，保存实测输出；未通过不进入下一步。
-7. 收尾：勾选 tasks、proposal 状态改「已实现」、REQ 状态改「已实现」并补验收数据、更新 `openspec/specs/`（长期约束）、更新 `README.md` 与 `AGENTS.md` 顶部 2026-12-17 更新说明行（行首锚定 `| 2026-12-17 |`，不要用会误匹配反引号内 `|` 的正则）。
+7. 收尾：勾选 tasks、proposal 状态改「已实现」、REQ 状态改「已实现」并补验收数据、更新 `openspec/specs/`（长期约束）、更新 `README.md` 与 `AGENTS.md` 顶部当日更新说明行（同一日期仅保留一行大方向摘要，细节归档 `docs/CHANGELOG.md`）。
 8. 语义化 commit（`<type>(<scope>): <中文简述>`，body 说明为什么），一个 commit 只做一件事；完成后直接 `git push`（不 force）。
 
 ## 5. 失败即停（防止连续瞎改）
