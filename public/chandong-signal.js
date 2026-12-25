@@ -204,6 +204,7 @@
       pending: false,
       scan: null,
       scanLoading: false,
+      scanAutoTried: false,
       scanError: '',
       filter: 'all',
       hoverVisIdx: null,
@@ -2041,6 +2042,10 @@
       setupResizeObserver(container, st);
       drawCharts(container, st);
       updateReadout(container, st, null);
+      if (!st.scan && !st.scanLoading && !st.scanAutoTried) {
+        st.scanAutoTried = true;
+        runScan(container, st, false);
+      }
     } else {
       if (st.ro) {
         try { st.ro.disconnect(); } catch (_) { /* 忽略 */ }

@@ -257,6 +257,27 @@ async function fetchTencentKline(secid, limit = 320) {
 
 > 原因：并发请求日 K 极易触发腾讯 HTML 拦截页；共享串行队列（核心 ETF 与全市场对比共用）可避免被限流。
 
+### 美股日 K（禅动系统主源）
+
+- 美股 K 线**必须带交易所后缀**，直接用 `usQQQ` 只返回 2 条稀疏记录；带 `.OQ`（纳斯达克）/`.AM`（NYSE Arca）等后缀后 `newfqkline/get` 可返回最多 640 根完整前复权日 K。
+- 后缀通过腾讯 smartbox 精确解析，不硬编码：
+
+```bash
+curl -s -H 'User-Agent: Mozilla/5.0' -H 'Referer: https://gu.qq.com/' \
+  'https://smartbox.gtimg.cn/s3/?q=QQQ&t=us'
+# → v_hint="us~qqq.oq~纳指100ETFInvesco~...^..."
+```
+
+```js
+// lib/tencent-kline.js
+parseTencentUsHint(text, 'QQQ') // → 'usQQQ.OQ'
+resolveTencentUsCode('SPY')     // → 'usSPY.AM'（进程内缓存 + 在途合并）
+fetchTencentUsDaily('QQQ', 640) // → [{ t:'2026-12-24', o, h, l, c, v }, ...]
+```
+
+- 行格式 `[date, open, close, high, low, volume, {}, ...]`，输出统一为 `{t,o,h,l,c,v}`，按日期升序去重并丢弃 OHLC 非正/非法行。
+- 与 A 股日 K 共用 `tencentSerial` 串行队列（300ms 间隔）、HTML 拦截检查与单次退避重试；`BTC-USD` 无腾讯现货代码（`usBTC` 是 Grayscale 迷你 ETF，不能冒充现货），调用方必须走兜底链并如实降级。
+
 ---
 
 ## 四、最小独立调用示例
@@ -270,9 +291,13 @@ curl -s -H 'User-Agent: Mozilla/5.0' -H 'Referer: https://gu.qq.com/' \
 curl -s -H 'User-Agent: Mozilla/5.0' -H 'Referer: https://gu.qq.com/' \
   'https://qt.gtimg.cn/q=usQQQ'
 
-# 日 K 前复权
+# 日 K 前复权（A 股）
 curl -s -H 'User-Agent: Mozilla/5.0' -H 'Referer: https://gu.qq.com/' \
   'https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get?param=sh513100,day,,,320,qfq'
+
+# 日 K 前复权（美股，需先用 smartbox 查后缀，例：QQQ → usQQQ.OQ）
+curl -s -H 'User-Agent: Mozilla/5.0' -H 'Referer: https://gu.qq.com/' \
+  'https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get?param=usQQQ.OQ,day,,,640,qfq'
 ```
 
 ---
@@ -286,6 +311,8 @@ curl -s -H 'User-Agent: Mozilla/5.0' -H 'Referer: https://gu.qq.com/' \
 | `lib/etf-peers.js` | `fetchTencentQuotes()` | 全市场纳指 ETF/LOF 行情兜底 |
 | `lib/etf.js` | `fetchSinaKline()` 代码复用 | 新浪日 K 兜底，使用 `tencentCode()` |
 | `lib/tencent-kline.js` | `fetchTencentKline()` / `parseTencentKline()` | 日 K 前复权共享采集（串行 + 重试） |
+| `lib/tencent-kline.js` | `fetchTencentUsDaily()` / `resolveTencentUsCode()` / `parseTencentUsBars()` | 美股日 K 共享采集（smartbox 后缀解析 + 640 根 + 串行） |
+| `lib/chandong.js` | `fetchDailyChain()` → `fetchTencentDaily()` | 禅动日线腾讯优先，Yahoo/东财/新浪/本地兜底 |
 | `lib/etf.js` | `fetchEtfKline()` 调用链 | 东财日 K → 腾讯日 K → 新浪日 K → Yahoo |
 
 ---
