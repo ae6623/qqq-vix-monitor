@@ -182,14 +182,56 @@ rm data/dashboard.db && node server.js
 
 ### 系统架构图
 
-![系统架构图](./docs/assets/architecture.svg)
+```mermaid
+flowchart TB
+  subgraph Browser["① 浏览器层（10 旧页 + 5 五风格主题页 + /api 组件库，共 16 页）"]
+    OldPages["旧页 /etf /m5 /ashare /vol /leading /flows /liquidity /commodities /lihuo /api"]
+    ThemedPages["五风格主题页 /etf/{editorial,terminal,briefing,tqqq,cyberhud}"]
+    Runtime["统一前端运行时 window.App（app-runtime / dom-utils / api-client / svg-chart-kit / page-modules）"]
+    SharedUI["共享组件与样式（site-config / site-header / site-footer / site-forecast / qqq-top3-strategy / chandong-signal / cftc-speculative / styles/tokens.css）"]
+    OldPages --> Runtime
+    ThemedPages --> Runtime
+    Runtime --> SharedUI
+  end
 
-- **① 浏览器层**：12 个旧页（`html[data-theme]` + `themes.css`）与 5 个五风格主题页（`public/etf-themed/v1..v5.html`），共 17 页；全部加载同一套共享配置与组件。
-- **② 共享配置与组件层**：`site-config.js`（含 `ANALYTICS_MODULES` 点分模块映射）、`site-header.css`、`site-settings.{js,css}`、`site-footer.{js,css}`、`site-analytics.js`、`site-forecast.{js,css}`、`pin-banner.{js,css}`、`page-rail.{js,css}`、`site-chart.{js,css}`、`themes.css`、`ui-kit.js`，单一来源，禁止逐页复制常量或重复实现。
-- **③ 数据入口**：旧页 / 主题页走 `/api/*` JSON；五风格主题页同时通过 `/data/public_etf.json | public_vol.json | public_m5.json` 数据桥读取同一份缓存（只读，不触发上游）；全站埋点以 `POST /api/analytics/collect` 批量上报（`sendBeacon`/`fetch keepalive`）。
-- **④ 服务端分层**：Node.js 原生 `http`，零框架、CommonJS；`server.js` 仅做入口装配、重启握手与监听；`server/routes/*` 按运维 / 波动率-M5 / 市场数据 / 页面分组路由（保持原匹配顺序），`server/middleware.js` 提供响应、ETag、静态文件与 JSON 缓存路由工厂，`server/scheduler.js` 编排启动预热与定时刷新，`server/html-shell.js` 为旧页注入公共 `<link>`/`<script>`；`lib/m5-state.js` 独立承载 M5 状态构建与抓取解析；自然刻度定时调度、配置读写 / 备份 / 自重启回滚、埋点采集与统计接口均按原契约保留。
-- **⑤ 业务模块层**：`lib/*` 按职责分为波动率与情绪、纳指先行与 ETF、宏观与机构、利率与大宗、基础设施（含 `lib/analytics.js` 埋点内存缓存与 30 秒异步落库）五组（见图中模块清单）。
-- **⑥ 持久化与上游**：SQLite `data/dashboard.db`（`kv` / `daily_closes` / `daily_meta` / `analytics_*` 7 张埋点表）、`data/state-cache.json`、只读基线 `data/seed/`；外部数据源全部经 `lib/api-cache.js` 访问。
+  subgraph Edge["② 服务端接入、壳层与零构建打包层（Node 22+ 原生 http）"]
+    Middleware["server/middleware.js（原生 zlib Brotli/Gzip + ETag/304 + 限流）"]
+    HtmlShell["server/html-shell.js（旧页 + 五主题页统一壳层注入 & /assets/bundle/* 内存合并）"]
+    Routes["server/routes/*（pages / market-api / vol-m5-api / strategy-api / component-api / ops-api）"]
+    Scheduler["server/scheduler.js（启动预热 + 15 分钟整点刷新 + 埋点 30s 刷库）"]
+    Middleware --> Routes
+    Routes --> HtmlShell
+  end
+
+  subgraph Domain["③ 业务与纯策略核心层（CommonJS 零依赖）"]
+    Strategies["lib/strategies/*（13 策略统一契约 · QQQ 三策略四档阶梯波段引擎等）"]
+    MarketMods["lib/*（etf / etf-v2-engine / qqq-top3-strategy / chandong / cftc-speculative / liquidity / fed / buybacks / cta / leading / commodities / lihuo）"]
+    HttpClient["lib/http-client.js（统一 curl -4 / fetch 降级与代理回退客户端）"]
+    CacheLayer["lib/api-cache.js + lib/kv-cache.js（L1 内存 + L2 SQLite · SWR + Single-Flight）"]
+    MarketMods --> Strategies
+    MarketMods --> CacheLayer
+    MarketMods --> HttpClient
+  end
+
+  subgraph Storage["④ 存储与外部数据源"]
+    SQLite["SQLite data/dashboard.db（kv / daily_closes / analytics_* 7 表）+ data/seed/ 只读种子"]
+    Upstreams["外部数据源（腾讯 / 东财 / 新浪 / Yahoo / FRED / CFTC / 美国财政部 / CNN）"]
+  end
+
+  Browser -- "HTML / /assets/bundle/* (br/gzip immutable) / /api/* / /data/public_*.json" --> Edge
+  Routes --> Domain
+  Scheduler --> Domain
+  CacheLayer --> SQLite
+  HttpClient --> Upstreams
+```
+
+![系统架构图（静态版）](./docs/assets/architecture.svg)
+
+- **① 浏览器层与统一运行时**：10 个旧页（`html[data-theme]` + `themes.css`）与 5 套五风格主题页（`public/etf-themed/v1..v5.html`）+ `/api` 共享组件库；统一通过 `window.App`（`app-runtime` / `dom-utils` / `api-client` / `svg-chart-kit` / `page-modules`）提供事件总线、DOM/格式化工具、请求去重、共享 SVG 图表原语与声明式模块清单。
+- **② 共享配置与样式体系**：`site-config.js` 为全站唯一配置源，`styles/layers.css` + `styles/tokens.css` 提供统一语义 Token（涨红跌绿、背景、图表网格与浮层变量）；共享组件覆盖顶栏、页脚、置顶条、页内导航、实时预判 V1/V2（含视图切换胶囊）、QQQ 三大稳健策略、禅动买卖点、CFTC 投机持仓与多策略回测库。
+- **③ 服务端接入、统一壳层与零构建核心包合并**：Node.js 22+ 原生 `http`，零框架、CommonJS。`server/middleware.js` 提供原生 `zlib` Brotli/Gzip 压缩与 ETag/304；`server/html-shell.js` 统一接管全部 10 个旧页与 5 套主题页壳层注入，并通过 `/assets/bundle/{core.css,theme-ui.css,core.js,themed-common.css,themed-post.js}?v=<hash>` 零构建内存合并（主题页首屏请求 **52 → 16**，核心包体积 **-70%~-83%**，`NO_ASSET_BUNDLE=1` 可一键回退）。
+- **④ 业务与纯策略核心层**：`lib/strategies/*` 收敛全站核心策略纯算法（含 QQQ 三大稳健策略四档阶梯波段引擎 `qqq-top3-core.js`、禅动、M5+、V2 因子引擎等），`lib/http-client.js` 独立承载统一上游 HTTP 客户端，解除业务模块间的反向耦合。
+- **⑤ 持久化与静态门禁**：SQLite `data/dashboard.db`（`kv` / `daily_closes` / `daily_meta` / `analytics_*` 7 张埋点表）、`data/state-cache.json`、只读基线 `data/seed/`；配套零依赖架构门禁 `scripts/lint-arch.js` 锁死壳层接入与前端债务基线。
 
 ### 数据流转与工作流
 
@@ -291,6 +333,11 @@ rm data/dashboard.db && node server.js
 | POST | `/api/analytics/collect` | 埋点批量上报（PV / 点击 / 曝光 / 复制；48KB 上限、单批最多 80 条；仅写内存缓存并立即返回 `{ok, accepted}`） |
 | GET | `/api/analytics/summary?days=7&recent=100` | 埋点汇总：日时间序列（PV/UV/点击/曝光/复制）、页面/点击/曝光/复制明细、浏览记录（含 IP/UA/theme）、主题排行（排除 `default`）、模块 CTR 排行（`modules/topModule`）与页面流转路径 |
 | GET | `/api/analytics/count` | 页脚统计：累计 PV、累计去重 UV、近 5 分钟在线去重访客、主题排行（排除 `default`）与模块 CTR 排行（`topModule` 含 `target/label/clicks/exposures/ratePct`）；叠加未落库内存缓存 |
+| GET | `/api/qqq-top3-strategy` | QQQ 三大稳健策略（BOLL+RSI 拐头 / KDJ 拐点 / 20 日极值分位反转，四档阶梯波段仓位 40%–100%） |
+| GET | `/api/chandong/signal?symbol=QQQ` | 量化 · 美股买卖点分析系统（单票深度三周期 + 预B/预S + 大盘广度定锚；`/api/chandong/scan` 全池 16 股扫描） |
+| GET | `/api/strategies` | 全站 13 个策略统一契约说明与参数（支持 `POST /api/strategies/evaluate`） |
+| GET | `/api/components` | 共享组件库单一注册表（28 组件 / 5 分类 / 调用示例与截图，驱动 `/api` 页） |
+| GET | `/assets/bundle/:name?v=<hash>` | 零构建核心静态资产内存合并端点（`core.css` / `theme-ui.css` / `core.js` / `themed-common.css` / `themed-post.js`，Brotli/Gzip + immutable） |
 | GET | `/api/config` | 读取/保存运行配置（脱敏返回） |
 | GET/POST | `/api/config/backup` | 配置导出/导入备份 |
 | POST | `/api/restart` | 网页触发服务自重启（配合 `/api/restart/status`） |
@@ -350,18 +397,19 @@ rm data/dashboard.db && node server.js
 ```
 .
 ├── server.js                # HTTP 服务入口（装配、重启握手、监听）
-├── server/                  # 服务端分层：middleware.js / routes/* / scheduler.js / html-shell.js
-├── lib/                     # 各模块采集、派生与缓存（m5-state.js 承载 M5 状态；analytics.js 埋点内存缓存与 30s 刷库）
-├── public/                  # 12 个旧页 + etf-themed/ 5 个主题页（packs/* 外置）
-│   ├── core/                # App 运行时（bus/registry）、DOM 工具、API 客户端
+├── server/                  # 服务端分层：middleware.js（Brotli/Gzip + ETag）/ html-shell.js（15 页统一壳层与零构建 bundle）/ routes/* / scheduler.js
+├── lib/                     # 采集、派生与缓存（http-client.js 统一上游客户端；strategies/* 策略纯算法核心；analytics.js 埋点）
+├── public/                  # 10 个旧页 + etf-themed/ 5 个主题页（全部接入 html-shell）
+│   ├── core/                # window.App 运行时（app-runtime / dom-utils / api-client / svg-chart-kit）
+│   ├── config/              # page-modules.js 声明式页面模块注册表
 │   ├── modules/etf/         # 旧页 ETF 渲染子模块（format/render/forecast/kill5d/charts）
 │   ├── modules/etf-peers/   # ETF 对比模块纯工具子模块
-│   ├── styles/              # layers.css / tokens.css 语义分层
-│   └── …                    # 共享组件（site-* / site-fold.css / pin-banner / page-rail / ui-kit / nav）
-├── scripts/vol-monitor.js   # 命令行监控（一次性 / 循环）
+│   ├── styles/              # layers.css / tokens.css 语义分层与变量
+│   └── …                    # 共享组件（site-* / qqq-top3-strategy / chandong-signal / cftc-speculative / pin-banner / page-rail / ui-kit / nav）
+├── scripts/                 # lint-arch.js 架构门禁 + 各模块离线单测（test-qqq-top3-strategy / test-svg-chart-kit 等）+ vol-monitor.js
 ├── data/
 │   └── seed/                # 种子基线（真实数据快照，随仓库分发）
-├── docs/                    # 需求记录、效果图（screenshots/）
+├── docs/                    # 需求记录、架构方案、效果图（screenshots/）
 ├── openspec/                # 变更提案与规范
 │   ├── changes/             # 每个需求一个目录
 │   └── specs/               # 沉淀后的长期规范
@@ -376,7 +424,7 @@ rm data/dashboard.db && node server.js
 
 | 日期 | 核心迭代变化 |
 |---|---|
-| 2026-12-26 | QQQ 三大稳健策略切换为左侧波段「低买高卖」引擎并完成波段阈值校准与全链路一致性修复（永不清仓，过热减半 / 低吸补满，规则 / 参数 / 触发价与文案统一服务端单一来源，缓存升级 v7）；完成架构现代组件化与页面体验升级 P0–P3（服务端原生 Brotli/Gzip 压缩与核心资产零构建合并，五套主题页统一接入 html-shell 首屏请求 52→16、架构静态门禁、统一 App 运行时与声明式模块配置、共享 SVG 图表原语引擎与独立 HTTP 客户端解耦，以及 V1/V2 视图切换、禅动观察池筛选与 A 股页 100dvh 加载态）；细节优化 |
+| 2026-12-26 | QQQ 三大稳健策略升级为四档阶梯波段「高抛低吸」引擎（40%/60%/80%/100% 永不清仓，三大严格因果拐点引擎 BOLL+RSI 拐头 / KDJ 超买超卖 / 20 日极值分位反转，精准捕获大顶大底、Calmar 跑赢基准，缓存升级 v8）；完成架构现代组件化与页面体验升级 P0–P3（服务端原生 Brotli/Gzip 压缩与核心资产零构建合并，五套主题页统一接入 html-shell 首屏请求 52→16、架构静态门禁、统一 App 运行时与声明式模块配置、共享 SVG 图表原语引擎与独立 HTTP 客户端解耦，以及 V1/V2 视图切换、禅动观察池筛选、A 股页 100dvh 加载态与 README 架构图更新）；细节优化 |
 | 2026-12-25 | 资金流与仓位新增模块 5「CFTC 全球资产投机资金持仓」并扩展大宗商品组（金融组 TFF Leveraged Funds 纳斯达克100 / 标普500 / BTC / 10 年期美债 + 大宗商品组 Disaggregated Managed Money WTI原油 / 天然气 / 钯金 / 玉米共 8 标的、分组胶囊与分节口径说明，年度 ZIP 按年缓存 + Socrata 兜底，多空增减仓拆解 / 5 年分位 / 近 52 周净头寸折线，全主题共享组件）；纳指 ETF 预判 V2 新增美股休市日境内独立定价模式（绝对墙钟新鲜度屏蔽冻结海外源、已定价隔离与配置化境内权重矩阵，休市芯片/依据/因子拆解全主题适配）；策略与风控模块 2 新增「量化 · 美股买卖点分析系统」（周/日/30F 三周期共振定调、主副同步双图 6 图层、风控/分批计划/点位天梯/2 年无未来函数回测、16 只全池扫描雷达与观察池，零依赖共享组件全主题适配）并补齐三阶六级预B/预S 一阶预警信号与大盘广度定锚（主图中性胶囊、回测独立统计、风控/分批计划及全池扫描 12 列联动、SPX/NDX 买卖力道 2.0 与 McClellan 1.0 定锚条、弱势拐头排雷置顶与仓位 ×0.70、主图共享缩放与时间轴、量化日线腾讯主源与全池扫描首屏自动加载、深度拆解双栏自动均衡排布）；纳指 ETF 预判 V2 实时预判历史补齐 15:00 与收盘尾段（共享盘前末笔兜底与 V1/V2 实际收盘价）；纳指 ETF 模块 1 下方新增「QQQ 三大稳健策略」共享组件（超级趋势 / 50-20 均线 / 海龟突破，腾讯主源近期日线、近端样本净值回撤对照、下一触发点位与自定义成本仓位计划，旧页编号折叠 ⑥ 与五主题页同步适配，并完善看多红/看空绿高亮、时间轴与大号信号三角点位价、仓位计划公式与条件 ✅/❌、主题页图表加大与指标/策略筛选；量化买卖点首屏新增本地快照与广度/单票旧缓存先返，接口毫秒返回；ETF 与全部非 iframe Tab 统一模块编号与父子折叠层级（旧页与五主题页 ① 预判→② QQQ 三策略→③ 中期选举→④ 全市场对比，动态插入自动重排、子节点父前缀派生，其余 Tab 顶层编号折叠全量回归）；QQQ 三策略折线图新增信号归属与同日共振合并标注、按宽高错位防重叠与单策略筛选淡化高亮，「反弹 vs 反转」MA200 状态栏，浮层与仓位计划联动右侧减仓纪律及只读本地快照的左侧防洗盘参考（零新增请求）；QQQ 三策略核心信号算法调优（超级趋势 2 日确认、50-20 双均线条件与下一触发价闭合、海龟非周五 2ATR 硬止损、MA200 下超卖暂缓割肉与成本止盈仅在转弱/过热触发，规则/参数/缓存 v3 同步）；策略核心算法统一模块化与底部策略说明弹窗（`lib/strategies/` 统一契约 13 个策略 / 7 分组、纯核心拆分与 `GET /api/strategies` + `POST /api/strategies/evaluate`，全站页脚入口动画弹层展示定义/标准/公式/示例/参数/代码入口与 Tab/主题页锚点，支持筛选搜索与 sharecode 透传）；共享组件库文档与 `/api` 组件库页（`lib/component-library.js` 单一注册表、`GET /api/components`、28 组件/5 分类/20 张真实截图与调用说明、页脚「组件库」入口、全主题适配与返回首页 sharecode 透传）；全 Tab 模块缓存巡检与空数据初始化（共享 `kv-cache`/`local-history`/`cache-registry`、38 项缓存 38/38 命中、M5 状态与告警双写 SQLite、过期快照与全池扫描 SWR 不阻塞）；修复 QQQ 三大稳健策略采集入口 shiftDateStr 未定义导致 HTTP 500（核心导出日期辅助函数）；细节优化 |
 | 2026-12-24 | 策略与风控模块 2 新增「多策略回测与实盘加减仓引擎」（2011–2026 16 年 11 组 24 套策略、四格决策卡 / 精准触发价 / 逐年与样本外校验，共享组件全主题适配）；策略库新增「杠杆做多（不做空）」Tab 并默认选中（4 套仅做多策略真实回测、仓位恒 ≥ 0%）；策略库信号确认写明方向/触发条件并整行高亮已满足条件；策略库样本外校验改 ✅/❌ 并通过行加温柔浅红底；策略库逐年收益对比默认仅列跑赢年份并支持展开全部与全年涨跌列；修复不加杠杆口径下全部筛选点不动；全站顶部导航第 3 位新增「A股监控」Tab（`/ashare`，iframe 嵌入）；修复全站（含五风格主题页、根路径与旧路由跳转）sharecode 透传回归；细节优化 |
 | 2026-12-23 | 纳指 ETF 预判 V2 重构为配置化多因子引擎并接入 161130 场内均价因子，升级为溢价走廊与杀溢价回归专版（按标的溢价天花板与高溢价钝化 Beta、国泰-华夏价差走廊、161130 均价锚、实时天花板警示胶囊，旧溢价轨迹/结构因子默认关闭），新增成交额区间与盘中 U 型量价拟合因子（5/10/20 日均额四象限 + 15 分钟进度拟合与天花板分流 + 停牌/零成交安全门控），旧页与五主题页共享因子贡献拆解；修复 V2 动态溢价双计与因子权重（正交溢价输入、T-1 历史、暂停申购去惩罚与组上限、双擎同向阻尼、161130 置信度提权、V2 复盘回退）；旧页底部新增 V1/V2 实时预判算法说明、昨日整点实例与逐步代入计算说明；策略与风控新增上涨驱动力拆解模块（5 维模型、三窗口切换、多源日线交集与 VIX 复用、全主题共享组件）；新增因子引擎单测与双视口验收；精简 README/AGENTS 更新说明并归档详细记录；细节优化 |
