@@ -104,6 +104,7 @@
         ['综合判定', '#sec-verdict', 'check'],
         ['三标的溢价', '#sec-watchlist', 'eye'],
         ['今日预判', '#etfForecastModule', 'target'],
+        ['QQQ三策略', '#qqqTop3StrategyThemeBox', 'trend'],
         ['全市场对比', '#etfPeersModule', 'table'],
         ['5 日杀溢价', '#sec-kill5d', 'shield'],
         ['公允价值', '#sec-fairvalue', 'scales'],
@@ -117,6 +118,7 @@
       name: 'V2 精密终端',
       subs: [
         ['今日预判', '#etfForecastModule', 'target'],
+        ['QQQ三策略', '#qqqTop3StrategyThemeBox', 'trend'],
         ['全市场对比', '#etfPeersModule', 'table'],
         ['行情总览', '#watchlistBlock', 'gauge'],
         ['单标的诊断', '#inspectorSection', 'magnifier'],
@@ -129,6 +131,7 @@
       name: 'V3 私财简报',
       subs: [
         ['今日预判', '#etfForecastModule', 'target'],
+        ['QQQ三策略', '#qqqTop3StrategyThemeBox', 'trend'],
         ['全市场对比', '#etfPeersModule', 'table'],
         ['晨会结论', '#lead', 'sun'],
         ['决策矩阵', '#matrix', 'grid'],
@@ -144,6 +147,7 @@
       subs: [
         ['现在', '#sec-now', 'bolt'],
         ['今日预判', '#etfForecastModule', 'target'],
+        ['QQQ三策略', '#qqqTop3StrategyThemeBox', 'trend'],
         ['全市场对比', '#etfPeersModule', 'table'],
         ['杀溢价评估', '#sec-deep', 'shield'],
         ['历史曲线', '#sec-charts', 'chart'],
@@ -157,6 +161,7 @@
       subs: [
         ['策略总览', '#sec-hud', 'home'],
         ['今日预判', '#etfForecastModule', 'target'],
+        ['QQQ三策略', '#qqqTop3StrategyThemeBox', 'trend'],
         ['全市场对比', '#etfPeersModule', 'table'],
         ['综合判定', '#sec-verdict', 'check'],
         ['杀溢价', '#sec-kill5d', 'shield'],
@@ -172,6 +177,7 @@
   const RAILS = {
     '/etf': [
       ['今日预判', '#etfForecastModule', 'target'],
+      ['QQQ三策略', '#qqqTop3StrategyBox', 'trend'],
       ['全市场对比', '#etfPeersModule', 'table'],
       ['综合判定', '#etfVerdictCard', 'check'],
       ['杀溢价评估', '#etfKillCard', 'shield'],

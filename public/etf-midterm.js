@@ -161,7 +161,7 @@
       const prev = card.querySelector('#etfMidtermCard');
       const wasOpen = !!(prev && prev.open);
       const sum = window.EtfNode
-        ? window.EtfNode.summaryHtml('⑥', '中期选举走势对比 2026 vs 2018', {
+        ? window.EtfNode.summaryHtml('⑦', '中期选举走势对比 2026 vs 2018', {
           pillHtml: `<span class="mt-pill">${esc(keys.map((k) => (k === 'qqq' ? 'QQQ' : '标普500')).join(' + '))}</span>`,
           subHtml: `<span class="etp-node-sub">${esc(summarySub)}</span>`,
         })
@@ -646,18 +646,26 @@
     const anchor = fcMod || sec;
     if (!anchor) return;
     let box = document.getElementById('etfMidtermThemeBox');
+    const qqqBox = document.getElementById('qqqTop3StrategyThemeBox');
     if (!box) {
       box = document.createElement('div');
       box.id = 'etfMidtermThemeBox';
       box.className = 'mt-theme-box etp-chart-scope';
       const fold = anchor.closest ? anchor.closest('details.site-fold-node') : null;
-      if (fold && fold.parentElement) fold.parentElement.insertBefore(box, fold.nextSibling);
+      if (qqqBox && qqqBox.parentElement) qqqBox.parentElement.insertBefore(box, qqqBox.nextSibling);
+      else if (fold && fold.parentElement) fold.parentElement.insertBefore(box, fold.nextSibling);
       else if (anchor.parentElement) anchor.parentElement.insertBefore(box, anchor.nextSibling);
       else anchor.appendChild(box);
     } else {
       box.classList.add('etp-chart-scope');
     }
+    placeAfterQqq(qqqBox, box);
     mount(box, { node: true });
+  }
+
+  function placeAfterQqq(qqqBox, midBox) {
+    if (!qqqBox || !midBox || !qqqBox.parentElement || qqqBox.parentElement !== midBox.parentElement) return;
+    if (midBox.previousElementSibling !== qqqBox) qqqBox.parentElement.insertBefore(midBox, qqqBox.nextSibling);
   }
 
   readState();
@@ -665,6 +673,8 @@
     const host = document.getElementById('etfMidtermBox') || document.getElementById('etfMidtermThemeBox');
     if (host && typeof host._mtRun === 'function') return host._mtRun(!!force);
     return null;
+  }, _placeAfterQqq: (qqqBox) => {
+    placeAfterQqq(qqqBox, document.getElementById('etfMidtermThemeBox'));
   } };
 
   document.addEventListener('DOMContentLoaded', () => {

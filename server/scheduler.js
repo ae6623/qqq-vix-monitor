@@ -15,6 +15,7 @@ const { getInstitutional } = require('../lib/institutional');
 const { getBuybacks, warmupBuybacks } = require('../lib/buybacks');
 const { getEtf, warmupEtf, TTL_MS: ETF_REFRESH_MS } = require('../lib/etf');
 const { getEtfMidterm, warmupEtfMidterm } = require('../lib/etf-midterm');
+const { getQqqTop3Strategy, warmupQqqTop3Strategy } = require('../lib/qqq-top3-strategy');
 const { getPackFeedsJson } = require('../lib/etf-pack-feed');
 const { scheduleAligned } = require('../lib/schedule');
 const { getLihuo, warmupLihuo } = require('../lib/lihuo');
@@ -144,6 +145,12 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   console.log(`[cache] 中期选举走势 SQLite 预热=${etfMidtermWarmed ? 'yes' : 'no'}`);
   setTimeout(() => getEtfMidterm({ force: false }).catch((e) => console.warn('[etf-midterm] 刷新失败:', e.message)), etfMidtermWarmed ? 20000 : 2500);
   setInterval(() => getEtfMidterm({ force: true }).catch((e) => console.warn('[etf-midterm] 刷新失败:', e.message)), 12 * 3600 * 1000);
+
+  // 12c. QQQ 三大稳健策略（近 2 年走势 + 当前触发点位）：启动读缓存，60 分钟刷新一次
+  const qqq3Warmed = warmupQqqTop3Strategy();
+  console.log(`[cache] QQQ 三策略 SQLite 预热=${qqq3Warmed ? 'yes' : 'no'}`);
+  setTimeout(() => getQqqTop3Strategy({ force: false }).catch((e) => console.warn('[qqq-top3-strategy] 刷新失败:', e.message)), qqq3Warmed ? 21000 : 3000);
+  setInterval(() => getQqqTop3Strategy({ force: true }).catch((e) => console.warn('[qqq-top3-strategy] 刷新失败:', e.message)), 60 * 60 * 1000);
 
   // 13. 九紫离火监控（水命专属）：启动即从 SQLite 预热，之后每 30 分钟一次
   const LIHUO_REFRESH_MS = 30 * 60 * 1000;

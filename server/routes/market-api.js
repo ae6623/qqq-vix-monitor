@@ -13,6 +13,7 @@ const { getBuybacks } = require('../../lib/buybacks');
 const { getCftcSpeculative, SCOPE: CFTC_SPEC_SCOPE } = require('../../lib/cftc-speculative');
 const { getEtf } = require('../../lib/etf');
 const { getEtfMidterm } = require('../../lib/etf-midterm');
+const { getQqqTop3Strategy } = require('../../lib/qqq-top3-strategy');
 const { getLihuo } = require('../../lib/lihuo');
 const { send } = require('../middleware');
 
@@ -26,6 +27,7 @@ let buybacksJson = { key: '', body: '' };
 let cftcSpecJson = { key: '', body: '' };
 let etfJson = { key: '', body: '' };
 let etfMidtermJson = { key: '', body: '' };
+let qqqTop3Json = { key: '', body: '' };
 let lihuoJson = { key: '', body: '' };
 
 function createMarketRoutes() {
@@ -159,6 +161,18 @@ function createMarketRoutes() {
         const key = `${out.updatedAt}|${out.cached}|${out.stale}|${out.asOf}|${(out.errors || []).join(';')}`;
         if (etfMidtermJson.key !== key) etfMidtermJson = { key, body: JSON.stringify(out) };
         return send(res, 200, etfMidtermJson.body);
+      } catch (e) {
+        return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
+      }
+    }
+
+    if (url.pathname === '/api/qqq-top3-strategy') {
+      try {
+        const force = url.searchParams.get('refresh') === '1';
+        const out = await getQqqTop3Strategy({ force });
+        const key = `${out.updatedAt}|${out.cached}|${out.stale}|${out.asOf}|${out.source}|${(out.errors || []).join(';')}`;
+        if (qqqTop3Json.key !== key) qqqTop3Json = { key, body: JSON.stringify(out) };
+        return send(res, 200, qqqTop3Json.body);
       } catch (e) {
         return send(res, 500, JSON.stringify({ error: String(e.message || e) }));
       }

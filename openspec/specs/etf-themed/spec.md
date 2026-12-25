@@ -104,10 +104,16 @@
 - `site-forecast.js` 的 `renderTheme()` 渲染后在 `#etfForecastModule` 内 V2 之后依次创建宿主 `#etfDiffThemeBox.etf-diff-box.etf-diff-theme-box`、`#etfReviewThemeBox.etf-review-box.etf-review-theme-box`，并在 `window` 派发 `etf-api-data`（detail 为 `/api/etf` 载荷）；两组件监听事件自动渲染，节点编号通过 `SiteForecast.themePrefix()` 读取外层 ① 徽标前缀派生为 `①-3`（差异对照）/ `①-4`（每日复盘），不新增顶层模块，不改变 ① 预判 / ② 全市场对比 / ③+ 主题专属顺序。
 - 差异对照渲染 `#etfDiffCard`（与旧页 ④ 同一组件：实时折线 / 区间泳道 / 偏差条 + 历史共同样本对照）；每日复盘渲染 `#etfReviewFold`（KPI 摘要、三标的复盘卡、V2 对照行、分标的开收盘区间预判 `#etfFcGrid`），默认折叠、展开后按真实宽度重绘、刷新保持展开状态；桌面 1440×900 / 手机 390×844 零 console error、零横向溢出。
 
+## QQQ 三大稳健策略模块（`qqq-top3-strategy.css` / `qqq-top3-strategy.js`）
+
+- 旧页 `/etf?theme=default`（编号折叠节点 ⑥）与 5 个主题页必须共用 `/qqq-top3-strategy.css` + `/qqq-top3-strategy.js`（`window.SiteQqqTop3Strategy`），主题页加载顺序为 `qqq-top3-strategy.css` 在 `etf-review.css` 之后、`etf-midterm.css` 之前，`qqq-top3-strategy.js` 在 `site-module-fold.js` 之后、`etf-midterm.js` 之前；禁止为某个主题复制渲染或样式。
+- 主题页由 `SiteQqqTop3Strategy.mountTheme()` 在 `#etfForecastModule` 所在外层折叠节点之后、`#etfMidtermThemeBox` 之前插入唯一宿主 `#qqqTop3StrategyThemeBox`（非折叠卡片，不占顶层编号）；数据来自 `/api/qqq-top3-strategy`，公共刷新按钮经 `theme-chrome.js` 的 `refreshAll()` 联动 `SiteQqqTop3Strategy.refresh(true)`；`SITE_CONFIG.PACKS[pack].subs` 在「今日预判」之后登记 `['QQQ三策略', '#qqqTop3StrategyThemeBox', 'trend']`。
+- 内容与旧页同源：三策略状态与下一触发价卡、双视图手写 SVG（近期走势 6M/1Y/2Y + 图层开关 + 6 条参考位 + 历史信号 + 共享 `ChartZoom` + rAF 悬停；近期样本周频净值与水下回撤 + 4 列绩效表）、自定义成本仓位计划（`localStorage['__qqq_top3_cost_v1']`）、数据源标签（腾讯 / 新浪 / Yahoo / 东方财富 / SQLite）与近期样本口径免责声明；配色只走 `--q3s-*` token（默认暗色 + `html[data-theme="editorial|briefing|tqqq"]` 浅色 + `html[data-pack="v1".."v5"]` 五主题覆盖），涨红 `#f87171` / 跌绿 `#34d399`，桌面 1440×900 / 手机 390×844 零 console error、零横向溢出。
+
 ## 中期选举走势对比模块（`etf-midterm.css` / `etf-midterm.js`）
 
-- 旧页 `/etf`（节点 ⑥）与 5 个主题页必须共用 `/etf-midterm.css` + `/etf-midterm.js`（`window.EtfMidterm`），主题页加载顺序为 `etf-midterm.css` 在 `site-forecast.css` 之后、`etf-midterm.js` 在 `site-module-fold.js` 之后；禁止为某个主题复制图表渲染或样式。
-- 主题页由 `EtfMidterm.mountTheme()` 注入唯一宿主 `#etfMidtermThemeBox.mt-theme-box.etp-chart-scope`，位置在 `#etfForecastModule` 外层折叠节点（`details.site-fold-node`）之后（无外层节点时紧跟 `#etfForecastModule`），不改交付包 DOM；宿主带 `.etp-chart-scope` 以继承 `etf-peers.css` 的 `--etp-*` 五套主题 token（同时在 `etf-midterm.css` 内按 `html[data-theme]` / `html[data-pack]` 映射 `--mt-*` 语义变量）；`.mt-theme-node` 直接以非折叠卡片渲染（不走 `EtfNode` 编号节点）。
+- 旧页 `/etf`（节点 ⑦，位于 QQQ 三大稳健策略 ⑥ 之后）与 5 个主题页必须共用 `/etf-midterm.css` + `/etf-midterm.js`（`window.EtfMidterm`），主题页加载顺序为 `etf-midterm.css` 在 `qqq-top3-strategy.css` 之后、`etf-midterm.js` 在 `qqq-top3-strategy.js` 之后；禁止为某个主题复制图表渲染或样式。
+- 主题页由 `EtfMidterm.mountTheme()` 注入唯一宿主 `#etfMidtermThemeBox.mt-theme-box.etp-chart-scope`，位置在 `#qqqTop3StrategyThemeBox` 之后（无该宿主时按 `#etfForecastModule` 外层折叠节点之后兜底），不改交付包 DOM；宿主带 `.etp-chart-scope` 以继承 `etf-peers.css` 的 `--etp-*` 五套主题 token（同时在 `etf-midterm.css` 内按 `html[data-theme]` / `html[data-pack]` 映射 `--mt-*` 语义变量）；`.mt-theme-node` 直接以非折叠卡片渲染（不走 `EtfNode` 编号节点）。
 - 主题页与旧页同源：默认选中 QQQ + 标普 500（`localStorage['__etf_midterm_ui_v2']`），所有已选标的都显示 2018 回撤/修复两行标注与 2026 末端价格标签且防重叠，悬停读数条 `.mt-rd-*` 颜色高亮；缩放工具栏与底部时间轴刷选带复用共享 `ChartZoom` 与 `UIKit.mountTimeBrush`，主题页宿主 `.etp-chart-scope` 同时提供 `--ui-chart-*` 主题映射，工具栏/刷选带配色随 V1–V5 主题变化，禁止为某个主题复制缩放/滑带/标注实现。
 - 主题页数据读取 `/api/etf-midterm`，刷新按钮经公共刷新联动 `EtfMidterm.refresh(true)`；SVG 标注（`.mt-label/.mt-anno/.mt-anno-sub`）带 `--mt-bg-2` 描边光晕保证浅色/深色主题下可读，桌面 1440×900 / 手机 390×844 零 console error、零横向溢出、标签/标注零重叠（含缩放与刷选后）。
 

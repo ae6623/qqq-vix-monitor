@@ -118,6 +118,9 @@
         try { window.EtfPackCache.setApi(data); } catch (e) {}
       }
       renderAll(data);
+      if (force && window.SiteQqqTop3Strategy && typeof window.SiteQqqTop3Strategy.refresh === 'function') {
+        try { await window.SiteQqqTop3Strategy.refresh(true); } catch (e) {}
+      }
       if (force && window.EtfMidterm && typeof window.EtfMidterm.refresh === 'function') {
         try { await window.EtfMidterm.refresh(true); } catch (e) {}
       }
@@ -236,6 +239,8 @@
       renderSrPanel();
     } else if (t.id === 'etfPeersCard') {
       if (typeof window.repaintEtfPeers === 'function') window.repaintEtfPeers();
+    } else if (t.id === 'qqqTop3StrategyCard') {
+      if (window.SiteQqqTop3Strategy && typeof window.SiteQqqTop3Strategy.repaint === 'function') window.SiteQqqTop3Strategy.repaint();
     } else if (t.id === 'etfMidtermCard') {
       if (window.EtfMidterm && typeof window.EtfMidterm.repaint === 'function') window.EtfMidterm.repaint();
     }

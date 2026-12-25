@@ -238,6 +238,9 @@
       if (typeof window.refreshEtfForecast === 'function') {
         await window.refreshEtfForecast(true);
       }
+      if (window.SiteQqqTop3Strategy && typeof window.SiteQqqTop3Strategy.refresh === 'function') {
+        await window.SiteQqqTop3Strategy.refresh(true);
+      }
       if (typeof window.refreshEtfPeers === 'function') {
         const shared = window.EtfPackCache && typeof window.EtfPackCache.peekApi === 'function'
           ? window.EtfPackCache.peekApi()
