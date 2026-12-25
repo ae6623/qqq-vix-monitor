@@ -21,6 +21,8 @@
 
 - 分层结构（强制）：`server.js` 仅保留入口装配、重启握手与监听；`dispatch(req,res)` 按 `ops-api` → `vol-m5-api` → `strategy-api` → `component-api` → `market-api` → `pages` 顺序分发（保持原路由匹配顺序）；HTTP/缓存辅助统一在 `server/middleware.js`（`send/readJsonBody/etagOf/serveFile/createCachedJsonRoute`）；运维接口在 `server/routes/ops-api.js`，波动率与 M5 接口在 `server/routes/vol-m5-api.js`，市场数据接口在 `server/routes/market-api.js`（模块级 JSON 缓存 key 指纹逐字保留），页面/旧路由兼容/主题页/数据桥接/静态兜底在 `server/routes/pages.js`；M5 状态构建与抓取解析在 `lib/m5-state.js`；启动预热与定时刷新在 `server/scheduler.js`；旧页公共 head/scripts 注入在 `server/html-shell.js`。新增路由必须挂到对应 `server/routes/*.js`，不得回写 `server.js` 单文件。
 - **所有上游请求必须走缓存层**；请求处理函数禁止直接调用采集函数。
+- 缓存基础设施单一来源（强制）：跨模块 SQLite 快照缓存统一复用 `lib/kv-cache.js`（L1 内存 + L2 `kv` + single-flight + stale-while-revalidate + normalize 回写保留原 `updated_at`），跨模块日线合并与空字段初始化统一走 `lib/local-history.js`，所有 Tab 数据缓存 key 必须登记到 `lib/cache-registry.js` 并通过 `GET /api/cache/stats.modules` 可巡检；禁止在模块内复制 `mem/memAt/inflight/readCache/writeCache` 样板或逐接口打空数组补丁；`m5-state`、`vol-alerts` 等非标准缓存也必须双写 SQLite `kv` 并接入启动预热。
+- 启动初始化与读路径（强制）：`server/scheduler.js` 启动即预热各模块磁盘缓存、告警缓存、M5 状态与本地历史；缺失日线由 `warmLocalHistories()` 用既有腾讯源补齐并写入 `daily_closes`，各模块后台刷新前等待 `localHistoryReady`；所有快照（含全池扫描）过期但存在旧值时立即返回旧值并标记 `cached:true, stale:true, refreshing:true` 后台刷新，不阻塞首屏。
 - 新增数据源必须在 `openspec/specs/data-and-cache/spec.md` 的 TTL 表登记，TTL 与调度周期一致。
 - 上游失败返回旧快照并标 `stale: true`，不抛 500；错误信息短（主机名+错误码），不透传长 URL/HTML。
 - 响应体大对象用 `MemCache.json()` 缓存 `JSON.stringify` 结果。

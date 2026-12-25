@@ -5,13 +5,13 @@
 const path = require('path');
 const apiCache = require('../lib/api-cache');
 const { collect: collectVol, DATA_DIR: VOL_DIR, loadDaily: volLoadDaily } = require('../lib/vol-core');
-const { logAlerts: volLogAlerts } = require('../lib/vol-alerts');
-const { getLiquidity } = require('../lib/liquidity');
-const { getCta } = require('../lib/cta');
-const { getLeading } = require('../lib/leading');
-const { getCommodities } = require('../lib/commodities');
-const { getFed } = require('../lib/fed');
-const { getInstitutional } = require('../lib/institutional');
+const { logAlerts: volLogAlerts, warmupAlerts } = require('../lib/vol-alerts');
+const { getLiquidity, warmupLiquidity } = require('../lib/liquidity');
+const { getCta, warmupCta } = require('../lib/cta');
+const { getLeading, warmupLeading } = require('../lib/leading');
+const { getCommodities, warmupCommodities } = require('../lib/commodities');
+const { getFed, warmupFed } = require('../lib/fed');
+const { getInstitutional, warmupInstitutional } = require('../lib/institutional');
 const { getBuybacks, warmupBuybacks } = require('../lib/buybacks');
 const { getEtf, warmupEtf, TTL_MS: ETF_REFRESH_MS } = require('../lib/etf');
 const { getEtfMidterm, warmupEtfMidterm } = require('../lib/etf-midterm');
@@ -22,13 +22,52 @@ const { getLihuo, warmupLihuo } = require('../lib/lihuo');
 const { getRallyDriver, warmupRallyDriver } = require('../lib/rally-driver');
 const { getStrategyLab, warmupStrategyLab } = require('../lib/strategy-lab');
 const { getCftcSpeculative, warmupCftcSpeculative } = require('../lib/cftc-speculative');
-const { getChandong, warmupChandong } = require('../lib/chandong');
+const { getChandong, getChandongScan, warmupChandong } = require('../lib/chandong');
+const { warmLocalHistories } = require('../lib/local-history');
+const { renormalizeAll } = require('../lib/kv-cache');
 const { getVolState, getFearGreed, getOverlay, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
-function startScheduler({ DATA_DIR, warmFromDisk }) {
+function startScheduler({ DATA_DIR, warmFromDisk, getState }) {
   /* ---------------- 启动即构建缓存 ---------------- */
-  // 0. M5+ 页：先把上次落盘的状态灌进内存，首访不等网络
-  warmFromDisk();
+  // 0. M5+ 页：先把上次落盘的状态灌进内存，首访不等网络；无缓存则立即用本地原始文件初始化
+  const m5Warmed = warmFromDisk();
+  console.log(`[cache] M5+ 状态预热=${m5Warmed ? 'yes' : 'no'}`);
+  if (!m5Warmed && typeof getState === 'function') {
+    Promise.resolve(getState(false))
+      .then(() => console.log('[cache] M5+ 状态已初始化并写入 SQLite'))
+      .catch((e) => console.warn('[cache] M5+ 状态初始化失败:', e && e.message ? e.message : e));
+  }
+
+  // 0b. 波动率告警：文件/ SQLite 二选一预热，缺失时初始化空记录入 kv
+  const alertWarm = warmupAlerts();
+  console.log(`[cache] 波动率告警预热=yes count=${alertWarm.count} source=${alertWarm.source}`);
+
+  // 0c. 本地历史单一来源：先合并本地快照与 daily_closes，缺标的再用腾讯美股日线初始化
+  const localHistoryReady = warmLocalHistories()
+    .then((report) => {
+      const part = Object.entries(report)
+        .map(([sym, r]) => `${sym}:${r.count}/${r.source}${r.error ? '(err)' : ''}`)
+        .join(' ');
+      console.log(`[cache] 本地历史预热完成 ${part}`);
+      const changed = renormalizeAll();
+      if (changed.length) console.log(`[cache] 本地历史补齐重规范化: ${changed.join(',')}`);
+      return report;
+    })
+    .catch((e) => {
+      console.warn('[cache] 本地历史预热异常:', e && e.message ? e.message : e);
+      return {};
+    });
+
+  // 0d. 各模块 SQLite 磁盘快照预热（0ms，不碰网络；空字段由本地历史在 normalize 中补齐）
+  const warmed = {
+    流动性: warmupLiquidity(),
+    CTA: warmupCta(),
+    纳指先行: warmupLeading(),
+    大宗商品: warmupCommodities(),
+    美联储: warmupFed(),
+    机构持仓: warmupInstitutional(),
+  };
+  console.log(`[cache] 模块 SQLite 预热 ${Object.entries(warmed).map(([k, v]) => `${k}=${v ? 'yes' : 'no'}`).join(' ')}`);
 
   // 1. 先把库里已有的数据灌进内存（毫秒级，不碰网络）
   cacheWarmup()
@@ -68,10 +107,12 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   setTimeout(refreshOverlay, 30000);
   setInterval(refreshOverlay, OVERLAY_REFRESH_MS);
 
-  // 5. 全球流动性：启动 5 秒后刷一次，之后每 30 分钟一次
+  // 5. 全球流动性：启动 5 秒后刷一次，之后每 30 分钟一次（刷新前等待本地历史就绪）
   const LIQ_REFRESH_MS = 30 * 60 * 1000;
   function refreshLiquidity() {
-    return getLiquidity({ force: true }).catch((e) => console.warn('[liquidity] 刷新失败:', e.message));
+    return localHistoryReady
+      .then(() => getLiquidity({ force: true }))
+      .catch((e) => console.warn('[liquidity] 刷新失败:', e.message));
   }
   setTimeout(refreshLiquidity, 5000);
   setInterval(refreshLiquidity, LIQ_REFRESH_MS);
@@ -79,7 +120,9 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   // 6. CTA 监控：启动 6 秒后刷一次，之后每 30 分钟一次
   const CTA_REFRESH_MS = 30 * 60 * 1000;
   function refreshCta() {
-    return getCta({ force: true }).catch((e) => console.warn('[cta] 刷新失败:', e.message));
+    return localHistoryReady
+      .then(() => getCta({ force: true }))
+      .catch((e) => console.warn('[cta] 刷新失败:', e.message));
   }
   setTimeout(refreshCta, 6000);
   setInterval(refreshCta, CTA_REFRESH_MS);
@@ -87,7 +130,9 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   // 7. 纳指监控：启动 7 秒后刷一次，之后每 30 分钟一次
   const LEADING_REFRESH_MS = 30 * 60 * 1000;
   function refreshLeading() {
-    return getLeading({ force: true }).catch((e) => console.warn('[leading] 刷新失败:', e.message));
+    return localHistoryReady
+      .then(() => getLeading({ force: true }))
+      .catch((e) => console.warn('[leading] 刷新失败:', e.message));
   }
   setTimeout(refreshLeading, 7000);
   setInterval(refreshLeading, LEADING_REFRESH_MS);
@@ -95,7 +140,9 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   // 8. 大宗与纳指叠加：启动 8 秒后刷一次，之后每 30 分钟一次
   const COMM_REFRESH_MS = 30 * 60 * 1000;
   function refreshCommodities() {
-    return getCommodities({ force: true }).catch((e) => console.warn('[commodities] 刷新失败:', e.message));
+    return localHistoryReady
+      .then(() => getCommodities({ force: true }))
+      .catch((e) => console.warn('[commodities] 刷新失败:', e.message));
   }
   setTimeout(refreshCommodities, 8000);
   setInterval(refreshCommodities, COMM_REFRESH_MS);
@@ -103,7 +150,9 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   // 9. 美联储降息/加息监控：启动 9 秒后刷一次，之后每 30 分钟一次
   const FED_REFRESH_MS = 30 * 60 * 1000;
   function refreshFed() {
-    return getFed({ force: true }).catch((e) => console.warn('[fed] 刷新失败:', e.message));
+    return localHistoryReady
+      .then(() => getFed({ force: true }))
+      .catch((e) => console.warn('[fed] 刷新失败:', e.message));
   }
   setTimeout(refreshFed, 9000);
   setInterval(refreshFed, FED_REFRESH_MS);
@@ -111,7 +160,9 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   // 10. 机构持仓与金融/AI动态：启动 10 秒后刷一次，之后每 30 分钟一次
   const INST_REFRESH_MS = 30 * 60 * 1000;
   function refreshInst() {
-    return getInstitutional({ force: true }).catch((e) => console.warn('[institutional] 刷新失败:', e.message));
+    return localHistoryReady
+      .then(() => getInstitutional({ force: true }))
+      .catch((e) => console.warn('[institutional] 刷新失败:', e.message));
   }
   setTimeout(refreshInst, 10000);
   setInterval(refreshInst, INST_REFRESH_MS);
@@ -119,7 +170,9 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   // 11. 美债回购长端监控：启动即从 SQLite 预热内存（0ms），无缓存时立即后台采集，之后每 30 分钟一次
   const BUYBACKS_REFRESH_MS = 30 * 60 * 1000;
   function refreshBuybacks() {
-    return getBuybacks({ force: true }).catch((e) => console.warn('[buybacks] 刷新失败:', e.message));
+    return localHistoryReady
+      .then(() => getBuybacks({ force: true }))
+      .catch((e) => console.warn('[buybacks] 刷新失败:', e.message));
   }
   const bbWarmed = warmupBuybacks();
   console.log(`[cache] 美债回购 SQLite 预热=${bbWarmed ? 'yes' : 'no'}`);
@@ -155,7 +208,9 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   // 13. 九紫离火监控（水命专属）：启动即从 SQLite 预热，之后每 30 分钟一次
   const LIHUO_REFRESH_MS = 30 * 60 * 1000;
   function refreshLihuo() {
-    return getLihuo({ force: true }).catch((e) => console.warn('[lihuo] 刷新失败:', e.message));
+    return localHistoryReady
+      .then(() => getLihuo({ force: true }))
+      .catch((e) => console.warn('[lihuo] 刷新失败:', e.message));
   }
   const lihuoWarmed = warmupLihuo();
   console.log(`[cache] 九紫离火 SQLite 预热=${lihuoWarmed ? 'yes' : 'no'}`);
@@ -192,10 +247,16 @@ function startScheduler({ DATA_DIR, warmFromDisk }) {
   setTimeout(refreshCftcSpeculative, cftcSpecWarmed ? 16000 : 19000);
   setInterval(refreshCftcSpeculative, CFTC_SPEC_REFRESH_MS);
 
-  // 17. 量化 · 美股买卖点分析（/m5 模块 2）：启动读 SQLite 预热，后台刷新 QQQ，之后每 15 分钟一次
+  // 17. 量化 · 美股买卖点分析（/m5 模块 2）：启动读 SQLite 预热，后台刷新 QQQ 与全池扫描，之后每 15 分钟一次
   const CHANDONG_REFRESH_MS = 15 * 60 * 1000;
   function refreshChandong() {
-    return getChandong({ symbol: 'QQQ', force: true }).catch((e) => console.warn('[chandong] 刷新失败:', e.message));
+    return localHistoryReady
+      .then(() => getChandong({ symbol: 'QQQ', force: true }))
+      .then(() => getChandongScan({ force: false }))
+      .then((out) => {
+        if (out && out.rows) console.log(`[chandong] 全池扫描 ${out.rows.length} 只 cached=${out.cached ? 'yes' : 'no'} stale=${out.stale ? 'yes' : 'no'}`);
+      })
+      .catch((e) => console.warn('[chandong] 刷新失败:', e && e.message ? e.message : e));
   }
   const cdWarmed = warmupChandong();
   console.log(`[cache] 量化买卖点 SQLite 预热=${cdWarmed ? 'yes' : 'no'}`);

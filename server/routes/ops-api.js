@@ -7,6 +7,7 @@ const config = require('../../lib/config');
 const analytics = require('../../lib/analytics');
 const dbBackup = require('../../lib/db-backup');
 const rateLimit = require('../../lib/rate-limit');
+const cacheRegistry = require('../../lib/cache-registry');
 const { send, readJsonBody } = require('../middleware');
 
 function createOpsRoutes(ctx) {
@@ -162,7 +163,14 @@ function createOpsRoutes(ctx) {
     }
 
     if (url.pathname === '/api/cache/stats') {
-      return send(res, 200, JSON.stringify({ ...cacheStats(), rate: rateLimit.stats(), analytics: analytics.stats() }));
+      const mods = cacheRegistry.summary();
+      return send(res, 200, JSON.stringify({
+        ...cacheStats(),
+        modules: mods.modules,
+        moduleSummary: { total: mods.total, present: mods.present, fresh: mods.fresh, missing: mods.missing },
+        rate: rateLimit.stats(),
+        analytics: analytics.stats(),
+      }));
     }
 
     if (url.pathname === '/api/health') {

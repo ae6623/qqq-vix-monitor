@@ -31,7 +31,10 @@
 | 日线 | 12 小时 | daily_closes + 内存 | QQQ/SPY/VIX 按天数据 |
 | 访问埋点（PV/UV/点击/曝光/复制/浏览记录/页面流转/主题维度/模块点击率） | 内存缓存 30 秒（`ANALYTICS_FLUSH_MS`）定时异步刷库；读取叠加未落库缓存 | analytics_* 表 + 内存缓存 | `lib/analytics.js`：`POST /api/analytics/collect` 写内存，`setInterval` 30s 单事务批量 upsert；保留 180 天（`ANALYTICS_RETENTION_DAYS`）；`GET /api/analytics/summary?days=7&recent=100`（含 `themes/topTheme`、`modules/topModule`）、`GET /api/analytics/count`（累计 PV/UV、近 5 分钟在线人数 `ANALYTICS_ONLINE_WINDOW_MS` 可调、排除 `default` 的主题访问排行 `themes/topTheme`，以及按点击率排序的模块排行 `modules/topModule`） |
 | 分钟线 | 30 分钟 | 内存 | 仅用于日内 RV 和量比 |
-| M5+ 状态 | 2 分钟 | state-cache.json + 内存 | 价格类，实时性要求高 |
+| M5+ 状态 | 2 分钟 | state-cache.json + kv(`m5-state`) + 内存 | 价格类，实时性要求高；`lib/m5-state.js` 双写文件与 SQLite，启动 `warmFromDisk()` 兼容文件或 kv 恢复，无缓存时主动初始化并落库；`etf-pack-feed` 状态读取支持 SQLite 兜底 |
+| 波动率告警缓存 | 随写入刷新 + 启动预热 | kv(`vol-alerts`) + data/vol/alerts.jsonl + 内存 | `lib/vol-alerts.js`：以文件 mtime/size 签名同步，日志追加写入内存与 `kv('vol-alerts')`（时间戳用文件 mtime）；文件缺失由 kv 重建，两者皆无时初始化空记录入 kv；启动 `warmupAlerts()` 预热，接口不再每次解析 JSONL |
+| 本地历史单一来源与初始化 | 日线 12 小时 / 启动预热补齐缺失 | daily_closes + 内存（`lib/local-history.js`） | 合并 `daily_closes` 与既有快照（`etf.qqqHist`、市场模块 `qqq`、`lihuo` 资产历史、`chandong-sym-*`、`liquidity.stocks`）按日期去重、DB 优先；缺失日期回写 `daily_closes`；启动 `warmLocalHistories()` 仅在本地不足时用既有腾讯美股日线源补齐 `QQQ/NVDA/GOOGL/ORCL` 并落库（真实 `fetched_at`），失败不伪造、不阻塞监听 |
+| Tab 模块缓存巡检 | 实时只读元信息 | `GET /api/cache/stats.modules`（`lib/cache-registry.js` + `db.kvMeta/kvMetaKeys`） | 登记所有 Tab 模块缓存 key/TTL/对应 Tab；只读 `kv` 元信息不解析大快照，输出 `has/fresh/updatedAt/ageMs/size/count/keys` 与 `moduleSummary{total,present,fresh,missing}`；保留原 vol/fng/overlay/db/rate/analytics 字段 |
 | 流动性快照 | 30 分钟 | kv(`liquidity`) + 内存 | FRED 20+ 序列 + Yahoo DXY + 东财 EURIBOR + 财政部 Buyback + TreasuryDirect 拍卖；净流动性按 WALCL 周三截面计算；启动 5s 预热，服务端每 30 分钟 force 刷新 |
 | 收益率曲线 / 信用周期 | 30 分钟 | kv(`liquidity`) + 内存 | FRED DGS1MO/3MO/6MO/1/2/5/10/30、DFII10、BAMLH0A0HYM2/BAMLH0A3HYC/BAMLC0A0CM + Yahoo `^MOVE`，随流动性快照一次采集 |
 | 流动性页 QQQ 叠加 | 30 分钟 | kv(`liquidity`) + 内存 | Yahoo chart `QQQ` 1 年日线，随流动性快照一次采集，内嵌为 `qqq: [{d,v}]` |
@@ -253,10 +256,12 @@
 
 ### 必须做
 
-1. **读路径不阻塞**：有旧值就返回旧值，后台刷新。用户不该为"数据刚好过期"等网络。
-2. **并发合并**：同一个 key 的并发请求必须共享一个 Promise（`MemCache` 已实现）。
+1. **读路径不阻塞（全模块统一）**：有旧值就返回旧值，后台刷新。所有快照缓存（`lib/kv-cache.js` 接入的市场模块、`lib/chandong.js` 全池扫描、广度定锚）过期但存在旧值时立即返回旧值并标记 `cached:true, stale:true, refreshing:true`，后台 single-flight 刷新，用户不该为"数据刚好过期"等网络。
+2. **并发合并**：同一个 key 的并发请求必须共享一个 Promise（`MemCache` / `lib/kv-cache.js` single-flight 已实现）。
 3. **失败降级**：上游失败时返回库里的旧数据并标记 `stale: true`，不要抛 500。
 4. **大对象缓存序列化结果**：响应体超过 10KB 时，用 `json()` 缓存字符串，避免重复 `JSON.stringify`。
+5. **共享缓存与初始化单一来源**：SQLite 快照缓存统一复用 `lib/kv-cache.js`（normalize 回写保留原 `updated_at`、force 失败回退旧快照并带 `errors`），跨模块日线合并与空字段初始化统一走 `lib/local-history.js`；禁止模块内复制 `mem/memAt/inflight/readCache/writeCache`；新增或修改 Tab 缓存必须登记 `lib/cache-registry.js`。
+6. **空数据初始化落库**：normalize 修补后的空数组/空字段（如 `qqq`、`qqqHist`、`stocks.*.hist`）必须同时写回 SQLite `kv` 与进程内存；`m5-state`、`vol-alerts` 等非标准缓存也必须落 SQLite `kv` 并在启动预热，禁止只留文件或无缓存读上游。
 
 ### 禁止做
 
@@ -264,6 +269,8 @@
 2. ❌ 用 `new Date(obj).getTime()` 给非字符串字段当时间戳（`asOf` 是对象，不是字符串）
 3. ❌ 启动预热时用 `force: true`（日线本来 12 小时有效，强制回源会触发 429）
 4. ❌ 缓存时间戳硬编码为 `0`（曾导致缓存永不命中）
+5. ❌ 模块内复制 `mem/memAt/inflight/readCache/writeCache` 或单接口打空数组补丁
+6. ❌ 把 M5 状态 / 波动率告警等长期缓存只留 JSON/JSONL 文件不入 SQLite `kv`，或每次请求重新解析日志文件
 
 ## 数据库
 
