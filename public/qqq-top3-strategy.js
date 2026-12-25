@@ -884,7 +884,12 @@
     const visClose = slice(model.close);
     const visMa200 = slice(model.ma200);
     const filter = state.strategyFilter || 'all';
-    const showWith = (ind) => indicatorOn(state, ind);
+    const showWith = (ind) => {
+      if (!indicatorOn(state, ind)) return false;
+      // 全部策略总览默认只画 QQQ 收盘 + MA200 门控线 + 信号，避免 7 条指标线缠成毛线；点选单策略时自动展开对应指标线
+      if (filter === 'all' && !SHARED_INDICATORS.includes(ind)) return false;
+      return true;
+    };
     const visSt = showWith('st') ? slice(model.supertrend) : [];
     const visMa50 = showWith('ma50') ? slice(model.ma50) : [];
     const visMa20 = showWith('ma20') ? slice(model.ma20) : [];
@@ -1007,6 +1012,8 @@
           sigSvg += `<circle class="q3s-sig-halo q3s-sig-halo-${actionCls}${fadedCls}" cx="${x.toFixed(1)}" cy="${haloCy.toFixed(1)}" r="${triH + 5}"/>`;
         }
         sigSvg += `<path class="q3s-sig q3s-sig-${actionCls} q3s-sig-count-${count}${fadedCls}" d="${d}"/>`;
+        // 全部策略模式下仅对 ≥2 策略共振点打文字标签，单策略点保留干净三角（悬停看详情），彻底消除文字糊成一团
+        if (filter === 'all' && count < 2) continue;
         const text = signalGroupLabel(g);
         const fontSize = count >= 3 ? (compact ? 10 : 11) : count === 2 ? (compact ? 9.5 : 10.5) : (compact ? 9 : 10);
         const labelW = estimateSignalLabelWidth(text, fontSize) + 2;

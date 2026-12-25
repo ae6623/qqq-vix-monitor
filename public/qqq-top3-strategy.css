@@ -770,3 +770,21 @@ html[data-pack="v4"] .q3s-tab.active {
   .q3s-control-group { gap: 4px; }
   .q3s-ind-btn { font-size: 10px; padding: 3px 7px; }
 }
+
+/* 修复信号文字标签暗底黑字问题：强制高对比涨红跌绿 + 背景描边光晕 */
+.q3s-sig-label-buy {
+  fill: var(--c-up, var(--rose));
+  paint-order: stroke;
+  stroke: var(--c-bg, var(--bg));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  font-weight: 700;
+}
+.q3s-sig-label-sell {
+  fill: var(--c-down, var(--emerald));
+  paint-order: stroke;
+  stroke: var(--c-bg, var(--bg));
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  font-weight: 700;
+}
