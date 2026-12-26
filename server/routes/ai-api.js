@@ -186,7 +186,7 @@ function createAiRoutes() {
         ];
         const pushRes = await sendNotification({
           severity: rpt.alertCounts.p0 > 0 ? 'P0' : 'P1',
-          title: `AI 工厂大脑投研总报（${rpt.day}）`,
+          title: `AI大脑投研总报（${rpt.day}）`,
           bullets,
           footer: '落雨 AI 报表大脑 · 一键推送',
         });

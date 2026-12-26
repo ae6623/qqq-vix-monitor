@@ -523,7 +523,7 @@ function callRoute(route, method, urlPath, body) {
     // 壳层注册与尾 Tab 检查
     assert.ok(htmlShell.PAGE_SHELL['factory.html'], 'factory.html 必须接入 html-shell');
     const siteCfg = fs.readFileSync(path.join(ROOT, 'public', 'site-config.js'), 'utf8');
-    assert.ok(/href:\s*'\/factory',\s*label:\s*'工厂大脑'/.test(siteCfg), 'site-config.js 必须登记尾 Tab /factory');
+    assert.ok(/href:\s*'\/factory',\s*label:\s*'AI大脑'/.test(siteCfg), 'site-config.js 必须登记尾 Tab /factory');
 
     const facJs = fs.readFileSync(path.join(ROOT, 'public', 'factory.js'), 'utf8');
     const fac3dJs = fs.readFileSync(path.join(ROOT, 'public', 'factory-3d.js'), 'utf8');

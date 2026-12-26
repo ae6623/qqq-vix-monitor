@@ -95,8 +95,8 @@
       hasQqq: true, tickerId: 'lihuoTicker',
     },
     {
-      href: '/factory', label: '工厂大脑', aliases: ['/factory.html'],
-      title: 'AI 工厂', titleSub: '核心大脑',
+      href: '/factory', label: 'AI大脑', aliases: ['/factory.html'],
+      title: 'AI大脑', titleSub: '全链路决策中枢',
       sub: '3D 生产工厂链路 · 数据底仓定义/采集/存储 · 26 策略车间 · 0-Token 哨兵与大脑决策流转',
       hasQqq: false, tickerId: 'factoryTicker',
     },

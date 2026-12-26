@@ -92,7 +92,7 @@ function callAiRoute(route, method, urlPath) {
     const rpt = brain.executiveReport;
     assert.equal(rpt.scoreRows.length, 5);
     assert.ok(rpt.actionChecklist.length >= 1);
-    assert.ok(rpt.markdown.includes('# 落雨 AI 工厂大脑 · 投研决策总报'));
+    assert.ok(rpt.markdown.includes('# 落雨 AI大脑 · 投研决策总报'));
     assert.ok(rpt.markdown.includes('五维风险雷达总表'));
   });
 
