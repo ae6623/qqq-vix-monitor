@@ -12,6 +12,7 @@ const { Readable } = require('stream');
 
 const { buildWorldState, diffFacts } = require('../lib/data/fact-snapshot');
 const notify = require('../lib/notify');
+const llmClient = require('../lib/ai/llm-client');
 const { runAgent } = require('../lib/ai/agent');
 const autopilot = require('../lib/ai/autopilot');
 const { createAiRoutes } = require('../server/routes/ai-api');
@@ -273,12 +274,105 @@ function callRoute(route, method, urlPath, body) {
     assert.ok(askRes.answer.summary.includes('ETF'));
   });
 
+  await test('DeepSeek 开箱预设、未配置即关闭（0 请求）与企微 errcode 校验', async () => {
+    // 1. 未配 Key 且未配本机模型 → 自动关闭 LLM，绝不调用 fetch
+    let called = 0;
+    const offCfg = llmClient.getLlmConfig({ baseUrl: '', model: '', apiKey: '' });
+    assert.equal(offCfg.configured, false);
+    assert.equal(offCfg.provider, 'unconfigured');
+    const offRes = await llmClient.chatCompletion({
+      messages: [{ role: 'user', content: 'hi' }],
+      overrides: { baseUrl: '', model: '', apiKey: '' },
+      fetchFn: async () => { called += 1; throw new Error('不应触发网络请求'); },
+    });
+    assert.equal(offRes.ok, false);
+    assert.equal(offRes.model, 'rule-engine');
+    assert.equal(called, 0, '未配置 LLM 时应严格 0 网络请求');
+
+    // 2. 仅填 AI_API_KEY（BaseURL/Model 留空）→ 自动直连 DeepSeek deepseek-chat
+    const dsCfg = llmClient.getLlmConfig({ baseUrl: '', model: '', apiKey: 'sk-deepseek-demo' });
+    assert.equal(dsCfg.configured, true);
+    assert.equal(dsCfg.provider, 'deepseek');
+    assert.equal(dsCfg.baseUrl, 'https://api.deepseek.com/v1');
+    assert.equal(dsCfg.model, 'deepseek-chat');
+
+    let capturedUrl = '';
+    let capturedBody = null;
+    const pingRes = await llmClient.testConnection({
+      overrides: { baseUrl: '', model: '', apiKey: 'sk-deepseek-demo' },
+      fetchFn: async (u, init) => {
+        capturedUrl = u;
+        capturedBody = JSON.parse(init.body);
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            model: 'deepseek-chat',
+            usage: { prompt_tokens: 6, completion_tokens: 2 },
+            choices: [{ message: { role: 'assistant', content: 'OK' } }],
+          }),
+        };
+      },
+    });
+    assert.equal(pingRes.ok, true);
+    assert.equal(capturedUrl, 'https://api.deepseek.com/v1/chat/completions');
+    assert.equal(capturedBody.model, 'deepseek-chat');
+    assert.equal(capturedBody.max_tokens, 16);
+
+    // 3. deepseek-reasoner 跳过 temperature/tools 并读取 reasoning_content
+    let reasonerBody = null;
+    const rRes = await llmClient.chatCompletion({
+      messages: [{ role: 'user', content: 'test' }],
+      tools: [{ type: 'function', function: { name: 'dummy' } }],
+      overrides: { baseUrl: '', model: 'deepseek-reasoner', apiKey: 'sk-deepseek-demo' },
+      fetchFn: async (_u, init) => {
+        reasonerBody = JSON.parse(init.body);
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({
+            model: 'deepseek-reasoner',
+            usage: { prompt_tokens: 10, completion_tokens: 5 },
+            choices: [{ message: { role: 'assistant', content: '', reasoning_content: '推理结论' } }],
+          }),
+        };
+      },
+    });
+    assert.equal(rRes.ok, true);
+    assert.equal(rRes.content, '推理结论');
+    assert.equal(reasonerBody.temperature, undefined);
+    assert.equal(reasonerBody.tools, undefined);
+
+    // 4. 企微 Markdown 载荷与 HTTP 200 errcode != 0 失败判定
+    const wcPayload = notify.buildPayload('wecom', { severity: 'P0', title: '513100 溢价急报', bullets: ['溢价 19.5%'], footer: '落雨哨兵' });
+    assert.equal(wcPayload.msgtype, 'markdown');
+    assert.ok(wcPayload.markdown.content.includes('<font color="warning">'));
+    const wcErr = await notify.sendNotification(
+      { severity: 'P2', title: '测试', bullets: ['hello'] },
+      {
+        webhookUrl: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=bad',
+        fetchFn: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ errcode: 93000, errmsg: 'invalid webhook url' }) }),
+      }
+    );
+    assert.equal(wcErr.ok, false, '企微 HTTP 200 但 errcode !== 0 应判定失败');
+    assert.equal(wcErr.errcode, 93000);
+    const wcOk = await notify.sendNotification(
+      { severity: 'P2', title: '测试', bullets: ['hello'] },
+      {
+        webhookUrl: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=good',
+        fetchFn: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ errcode: 0, errmsg: 'ok' }) }),
+      }
+    );
+    assert.equal(wcOk.ok, true);
+    assert.equal(wcOk.channel, 'wecom');
+  });
+
   await test('AI API 路由与前端壳层共享挂载检查', async () => {
     const route = createAiRoutes();
     const ov = await callRoute(route, 'GET', '/api/ai/overview');
     assert.equal(ov.status, 200);
     assert.equal(ov.json.ok, true);
-    assert.ok(ov.json.status && ov.json.world);
+    assert.ok(ov.json.status && ov.json.status.notify && ov.json.world);
 
     const askBad = await callRoute(route, 'POST', '/api/ai/ask', {});
     assert.equal(askBad.status, 400);
@@ -286,6 +380,14 @@ function callRoute(route, method, urlPath, body) {
     const askOk = await callRoute(route, 'POST', '/api/ai/ask', { question: '当前数据源和缓存健康吗？' });
     assert.equal(askOk.status, 200);
     assert.equal(askOk.json.ok, true);
+
+    const notifyTest = await callRoute(route, 'POST', '/api/ai/notify/test', {});
+    assert.equal(notifyTest.status, 200);
+    assert.equal(typeof notifyTest.json.ok, 'boolean');
+
+    const llmTest = await callRoute(route, 'POST', '/api/ai/llm/test', {});
+    assert.equal(llmTest.status, 200);
+    assert.equal(typeof llmTest.json.ok, 'boolean');
 
     const badMethod = await callRoute(route, 'POST', '/api/ai/overview', {});
     assert.equal(badMethod.status, 405);

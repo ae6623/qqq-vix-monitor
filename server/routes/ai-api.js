@@ -6,6 +6,8 @@
  *   - POST /api/ai/run             — 手动触发 { action: 'monitor' | 'plan' | 'digest' | 'full', slot?, notify? }
  *   - POST /api/ai/ask             — 自然语言追问 { question }
  *   - POST /api/ai/events/dismiss  — 忽略指定事件 { id }
+ *   - POST /api/ai/notify/test     — 发送企业微信 / IM 通道连通性测试消息
+ *   - POST /api/ai/llm/test        — 探活 DeepSeek / LLM 连通性（极简 ≤16 tokens）
  */
 
 const db = require('../../lib/db');
@@ -132,6 +134,34 @@ function createAiRoutes() {
       }
       const ok = db.aiEventUpdate(body.id, { status: 'dismissed' });
       sendJson(res, ok ? 200 : 404, { ok, id: body.id });
+      return true;
+    }
+
+    if (p === '/api/ai/notify/test') {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: '仅支持 POST' });
+        return true;
+      }
+      try {
+        const out = await autopilot.testNotify();
+        sendJson(res, 200, out);
+      } catch (e) {
+        sendJson(res, 500, { ok: false, error: String(e && (e.message || e)) });
+      }
+      return true;
+    }
+
+    if (p === '/api/ai/llm/test') {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: '仅支持 POST' });
+        return true;
+      }
+      try {
+        const out = await autopilot.testLlm();
+        sendJson(res, 200, out);
+      } catch (e) {
+        sendJson(res, 500, { ok: false, error: String(e && (e.message || e)) });
+      }
       return true;
     }
 

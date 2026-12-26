@@ -15,7 +15,7 @@
   let tabsEl = null;
   let closeTimer = null;
   let lastFocus = null;
-  const state = { tab: 'plan', data: null, loading: false, busyAction: '', askResult: null, askBusy: false, error: '' };
+  const state = { tab: 'plan', data: null, loading: false, busyAction: '', askResult: null, askBusy: false, notifyMsg: '', error: '' };
 
   async function apiJson(url, opts) {
     if (!opts && window.AppApi && typeof window.AppApi.getJson === 'function') {
@@ -91,6 +91,16 @@
         triggerRun(runBtn.getAttribute('data-ai-run'));
         return;
       }
+      const notifyBtn = e.target.closest('[data-ai-notify-test]');
+      if (notifyBtn) {
+        triggerNotifyTest();
+        return;
+      }
+      const llmBtn = e.target.closest('[data-ai-llm-test]');
+      if (llmBtn) {
+        triggerLlmTest();
+        return;
+      }
       const dismissBtn = e.target.closest('[data-ai-dismiss]');
       if (dismissBtn) {
         dismissEvent(Number(dismissBtn.getAttribute('data-ai-dismiss')));
@@ -120,15 +130,20 @@
       statusEl.innerHTML = '<span class="ai-pill">状态加载中…</span>';
       return;
     }
-    const modeLabel = st.mode === 'llm' ? `LLM · ${st.model}` : '零 Token 规则引擎（可在设置配 AI Key）';
+    const modeLabel = st.mode === 'llm'
+      ? `${st.provider === 'deepseek' ? 'DeepSeek' : 'LLM'} · ${st.model}`
+      : (st.capReached ? '规则模式（今日 Token 达上限）' : '零 Token 规则哨兵（未配 LLM）');
     const modeCls = st.mode === 'llm' ? 'is-accent' : '';
+    const notifySt = st.notify || {};
+    const notifyLabel = notifySt.configured ? `IM推送 · ${notifySt.channelLabel || notifySt.channel}` : '企微推送 · 未配置';
+    const notifyCls = notifySt.configured ? 'is-down' : '';
     const cacheCls = st.freshCaches >= st.totalCaches ? 'is-down' : 'is-warn';
     const openCls = st.openEvents > 0 ? 'is-up' : '';
     statusEl.innerHTML = [
       `<span class="ai-pill ${modeCls}">${esc(modeLabel)}</span>`,
+      `<span class="ai-pill ${notifyCls}">${esc(notifyLabel)}</span>`,
       `<span class="ai-pill ${cacheCls}">缓存 ${st.freshCaches}/${st.totalCaches}</span>`,
-      `<span class="ai-pill ${openCls}">待关注 ${st.openEvents} · 今日自愈 ${st.selfHealedToday}</span>`,
-      `<span class="ai-pill">今日 Token ${st.tokensToday}/${st.dailyTokenCap}</span>`,
+      `<span class="ai-pill ${openCls}">待关注 ${st.openEvents} · 自愈 ${st.selfHealedToday}</span>`,
     ].join('');
   }
 
@@ -146,7 +161,9 @@
       <button type="button" class="ai-act-btn" data-ai-run="monitor"${state.busyAction ? ' disabled' : ''}>${state.busyAction === 'monitor' ? '巡检中…' : '立即哨兵巡检'}</button>
       <button type="button" class="ai-act-btn" data-ai-run="plan"${state.busyAction ? ' disabled' : ''}>${state.busyAction === 'plan' ? '定策中…' : '生成今日 Plan'}</button>
       <button type="button" class="ai-act-btn" data-ai-run="digest"${state.busyAction ? ' disabled' : ''}>${state.busyAction === 'digest' ? '汇总中…' : '生成最新简报'}</button>
-    </div>`;
+      <button type="button" class="ai-act-btn" data-ai-notify-test="1"${state.busyAction ? ' disabled' : ''}>${state.busyAction === 'notify' ? '发送中…' : '测试企微推送'}</button>
+      <button type="button" class="ai-act-btn" data-ai-llm-test="1"${state.busyAction ? ' disabled' : ''}>${state.busyAction === 'llm' ? '测试中…' : '测试 DeepSeek'}</button>
+    </div>${state.notifyMsg ? `<div class="ai-card"><div class="ai-evt-res">${esc(state.notifyMsg)}</div></div>` : ''}`;
 
     const consensusCard = `<div class="ai-card">
       <div class="ai-card-head">
@@ -334,6 +351,58 @@
       await refreshOverview();
     } catch (e) {
       state.error = String(e && (e.message || e));
+    } finally {
+      state.busyAction = '';
+      render();
+    }
+  }
+
+  async function triggerNotifyTest() {
+    if (state.busyAction) return;
+    state.busyAction = 'notify';
+    state.notifyMsg = '';
+    render();
+    try {
+      const res = await apiJson('/api/ai/notify/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      if (res.ok) {
+        state.notifyMsg = `推送成功（通道：${res.channel || 'wecom'}），请查收企业微信群消息。`;
+      } else if (res.skipped) {
+        state.notifyMsg = res.reason || '未配置企业微信 Webhook，请点击顶栏「设置」填写 WECOM_WEBHOOK_URL。';
+      } else {
+        state.notifyMsg = `推送失败：${res.error || `HTTP ${res.status || '--'}`}`;
+      }
+    } catch (e) {
+      state.notifyMsg = `推送请求异常：${String(e && (e.message || e))}`;
+    } finally {
+      state.busyAction = '';
+      render();
+    }
+  }
+
+  async function triggerLlmTest() {
+    if (state.busyAction) return;
+    state.busyAction = 'llm';
+    state.notifyMsg = '';
+    render();
+    try {
+      const res = await apiJson('/api/ai/llm/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      if (res.ok) {
+        state.notifyMsg = `LLM 连通成功（${res.provider} · ${res.model} · ${res.durationMs || 0}ms · 消耗 ${(res.tokensIn || 0) + (res.tokensOut || 0)} tokens）：${res.reply || 'OK'}`;
+      } else if (res.skipped) {
+        state.notifyMsg = res.reason || '未配置 AI_API_KEY，当前处于零 Token 规则模式。';
+      } else {
+        state.notifyMsg = `LLM 连通失败（${res.model || '--'}）：${res.error || '请检查 API Key 或网络'}`;
+      }
+    } catch (e) {
+      state.notifyMsg = `LLM 测试请求异常：${String(e && (e.message || e))}`;
     } finally {
       state.busyAction = '';
       render();
