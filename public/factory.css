@@ -108,9 +108,10 @@
 .fac-3d-host {
   position: relative;
   width: 100%;
-  height: 430px;
+  height: 470px;
   cursor: grab;
   touch-action: none;
+  background: radial-gradient(circle at 50% 45%, var(--c-accent-bg), var(--c-bg) 72%);
 }
 
 .fac-3d-host:active {
@@ -135,21 +136,61 @@
   top: 0;
   left: 0;
   pointer-events: auto;
-  padding: 3px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid var(--c-border-strong);
   background: var(--c-surface);
+  backdrop-filter: blur(8px);
   color: var(--c-text);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
+.fac-3d-tag:hover,
 .fac-3d-tag.is-active {
   border-color: var(--c-accent);
   background: var(--c-accent-bg);
+  color: var(--c-text);
+  box-shadow: 0 0 0 1px var(--c-accent), 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.fac-tag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--c-down);
+}
+
+.fac-tag-dot.is-up { background: var(--c-up); }
+.fac-tag-dot.is-warn { background: var(--c-warn); }
+.fac-tag-dot.is-accent { background: var(--c-accent); }
+
+.fac-tag-idx {
+  font-size: 10px;
+  font-weight: 700;
   color: var(--c-accent);
+  opacity: 0.9;
+}
+
+.fac-tag-name {
+  font-weight: 700;
+}
+
+.fac-tag-val {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--c-bg);
+  color: var(--c-muted);
+  font-size: 10px;
+  font-weight: 700;
 }
 
 .fac-stage-hud {

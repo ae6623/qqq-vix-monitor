@@ -480,6 +480,7 @@ function callRoute(route, method, urlPath, body) {
     const fac = buildFactoryState();
     assert.equal(fac.ok, true);
     assert.equal(fac.stages.length, 8);
+    assert.equal(fac.summary.totalStrategies, 26, '工厂汇总策略数应为 26 套');
     assert.deepEqual(
       fac.stages.map((s) => s.id),
       ['sources', 'warehouse', 'strategies', 'etf_line', 'world_state', 'sentinel', 'brain', 'output']
