@@ -6,11 +6,14 @@
  *   - POST /api/ai/run             — 手动触发 { action: 'monitor' | 'plan' | 'digest' | 'full', slot?, notify? }
  *   - POST /api/ai/ask             — 自然语言追问 { question }
  *   - POST /api/ai/events/dismiss  — 忽略指定事件 { id }
+ *   - GET  /api/ai/config          — 读取 AI 哨兵与企微配置（脱敏，仅 .env/env，不落库）
+ *   - POST /api/ai/config          — 保存 AI 哨兵与企微配置（仅写本机 .env 与进程环境，绝不写入 SQLite）
  *   - POST /api/ai/notify/test     — 发送企业微信 / IM 通道连通性测试消息
  *   - POST /api/ai/llm/test        — 探活 DeepSeek / LLM 连通性（极简 ≤16 tokens）
  */
 
 const db = require('../../lib/db');
+const config = require('../../lib/config');
 const autopilot = require('../../lib/ai/autopilot');
 
 function sendJson(res, status, obj) {
@@ -134,6 +137,64 @@ function createAiRoutes() {
       }
       const ok = db.aiEventUpdate(body.id, { status: 'dismissed' });
       sendJson(res, ok ? 200 : 404, { ok, id: body.id });
+      return true;
+    }
+
+    if (p === '/api/ai/config') {
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        const items = config.listConfig({ group: config.AI_CONFIG_GROUP });
+        if (req.method === 'HEAD') {
+          res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+          res.end();
+          return true;
+        }
+        sendJson(res, 200, {
+          ok: true,
+          group: config.AI_CONFIG_GROUP,
+          storage: '仅本机 .env（已 .gitignore 忽略）与环境变量，绝不写入 SQLite 数据库',
+          items,
+        });
+        return true;
+      }
+      if (req.method === 'POST') {
+        let body;
+        try { body = await readJsonBody(req); } catch (e) {
+          sendJson(res, e.status || 400, { ok: false, error: e.message });
+          return true;
+        }
+        const rawUpdates = body && typeof body.values === 'object' ? body.values : body;
+        const allowedKeys = new Set(config.SCHEMA.filter((s) => s.group === config.AI_CONFIG_GROUP).map((s) => s.key));
+        const filtered = {};
+        for (const [k, v] of Object.entries(rawUpdates || {})) {
+          if (!allowedKeys.has(k)) continue;
+          const str = String(v == null ? '' : v).trim();
+          // 脱敏占位符（包含 •••）代表用户未修改该密钥，跳过覆盖
+          if (str.includes('••')) continue;
+          filtered[k] = str;
+        }
+        if (!Object.keys(filtered).length) {
+          sendJson(res, 200, {
+            ok: true,
+            saved: [],
+            unchanged: true,
+            noDb: true,
+            items: config.listConfig({ group: config.AI_CONFIG_GROUP }),
+          });
+          return true;
+        }
+        try {
+          const out = config.saveConfigBatch(filtered, { group: config.AI_CONFIG_GROUP, reason: 'ai-drawer-save' });
+          sendJson(res, 200, {
+            ok: true,
+            ...out,
+            items: config.listConfig({ group: config.AI_CONFIG_GROUP }),
+          });
+        } catch (e) {
+          sendJson(res, 400, { ok: false, error: String(e && (e.message || e)) });
+        }
+        return true;
+      }
+      sendJson(res, 405, { ok: false, error: '仅支持 GET / POST' });
       return true;
     }
 

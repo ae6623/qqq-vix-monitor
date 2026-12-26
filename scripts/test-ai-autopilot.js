@@ -11,9 +11,10 @@ const path = require('path');
 const { Readable } = require('stream');
 
 const { buildWorldState, diffFacts } = require('../lib/data/fact-snapshot');
+const config = require('../lib/config');
 const notify = require('../lib/notify');
 const llmClient = require('../lib/ai/llm-client');
-const { runAgent } = require('../lib/ai/agent');
+const { runAgent, buildSystemPrompt } = require('../lib/ai/agent');
 const autopilot = require('../lib/ai/autopilot');
 const { createAiRoutes } = require('../server/routes/ai-api');
 const htmlShell = require('../server/html-shell');
@@ -367,12 +368,76 @@ function callRoute(route, method, urlPath, body) {
     assert.equal(wcOk.channel, 'wecom');
   });
 
+  await test('三 ETF 监控 Plan、简报图表数据、专业分阶段 Prompt 与 noDb 不落库安全隔离', async () => {
+    // 1. noDb 安全隔离：AI/IM 敏感配置绝不进入 DB 与备份导出
+    for (const k of ['WECOM_WEBHOOK_URL', 'NOTIFY_WEBHOOK_URL', 'AI_API_KEY', 'AI_BASE_URL', 'AI_MODEL', 'AI_CUSTOM_PROMPT']) {
+      assert.equal(config.isNoDbKey(k), true, `${k} 必须标记 noDb=true`);
+    }
+    const aiCfgList = config.listConfig({ group: config.AI_CONFIG_GROUP });
+    assert.ok(aiCfgList.length >= 7);
+    assert.ok(aiCfgList.every((x) => x.noDb === true));
+    const bak = config.backupConfig();
+    assert.equal(bak.values.AI_API_KEY, undefined, 'backupConfig 不得包含 AI_API_KEY');
+    assert.equal(bak.values.WECOM_WEBHOOK_URL, undefined, 'backupConfig 不得包含 WECOM_WEBHOOK_URL');
+
+    // 2. 国泰 513100 / 华夏 513300 / 纳指科技 159509 三标的监控与价差告警
+    const w3 = buildWorldState({
+      now: Date.parse('2026-12-26T04:10:00Z'),
+      overrides: {
+        etf: {
+          etfs: [
+            { code: '513100', price: 1.92, chgPct: 0.8, premiumPct: 18.4, sgState: 'paused' },
+            { code: '513300', price: 1.65, chgPct: 0.5, premiumPct: 12.2, sgState: 'limited' },
+            { code: '159509', price: 1.78, chgPct: 1.1, premiumPct: 19.2, sgState: 'paused' },
+          ],
+          verdict: { label: '偏高溢价分化', tone: 'down', score: -2 },
+          forecastV2: { items: [{ code: '513100', adjClosePct: 0.3 }, { code: '513300', adjClosePct: 0.5 }, { code: '159509', adjClosePct: 0.9 }] },
+        },
+        'm5-state': { signal: { tier: 2, tierName: '减速进攻', target: '100% TQQQ', t1: true, t2: true, m1: true, m2: true, m3: false } },
+        'vol-snapshot': { spot: { '^VIX': { price: 18.2 } }, term: { state: 'contango' }, verdict: { answer: '温和顺风', tone: 'up' } },
+      },
+    });
+    assert.equal(w3.coreSignals.etf.cathayHuaxiaSpread, 6.2);
+    assert.equal(w3.coreSignals.etf.lowestPremCode, '513300');
+    const evts = diffFacts({ ts: 1, day: w3.day, coreSignals: { etf: { ceilingHits: [], cathayHuaxiaSpread: 1.2 } }, consensus: { bullish: 1, bearish: 0, conflictScore: 0 }, opsHealth: { staleCoreModules: [], degradedSources: [] } }, w3);
+    assert.ok(evts.some((e) => e.dedupKey.startsWith('etf:spread_513100_513300')), '国泰-华夏价差>=3%应触发 P1 事件');
+
+    const planRes = await autopilot.runPlan({ worldState: w3, llmOverrides: { apiKey: '' }, persist: false });
+    assert.equal(planRes.plan.etfWatchPlan.items.length, 3);
+    assert.deepEqual(planRes.plan.etfWatchPlan.items.map((x) => x.code), ['513100', '513300', '159509']);
+    assert.equal(planRes.plan.etfWatchPlan.items[0].status, 'ceiling');
+    assert.equal(planRes.plan.etfWatchPlan.items[1].status, 'prefer');
+    assert.ok(planRes.plan.watchRules.some((r) => r.path.includes('513300')));
+    assert.ok(planRes.plan.watchRules.some((r) => r.path.includes('159509')));
+
+    // 3. 复盘简报图表数据（策略矩阵 + 三 ETF 溢价）
+    const charts = autopilot.buildDigestCharts(w3);
+    assert.ok(charts.strategyMatrix.length >= 3);
+    assert.equal(charts.etfPremiums.length, 3);
+
+    // 4. 分阶段专业 Prompt 与自定义提示词拼接
+    const pPlan = buildSystemPrompt('plan', '我偏稳健，只看低溢价');
+    assert.ok(pPlan.includes('513100') && pPlan.includes('513300') && pPlan.includes('159509'));
+    assert.ok(pPlan.includes('我偏稳健，只看低溢价'));
+    const pDigest = buildSystemPrompt('digest', '');
+    assert.ok(pDigest.includes('深度复盘简报'));
+  });
+
   await test('AI API 路由与前端壳层共享挂载检查', async () => {
     const route = createAiRoutes();
     const ov = await callRoute(route, 'GET', '/api/ai/overview');
     assert.equal(ov.status, 200);
     assert.equal(ov.json.ok, true);
-    assert.ok(ov.json.status && ov.json.status.notify && ov.json.world);
+    assert.ok(ov.json.status && ov.json.status.notify && ov.json.world && ov.json.etfWatchPlan && ov.json.digestCharts);
+
+    const cfgGet = await callRoute(route, 'GET', '/api/ai/config');
+    assert.equal(cfgGet.status, 200);
+    assert.equal(cfgGet.json.ok, true);
+    assert.ok(Array.isArray(cfgGet.json.items) && cfgGet.json.items.every((x) => x.noDb === true));
+
+    const cfgNoop = await callRoute(route, 'POST', '/api/ai/config', { values: { AI_API_KEY: 'sk-••••••12' } });
+    assert.equal(cfgNoop.status, 200);
+    assert.equal(cfgNoop.json.unchanged, true);
 
     const askBad = await callRoute(route, 'POST', '/api/ai/ask', {});
     assert.equal(askBad.status, 400);
