@@ -8,7 +8,10 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Live Demo](https://img.shields.io/badge/demo-online-22c55e)](https://luoyu-qqq.app.workbuddy.host/?sharecode=Z53PBXNMAC)
 
-**在线体验** → https://luoyu-qqq.app.workbuddy.host/?sharecode=Z53PBXNMAC
+**在线体验** → 
+
+https://luoyu-qqq-98591.app.workbuddy.host/?sharecode=4YNRSKESKE (v2)
+https://luoyu-qqq.app.workbuddy.host/?sharecode=Z53PBXNMAC （v1）
 
 ---
 
