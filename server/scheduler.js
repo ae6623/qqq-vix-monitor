@@ -25,6 +25,8 @@ const { getCftcSpeculative, warmupCftcSpeculative } = require('../lib/cftc-specu
 const { getChandong, getChandongScan, warmupChandong } = require('../lib/chandong');
 const { warmLocalHistories } = require('../lib/local-history');
 const { renormalizeAll } = require('../lib/kv-cache');
+const db = require('../lib/db');
+const aiAutopilot = require('../lib/ai/autopilot');
 const { getVolState, getFearGreed, getOverlay, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
 function startScheduler({ DATA_DIR, warmFromDisk, getState }) {
@@ -262,6 +264,21 @@ function startScheduler({ DATA_DIR, warmFromDisk, getState }) {
   console.log(`[cache] 量化买卖点 SQLite 预热=${cdWarmed ? 'yes' : 'no'}`);
   setTimeout(refreshChandong, cdWarmed ? 17000 : 20000);
   setInterval(refreshChandong, CHANDONG_REFRESH_MS);
+
+  // 18. AI-Native 哨兵全链路闭环（每 10 分钟 0 Token Diff 巡检 + 08:30/21:00 Plan + 15:15/05:30 Digest + 自动自愈）
+  const AI_HEARTBEAT_MS = 10 * 60 * 1000;
+  function runAiHeartbeat() {
+    return aiAutopilot.scheduledHeartbeat()
+      .then((res) => {
+        if (res?.monitor?.triggeredCount > 0) {
+          console.log(`[ai-autopilot] 触发 ${res.monitor.triggeredCount} 条新事件（自愈/裁决 ${res.monitor.resolutions?.length || 0}）`);
+        }
+      })
+      .catch((e) => console.warn('[ai-autopilot] 心跳异常:', e && e.message ? e.message : e));
+  }
+  setTimeout(runAiHeartbeat, 22000);
+  setInterval(runAiHeartbeat, AI_HEARTBEAT_MS);
+  setInterval(() => { try { db.aiPrune(90); } catch {} }, 24 * 3600 * 1000);
 }
 
 module.exports = { startScheduler };

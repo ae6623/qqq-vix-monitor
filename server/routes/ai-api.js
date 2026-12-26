@@ -1,0 +1,145 @@
+'use strict';
+
+/**
+ * AI-Native 智能哨兵与全链路自治 API 路由：
+ *   - GET  /api/ai/overview        — 返回当前运行模式、Token 用量、WorldState、今日 Plan、最新 Digest、事件流与运行留痕
+ *   - POST /api/ai/run             — 手动触发 { action: 'monitor' | 'plan' | 'digest' | 'full', slot?, notify? }
+ *   - POST /api/ai/ask             — 自然语言追问 { question }
+ *   - POST /api/ai/events/dismiss  — 忽略指定事件 { id }
+ */
+
+const db = require('../../lib/db');
+const autopilot = require('../../lib/ai/autopilot');
+
+function sendJson(res, status, obj) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(JSON.stringify(obj));
+}
+
+function readJsonBody(req, maxBytes = 64 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(Object.assign(new Error('请求体过大'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8').trim();
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(Object.assign(new Error('请求体不是合法 JSON'), { status: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function createAiRoutes() {
+  async function handleAi(req, res, url) {
+    const p = url.pathname;
+    if (!p.startsWith('/api/ai/')) return false;
+
+    if (p === '/api/ai/overview') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendJson(res, 405, { ok: false, error: '仅支持 GET' });
+        return true;
+      }
+      const data = autopilot.getOverview();
+      if (req.method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end();
+        return true;
+      }
+      sendJson(res, 200, data);
+      return true;
+    }
+
+    if (p === '/api/ai/run') {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: '仅支持 POST' });
+        return true;
+      }
+      let body;
+      try { body = await readJsonBody(req); } catch (e) {
+        sendJson(res, e.status || 400, { ok: false, error: e.message });
+        return true;
+      }
+      const action = String(body.action || 'monitor').trim();
+      try {
+        if (action === 'monitor') {
+          const out = await autopilot.runMonitorTick({ autoResolve: body.autoResolve !== false });
+          sendJson(res, 200, out);
+        } else if (action === 'plan') {
+          const out = await autopilot.runPlan();
+          sendJson(res, 200, out);
+        } else if (action === 'digest') {
+          const out = await autopilot.runDigest(String(body.slot || 'manual'), { notify: body.notify === true });
+          sendJson(res, 200, out);
+        } else if (action === 'full') {
+          const monitor = await autopilot.runMonitorTick({ autoResolve: true });
+          const plan = await autopilot.runPlan();
+          const digest = await autopilot.runDigest('manual', { notify: body.notify === true });
+          sendJson(res, 200, { ok: true, monitor, plan: plan.plan, digest: digest.digest });
+        } else {
+          sendJson(res, 400, { ok: false, error: `未知 action: ${action}（支持 monitor/plan/digest/full）` });
+        }
+      } catch (e) {
+        sendJson(res, 500, { ok: false, error: String(e && (e.message || e)) });
+      }
+      return true;
+    }
+
+    if (p === '/api/ai/ask') {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: '仅支持 POST' });
+        return true;
+      }
+      let body;
+      try { body = await readJsonBody(req); } catch (e) {
+        sendJson(res, e.status || 400, { ok: false, error: e.message });
+        return true;
+      }
+      const question = String(body.question || '').trim();
+      if (!question) {
+        sendJson(res, 400, { ok: false, error: '缺少 question 参数' });
+        return true;
+      }
+      const out = await autopilot.askQuestion(question);
+      sendJson(res, out.ok ? 200 : 400, out);
+      return true;
+    }
+
+    if (p === '/api/ai/events/dismiss') {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: '仅支持 POST' });
+        return true;
+      }
+      let body;
+      try { body = await readJsonBody(req); } catch (e) {
+        sendJson(res, e.status || 400, { ok: false, error: e.message });
+        return true;
+      }
+      const ok = db.aiEventUpdate(body.id, { status: 'dismissed' });
+      sendJson(res, ok ? 200 : 404, { ok, id: body.id });
+      return true;
+    }
+
+    sendJson(res, 404, { ok: false, error: `未知 AI 接口: ${p}` });
+    return true;
+  }
+
+  return { handleAi };
+}
+
+module.exports = { createAiRoutes };
