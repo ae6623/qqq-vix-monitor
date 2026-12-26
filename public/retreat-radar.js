@@ -1,33 +1,37 @@
 /* 共享业务组件：本次反弹撤退雷达（SiteRetreatRadar）
- * 挂载于策略与风控模块 ②（#m5RetreatRadarBody），支持本地账户/情绪参数实时联动重算。
+ * 挂载于策略与风控模块 ②（#m5RetreatRadarBody），支持个人两融维保/杠杆本地配置与全维度诚实缺数展示。
  */
 (function () {
   'use strict';
 
-  const STORAGE_KEY = '__retreat_radar_user_v1';
+  const STORAGE_KEY = '__retreat_radar_user_v2';
   const escHtml = (s) => (window.App && window.App.dom ? window.App.dom.esc(s) : String(s == null ? '' : s)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;'));
 
+  function toNumOrNull(v) {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+
   function loadUserConfig(serverDefaults) {
     const base = {
-      marginRatioPct: serverDefaults && Number.isFinite(Number(serverDefaults.marginRatioPct)) ? Number(serverDefaults.marginRatioPct) : 413.7,
-      leverageX: serverDefaults && Number.isFinite(Number(serverDefaults.leverageX)) ? Number(serverDefaults.leverageX) : 1.32,
-      thanksLevel: serverDefaults && Number.isFinite(Number(serverDefaults.thanksLevel)) ? Number(serverDefaults.thanksLevel) : 0,
-      bragLevel: serverDefaults && Number.isFinite(Number(serverDefaults.bragLevel)) ? Number(serverDefaults.bragLevel) : 0,
+      marginRatioPct: toNumOrNull(serverDefaults && serverDefaults.marginRatioPct),
+      leverageX: toNumOrNull(serverDefaults && serverDefaults.leverageX),
     };
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return base;
       const saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object') return base;
+      const m = toNumOrNull(saved.marginRatioPct);
+      const l = toNumOrNull(saved.leverageX);
       return {
-        marginRatioPct: Number.isFinite(Number(saved.marginRatioPct)) ? Math.max(100, Math.min(999, Number(saved.marginRatioPct))) : base.marginRatioPct,
-        leverageX: Number.isFinite(Number(saved.leverageX)) ? Math.max(0.5, Math.min(3.0, Number(saved.leverageX))) : base.leverageX,
-        thanksLevel: Number(saved.thanksLevel) >= 3 ? 3 : Number(saved.thanksLevel) >= 1 ? 1 : 0,
-        bragLevel: Number(saved.bragLevel) >= 3 ? 3 : Number(saved.bragLevel) >= 1 ? 1 : 0,
+        marginRatioPct: m !== null ? Math.max(100, Math.min(999, m)) : base.marginRatioPct,
+        leverageX: l !== null ? Math.max(0.5, Math.min(3.0, l)) : base.leverageX,
       };
     } catch {
       return base;
@@ -55,7 +59,8 @@
   }
 
   /**
-   * 结合本地可调参数（两融维保、杠杆、社群感恩/晒单）实时重算第 4、5 维、总分、硬红线与实盘建议
+   * 仅基于用户主动填写的个人两融维保/杠杆（localStorage）重算第 4 维与总分；
+   * 未填写时诚实保持 status: 'unconfigured'，绝不编造假账户数值。
    */
   function applyUserConfig(baseData, userCfg) {
     const data = JSON.parse(JSON.stringify(baseData));
@@ -64,64 +69,42 @@
 
     const dims = Array.isArray(data.dimensions) ? data.dimensions : [];
     const dim4 = dims.find((d) => d.id === 'premium_account');
-    const dim5 = dims.find((d) => d.id === 'sentiment');
 
     if (dim4 && Array.isArray(dim4.items)) {
       const mItem = dim4.items.find((i) => i.id === 'margin_ratio');
       if (mItem) {
-        if (cfg.marginRatioPct < 220) { mItem.points = 4; mItem.status = 'hit'; }
-        else if (cfg.marginRatioPct < 260) { mItem.points = 2; mItem.status = 'warn'; }
-        else { mItem.points = 0; mItem.status = 'safe'; }
-        mItem.reading = `维保 ${cfg.marginRatioPct.toFixed(1)}% / 杠杆 ${cfg.leverageX.toFixed(2)}x`;
+        if (cfg.marginRatioPct !== null) {
+          if (cfg.marginRatioPct < 220) { mItem.points = 4; mItem.status = 'hit'; }
+          else if (cfg.marginRatioPct < 260) { mItem.points = 2; mItem.status = 'warn'; }
+          else { mItem.points = 0; mItem.status = 'safe'; }
+          mItem.reading = `维保 ${cfg.marginRatioPct.toFixed(1)}%${cfg.leverageX !== null ? ` / 杠杆 ${cfg.leverageX.toFixed(2)}x` : ''}`;
+        } else {
+          mItem.points = 0;
+          mItem.status = 'unconfigured';
+          mItem.reading = '未填写（点右上角配置）';
+        }
       }
       dim4.score = dim4.items.reduce((a, b) => a + b.points, 0);
       dim4.hitCount = dim4.items.filter((i) => i.status === 'hit').length;
       dim4.warnCount = dim4.items.filter((i) => i.status === 'warn').length;
+      dim4.missingCount = dim4.items.filter((i) => i.status === 'missing' || i.status === 'unconfigured').length;
       const r4 = dim4.maxScore > 0 ? dim4.score / dim4.maxScore : 0;
       dim4.tone = r4 >= 0.6 ? 'danger' : r4 >= 0.35 ? 'warn' : 'ok';
       const premItem = dim4.items.find((i) => i.id === 'etf_premium');
       const premHot = premItem && premItem.points >= 6;
       dim4.badge = `${dim4.hitCount}/${dim4.totalCount} 符合 · ${premHot ? '溢价适合还融' : (mItem && mItem.points > 0 ? '维保预警' : '结构平稳')}`;
-      dim4.note = mItem && mItem.points > 0
-        ? `维保 ${cfg.marginRatioPct.toFixed(1)}% 偏紧 · 优先压缩融资敞口`
-        : premHot
-          ? `两融维保 ${cfg.marginRatioPct.toFixed(1)}% 安全 · 高溢价提供减融红利`
-          : `维保 ${cfg.marginRatioPct.toFixed(1)}% 安全 · 场内溢价与仓位平稳`;
-    }
-
-    if (dim5 && Array.isArray(dim5.items)) {
-      const tItem = dim5.items.find((i) => i.id === 'community_thanks');
-      const bItem = dim5.items.find((i) => i.id === 'community_brag');
-      if (tItem) {
-        tItem.points = cfg.thanksLevel;
-        tItem.status = cfg.thanksLevel >= 3 ? 'hit' : cfg.thanksLevel >= 1 ? 'warn' : 'safe';
-        tItem.reading = cfg.thanksLevel >= 3 ? '高位集中爆发 (>1.5%)' : cfg.thanksLevel >= 1 ? '情绪升温 · 临界观察' : '未见顶狂热 · 偏温和';
-      }
-      if (bItem) {
-        bItem.points = cfg.bragLevel;
-        bItem.status = cfg.bragLevel >= 3 ? 'hit' : cfg.bragLevel >= 1 ? 'warn' : 'safe';
-        bItem.reading = cfg.bragLevel >= 3 ? '高位晒单集中爆发' : cfg.bragLevel >= 1 ? '局部躁动 · 临界观察' : '氛围仍偏谨慎';
-      }
-      dim5.score = dim5.items.reduce((a, b) => a + b.points, 0);
-      dim5.hitCount = dim5.items.filter((i) => i.status === 'hit').length;
-      dim5.warnCount = dim5.items.filter((i) => i.status === 'warn').length;
-      const r5 = dim5.maxScore > 0 ? dim5.score / dim5.maxScore : 0;
-      dim5.tone = r5 >= 0.6 ? 'danger' : r5 >= 0.35 ? 'warn' : 'ok';
-      dim5.badge = `${dim5.hitCount}/${dim5.totalCount} 符合 · ${dim5.hitCount > 0 ? '情绪偏热' : '尚未见顶狂热'}`;
-    }
-
-    // 重算红线 #3（若溢价 > 20% 且社群爆发则触发）
-    const rl3 = Array.isArray(data.hardRedlines) ? data.hardRedlines.find((r) => r.index === 3) : null;
-    if (rl3 && !rl3.triggered && (cfg.thanksLevel >= 3 || cfg.bragLevel >= 3)) {
-      const m = String(rl3.liveNote || '').match(/溢价\s*\+?([\d.]+)%/);
-      const premVal = m ? Number(m[1]) : 0;
-      if (premVal > 20) rl3.triggered = true;
+      dim4.note = cfg.marginRatioPct === null
+        ? (premHot ? '个人两融未配置 · 高溢价提供减融窗口' : '个人两融未配置（点右上角填写）')
+        : mItem && mItem.points > 0
+          ? `维保 ${cfg.marginRatioPct.toFixed(1)}% 偏紧 · 优先压缩融资敞口`
+          : `两融维保 ${cfg.marginRatioPct.toFixed(1)}% 安全 · ${premHot ? '高溢价提供减融红利' : '结构平稳'}`;
     }
 
     data.rawScore = dims.reduce((a, d) => a + d.score, 0);
     data.redlineTriggered = Array.isArray(data.hardRedlines) && data.hardRedlines.some((r) => r.triggered);
     data.totalScore = data.redlineTriggered ? Math.max(data.rawScore, 60) : data.rawScore;
     data.triggeredCount = dims.reduce((a, d) => a + d.hitCount, 0);
+    data.missingCount = dims.reduce((a, d) => a + (d.missingCount || 0), 0);
     data.gapToRedline = Math.max(0, 60 - data.totalScore);
     data.tier = resolveTier(data.tiers, data.totalScore);
 
@@ -130,15 +113,16 @@
       : `距 60 分清融红线仅差 ${data.gapToRedline} 分`;
 
     const premText = dim4 && dim4.items && dim4.items[0] && dim4.items[0].points >= 6 ? '高溢价 ' : '';
+    const levPhrase = cfg.leverageX !== null ? `从 ${cfg.leverageX.toFixed(2)}x 压至` : '压至';
     if (data.tier.id === 'black') {
       data.headline = '极度警戒 · 彻底清融并启动防守对冲';
-      data.advice = `当前风险分 ${data.totalScore} 分已进入黑灯区，立即将杠杆从 ${cfg.leverageX.toFixed(2)}x 清零至 ≤1.0x 并酌情切换 20–30% 仓位至短债/现金。`;
+      data.advice = `当前风险分 ${data.totalScore} 分已进入黑灯区，立即将融资杠杆${levPhrase} ≤1.0x 并酌情切换 20–30% 仓位至短债/现金。`;
     } else if (data.tier.id === 'red') {
       data.headline = '红灯触发 · 逢反弹清零融资，严守 1x 底仓';
-      data.advice = `风险分 ${data.totalScore} 分${data.redlineTriggered ? '（触发清融硬红线）' : '已跨过 60 分红线'}，严格执行只清融资、不动 1x 底仓，把杠杆从 ${cfg.leverageX.toFixed(2)}x 压至 1.00x。`;
+      data.advice = `风险分 ${data.totalScore} 分${data.redlineTriggered ? '（触发清融硬红线）' : '已跨过 60 分红线'}，严格执行只清融资、不动 1x 底仓，把杠杆${levPhrase} 1.00x。`;
     } else if (data.tier.id === 'amber') {
       data.headline = '偏高警戒 · 趁反弹高溢价压降融资，绝不卖 1x 底仓';
-      data.advice = `1x 底仓不动，趁反弹 + 513300 ${premText}分批卖券还款，把杠杆从 ${cfg.leverageX.toFixed(2)}x 压至 ≤1.15x（距 60 分清融红线仅差 ${data.gapToRedline} 分）。`;
+      data.advice = `1x 底仓不动，趁反弹 + 513300 ${premText}分批卖券还款，把杠杆${levPhrase} ≤1.15x（距 60 分清融红线仅差 ${data.gapToRedline} 分）。`;
     } else {
       data.headline = '安全进攻区 · 宏观与趋势共振，稳持底仓顺势进攻';
       data.advice = `当前风险分仅 ${data.totalScore} 分处于绿灯区，稳持 1x 底仓并可按纪律保持 1.3–1.8x 进攻弹性，紧盯 60 分清融红线。`;
@@ -160,13 +144,12 @@
   }
 
   function renderGaugeSvg(data) {
-    // 5 个扇区按顺时针分布：顶(宏观30%) -> 右(微观20%) -> 右下(情绪10%) -> 左下(溢价15%) -> 左(技术25%)
     const byId = Object.create(null);
     for (const d of data.dimensions || []) byId[d.id] = d;
     const order = ['macro', 'micro', 'sentiment', 'premium_account', 'trend'];
     const gapDeg = 6;
     const usableDeg = 360 - gapDeg * order.length;
-    let cursor = -54; // 让 30% 宏观扇区居中在正上方 (-54° 到 +54°)
+    let cursor = -54;
     const cx = 109;
     const cy = 109;
     const r = 92;
@@ -191,6 +174,8 @@
 
     const tierTone = (data.tier && data.tier.tone) || 'warn';
     const tierPill = (data.tier && data.tier.pill) || '橙灯 · 压降融资';
+    const subLine1 = `5 维 · ${data.triggeredCount}/${data.totalConditions} 条件触发`;
+    const subLine2 = data.missingCount > 0 ? `<br>${data.missingCount} 项待配/缺数` : '';
 
     return `
       <div class="rr-gauge-wrap">
@@ -206,22 +191,23 @@
             <span class="rr-gauge-den">/100</span>
           </div>
           <div class="rr-gauge-pill is-${escHtml(tierTone)}">● ${escHtml(tierPill)}</div>
-          <div class="rr-gauge-sub">5 维 · ${escHtml(data.triggeredCount)}/${escHtml(data.totalConditions)} 条件已触发</div>
+          <div class="rr-gauge-sub">${escHtml(subLine1)}${subLine2}</div>
         </div>
       </div>
     `;
   }
 
   function renderConditionRow(item) {
-    const status = item.status || 'safe';
-    const tagText = status === 'hit'
-      ? '✓ 符合'
-      : status === 'warn'
-        ? `△ ${item.statusLabel || '临界'}`
-        : '✕ 未触发';
-    const ptsText = `+${item.points}分`;
+    const status = item.status || 'missing';
+    let tagText = '✕ 未触发';
+    if (status === 'hit') tagText = '✓ 符合';
+    else if (status === 'warn') tagText = `△ ${item.statusLabel || '临界'}`;
+    else if (status === 'missing') tagText = '◌ 数据欠缺';
+    else if (status === 'unconfigured') tagText = '◌ 未配置';
+
+    const ptsText = status === 'missing' || status === 'unconfigured' ? '暂不计分' : `+${item.points}分`;
     return `
-      <div class="rr-cond-row">
+      <div class="rr-cond-row is-${escHtml(status)}">
         <span class="rr-cond-tag is-${escHtml(status)}">${escHtml(tagText)}</span>
         <span class="rr-cond-title" title="${escHtml(item.title)}">${escHtml(item.title)}</span>
         <span class="rr-cond-val">
@@ -406,42 +392,27 @@
           </div>
           <div class="rr-head-right">
             <div class="rr-legend" aria-label="状态图例">
-              <span class="rr-legend-item"><span class="rr-dot rr-dot-hit"></span>符合撤退条件</span>
+              <span class="rr-legend-item"><span class="rr-dot rr-dot-hit"></span>符合撤退</span>
               <span class="rr-legend-item"><span class="rr-dot rr-dot-warn"></span>临界观察</span>
-              <span class="rr-legend-item"><span class="rr-dot rr-dot-safe"></span>未触发/安全</span>
+              <span class="rr-legend-item"><span class="rr-dot rr-dot-safe"></span>未触发</span>
+              <span class="rr-legend-item"><span class="rr-dot rr-dot-missing"></span>缺数/未配</span>
             </div>
             <button type="button" class="rr-param-btn" data-rr-toggle aria-expanded="${paramsOpen ? 'true' : 'false'}">
-              ⚙ 账户/情绪参数
+              ⚙ 个人账户参数
             </button>
           </div>
         </div>
 
         <div class="rr-params" data-rr-params${paramsOpen ? '' : ' hidden'}>
           <div class="rr-field">
-            <label for="rrMarginInput">两融维保比例 (%)</label>
-            <input id="rrMarginInput" type="number" step="0.1" min="100" max="999" value="${escHtml(cfg.marginRatioPct)}">
+            <label for="rrMarginInput">两融维保比例 (%) · 仅存本机浏览器</label>
+            <input id="rrMarginInput" type="number" step="0.1" min="100" max="999" placeholder="未配置（如 320.0）" value="${cfg.marginRatioPct !== null ? escHtml(cfg.marginRatioPct) : ''}">
           </div>
           <div class="rr-field">
-            <label for="rrLevInput">当前账户杠杆 (x)</label>
-            <input id="rrLevInput" type="number" step="0.01" min="0.5" max="3.0" value="${escHtml(cfg.leverageX)}">
+            <label for="rrLevInput">当前账户杠杆 (x) · 选填</label>
+            <input id="rrLevInput" type="number" step="0.01" min="0.5" max="3.0" placeholder="未配置（如 1.30）" value="${cfg.leverageX !== null ? escHtml(cfg.leverageX) : ''}">
           </div>
-          <div class="rr-field">
-            <label for="rrThanksSelect">社群高位「感恩潮」</label>
-            <select id="rrThanksSelect">
-              <option value="0"${cfg.thanksLevel === 0 ? ' selected' : ''}>未触发 (+0分)</option>
-              <option value="1"${cfg.thanksLevel === 1 ? ' selected' : ''}>临界升温 (+1分)</option>
-              <option value="3"${cfg.thanksLevel === 3 ? ' selected' : ''}>高位爆发 (+3分)</option>
-            </select>
-          </div>
-          <div class="rr-field">
-            <label for="rrBragSelect">高位「晒翻倍 / 嘲讽踏空」</label>
-            <select id="rrBragSelect">
-              <option value="0"${cfg.bragLevel === 0 ? ' selected' : ''}>未触发 (+0分)</option>
-              <option value="1"${cfg.bragLevel === 1 ? ' selected' : ''}>局部躁动 (+1分)</option>
-              <option value="3"${cfg.bragLevel === 3 ? ' selected' : ''}>集中爆发 (+3分)</option>
-            </select>
-          </div>
-          <button type="button" class="rr-param-reset" data-rr-reset>恢复默认</button>
+          <button type="button" class="rr-param-reset" data-rr-reset>清除配置</button>
         </div>
 
         <div class="rr-radial">
@@ -465,7 +436,6 @@
       </div>
     `;
 
-    // 绑定参数开关与本地实时重算事件
     const toggleBtn = host.querySelector('[data-rr-toggle]');
     if (toggleBtn) {
       toggleBtn.addEventListener('click', () => {
@@ -480,19 +450,16 @@
     const syncFromInputs = () => {
       const mEl = host.querySelector('#rrMarginInput');
       const lEl = host.querySelector('#rrLevInput');
-      const tEl = host.querySelector('#rrThanksSelect');
-      const bEl = host.querySelector('#rrBragSelect');
       const nextCfg = {
-        marginRatioPct: Number(mEl ? mEl.value : cfg.marginRatioPct),
-        leverageX: Number(lEl ? lEl.value : cfg.leverageX),
-        thanksLevel: Number(tEl ? tEl.value : cfg.thanksLevel),
-        bragLevel: Number(bEl ? bEl.value : cfg.bragLevel),
+        marginRatioPct: toNumOrNull(mEl ? mEl.value : null),
+        leverageX: toNumOrNull(lEl ? lEl.value : null),
       };
-      saveUserConfig(nextCfg);
+      if (nextCfg.marginRatioPct === null && nextCfg.leverageX === null) clearUserConfig();
+      else saveUserConfig(nextCfg);
       render(host, rawData);
     };
 
-    for (const sel of ['#rrMarginInput', '#rrLevInput', '#rrThanksSelect', '#rrBragSelect']) {
+    for (const sel of ['#rrMarginInput', '#rrLevInput']) {
       const el = host.querySelector(sel);
       if (el) el.addEventListener('change', syncFromInputs);
     }

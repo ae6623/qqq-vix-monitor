@@ -27,7 +27,8 @@
 | 数据 | TTL | 存储位置 | 说明 |
 |---|---|---|---|
 | 波动率快照 | 30 分钟 | kv + 内存 | 用户指定，含 VIX/VVIX/VXN/期限结构/QQQ/SPY |
-| 情绪指数 | 10 分钟 | kv + 内存 | CNN Fear & Greed |
+| 情绪指数 | 10 分钟 | kv + 内存 | CNN Fear & Greed（顺带保存同次响应内的 `putCall` CBOE 期权 Put/Call 子项与 `safeHaven` 避险需求子项，零新增请求） |
+| 散户社群情绪反指 | 30 分钟 | kv(`retail-sentiment-v1`) + 内存 | `lib/retail-sentiment.js`：主源中国境内直连东方财富股吧（`guba.eastmoney.com/list,usQQQ,f.html` 与 `list,usTQQQ,f.html`），统计近 14 日发帖量与亢奋/恐慌词频比；主源不可用时降级尝试 ApeWisdom；均失败返回旧缓存并标 `stale:true`，无缓存返回 `{available:false}` 并在前端明示「数据欠缺」，绝不伪造 |
 | 日线 | 12 小时 | daily_closes + 内存 | QQQ/SPY/VIX 按天数据 |
 | 访问埋点（PV/UV/点击/曝光/复制/浏览记录/页面流转/主题维度/模块点击率） | 内存缓存 30 秒（`ANALYTICS_FLUSH_MS`）定时异步刷库；读取叠加未落库缓存 | analytics_* 表 + 内存缓存 | `lib/analytics.js`：`POST /api/analytics/collect` 写内存，`setInterval` 30s 单事务批量 upsert；保留 180 天（`ANALYTICS_RETENTION_DAYS`）；`GET /api/analytics/summary?days=7&recent=100`（含 `themes/topTheme`、`modules/topModule`）、`GET /api/analytics/count`（累计 PV/UV、近 5 分钟在线人数 `ANALYTICS_ONLINE_WINDOW_MS` 可调、排除 `default` 的主题访问排行 `themes/topTheme`，以及按点击率排序的模块排行 `modules/topModule`） |
 | 分钟线 | 30 分钟 | 内存 | 仅用于日内 RV 和量比 |

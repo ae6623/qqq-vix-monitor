@@ -160,6 +160,7 @@
 .rr-dot-hit { background: var(--c-danger); }
 .rr-dot-warn { background: var(--c-warn); }
 .rr-dot-safe { background: var(--c-ok); }
+.rr-dot-missing { background: var(--c-muted-2); }
 
 .rr-param-btn {
   display: inline-flex;
@@ -186,7 +187,7 @@
 /* ==================== 可编辑账户/情绪参数面板 ==================== */
 .rr-params {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   gap: 12px;
   align-items: end;
   padding: 12px 14px;
@@ -428,7 +429,9 @@
 }
 
 .rr-gauge-sub {
-  font-size: 11px;
+  font-size: 10px;
+  line-height: 1.3;
+  max-width: 128px;
   color: var(--c-muted);
 }
 
@@ -647,6 +650,18 @@
   color: var(--c-ok);
 }
 
+.rr-cond-tag.is-missing,
+.rr-cond-tag.is-unconfigured {
+  background: var(--c-surface-2);
+  color: var(--c-muted);
+  border: 1px dashed var(--c-border-strong);
+}
+
+.rr-cond-row.is-missing,
+.rr-cond-row.is-unconfigured {
+  border-style: dashed;
+}
+
 .rr-cond-title {
   color: var(--c-text);
   font-weight: 600;
@@ -674,6 +689,8 @@
 .rr-cond-pts.is-hit { color: var(--c-danger); }
 .rr-cond-pts.is-warn { color: var(--c-warn); }
 .rr-cond-pts.is-safe { color: var(--c-muted); }
+.rr-cond-pts.is-missing,
+.rr-cond-pts.is-unconfigured { color: var(--c-muted-2); }
 
 /* ==================== 底部三栏摘要 ==================== */
 .rr-footer-grid {

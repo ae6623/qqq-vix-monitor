@@ -9,6 +9,7 @@ const { getStrategyLab } = require('../../lib/strategy-lab');
 const { getChandong, getChandongScan, getChandongBreadth } = require('../../lib/chandong');
 const { applyMarketBreadth } = require('../../lib/chandong-engine');
 const { buildRetreatRadar } = require('../../lib/strategies/retreat-radar');
+const { getRetailSentiment } = require('../../lib/retail-sentiment');
 const apiCache = require('../../lib/api-cache');
 const { send } = require('../middleware');
 
@@ -116,12 +117,26 @@ function createVolM5Routes(ctx) {
 
     if (url.pathname === '/api/retreat-radar') {
       try {
+        const force = url.searchParams.get('refresh') === '1';
         const userConfig = {};
         if (url.searchParams.has('margin')) userConfig.marginRatioPct = url.searchParams.get('margin');
         if (url.searchParams.has('leverage')) userConfig.leverageX = url.searchParams.get('leverage');
-        if (url.searchParams.has('thanks')) userConfig.thanksLevel = url.searchParams.get('thanks');
-        if (url.searchParams.has('brag')) userConfig.bragLevel = url.searchParams.get('brag');
-        const out = buildRetreatRadar({ userConfig });
+        // 境内直连东财股吧 30m SWR 缓存 + CNN Fear&Greed（若旧缓存缺 putCall 则后台/强制补齐）
+        const [retail, fgNow] = await Promise.all([
+          getRetailSentiment({ force }).catch(() => null),
+          getFearGreed({ force }).catch(() => null),
+        ]);
+        let fgFinal = fgNow;
+        if (fgNow && !fgNow.putCall && !force) {
+          fgFinal = await getFearGreed({ force: true }).catch(() => fgNow);
+        }
+        const out = buildRetreatRadar({
+          userConfig,
+          sources: {
+            retail: retail || undefined,
+            fg: fgFinal || undefined,
+          },
+        });
         return send(res, 200, JSON.stringify(out));
       } catch (e) {
         const error = String((e && e.message) || e || 'unknown').replace(/\s+/g, ' ').slice(0, 160);
