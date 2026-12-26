@@ -49,7 +49,7 @@
       detail: null,
       domainFilter: 'all',
       activeTraceId: null,
-      flowPulse: true,
+      flowPulse: false,
       running: false,
       feedback: '',
     };
@@ -189,9 +189,10 @@
         const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
 
         const cls = ['dlg-edge'];
+        const allowPulse = st.flowPulse && (hl.upEdges.size + hl.downEdges.size <= 24);
         if (hl.traceEdges.has(ek)) cls.push('is-trace');
-        else if (hl.upEdges.has(ek)) cls.push('is-upstream', ...(st.flowPulse ? ['is-flow'] : []));
-        else if (hl.downEdges.has(ek)) cls.push('is-downstream', ...(st.flowPulse ? ['is-flow'] : []));
+        else if (hl.upEdges.has(ek)) cls.push('is-upstream', ...(allowPulse ? ['is-flow'] : []));
+        else if (hl.downEdges.has(ek)) cls.push('is-downstream', ...(allowPulse ? ['is-flow'] : []));
         else if (hasFocus) cls.push('is-dim');
         else if (e.active && st.flowPulse) cls.push('is-upstream', 'is-flow');
 

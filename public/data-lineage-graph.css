@@ -130,6 +130,7 @@
   padding: 12px;
   overflow-x: auto;
   min-width: 0;
+  contain: layout style paint;
 }
 
 .dlg-svg {

@@ -7,7 +7,10 @@
   'use strict';
   if (window.Factory3D) return;
 
-  const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js';
+  const THREE_CDNS = [
+    'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js',
+    'https://cdn.bootcdn.net/ajax/libs/three.js/0.160.0/three.min.js',
+  ];
 
   // 紧凑饱满的 8 工位双层马蹄形产线布局（前后纵深错位防遮挡，居中抬升 AI 核心大脑）
   const NODE_POS = {
@@ -75,24 +78,32 @@
     }
   }
 
-  function loadThree(timeoutMs = 4000) {
-    if (window.THREE) return Promise.resolve(window.THREE);
-    if (!hasWebGL()) return Promise.resolve(null);
-    if (typeof location !== 'undefined' && /[?&]renderer=2d\b/.test(location.search)) {
-      return Promise.resolve(null);
-    }
+  function loadScriptUrl(url, timeoutMs) {
     return new Promise((resolve) => {
       let done = false;
       const finish = (v) => { if (!done) { done = true; resolve(v); } };
       const timer = setTimeout(() => finish(null), timeoutMs);
       const s = document.createElement('script');
-      s.src = THREE_CDN;
+      s.src = url;
       s.async = true;
       s.crossOrigin = 'anonymous';
       s.onload = () => { clearTimeout(timer); finish(window.THREE || null); };
       s.onerror = () => { clearTimeout(timer); finish(null); };
       document.head.appendChild(s);
     });
+  }
+
+  async function loadThree(timeoutMs = 5500) {
+    if (window.THREE) return window.THREE;
+    if (!hasWebGL()) return null;
+    if (typeof location !== 'undefined' && /[?&]renderer=2d\b/.test(location.search)) {
+      return null;
+    }
+    for (const url of THREE_CDNS) {
+      const lib = await loadScriptUrl(url, timeoutMs);
+      if (lib) return lib;
+    }
+    return null;
   }
 
   /* ---------------- 程序化工业纹理生成器（零外部图片依赖） ---------------- */
@@ -226,20 +237,22 @@
 
     let width = 800;
     let height = 460;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let dragging = false;
     let moved = false;
     let lastX = 0;
     let lastY = 0;
     let rafId = 0;
     let destroyed = false;
+    let inViewport = true;
+    let lastFrameMs = 0;
     let hits = [];
 
     function resize() {
       const rect = host.getBoundingClientRect();
       width = Math.max(300, Math.round(rect.width || 800));
       height = Math.max(320, Math.round(rect.height || 460));
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
@@ -263,17 +276,129 @@
       return { x: width * 0.5 + rx * scale, y: height * 0.54 - ry * scale, z: rz2, scale };
     }
 
+    function drawPoly(pts, fill, stroke, lw = 1) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+    }
+
+    function drawExtrudedBox(cx, cy, cz, sx, sy, sz, accent, active) {
+      const hx = sx * 0.5; const hz = sz * 0.5;
+      const corners = [
+        [-hx, 0, -hz], [hx, 0, -hz], [hx, 0, hz], [-hx, 0, hz],
+        [-hx, sy, -hz], [hx, sy, -hz], [hx, sy, hz], [-hx, sy, hz],
+      ].map(([ox, oy, oz]) => project(cx + ox, cy + oy, cz + oz));
+
+      const faces = [
+        { idx: [0, 1, 5, 4], shade: 'rgba(14, 26, 46, 0.94)' },
+        { idx: [1, 2, 6, 5], shade: 'rgba(20, 38, 66, 0.94)' },
+        { idx: [2, 3, 7, 6], shade: 'rgba(11, 22, 40, 0.94)' },
+        { idx: [3, 0, 4, 7], shade: 'rgba(17, 32, 56, 0.94)' },
+        { idx: [4, 5, 6, 7], shade: active ? 'rgba(56, 189, 248, 0.42)' : 'rgba(30, 56, 92, 0.92)' },
+      ].map((f) => ({
+        ...f,
+        pts: f.idx.map((i) => corners[i]),
+        avgZ: f.idx.reduce((s, i) => s + corners[i].z, 0) / 4,
+      })).sort((a, b) => b.avgZ - a.avgZ);
+
+      for (const f of faces) {
+        drawPoly(f.pts, f.shade, active ? '#38bdf8' : accent, active ? 1.5 : 1.0);
+      }
+      // 机柜发光横条
+      for (let lvl = 0.28; lvl <= 0.78; lvl += 0.24) {
+        const l1 = project(cx - hx * 0.72, cy + sy * lvl, cz + hz + 0.02);
+        const l2 = project(cx + hx * 0.72, cy + sy * lvl, cz + hz + 0.02);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = Math.max(1.5, l1.scale * 0.07);
+        ctx.beginPath(); ctx.moveTo(l1.x, l1.y); ctx.lineTo(l2.x, l2.y); ctx.stroke();
+      }
+    }
+
+    function drawCylinderTower(cx, cy, cz, rad, h, accent, active) {
+      const segs = 10;
+      const bot = []; const top = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        bot.push(project(cx + Math.cos(a) * rad, cy, cz + Math.sin(a) * rad));
+        top.push(project(cx + Math.cos(a) * rad, cy + h, cz + Math.sin(a) * rad));
+      }
+      const quads = [];
+      for (let i = 0; i < segs; i++) {
+        const j = (i + 1) % segs;
+        const avgZ = (bot[i].z + bot[j].z + top[i].z + top[j].z) / 4;
+        quads.push({ pts: [bot[i], bot[j], top[j], top[i]], avgZ, lit: i % 2 === 0 });
+      }
+      quads.sort((a, b) => b.avgZ - a.avgZ);
+      for (const q of quads) {
+        drawPoly(q.pts, q.lit ? 'rgba(18, 36, 62, 0.92)' : 'rgba(11, 23, 42, 0.92)', 'rgba(56, 189, 248, 0.35)', 0.8);
+      }
+      drawPoly(top, active ? 'rgba(56, 189, 248, 0.45)' : 'rgba(26, 48, 82, 0.94)', active ? '#38bdf8' : accent, active ? 1.8 : 1.2);
+    }
+
+    function drawPedestal(cx, cy, cz, rad, col, active) {
+      const segs = 8;
+      const ring = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2 + Math.PI / 8;
+        ring.push(project(cx + Math.cos(a) * rad, cy + 0.03, cz + Math.sin(a) * rad));
+      }
+      drawPoly(ring, active ? 'rgba(56, 189, 248, 0.24)' : 'rgba(15, 28, 52, 0.72)', active ? '#38bdf8' : col, active ? 2.0 : 1.1);
+    }
+
+    function drawBrainCore(cx, cy, cz, sec, accent, active) {
+      drawPedestal(cx, cy - 0.32, cz, 1.55, accent, active);
+      const center = project(cx, cy + 1.05, cz);
+      const r = Math.max(20, 1.05 * center.scale);
+      const glow = ctx.createRadialGradient(center.x, center.y, 2, center.x, center.y, r * 2.1);
+      glow.addColorStop(0, 'rgba(56, 189, 248, 0.65)');
+      glow.addColorStop(0.45, 'rgba(52, 211, 153, 0.24)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(center.x, center.y, r * 2.1, 0, Math.PI * 2); ctx.fill();
+
+      // 立体球体核心
+      const sph = ctx.createRadialGradient(center.x - r * 0.3, center.y - r * 0.3, r * 0.1, center.x, center.y, r);
+      sph.addColorStop(0, '#7dd3fc');
+      sph.addColorStop(0.5, '#0ea5e9');
+      sph.addColorStop(1, '#082f49');
+      ctx.fillStyle = sph;
+      ctx.beginPath(); ctx.arc(center.x, center.y, r, 0, Math.PI * 2); ctx.fill();
+
+      // 两条倾斜旋转轨道环
+      for (const tilt of [0.42, -0.52]) {
+        ctx.beginPath();
+        for (let i = 0; i <= 32; i++) {
+          const a = (i / 32) * Math.PI * 2 + sec * (tilt > 0 ? 0.9 : -0.7);
+          const ox = Math.cos(a) * 1.48;
+          const oz = Math.sin(a) * 1.48;
+          const oy = Math.sin(a) * Math.sin(tilt) * 0.85;
+          const pt = project(cx + ox, cy + 1.05 + oy, cz + oz);
+          if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.strokeStyle = tilt > 0 ? 'rgba(56, 189, 248, 0.85)' : 'rgba(52, 211, 153, 0.75)';
+        ctx.lineWidth = active ? 2.0 : 1.4;
+        ctx.stroke();
+      }
+    }
+
     function renderFrame(t) {
       if (destroyed) return;
       rafId = requestAnimationFrame(renderFrame);
+      if (!inViewport || document.hidden) return;
+      if (t - lastFrameMs < 32) return; // 限帧 30fps，大幅降低超宽屏主线程占用
+      lastFrameMs = t;
+
       const sec = t * 0.001;
-      cam.yaw += (cam.goalYaw - cam.yaw) * 0.08;
-      cam.pitch += (cam.goalPitch - cam.pitch) * 0.08;
-      cam.dist += (cam.goalDist - cam.dist) * 0.08;
-      cam.tx += (cam.goalTx - cam.tx) * 0.08;
-      cam.ty += (cam.goalTy - cam.ty) * 0.08;
-      cam.tz += (cam.goalTz - cam.tz) * 0.08;
-      if (!dragging && state.autoRotate) cam.goalYaw += 0.001;
+      cam.yaw += (cam.goalYaw - cam.yaw) * 0.09;
+      cam.pitch += (cam.goalPitch - cam.pitch) * 0.09;
+      cam.dist += (cam.goalDist - cam.dist) * 0.09;
+      cam.tx += (cam.goalTx - cam.tx) * 0.09;
+      cam.ty += (cam.goalTy - cam.ty) * 0.09;
+      cam.tz += (cam.goalTz - cam.tz) * 0.09;
+      if (!dragging && state.autoRotate) cam.goalYaw += 0.0014;
 
       const pal = readThemePalette();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -283,8 +408,8 @@
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, width, height);
 
-      // 网格地板
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+      // 网格底板
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.11)';
       ctx.lineWidth = 1;
       for (let gx = -10; gx <= 10; gx += 2) {
         const a = project(gx, -0.05, -6);
@@ -297,26 +422,39 @@
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
       }
 
-      // 管道 + 脉冲
+      // 回流虚线管道（大脑 → 底仓自愈）
+      ctx.setLineDash([5, 5]);
+      for (const [f, to] of FEEDBACK_LINKS) {
+        const a = NODE_POS[f]; const b = NODE_POS[to];
+        const pa = project(a[0], a[1] + 0.35, a[2]);
+        const pb = project(b[0], b[1] + 0.35, b[2]);
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.48)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // 主链路光纤管道 + 流动数据包
       for (let i = 0; i < MAIN_LINKS.length; i++) {
         const [f, to] = MAIN_LINKS[i];
         const a = NODE_POS[f];
         const b = NODE_POS[to];
         const lit = state.activeId === f || state.activeId === to;
-        const pa = project(a[0], a[1] + 0.4, a[2]);
-        const pb = project(b[0], b[1] + 0.4, b[2]);
-        ctx.strokeStyle = lit ? pal.accent : 'rgba(56, 189, 248, 0.32)';
+        const pa = project(a[0], a[1] + 0.45, a[2]);
+        const pb = project(b[0], b[1] + 0.45, b[2]);
+        ctx.strokeStyle = lit ? pal.accent : 'rgba(56, 189, 248, 0.38)';
         ctx.lineWidth = lit ? 2.6 : 1.6;
         ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
         const u = (sec * (state.demoPlaying ? 0.85 : 0.42) + i * 0.15) % 1;
-        const pp = project(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + 0.45, a[2] + (b[2] - a[2]) * u);
+        const pp = project(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + 0.48, a[2] + (b[2] - a[2]) * u);
         ctx.beginPath();
-        ctx.arc(pp.x, pp.y, 4, 0, Math.PI * 2);
+        ctx.arc(pp.x, pp.y, lit ? 4.5 : 3.5, 0, Math.PI * 2);
         ctx.fillStyle = pal.accent;
         ctx.fill();
       }
 
       hits = [];
+      const labels = [];
       const sorted = (state.stages || []).map((st) => {
         const pos = NODE_POS[st.id] || [0, 0, 0];
         return { st, pos, pr: project(pos[0], pos[1] + 0.9, pos[2]) };
@@ -325,25 +463,40 @@
       for (const { st, pos, pr } of sorted) {
         const active = st.id === state.activeId;
         const col = toneCss(st.status?.tone, pal);
-        const r = Math.max(18, (st.id === 'brain' ? 1.55 : 1.1) * pr.scale);
-        const glow = ctx.createRadialGradient(pr.x, pr.y, 2, pr.x, pr.y, r * 1.9);
-        glow.addColorStop(0, active ? 'rgba(56, 189, 248, 0.55)' : 'rgba(56, 189, 248, 0.22)');
-        glow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = glow;
-        ctx.beginPath(); ctx.arc(pr.x, pr.y, r * 1.9, 0, Math.PI * 2); ctx.fill();
+        if (st.id === 'brain') {
+          drawBrainCore(pos[0], pos[1], pos[2], sec, col, active);
+        } else if (st.id === 'warehouse' || st.id === 'sources') {
+          drawPedestal(pos[0], pos[1], pos[2], 1.25, col, active);
+          drawCylinderTower(pos[0], pos[1] + 0.05, pos[2], 0.72, st.id === 'warehouse' ? 1.85 : 1.45, col, active);
+        } else {
+          drawPedestal(pos[0], pos[1], pos[2], 1.2, col, active);
+          drawExtrudedBox(pos[0], pos[1] + 0.05, pos[2], 1.35, st.id === 'strategies' || st.id === 'etf_line' ? 1.75 : 1.4, 1.15, col, active);
+        }
+        const topPt = project(pos[0], pos[1] + (st.id === 'brain' ? 2.55 : 2.15), pos[2]);
+        labels.push({ x: topPt.x, y: topPt.y, text: `0${st.idx} ${st.shortName || st.name}`, active, col });
+        hits.push({ id: st.id, x: pr.x, y: pr.y, r: Math.max(30, 1.35 * pr.scale) });
+      }
 
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-        ctx.strokeStyle = active ? pal.accent : col;
-        ctx.lineWidth = active ? 2.2 : 1.4;
-        ctx.beginPath(); ctx.arc(pr.x, pr.y, r * 0.65, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-        ctx.fillStyle = pal.text;
+      // 铭牌防遮挡绘制
+      for (const lb of labels) {
         ctx.font = '700 11px system-ui, sans-serif';
+        const tw = ctx.measureText(lb.text).width + 14;
+        ctx.fillStyle = lb.active ? 'rgba(14, 42, 74, 0.94)' : 'rgba(9, 17, 32, 0.86)';
+        ctx.strokeStyle = lb.active ? pal.accent : lb.col;
+        ctx.lineWidth = lb.active ? 1.4 : 1;
+        ctx.beginPath();
+        ctx.roundRect(lb.x - tw / 2, lb.y - 18, tw, 20, 6);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.text;
         ctx.textAlign = 'center';
-        ctx.fillText(`0${st.idx} ${st.shortName || st.name}`, pr.x, pr.y - r * 0.85);
-        hits.push({ id: st.id, x: pr.x, y: pr.y, r: Math.max(30, r * 1.2) });
+        ctx.fillText(lb.text, lb.x, lb.y - 4);
       }
     }
+
+    const io = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver((entries) => { inViewport = !!(entries[0] && entries[0].isIntersecting); }, { threshold: 0.05 })
+      : null;
+    if (io) io.observe(host);
 
     function onDown(e) { dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY; }
     function onMove(e) {
@@ -393,7 +546,7 @@
       },
       update() {},
       destroy() {
-        destroyed = true; cancelAnimationFrame(rafId); ro.disconnect();
+        destroyed = true; cancelAnimationFrame(rafId); ro.disconnect(); if (io) io.disconnect();
         canvas.removeEventListener('pointerdown', onDown);
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
@@ -413,7 +566,7 @@
 
     const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 140);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.15;
@@ -995,9 +1148,16 @@
     });
     ro.observe(host);
 
+    let inViewport = true;
+    const io = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver((entries) => { inViewport = !!(entries[0] && entries[0].isIntersecting); }, { threshold: 0.05 })
+      : null;
+    if (io) io.observe(host);
+
     function animate(t) {
       if (destroyed) return;
       rafId = requestAnimationFrame(animate);
+      if (!inViewport || document.hidden) return;
       const sec = t * 0.001;
 
       cam.yaw += (cam.goalYaw - cam.yaw) * 0.08;
@@ -1098,6 +1258,7 @@
         destroyed = true;
         cancelAnimationFrame(rafId);
         ro.disconnect();
+        if (io) io.disconnect();
         renderer.domElement.removeEventListener('pointerdown', onPointerDown);
         window.removeEventListener('pointermove', onPointerMove);
         window.removeEventListener('pointerup', onPointerUp);
