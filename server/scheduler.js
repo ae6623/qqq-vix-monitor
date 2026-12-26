@@ -26,6 +26,7 @@ const { getChandong, getChandongScan, warmupChandong } = require('../lib/chandon
 const { warmLocalHistories } = require('../lib/local-history');
 const { renormalizeAll } = require('../lib/kv-cache');
 const db = require('../lib/db');
+const dataBus = require('../lib/data/data-bus');
 const aiAutopilot = require('../lib/ai/autopilot');
 const { getVolState, getFearGreed, getOverlay, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
@@ -70,6 +71,16 @@ function startScheduler({ DATA_DIR, warmFromDisk, getState }) {
     机构持仓: warmupInstitutional(),
   };
   console.log(`[cache] 模块 SQLite 预热 ${Object.entries(warmed).map(([k, v]) => `${k}=${v ? 'yes' : 'no'}`).join(' ')}`);
+
+  // 0e. 物理底仓一次性本地回填（0ms，零外部请求，将既有本地 QQQ/VIX/宏观历史收口入 market_bars & macro_series）
+  try {
+    const bf = dataBus.backfillPhysicalCore();
+    const barCnt = Object.values(bf.bars || {}).reduce((a, b) => a + b, 0);
+    const macCnt = Object.values(bf.macro || {}).reduce((a, b) => a + b, 0);
+    if (barCnt || macCnt) console.log(`[data-core] 物理底仓本地回填完成 bars=${barCnt} macro=${macCnt}`);
+  } catch (e) {
+    console.warn('[data-core] 物理底仓回填异常:', e && e.message ? e.message : e);
+  }
 
   // 1. 先把库里已有的数据灌进内存（毫秒级，不碰网络）
   cacheWarmup()

@@ -278,6 +278,7 @@
     ],
     '/factory': [
       ['3D 工厂', '#fac3dSection', 'globe'],
+      ['动态血缘', '#facLineageSection', 'split'],
       ['生产工作流', '#facWorkflowSection', 'route'],
       ['血缘与产物', '#facInspectorSection', 'eye'],
       ['沙盘推演', '#facSimSection', 'chart'],
@@ -383,6 +384,7 @@
     clCatalog: { code: 'api.catalog.main', name: '组件目录' },
     clDocs: { code: 'api.docs.rules', name: '组件规范与维护' },
     fac3dSection: { code: 'factory.scene.3d', name: '3D 生产工厂与 AI 大脑' },
+    facLineageSection: { code: 'factory.lineage.dag', name: '全站数据依赖动态流转图' },
     facWorkflowSection: { code: 'factory.workflow.rail', name: '生产工作流链路' },
     facInspectorSection: { code: 'factory.inspector.io', name: '数据血缘链路图与节点产物' },
     facSimSection: { code: 'factory.simulator.main', name: '云脑沙盘推演计算过程' },

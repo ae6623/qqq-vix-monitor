@@ -803,7 +803,10 @@
       const idx = stages.findIndex((s) => s.id === state.activeId);
       if (idx >= 0 && idx < stages.length - 1) selectStage(stages[idx + 1].id, true);
     });
-    $('refreshBtn')?.addEventListener('click', () => loadFactory().catch(() => {}));
+    $('refreshBtn')?.addEventListener('click', () => {
+      loadFactory().catch(() => {});
+      if (window.SiteDataLineageGraph) window.SiteDataLineageGraph.refresh();
+    });
 
     // 窗口宽度变化时 1:1 重绘血缘图，防止比例缩放变形
     const inspSec = $('facInspectorSection');
@@ -821,6 +824,7 @@
   }
 
   bindEvents();
+  if (window.SiteDataLineageGraph) window.SiteDataLineageGraph.mount($('facLineageBody'));
   loadFactory().catch((e) => {
     const host = $('facInspectorBody');
     if (host) host.innerHTML = `<div class="fac-tl-detail">加载失败：${esc(String(e && (e.message || e)))}</div>`;

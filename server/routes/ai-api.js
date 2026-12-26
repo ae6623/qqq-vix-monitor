@@ -19,6 +19,12 @@ const db = require('../../lib/db');
 const config = require('../../lib/config');
 const autopilot = require('../../lib/ai/autopilot');
 const { buildFactoryState, simulatePipeline, healAlert } = require('../../lib/factory-state');
+const lineage = require('../../lib/data/lineage');
+const dataBus = require('../../lib/data/data-bus');
+const { buildRetreatRadar } = require('../../lib/strategies/retreat-radar');
+const { getRetailSentiment } = require('../../lib/retail-sentiment');
+const { getFearGreed } = require('../../lib/api-cache');
+const { buildWorldState } = require('../../lib/data/fact-snapshot');
 
 function sendJson(res, status, obj) {
   res.writeHead(status, {
@@ -111,6 +117,153 @@ function createAiRoutes() {
         sendJson(res, out.ok ? 200 : 400, out);
       } catch (e) {
         sendJson(res, 500, { ok: false, error: String(e && (e.message || e)) });
+      }
+      return true;
+    }
+
+    if (p === '/api/ai/lineage/graph') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendJson(res, 405, { ok: false, error: '仅支持 GET' });
+        return true;
+      }
+      const data = lineage.getLiveGraph();
+      if (req.method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end();
+        return true;
+      }
+      sendJson(res, 200, data);
+      return true;
+    }
+
+    if (p === '/api/ai/lineage/asset') {
+      if (req.method !== 'GET') {
+        sendJson(res, 405, { ok: false, error: '仅支持 GET' });
+        return true;
+      }
+      const assetId = url.searchParams.get('id') || '';
+      const detail = lineage.getAssetDetail(assetId);
+      if (!detail) {
+        sendJson(res, 404, { ok: false, error: `未找到数据资产: ${assetId}` });
+        return true;
+      }
+      sendJson(res, 200, { ok: true, ...detail });
+      return true;
+    }
+
+    if (p === '/api/ai/lineage/runs') {
+      if (req.method !== 'GET') {
+        sendJson(res, 405, { ok: false, error: '仅支持 GET' });
+        return true;
+      }
+      const traceId = url.searchParams.get('traceId') || '';
+      const assetId = url.searchParams.get('assetId') || '';
+      const status = url.searchParams.get('status') || '';
+      const limit = Number(url.searchParams.get('limit')) || 40;
+      sendJson(res, 200, { ok: true, ...lineage.getTraceTimeline({ traceId, assetId, status, limit }) });
+      return true;
+    }
+
+    if (p === '/api/ai/lineage/run') {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: '仅支持 POST' });
+        return true;
+      }
+      let body;
+      try { body = await readJsonBody(req); } catch (e) {
+        sendJson(res, e.status || 400, { ok: false, error: e.message });
+        return true;
+      }
+      const assetId = String(body.assetId || '').trim();
+      const traceId = lineage.newTraceId('fac');
+      const startedAt = Date.now();
+      try {
+        if (assetId === 'derived.retreat_radar') {
+          const out = buildRetreatRadar();
+          const meta = lineage.recordAssetRun({
+            assetId,
+            payload: out,
+            triggerType: 'manual_factory',
+            traceId,
+            sourceUsed: 'data-bus',
+            status: 'ok',
+            startedAt,
+            finishedAt: Date.now(),
+            rowsOut: out.dimensions ? out.dimensions.length : 0,
+          });
+          sendJson(res, 200, { ok: true, traceId, meta });
+          return true;
+        }
+        if (assetId === 'product.world_state') {
+          const ws = buildWorldState();
+          const meta = lineage.recordAssetRun({
+            assetId,
+            payload: ws,
+            triggerType: 'manual_factory',
+            traceId,
+            sourceUsed: 'fact-snapshot',
+            status: 'ok',
+            startedAt,
+            finishedAt: Date.now(),
+          });
+          sendJson(res, 200, { ok: true, traceId, meta });
+          return true;
+        }
+        if (assetId === 'std.sentiment.retail_guba') {
+          const rs = await getRetailSentiment({ force: true });
+          sendJson(res, 200, { ok: true, traceId, available: !!rs.available, source: rs.source || null });
+          return true;
+        }
+        if (assetId === 'std.sentiment.cnn_fng') {
+          const fg = await getFearGreed({ force: true });
+          const meta = lineage.recordAssetRun({
+            assetId,
+            payload: fg,
+            triggerType: 'manual_factory',
+            traceId,
+            sourceUsed: 'cnn',
+            status: fg && fg.stale ? 'degraded' : 'ok',
+            startedAt,
+            finishedAt: Date.now(),
+          });
+          sendJson(res, 200, { ok: true, traceId, meta });
+          return true;
+        }
+        if (assetId === 'raw.bars.qqq_1d' || assetId === 'raw.bars.vix_1d') {
+          const bf = dataBus.backfillPhysicalCore();
+          const meta = lineage.recordAssetRun({
+            assetId,
+            payload: { asOf: new Date().toISOString().slice(0, 10), source: 'backfill-core' },
+            triggerType: 'manual_factory',
+            traceId,
+            sourceUsed: 'sqlite-backfill',
+            status: 'ok',
+            startedAt,
+            finishedAt: Date.now(),
+          });
+          sendJson(res, 200, { ok: true, traceId, meta, backfill: bf });
+          return true;
+        }
+        // 其余资产走只读校验记账，确保不触发高风险任意写
+        const env = dataBus.readAsset(assetId);
+        const meta = lineage.recordAssetRun({
+          assetId,
+          payload: env.data,
+          triggerType: 'manual_factory',
+          traceId,
+          sourceUsed: env.ok ? 'sqlite-verify' : '',
+          status: env.missing ? 'failed' : env.stale ? 'degraded' : 'ok',
+          startedAt,
+          finishedAt: Date.now(),
+          error: env.missing ? '当前物理底仓缺数' : '',
+        });
+        if (!meta) {
+          sendJson(res, 404, { ok: false, error: `未知资产: ${assetId}` });
+          return true;
+        }
+        sendJson(res, 200, { ok: true, traceId, meta });
+      } catch (e) {
+        sendJson(res, 500, { ok: false, error: String((e && e.message) || e) });
       }
       return true;
     }

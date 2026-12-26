@@ -87,6 +87,17 @@ if (hardcodedHex > BASELINE.maxHardcodedHex) {
   errors.push(`业务 CSS 硬编码 Hex 数量 ${hardcodedHex} 超过基线上限 ${BASELINE.maxHardcodedHex}`);
 }
 
+// 4. 声明式数据资产目录 DAG 无环校验
+try {
+  const dataCatalog = require('../lib/data/catalog');
+  const dag = dataCatalog.validateDag();
+  if (!dag.ok) {
+    errors.push(`DataCatalog DAG 校验失败: ${dag.errors.join('; ')}`);
+  }
+} catch (e) {
+  errors.push(`DataCatalog 加载失败: ${e.message}`);
+}
+
 console.log(`[lint-arch] pages=${Object.keys(PAGE_SHELL).length} themed=${Object.keys(THEMED_SHELL).length} js=${jsFiles.length} css=${cssFiles.length}`);
 console.log(`[lint-arch] escDefs=${escDefs}/${BASELINE.maxEscDefs} important=${importantCount}/${BASELINE.maxImportant} hardcodedHex=${hardcodedHex}/${BASELINE.maxHardcodedHex}`);
 
