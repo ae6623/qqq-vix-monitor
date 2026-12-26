@@ -71,6 +71,24 @@ const SHOTS = [
     before: async (page) => { await page.click('#cfgBtn'); await sleep(500); },
   },
   {
+    name: 'site-notice', url: '/etf?theme=default', type: 'element', selector: '#siteNoticeModal .sn-dialog', wait: 1200,
+    beforeGoto: async (page) => {
+      await page.route('**/api/site-notice', (route) => route.fulfill({
+        status: 200,
+        contentType: 'application/json; charset=utf-8',
+        body: JSON.stringify({
+          text: '看板正在例行维护升级，部分数据可能短暂延迟。\n请稍后刷新页面，或查看部署进度说明。',
+          url: 'https://example.com/deploy-status',
+          enabled: true,
+        }),
+      }));
+    },
+    ready: () => {
+      const el = document.querySelector('#siteNoticeModal');
+      return !!el && !el.hidden && !!el.querySelector('.sn-ok');
+    },
+  },
+  {
     name: 'strategy-guide', url: '/etf?theme=default', type: 'element', selector: '#strategyGuideModal .sg-dialog', wait: 1400,
     before: async (page) => {
       await page.click('#footStrategyGuide');
@@ -218,6 +236,7 @@ async function scrollToTarget(page, selector) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e && e.message ? e.message : e)));
     try {
+      if (shot.beforeGoto) await shot.beforeGoto(page);
       await page.goto(BASE + shot.url, { waitUntil: 'load', timeout: 45000 });
       if (shot.waitFor) await page.waitForSelector(shot.waitFor, { timeout: 15000 });
       if (shot.ready) await page.waitForFunction(shot.ready, null, { timeout: 20000 });

@@ -61,7 +61,7 @@ function callRoute(route, method, urlPath, body) {
     assert.equal(data.docsSource, 'openspec/specs/components/spec.md');
     assert.equal(data.pageCount, 18);
     assert.equal(data.categories.length, 5);
-    assert.equal(data.components.length, 33);
+    assert.equal(data.components.length, 34);
     const ids = new Set();
     const cats = new Set(data.categories.map((c) => c.id));
     assert.equal(cats.size, 5);
@@ -99,7 +99,7 @@ function callRoute(route, method, urlPath, body) {
   await test('组件截图文件存在且注册路径合法', () => {
     const data = library.buildComponentLibrary();
     const withImages = data.components.filter((c) => c.image);
-    assert.equal(withImages.length, 20);
+    assert.equal(withImages.length, 21);
     for (const c of withImages) {
       assert.ok(c.image.startsWith('/component-library/') && c.image.endsWith('.jpg'), `${c.id} 截图路径非法：${c.image}`);
       assert.ok(c.imageAlt, `${c.id} 缺少截图 alt`);
@@ -123,6 +123,7 @@ function callRoute(route, method, urlPath, body) {
     assert.ok(data.updateHint.includes('lib/component-library.js'));
     assert.ok(data.components.some((c) => c.id === 'strategy-guide'));
     assert.ok(data.components.some((c) => c.id === 'strategy-contract'));
+    assert.ok(data.components.some((c) => c.id === 'site-notice'));
   });
 
   await test('GET /api/components 返回 JSON，HEAD/405/未匹配路径行为正确', async () => {
@@ -132,7 +133,7 @@ function callRoute(route, method, urlPath, body) {
     assert.equal(get.headers['Content-Type'], 'application/json; charset=utf-8');
     assert.equal(get.headers['Cache-Control'], 'no-store');
     assert.equal(get.json.ok, true);
-    assert.equal(get.json.components.length, 33);
+    assert.equal(get.json.components.length, 34);
     assert.equal(get.json.categories.length, 5);
     assert.equal(get.json.page.path, '/api');
 

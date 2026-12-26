@@ -109,6 +109,11 @@ function createOpsRoutes(ctx) {
       return;
     }
 
+    if (url.pathname === '/api/site-notice') {
+      if (req.method !== 'GET') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+      return send(res, 200, JSON.stringify(config.getSiteNotice()), null, { 'Cache-Control': 'no-store' });
+    }
+
     if (url.pathname === '/api/config/backup') {
       if (req.method !== 'GET') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
       return send(res, 200, JSON.stringify(config.backupConfig()));

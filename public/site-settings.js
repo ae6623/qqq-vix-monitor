@@ -240,6 +240,11 @@
       const val = isEditing
         ? (Object.prototype.hasOwnProperty.call(revealed, it.key) ? revealed[it.key] : (it.value || ''))
         : displayValue(it);
+      const placeholder = it.hasValue ? '' : (it.key === 'HTTPS_PROXY' ? '留空 = 全部直连' : '未配置');
+      const ro = isEditing ? '' : 'readonly';
+      const field = it.multiline
+        ? `<textarea class="cfg-input cfg-textarea" rows="4" autocomplete="off" spellcheck="false" placeholder="${esc(placeholder)}" ${ro}>${esc(val)}</textarea>`
+        : `<input class="cfg-input" type="${inputType}" value="${esc(val)}" autocomplete="off" spellcheck="false" placeholder="${esc(placeholder)}" ${ro}>`;
       return `
         <div class="cfg-row${isEditing ? ' editing' : ''}" data-key="${esc(it.key)}">
           <div class="cfg-row-head">
@@ -252,8 +257,8 @@
             <div class="cfg-hint">${esc(it.hint || '')} · <code>${esc(it.key)}</code></div>
           </div>
           <div class="cfg-field">
-            <input class="cfg-input" type="${inputType}" value="${esc(val)}" autocomplete="off" spellcheck="false" placeholder="${it.hasValue ? '' : (it.key === 'HTTPS_PROXY' ? '留空 = 全部直连' : '未配置')}" ${isEditing ? '' : 'readonly'}>
-            ${isEditing ? '' : `<button class="cfg-act cfg-show" type="button">${isRevealed ? '隐藏' : '显示'}</button>`}
+            ${field}
+            ${(isEditing || it.multiline) ? '' : `<button class="cfg-act cfg-show" type="button">${isRevealed ? '隐藏' : '显示'}</button>`}
           </div>
         </div>`;
     };

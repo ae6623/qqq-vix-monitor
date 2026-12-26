@@ -30,7 +30,7 @@ https://luoyu-qqq.app.workbuddy.host/?sharecode=Z53PBXNMAC （v1）
 | 8 | 宏观大宗定价 | `/commodities` | 原油/黄金/白银/铜宏观锚、金银/铜金/裂解价差与 QQQ 相关性 |
 | 9 | 九紫离火 | `/lihuo` | 五行强弱趋势与雷达图、干支择日与离火核心资产（命理研究参考，非投资建议） |
 | 10 | 工厂大脑（3D 工厂） | `/factory` | Three.js 3D 全链路生产工厂（上游采集→SQLite 底仓→26 策略→三 ETF→WorldState→哨兵→AI 大脑→企微）、节点 I/O 检查器与流转时间线 |
-| 11 | 共享组件库 & 哨兵 | `/api` · 顶栏「AI 哨兵」 | 33 个共享组件注册表与实时预览；全站顶栏「AI 哨兵」抽屉（Plan / 监控自愈 / 简报 / 追问 / 配置） |
+| 11 | 共享组件库 & 哨兵 | `/api` · 顶栏「AI 哨兵」 | 34 个共享组件注册表与实时预览；全站顶栏「AI 哨兵」抽屉（Plan / 监控自愈 / 简报 / 追问 / 配置） |
 
 > 兼容旧路由 302：`/institutional` → `/flows#cftc`、`/cta` → `/flows`、`/fed` → `/liquidity#fed`、`/buybacks` → `/liquidity#buybacks`。界面截图存档在 [`docs/screenshots/`](./docs/screenshots/)。
 
@@ -68,7 +68,7 @@ node server.js
 ```mermaid
 %%{init: {"theme":"base","themeVariables":{"fontFamily":"system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif","fontSize":"13px","primaryColor":"#ffffff","primaryTextColor":"#0f172a","primaryBorderColor":"#93c5fd","lineColor":"#3b82f6","clusterBkg":"#f8fbff","clusterBorder":"#bfdbfe","titleColor":"#1e3a8a","edgeLabelBackground":"#ffffff"}}}%%
 flowchart LR
-  subgraph Browser["① 浏览器层 · 16 页 / 33 组件"]
+  subgraph Browser["① 浏览器层 · 16 页 / 34 组件"]
     direction TB
     Runtime["<b>window.App 运行时</b><br/>app-runtime · api-client<br/>ui-primitives · svg-chart-kit"]
     ShellUI["<b>共享壳层</b><br/>SiteHeader · SiteFooter<br/>SiteAiDrawer · StrategyGuide<br/>SitePinBanner · SitePageRail"]
@@ -148,7 +148,7 @@ flowchart LR
 │   ├── ai/                  # llm-client（DeepSeek 预设/未配关闭）、tools（6 白名单）、agent、autopilot
 │   ├── notify.js & db.js    # 企业微信首选推送器、SQLite（含 3 张 AI 运维表）与 JSON 降级
 │   └── ...                  # etf / vol / liquidity / fed / buybacks / cta / cftc / leading / commodities / lihuo
-├── public/                  # 10 旧页 + etf-themed/ 5 主题页 + core/（window.App）+ 33 个共享组件
+├── public/                  # 10 旧页 + etf-themed/ 5 主题页 + core/（window.App）+ 34 个共享组件
 ├── scripts/                 # lint-arch.js 架构门禁 + 14 套离线单测（scripts/test-*.js）
 ├── data/seed/               # 只读真实种子基线（初次启动零空白）
 ├── docs/ & openspec/        # 需求记录（REQ）、变更提案（changes）与长期规范（specs）
@@ -172,7 +172,7 @@ flowchart LR
 
 | 日期 | 核心迭代变化 |
 |---|---|
-| 2026-12-26 | QQQ 三大稳健策略升级为四档阶梯波段「高抛低吸」引擎；完成架构现代组件化 P0–P3（Brotli/Gzip、零构建资产包、统一壳层与 App 运行时、架构门禁）；策略补齐至 26 套 / 14 分组；落地 AI-Native 智能盯盘闭环（统一数据底座、事实层、零 Token 哨兵、DeepSeek 可选推理、企业微信推送、全站五页签 AI 哨兵抽屉及尾 Tab `/factory` 3D 生产工厂与大脑决策流转）；细节优化 |
+| 2026-12-26 | QQQ 三大稳健策略升级为四档阶梯波段「高抛低吸」引擎；完成架构现代组件化 P0–P3（Brotli/Gzip、零构建资产包、统一壳层与 App 运行时、架构门禁）；策略补齐至 26 套 / 14 分组；落地 AI-Native 智能盯盘闭环（统一数据底座、事实层、零 Token 哨兵、DeepSeek 可选推理、企业微信推送、全站五页签 AI 哨兵抽屉及尾 Tab `/factory` 3D 生产工厂与大脑决策流转）；新增全站可配置信息提示弹框（设置面板全局信息提示分组、整屏可关闭弹框、网址当前页跳转）；细节优化 |
 | 2026-12-25 | 资金流新增 CFTC 全球资产投机持仓；纳指 ETF V2 支持美股休市日境内定价；策略与风控新增量化美股买卖点分析系统；QQQ 三大稳健策略组件上线并统一全站模块编号折叠；共享组件库与 `/api` 组件库页发布；细节优化 |
 | 2026-12-24 | 新增多策略回测与实盘加减仓引擎；策略库新增仅做多 Tab；顶部导航新增 A 股监控；修复 sharecode 透传回归；细节优化 |
 | 2026-12-23 | 纳指 ETF V2 重构为配置化多因子引擎（溢价走廊与杀溢价回归、161130 均价因子）；策略与风控新增上涨驱动力拆解；补充 V1/V2 算法说明；细节优化 |

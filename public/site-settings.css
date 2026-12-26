@@ -105,6 +105,15 @@ body.cfg-open { overflow: hidden; }
 }
 .cfg-input:focus { outline: none; border-color: rgba(56, 189, 248, 0.7); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16); }
 .cfg-input[readonly] { color: var(--muted, #94a3b8); cursor: default; }
+.cfg-textarea {
+  height: auto;
+  min-height: 92px;
+  padding: 8px 10px;
+  line-height: 1.65;
+  resize: vertical;
+  white-space: pre-wrap;
+}
+.cfg-textarea[readonly] { resize: none; }
 .cfg-act {
   flex: none;
   height: 34px;
