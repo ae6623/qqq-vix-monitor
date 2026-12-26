@@ -674,6 +674,46 @@
   padding: 2px 5px;
 }
 
+.ib-canary-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ib-canary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+  transition: border-color 0.15s ease;
+}
+
+.ib-canary-card:hover {
+  border-color: var(--c-accent);
+}
+
+.ib-canary-card.is-hit {
+  border-color: rgba(248, 113, 113, 0.5);
+}
+
+.ib-canary-card.is-warn {
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.ib-canary-nums {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+}
+
 @media (max-width: 1240px) {
   .ib-lanes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -685,7 +725,8 @@
     grid-template-columns: 1fr;
   }
 
-  .ib-cio-chains-grid {
+  .ib-cio-chains-grid,
+  .ib-canary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -696,7 +737,8 @@
   .ib-cio-quad-grid,
   .ib-cio-alloc-hero,
   .ib-cio-etf-grid,
-  .ib-cio-chains-grid {
+  .ib-cio-chains-grid,
+  .ib-canary-grid {
     grid-template-columns: 1fr;
   }
 }

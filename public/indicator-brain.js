@@ -142,6 +142,40 @@
       </div>
     `).join('');
 
+    const qr = cio.quantRadar || {};
+    const qrCardsHtml = (qr.cards || []).map((c) => `
+      <div class="ib-cio-chain is-${escHtml(c.status || 'ok')}">
+        <div class="ib-node-top">
+          <span class="ib-node-name" title="${escHtml(c.name)}">${escHtml(c.name)}</span>
+          <span class="ib-badge is-${escHtml(c.status || 'ok')}">${escHtml(statusLabel(c.status))}</span>
+        </div>
+        <div class="ib-node-val">${escHtml(c.reading)}</div>
+        <div class="ib-cio-mech">${escHtml(c.note)}</div>
+        <div class="ib-node-links">
+          <a class="ib-nav-link" href="${escHtml(withShare(c.navHref))}">导航原 Tab →</a>
+          ${c.lineageAssetId ? `<button type="button" class="ib-trace-btn" data-ib-lineage="${escHtml(c.lineageAssetId)}">血缘溯源</button>` : ''}
+        </div>
+      </div>
+    `).join('');
+
+    const canariesHtml = (qr.crossAssetCanaries?.items || []).map((x) => {
+      const chgCls = x.chg20Pct > 0 ? 'is-up' : x.chg20Pct < 0 ? 'is-down' : '';
+      return `
+        <a class="ib-canary-card is-${escHtml(x.status || 'ok')}" href="${escHtml(withShare(x.navHref))}">
+          <div class="ib-node-top">
+            <span class="ib-node-name">${escHtml(x.name)}</span>
+            <span class="ib-badge is-${escHtml(x.status || 'ok')}">${escHtml(statusLabel(x.status))}</span>
+          </div>
+          <div class="ib-canary-nums">
+            <span class="ib-mono">${escHtml(x.latest ?? '--')}</span>
+            <span class="ib-mono ${chgCls}">20日 ${escHtml(fmtSignedPct(x.chg20Pct))}</span>
+            <span class="ib-line-tag">Z ${escHtml(x.z252 != null ? `${x.z252 > 0 ? '+' : ''}${x.z252}` : '--')}</span>
+          </div>
+          <div class="ib-node-rule">${escHtml(x.desc)}</div>
+        </a>
+      `;
+    }).join('');
+
     const stressRows = (play.stressMatrix || []).map((s) => {
       const cls = (v) => (v > 0 ? 'is-up' : v <= -8 ? 'is-down-deep' : 'is-down');
       return `
@@ -244,6 +278,18 @@
           </table>
         </div>
       </div>
+
+      ${qrCardsHtml ? `
+      <div class="ib-rpt-card">
+        <div class="ib-verdict-title">⑥ 华尔街高级量化微结构补盲雷达（6 项机构缺失指标 · 物理日线底仓直算）</div>
+        <div class="ib-node-rule">覆盖：股债动态相关性 Corr(QQQ,TLT) · Mag7 两两相关与离散度 · VXN/VIX9D 与 95% CVaR 肥尾 · TQQQ 3σ² 波动损耗与滑点 · O'Neil 25日机构派发日 · USD/JPY 及跨资产金丝雀</div>
+        <div class="ib-cio-chains-grid">${qrCardsHtml}</div>
+        ${canariesHtml ? `
+        <div class="ib-node-rule" style="margin-top:6px">跨资产流动性金丝雀（物理日线补盲 · 20日变幅与 252日 Z-Score，点击直达原模块）：</div>
+        <div class="ib-canary-grid">${canariesHtml}</div>
+        ` : ''}
+      </div>
+      ` : ''}
     `;
   }
 
