@@ -26,13 +26,13 @@
 
 | 数据 | TTL | 存储位置 | 说明 |
 |---|---|---|---|
-| 波动率快照 | 30 分钟 | kv + 内存 | 用户指定，含 VIX/VVIX/VXN/期限结构/QQQ/SPY |
-| 情绪指数 | 10 分钟 | kv + 内存 | CNN Fear & Greed（顺带保存同次响应内的 `putCall` CBOE 期权 Put/Call 子项与 `safeHaven` 避险需求子项，零新增请求） |
+| 波动率快照 | 30 分钟 | kv(`vol-snapshot`) + 内存 | 主源 Yahoo spark；失败时进入 CBOE 官方日线降级（6 个波动率指数 + QQQ/SPY 多源日线 + 新浪实时报价），`source:'fallback-daily', degraded:true`，缺失分钟线字段诚实置空；均失败返回旧快照并标 `stale:true`；启动 3s 起每 30 分钟 force 刷新 |
+| 情绪指数 | 10 分钟 | kv + 内存 | CNN Fear & Greed（顺带保存同次响应内的 `putCall` CBOE 期权 Put/Call 子项与 `safeHaven` 避险需求子项，零新增请求）；服务端每 5 分钟 force 刷新（TTL 内两次机会），失败不推进 `updated_at` |
 | 散户社群情绪反指 | 30 分钟 | kv(`retail-sentiment-v1`) + 内存 | `lib/retail-sentiment.js`：主源中国境内直连东方财富股吧（`guba.eastmoney.com/list,usQQQ,f.html` 与 `list,usTQQQ,f.html`），统计近 14 日发帖量与亢奋/恐慌词频比；主源不可用时降级尝试 ApeWisdom；均失败返回旧缓存并标 `stale:true`，无缓存返回 `{available:false}` 并在前端明示「数据欠缺」，绝不伪造 |
 | 日线 | 12 小时 | daily_closes + 内存 | QQQ/SPY/VIX 按天数据 |
 | 访问埋点（PV/UV/点击/曝光/复制/浏览记录/页面流转/主题维度/模块点击率） | 内存缓存 30 秒（`ANALYTICS_FLUSH_MS`）定时异步刷库；读取叠加未落库缓存 | analytics_* 表 + 内存缓存 | `lib/analytics.js`：`POST /api/analytics/collect` 写内存，`setInterval` 30s 单事务批量 upsert；保留 180 天（`ANALYTICS_RETENTION_DAYS`）；`GET /api/analytics/summary?days=7&recent=100`（含 `themes/topTheme`、`modules/topModule`）、`GET /api/analytics/count`（累计 PV/UV、近 5 分钟在线人数 `ANALYTICS_ONLINE_WINDOW_MS` 可调、排除 `default` 的主题访问排行 `themes/topTheme`，以及按点击率排序的模块排行 `modules/topModule`） |
 | 分钟线 | 30 分钟 | 内存 | 仅用于日内 RV 和量比 |
-| M5+ 状态 | 2 分钟 | state-cache.json + kv(`m5-state`) + 内存 | 价格类，实时性要求高；`lib/m5-state.js` 双写文件与 SQLite，启动 `warmFromDisk()` 兼容文件或 kv 恢复，无缓存时主动初始化并落库；`etf-pack-feed` 状态读取支持 SQLite 兜底 |
+| M5+ 状态 | 2 分钟 | state-cache.json + kv(`m5-state`) + 内存 | 价格类，实时性要求高；`lib/m5-state.js` 双写文件与 SQLite，启动 `warmFromDisk()` 兼容文件或 kv 恢复；日线/宏观统一经 `lib/data/market-hub.js`（QQQ/TQQQ/SGOV 日线 12h + FRED DFF/BAA10Y/DFII10 6h，保留同日期更新的 Yahoo 复权原始行，回退旧快照不推进时间），无缓存时主动初始化并落库；scheduler 启动 15s 后及每 2 分钟 `refreshNow(false)` 后台刷新，保证 `updated_at` 不因无访问超过陈旧阈值；`etf-pack-feed` 状态读取支持 SQLite 兜底 |
 | 波动率告警缓存 | 随写入刷新 + 启动预热 | kv(`vol-alerts`) + data/vol/alerts.jsonl + 内存 | `lib/vol-alerts.js`：以文件 mtime/size 签名同步，日志追加写入内存与 `kv('vol-alerts')`（时间戳用文件 mtime）；文件缺失由 kv 重建，两者皆无时初始化空记录入 kv；启动 `warmupAlerts()` 预热，接口不再每次解析 JSONL |
 | 本地历史单一来源与初始化 | 日线 12 小时 / 启动预热补齐缺失 | daily_closes + 内存（`lib/local-history.js`） | 合并 `daily_closes` 与既有快照（`etf.qqqHist`、市场模块 `qqq`、`lihuo` 资产历史、`chandong-sym-*`、`liquidity.stocks`）按日期去重、DB 优先；缺失日期回写 `daily_closes`；启动 `warmLocalHistories()` 仅在本地不足时用既有腾讯美股日线源补齐 `QQQ/NVDA/GOOGL/ORCL` 并落库（真实 `fetched_at`），失败不伪造、不阻塞监听 |
 | Tab 模块缓存巡检 | 实时只读元信息 | `GET /api/cache/stats.modules`（`lib/cache-registry.js` + `db.kvMeta/kvMetaKeys`） | 登记所有 Tab 模块缓存 key/TTL/对应 Tab；只读 `kv` 元信息不解析大快照，输出 `has/fresh/updatedAt/ageMs/size/count/keys` 与 `moduleSummary{total,present,fresh,missing}`；保留原 vol/fng/overlay/db/rate/analytics 字段 |
@@ -43,9 +43,9 @@
 | CDS 自动估算 | 30 分钟 | kv(`liquidity`) + 内存 | 英伟达/谷歌（FRED IG OAS + Yahoo NVDA/GOOGL 5日涨跌）、CDX IG（IG−34bp）、Apollo（IG/HY 组合）；随流动性快照派生，不是独立上游源 |
 | CDS 个股叠加 | 30 分钟 | kv(`liquidity`) + 内存 | Yahoo chart `NVDA` / `GOOGL` / `ORCL` 1 年日线，内嵌为 `stocks`；随流动性快照一次采集，供英伟达/谷歌/Oracle 展开图白线使用 |
 | 美日利差套利 | 30 分钟 | kv(`liquidity`) + 内存 | FRED `DGS2`/`DGS10` − 日本财务省 JGB 2Y/10Y 同日配对；Yahoo `JPY=X` 日线；随流动性快照采集，Carry 三档信号由 2Y 利差周变与 USD/JPY 周变派生 |
-| CTA 动量快照 | 30 分钟 | kv(`cta`) + 内存 | Yahoo `ES=F`/`NQ=F`/`ZB=F`/`CL=F`/`GC=F`/`DX-Y.NYB`/`JPY=X` 与 `QQQ` 2 年日线 + FRED `BAMLH0A0HYM2`/`DGS10`；趋势分/突破/ATR/年化波动/波动权重/有效仓位/流向/联动服务端派生；启动 6s 预热，服务端每 30 分钟 force 刷新；部分品种失败可出页，可用品种 < 4 才整体失败 |
-| QQQ 先行快照 | 30 分钟 | kv(`leading`) + 内存 | Yahoo `QQQ`/`SOXX`/`SOXL`/`SMH`/`MU`/`QQQE`/`IWM`/`XLY`/`XLP`/`TLT`/`HYG`/`LQD`/`HG=F`/`GC=F`/`BTC-USD`/Mag7+MU（NVDA/MSFT/AAPL/AMZN/META/GOOGL/TSLA/MU）2 年日线（4 路并发闸门）+ FRED `DFII10`；四维预判、SOXX/SOXL 3x 波动损耗与领先相关性、MU/NVDA 与 SOXX/SOXL 60 日同日收益相关性及相对 SOXX 5/20 日超额服务端派生；启动 7s 预热，服务端每 30 分钟 force 刷新 |
-| 大宗监控快照 | 30 分钟 | kv(`commodities`) + 内存 | Yahoo `QQQ`/`CL=F`/`BZ=F`/`RB=F`/`HO=F`/`NG=F`/`GC=F`/`SI=F`/`PL=F`/`PA=F`/`HG=F`/`DX-Y.NYB` 2 年日线（4 路并发闸门）+ FRED `DFII10`；1D/5D/20D/YTD、14日 RSI、52周区间、金银比/金油比/铜金比/Brent−WTI/3-2-1 裂解价差（含 2 年分位与 Z-Score）服务端派生；启动 8s 预热，服务端每 30 分钟 force 刷新 |
+| CTA 动量快照 | 30 分钟 | kv(`cta`) + 内存 | `ES=F`/`NQ=F`/`ZB=F`/`CL=F`/`GC=F`/`DX-Y.NYB`/`JPY=X` 与 `QQQ` 2 年日线经 `market-hub` 多源降级（新浪期货/腾讯外汇/新浪美股/腾讯美股/Yahoo，失败回退旧快照 `fallbackRows`）+ FRED `BAMLH0A0HYM2`/`DGS10`（`getMacroSeries`）；趋势分/突破/ATR/年化波动/波动权重/有效仓位/流向/联动服务端派生；启动 6s 预热，服务端每 30 分钟 force 刷新；部分品种失败可出页，可用品种 < 4 才整体失败 |
+| QQQ 先行快照 | 30 分钟 | kv(`leading`) + 内存 | `QQQ`/`SOXX`/`SOXL`/`SMH`/`MU`/`QQQE`/`IWM`/`XLY`/`XLP`/`TLT`/`HYG`/`LQD`/`HG=F`/`GC=F`/`BTC-USD`/Mag7+MU（NVDA/MSFT/AAPL/AMZN/META/GOOGL/TSLA/MU）2 年日线经 `market-hub` 多源降级（含拆股前复权修正与旧快照 `fallbackRows`）+ FRED `DFII10`（`getMacroSeries`）；四维预判、SOXX/SOXL 3x 波动损耗与领先相关性、MU/NVDA 与 SOXX/SOXL 60 日同日收益相关性及相对 SOXX 5/20 日超额服务端派生；启动 7s 预热，服务端每 30 分钟 force 刷新 |
+| 大宗监控快照 | 30 分钟 | kv(`commodities`) + 内存 | `QQQ`/`CL=F`/`BZ=F`/`RB=F`/`HO=F`/`NG=F`/`GC=F`/`SI=F`/`PL=F`/`PA=F`/`HG=F`/`DX-Y.NYB` 2 年日线经 `market-hub` 多源降级（新浪全球期货/腾讯外汇/新浪美股/Yahoo，HG 美分→美元换算、期货口径偏差 >20% 拒绝、旧快照 `fallbackRows`）+ FRED `DFII10`（`getMacroSeries`）；1D/5D/20D/YTD、14日 RSI、52周区间、金银比/金油比/铜金比/Brent−WTI/3-2-1 裂解价差（含 2 年分位与 Z-Score）服务端派生；启动 8s 预热，服务端每 30 分钟 force 刷新 |
 | 美联储监控快照 | 30 分钟 | kv(`fed`) + 内存 | FRED `DFF`/`DFEDTARL`/`DFEDTARU`/`SOFR`/`IORB`/`DGS1MO`/`DGS3MO`/`DGS6MO`/`DGS1`/`DGS2`/`DGS10`/`T5YIE`/`T10YIE`/`T5YIFR`/`CPIAUCSL`/`CPILFESL`/`PCEPILFE`/`PPIFIS`/`PAYEMS`/`CES0500000003`/`ICSA`/`UNRATE`（3 路并发闸门）+ Yahoo `ZQ=F`/`QQQ`；四维政策路径判定、期货隐含利率与短端预期曲线服务端派生；启动 9s 预热，服务端每 30 分钟 force 刷新 |
 | 机构监控快照 | 30 分钟 | kv(`institutional`) + 内存 | CFTC 官方年度 ZIP（`cftc.gov/files/dea/history/fut_fin_txt_<year>.zip`，取当年+去年，`209742`/`13874A`/`043602`/`1170E1` 近 55 周资管/对冲基金持仓；Socrata 仅兜底，1 小时内存缓存）+ Yahoo 风格因子（`XLK`/`XLU`/`SPLV`/`SPHB`/`MTUM`/`QUAL`/`RSP`/`HYG`/`IEF`/`AIQ`/`SPY`/`QQQ`）+ 15 源 RSS/Atom 聚合 36 条金融/AI 动态（金融 18 + AI 18，译文持久上限 800）；每条正文优先并发抓取原文页面（上限 2800 英文字符，JSON-LD `articleBody` / `<article>`/`<main>` 段落抽取并过滤样板，并发 6、单请求 9s，失败/付费墙/超时回退 RSS 摘要）；`news-zh` 记录 `enLen`，英文正文变长时只重译正文，失败保留旧中文并标 `contentStale` 由 `healUntranslated` 每请求最多补 3 条；快照 `newsVersion=2` 旧版缓存自动重采；`/api/institutional` 响应缓存指纹含 `newsVersion` 与中文正文总长度；启动 10s 预热，服务端每 30 分钟 force 刷新 |
 | CFTC 全球资产投机资金持仓快照与年度分片 | 快照 6 小时；历史年度分片 30 天、当年分片 6 小时 | kv(`cftc-speculative-v1`) + 内存 `MemCache('cftc-speculative')`；按年 kv(`cftc-tff-year-<year>`)（金融组）/ kv(`cftc-disagg-year-<year>`)（大宗商品组） | `lib/cftc-speculative.js`：统一配置 `CFTC_GROUPS` + `CFTC_ASSETS` 双报告类型（报表规格集中在 `lib/cftc.js` 的 `REPORT_SPECS`，ZIP/CSV/Socrata 解析器复用，禁止两套解析）：① 金融资产 TFF Futures Only 年度 ZIP（`cftc.gov/files/dea/history/fut_fin_txt_<year>.zip`，列 `Lev_Money_Positions_*`，Socrata `gpe5-46if.json`）；② 大宗商品 Disaggregated Futures Only 年度 ZIP（`cftc.gov/files/dea/history/fut_disagg_txt_<year>.zip`，包内 `f_year.txt`，列 `M_Money_Positions_Long_All` / `M_Money_Positions_Short_All` / `Open_Interest_All`，Socrata `72hh-3qpy.json`，字段 `m_money_positions_long_all` / `m_money_positions_short_all` / `open_interest_all`）。近 5 年 `currentYear-4..currentYear`，并发 2，当年可 `force` 回源，已封账年份 30 天内读 SQLite 分片不复拉；Socrata 仅在年度记录缺失或需 5 年分位但行数 < 220 时按代码拉近 260 周兜底，与 ZIP 按日期去重且 ZIP 优先。八标的：金融组纳斯达克100（`20974+`→`209742`）、标普500（`13874+`→`13874A`）、BTC（`133741`）、10 年期美债（`043602`）取 Leveraged Funds；大宗商品组 WTI原油（`067651`）、天然气（`023651`）、钯金（`075651`）、玉米（`002602`）取 Managed Money。统一 `net = long - short`、`dNet = dLong - dShort`、`oiChgPct`、近 52/260 期样本；金融组股指（`hasFiveYearPct:false`）不输出 5 年分位，其余 6 标的输出多头/空头/净头寸 5 年分位与近 5 年极值排名（`hyperRank <= 5`）。服务端计算 `verdict/subNote/pct5y/hist52` 输出向后兼容的 `items`（合并 8 标的）+ `groups`（`financial` / `commodity`，含 `label`、`scopeNote`、`items`），两组用 `Promise.allSettled` 并行采集、单组失败不影响另一组（失败组回退旧快照并标 `stale:true`）并按 `updatedAt\|asOf\|prevDate\|cached\|stale\|分组签名\|errors` 缓存 `/api/cftc-speculative` 响应体（`?refresh=1` 强刷）；启动同步 SQLite 预热（旧版无 `groups` 快照自动触发重采），延迟后台 force 刷新，之后每 6 小时 force 刷新；上游失败沿用旧年度分片/旧快照并标 `stale:true`，全部失败无缓存返回 200 `{asOf:null,prevDate:null,scope,stale:true,groups:[],items:[],errors}`，绝不抛 500 |
@@ -75,6 +75,21 @@
 
 **新增数据源必须在本表登记 TTL，禁止使用"每次请求都回源"的实现。**
 
+### 多源日线统一底座与降级口径（强制）
+
+- **单一入口**：跨模块日线（`QQQ`/`TQQQ`/`SGOV`/期货/外汇/美股/ETF/波动率指数）与宏观序列统一经 `lib/data/market-hub.js` 的 `getDailyBars(symbol, opts)` / `getMacroSeries(fredId, opts)`，禁止业务模块（含 `lib/m5-state.js`、`lib/leading.js`、`lib/cta.js`、`lib/commodities.js`、`lib/vol-core.js`）各自维护 Yahoo/FRED 抓取解析链；Yahoo OHLC 解析统一复用 `lib/data/yahoo-ohlc.js`。
+- **日线多源优先级**（每源校验最小行数，失败自动下一源并 `recordSource` 记录健康度）：
+  - 美股/ETF：新浪美股日线 JSONP（`US_MinKService.getDailyK`）→ 腾讯美股日线（300ms 串行限频）→ Yahoo；
+  - 期货：新浪全球期货日线（`GlobalFuturesService.getGlobalFuturesDailyKLine`）→ Yahoo；`HG=F` 新浪报价为美分/磅，统一 ×0.01 转美元/磅；
+  - 外汇：腾讯外汇日线（`whUSDJPY` 映射 `JPY=X`，数组顺序 `[date,open,close,high,low,vol]`）→ Yahoo；
+  - 波动率指数：CBOE 官方历史 CSV（`cdn.cboe.com/api/global/us_indices/daily_prices/*_History.csv`，兼容 5 列与 2 列 `DATE,VVIX`；Windows curl schannel 易报 curl 35，优先 Node `fetch` 直连）→ Yahoo/Tencent/Fred；
+  - 宏观：FRED 经 `getMacroSeries`（缓存 6 小时，失败返回旧值标 stale）。
+- **标准行与拆股修正**：输出统一 `{date,open,high,low,close,volume}`（兼容 `{d,v}`、腾讯 `{t,o,h,l,c,v}`）；美股/ETF 整数拆股与反向合股自动检测并对历史价前复权折算（如 SOXX 3:1），拆股日及之后价格不变。
+- **口径一致性校验**：映射的期货/外汇新源与本地最新历史存在重叠交易日时，若收盘相对偏差 >20% 拒绝该源并记录错误，禁止混入不同合约/口径序列（如新浪 NG 与旧快照偏差约 25% 已从映射排除）。
+- **TTL 与失败口径**：日线本地 12 小时有效，宏观 6 小时；上游成功才写 `daily_closes`/`market_bars`/`macro_series` 并推进 `fetchedAt`；全部失败时返回本地历史或调用方旧快照 `fallbackRows`，标 `stale:true` 且 **不写库、不推进 `updated_at`/`fetchedAt`**，绝不抛 500。
+- **波动率降级**：Yahoo spark 不可用时 `lib/vol-core.js` 以 CBOE 指数日线 + QQQ/SPY 多源日线 + 新浪实时报价构建 `source:'fallback-daily', degraded:true` 完整快照，缺失分钟量能字段置空不伪造。
+- **调度刷新与旧告警归档**：`server/scheduler.js` 启动 15s 后及每 2 分钟 `m5-state.refreshNow(false)`、每 5 分钟 force 刷新情绪指数（TTL 10m，避免单次失败后长时间 stale）；`lib/ai/autopilot.js#reconcileRecoveredOpsEvents` 在每 10 分钟巡检开始时将已恢复新鲜度的历史 `ops:stale:*` 告警自动归档为 `self_healed`（恢复摘要「已恢复正常新鲜度，旧告警自动归档」）。
+
 ### 上游请求头约定
 
 对**有反爬检测的上游**，请求头必须由该数据源的模块自己声明，不得依赖 `curlGet()` 的默认行为：
@@ -91,7 +106,7 @@
 - FRED `api.stlouisfed.org` 必须带 `api_key`（由 `lib/config.js` 动态读取 `FRED_API_KEY`，未配置时该源报错、其余模块不受影响）；`RRPONTSYD`/`WRESBAL` 单位是十亿美元，`WALCL`/`WTREGEN`/`WSHOBL` 是百万美元。
 - **代理可选，默认直连**：服务端不得内置任何代理默认值（尤其禁止把开发机的 `http://127.0.0.1:7897` 写死），因为线上部署访问不到开发机，写死会导致一切采集失败。代理只在运维显式设置 `HTTPS_PROXY` / `HTTP_PROXY`（含小写）时才启用：先走代理，失败自动回退直连。FRED `fetchFred()` 仍内置 3 次重试（间隔 0.8/1.6s）应对偶发 `schannel` 握手失败与直连超时。
 - **上游错误信息必须短**：`execFile` 抛出的原始 `message` 包含整条 curl 命令与长 URL，禁止直接透传到页面。统一只输出 `主机名 + curl 退出码`（如 `query1.finance.yahoo.com curl 7`）；配置了代理且失败时追加「（代理 … 与直连均失败）」。上游返回 HTML（拦截页）时报「返回 HTML（疑似被网络拦截）」，禁止把 HTML 片段写进 errors。
-- **curl 基座统一 `-4`**：部分网络/本机的 IPv6 出口「连上即断」（`curl (56)` / Node `UND_ERR_SOCKET`），三个 curl 基座（server.js / liquidity / vol-data）一律强制 IPv4；云端沙箱走 fetch 不受影响。
+- **curl 基座统一 `-4`**：部分网络/本机的 IPv6 出口「连上即断」（`curl (56)` / Node `UND_ERR_SOCKET`），统一经 `lib/http-client.js` 的 curl 基座（server/liquidity/vol-data 历史基座）强制 IPv4；云端沙箱走 fetch 不受影响。
 - **东财 K 线（push2his）访问约束**：`push2his.eastmoney.com` 对 Node/OpenSSL 握手直接断连、并发突发会触发 WAF 断连（spot 域名 `push2.eastmoney.com` 不受影响），部分部署网络还会整体回 502。所有东财请求走 `curlGet`（全平台优先 curl，容器无 curl 时才回退 Node fetch）；`lib/etf.js` 的 `fetchJson` 内置 3 次退避重试，K 线请求全局串行（`push2hisSerial`），禁止并发直怼。
 - **纳指 ETF 兜底序列**：QQQ 日线 Yahoo → 东财 `105.QQQ`（`fetchQqqDaily`）；纳指期货 Yahoo `NQ=F` → 东财 `103.NQ00Y`（`fetchNqDaily`）；ETF 实时行情 东财 ulist → 腾讯 `qt.gtimg.cn`（共享 `lib/tencent-quote.js` 解析 `f[78]` IOPV 与 `f[30]` 行情时间，有效 IOPV 时 `iopvSource='tencent'` 保持实时口径；仅 `f[78]` 缺失/`<= 0` 才回退官方净值）；ETF 日 K 东财 → 腾讯 `fqkline`（无成交额/换手率，相关派生字段置 null）。同一数据 东财失败但腾讯成功时不进 errors（数据真实可用）；两源都失败才记 errors 并保留前缀。腾讯 K 线并发会返回 HTML 拦截页：必须串行并留 300ms 间隔、单只失败退避重试一次；两源都失败时若已有上次快照 K 线则静默沿用（`console.warn` 记账，不占页面横幅），无历史数据才报错。QQQ 两源都失败时沿用上次 `qqqHist` 并在 errors 标注「沿用上次缓存」，禁止清空 20 日偏离 / 预判基准等派生区。东财 `JSON.parse` 失败统一报「东财返回空响应或非 JSON」，腾讯返回 HTML 统一报「返回 HTML 拦截页」，禁止把上游载荷片段透传到页面。
 - Yahoo `DX-Y.NYB` 需浏览器 UA + `Accept: application/json` + `Referer: https://finance.yahoo.com/`，否则易 429。

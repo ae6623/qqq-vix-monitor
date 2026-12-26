@@ -241,7 +241,7 @@ ensureDirs();
 config.enableDb();
 analytics.start();
 
-startScheduler({ DATA_DIR, warmFromDisk, getState });
+startScheduler({ DATA_DIR, warmFromDisk, getState, refreshNow });
 
 let listenAttempt = 0;
 function onListenError(e) {

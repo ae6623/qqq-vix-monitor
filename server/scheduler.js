@@ -30,7 +30,7 @@ const dataBus = require('../lib/data/data-bus');
 const aiAutopilot = require('../lib/ai/autopilot');
 const { getVolState, getFearGreed, getOverlay, stats: cacheStats, warmup: cacheWarmup } = apiCache;
 
-function startScheduler({ DATA_DIR, warmFromDisk, getState }) {
+function startScheduler({ DATA_DIR, warmFromDisk, getState, refreshNow }) {
   /* ---------------- 启动即构建缓存 ---------------- */
   // 0. M5+ 页：先把上次落盘的状态灌进内存，首访不等网络；无缓存则立即用本地原始文件初始化
   const m5Warmed = warmFromDisk();
@@ -103,13 +103,25 @@ function startScheduler({ DATA_DIR, warmFromDisk, getState }) {
   setTimeout(refreshVol, 3000);
   setInterval(refreshVol, VOL_REFRESH_MS);
 
-  // 3. 情绪指数：启动 1 秒后刷一次，之后每 10 分钟一次
-  const FNG_REFRESH_MS = 10 * 60 * 1000;
+  // 3. 情绪指数：TTL 10 分钟，每 5 分钟刷新一次，避免单次上游失败或时钟漂移导致超过 10 分钟陈旧
+  const FNG_REFRESH_MS = 5 * 60 * 1000;
   function refreshFng() {
-    return getFearGreed({ force: true }).catch(() => {});
+    return getFearGreed({ force: true }).catch((e) => console.warn('[fng] 刷新失败:', e.message));
   }
   setTimeout(refreshFng, 1000);
   setInterval(refreshFng, FNG_REFRESH_MS);
+
+  // 3b. M5+ 决策状态：TTL 2 分钟，每 2 分钟触发一次后台刷新，避免无访问时超过陈旧阈值
+  const M5_REFRESH_MS = 2 * 60 * 1000;
+  function refreshM5() {
+    if (typeof refreshNow === 'function') {
+      return Promise.resolve(refreshNow(false)).catch((e) => console.warn('[m5] 后台刷新失败:', e.message));
+    }
+    if (typeof getState !== 'function') return Promise.resolve();
+    return Promise.resolve(getState(false)).catch((e) => console.warn('[m5] 后台刷新失败:', e.message));
+  }
+  setTimeout(refreshM5, 15000);
+  setInterval(refreshM5, M5_REFRESH_MS);
 
   // 4. 日线叠加图：启动即从库构建（warmup 已做），12 小时后再回源补最新日线
   const OVERLAY_REFRESH_MS = 12 * 3600 * 1000;
