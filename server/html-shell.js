@@ -63,6 +63,10 @@ const PAGE_SHELL = {
     css: ['vol.css', 'ashare.css'],
     js: ['ashare.js'],
   },
+  'factory.html': {
+    css: ['vol.css', 'liquidity.css', 'factory.css'],
+    js: ['factory-3d.js', 'factory.js'],
+  },
 };
 
 function linkTag(href, prefix) {

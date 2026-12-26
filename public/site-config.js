@@ -94,6 +94,12 @@
       sub: '下元九运离卦 ☲ · 坎水命格水火既济择日 · 今日农历干支与黄道吉时 · 离火核心资产强弱',
       hasQqq: true, tickerId: 'lihuoTicker',
     },
+    {
+      href: '/factory', label: '工厂大脑', aliases: ['/factory.html'],
+      title: 'AI 工厂', titleSub: '核心大脑',
+      sub: '3D 生产工厂链路 · 数据底仓定义/采集/存储 · 26 策略车间 · 0-Token 哨兵与大脑决策流转',
+      hasQqq: false, tickerId: 'factoryTicker',
+    },
   ];
 
   // 非 Tab 辅助页（底部入口或独立文档页）：供 nav.js 读取标题与顶栏能力，不进入顶部主导航
@@ -269,6 +275,12 @@
       ['离火监控', '#lhMonitor', 'chart'],
       ['强弱对比', '#lhCompare', 'bars'],
     ],
+    '/factory': [
+      ['3D 工厂', '#fac3dSection', 'globe'],
+      ['生产工作流', '#facWorkflowSection', 'route'],
+      ['节点产物', '#facInspectorSection', 'eye'],
+      ['流转时间线', '#facTimelineSection', 'calendar'],
+    ],
   };
 
   // 埋点模块命名（点分 A.B.C.D.E… 规则，层级可无限扩展：主题.一级.二级.三级[.四级…]）：
@@ -366,6 +378,10 @@
     clHero: { code: 'api.overview.hero', name: '组件库概览' },
     clCatalog: { code: 'api.catalog.main', name: '组件目录' },
     clDocs: { code: 'api.docs.rules', name: '组件规范与维护' },
+    fac3dSection: { code: 'factory.scene.3d', name: '3D 生产工厂与 AI 大脑' },
+    facWorkflowSection: { code: 'factory.workflow.rail', name: '生产工作流链路' },
+    facInspectorSection: { code: 'factory.inspector.io', name: '节点产物与输入输出 JSON' },
+    facTimelineSection: { code: 'factory.timeline.main', name: '大脑决策流转时间线' },
   };
 
   window.SITE_CONFIG = {

@@ -25,7 +25,8 @@
 | 7 | 美元流动性与利率 | `/liquidity` | 美联储净流动性四层判定、收益率曲线、信用/套息、美联储路径与萨姆规则、美债回购与 10Y 基差套利 |
 | 8 | 宏观大宗定价 | `/commodities` | 原油/黄金/白银/铜宏观锚、金银/铜金/裂解价差与 QQQ 相关性 |
 | 9 | 九紫离火 | `/lihuo` | 五行强弱趋势与雷达图、干支择日与离火核心资产（命理研究参考，非投资建议） |
-| 10 | 共享组件库 & 哨兵 | `/api` · 顶栏「AI 哨兵」 | 33 个共享组件注册表与实时预览；全站顶栏「AI 哨兵」抽屉（Plan / 监控自愈 / 简报 / 追问 / 企微与 DeepSeek 连通测试） |
+| 10 | 工厂大脑（3D 工厂） | `/factory` | Three.js 3D 全链路生产工厂（上游采集→SQLite 底仓→26 策略→三 ETF→WorldState→哨兵→AI 大脑→企微）、节点 I/O 检查器与流转时间线 |
+| 11 | 共享组件库 & 哨兵 | `/api` · 顶栏「AI 哨兵」 | 33 个共享组件注册表与实时预览；全站顶栏「AI 哨兵」抽屉（Plan / 监控自愈 / 简报 / 追问 / 配置） |
 
 > 兼容旧路由 302：`/institutional` → `/flows#cftc`、`/cta` → `/flows`、`/fed` → `/liquidity#fed`、`/buybacks` → `/liquidity#buybacks`。界面截图存档在 [`docs/screenshots/`](./docs/screenshots/)。
 
@@ -132,7 +133,7 @@ flowchart LR
 | 运维与配置 | `/api/health` · `/api/cache/stats` · `/api/config` · `/api/config/backup` · `/api/restart` |
 | 市场与策略 | `/api/etf` · `/api/qqq-top3-strategy` · `/api/state` · `/api/chandong/signal` · `/api/strategy-lab` · `/api/vol/state` · `/api/leading` · `/api/cta` · `/api/cftc-speculative` · `/api/liquidity` · `/api/fed` · `/api/buybacks` · `/api/commodities` · `/api/lihuo` |
 | 契约与组件库 | `GET /api/strategies` · `POST /api/strategies/evaluate` · `GET /api/components` · `GET /assets/bundle/:name` |
-| AI 哨兵与企微 | `GET /api/ai/overview` · `POST /api/ai/run` · `POST /api/ai/ask` · `POST /api/ai/events/dismiss` · `GET/POST /api/ai/config` · `POST /api/ai/notify/test` · `POST /api/ai/llm/test` |
+| AI 哨兵与企微 | `GET /api/ai/overview` · `GET /api/ai/factory` · `POST /api/ai/run` · `POST /api/ai/ask` · `POST /api/ai/events/dismiss` · `GET/POST /api/ai/config` · `POST /api/ai/notify/test` · `POST /api/ai/llm/test` |
 
 ```text
 .
@@ -167,7 +168,7 @@ flowchart LR
 
 | 日期 | 核心迭代变化 |
 |---|---|
-| 2026-12-26 | QQQ 三大稳健策略升级为四档阶梯波段「高抛低吸」引擎；完成架构现代组件化 P0–P3（Brotli/Gzip、零构建资产包、统一壳层与 App 运行时、架构门禁）；策略补齐至 26 套 / 14 分组；落地 AI-Native 智能盯盘闭环（统一数据底座、事实层、零 Token 哨兵、DeepSeek 可选推理、企业微信推送与全站 AI 哨兵抽屉）；细节优化 |
+| 2026-12-26 | QQQ 三大稳健策略升级为四档阶梯波段「高抛低吸」引擎；完成架构现代组件化 P0–P3（Brotli/Gzip、零构建资产包、统一壳层与 App 运行时、架构门禁）；策略补齐至 26 套 / 14 分组；落地 AI-Native 智能盯盘闭环（统一数据底座、事实层、零 Token 哨兵、DeepSeek 可选推理、企业微信推送、全站五页签 AI 哨兵抽屉及尾 Tab `/factory` 3D 生产工厂与大脑决策流转）；细节优化 |
 | 2026-12-25 | 资金流新增 CFTC 全球资产投机持仓；纳指 ETF V2 支持美股休市日境内定价；策略与风控新增量化美股买卖点分析系统；QQQ 三大稳健策略组件上线并统一全站模块编号折叠；共享组件库与 `/api` 组件库页发布；细节优化 |
 | 2026-12-24 | 新增多策略回测与实盘加减仓引擎；策略库新增仅做多 Tab；顶部导航新增 A 股监控；修复 sharecode 透传回归；细节优化 |
 | 2026-12-23 | 纳指 ETF V2 重构为配置化多因子引擎（溢价走廊与杀溢价回归、161130 均价因子）；策略与风控新增上涨驱动力拆解；补充 V1/V2 算法说明；细节优化 |

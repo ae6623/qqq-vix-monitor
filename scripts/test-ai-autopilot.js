@@ -16,6 +16,7 @@ const notify = require('../lib/notify');
 const llmClient = require('../lib/ai/llm-client');
 const { runAgent, buildSystemPrompt } = require('../lib/ai/agent');
 const autopilot = require('../lib/ai/autopilot');
+const { buildFactoryState } = require('../lib/factory-state');
 const { createAiRoutes } = require('../server/routes/ai-api');
 const htmlShell = require('../server/html-shell');
 
@@ -473,6 +474,38 @@ function callRoute(route, method, urlPath, body) {
     const drawerCss = fs.readFileSync(path.join(ROOT, 'public', 'site-ai-drawer.css'), 'utf8');
     assert.ok(!/!important/i.test(drawerCss), 'site-ai-drawer.css 不得使用 !important');
     assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(drawerCss), 'site-ai-drawer.css 不得硬编码 Hex 颜色');
+  });
+
+  await test('3D 生产工厂与 AI 大脑页（/factory）：8 工位数据、接口、尾 Tab 与零债务检查', async () => {
+    const fac = buildFactoryState();
+    assert.equal(fac.ok, true);
+    assert.equal(fac.stages.length, 8);
+    assert.deepEqual(
+      fac.stages.map((s) => s.id),
+      ['sources', 'warehouse', 'strategies', 'etf_line', 'world_state', 'sentinel', 'brain', 'output']
+    );
+    assert.ok(fac.stages.every((s) => s.inputJson && s.outputJson && Array.isArray(s.kpis) && s.kpis.length >= 4));
+    assert.ok(Array.isArray(fac.timeline));
+
+    const route = createAiRoutes();
+    const res = await callRoute(route, 'GET', '/api/ai/factory');
+    assert.equal(res.status, 200);
+    assert.equal(res.json.ok, true);
+    assert.equal(res.json.stages.length, 8);
+
+    // 壳层注册与尾 Tab 检查
+    assert.ok(htmlShell.PAGE_SHELL['factory.html'], 'factory.html 必须接入 html-shell');
+    const siteCfg = fs.readFileSync(path.join(ROOT, 'public', 'site-config.js'), 'utf8');
+    assert.ok(/href:\s*'\/factory',\s*label:\s*'工厂大脑'/.test(siteCfg), 'site-config.js 必须登记尾 Tab /factory');
+
+    const facJs = fs.readFileSync(path.join(ROOT, 'public', 'factory.js'), 'utf8');
+    const fac3dJs = fs.readFileSync(path.join(ROOT, 'public', 'factory-3d.js'), 'utf8');
+    new Function(facJs);
+    new Function(fac3dJs);
+    assert.ok(!/function\s+esc\s*\(/.test(facJs), 'factory.js 不得重复定义 esc()');
+    const facCss = fs.readFileSync(path.join(ROOT, 'public', 'factory.css'), 'utf8');
+    assert.ok(!/!important/i.test(facCss), 'factory.css 不得使用 !important');
+    assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(facCss), 'factory.css 不得硬编码 Hex 颜色');
   });
 
   const failed = results.filter((r) => !r.ok);

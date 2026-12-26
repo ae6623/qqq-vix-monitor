@@ -167,6 +167,10 @@ function createPagesRoutes(ctx) {
       return serveShellPage(req, res, 'ashare.html');
     }
 
+    if (url.pathname === '/factory' || url.pathname === '/factory/') {
+      return serveShellPage(req, res, 'factory.html');
+    }
+
     let pathname = decodeURIComponent(url.pathname);
     const filePath = path.join(PUBLIC_DIR, pathname);
     if (filePath !== PUBLIC_DIR && !filePath.startsWith(PUBLIC_DIR + path.sep)) {

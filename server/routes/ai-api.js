@@ -8,6 +8,7 @@
  *   - POST /api/ai/events/dismiss  — 忽略指定事件 { id }
  *   - GET  /api/ai/config          — 读取 AI 哨兵与企微配置（脱敏，仅 .env/env，不落库）
  *   - POST /api/ai/config          — 保存 AI 哨兵与企微配置（仅写本机 .env 与进程环境，绝不写入 SQLite）
+ *   - GET  /api/ai/factory         — 返回 3D 生产工厂 8 工位实时数据、输入/输出 JSON 与决策流转时间线
  *   - POST /api/ai/notify/test     — 发送企业微信 / IM 通道连通性测试消息
  *   - POST /api/ai/llm/test        — 探活 DeepSeek / LLM 连通性（极简 ≤16 tokens）
  */
@@ -15,6 +16,7 @@
 const db = require('../../lib/db');
 const config = require('../../lib/config');
 const autopilot = require('../../lib/ai/autopilot');
+const { buildFactoryState } = require('../../lib/factory-state');
 
 function sendJson(res, status, obj) {
   res.writeHead(status, {
@@ -54,6 +56,21 @@ function createAiRoutes() {
   async function handleAi(req, res, url) {
     const p = url.pathname;
     if (!p.startsWith('/api/ai/')) return false;
+
+    if (p === '/api/ai/factory') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendJson(res, 405, { ok: false, error: '仅支持 GET' });
+        return true;
+      }
+      const data = buildFactoryState();
+      if (req.method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end();
+        return true;
+      }
+      sendJson(res, 200, data);
+      return true;
+    }
 
     if (p === '/api/ai/overview') {
       if (req.method !== 'GET' && req.method !== 'HEAD') {

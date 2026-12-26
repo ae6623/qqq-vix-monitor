@@ -1,0 +1,449 @@
+/* AI 工厂大脑页（/factory）样式：纯语义 Token，零硬编码 Hex，零强制覆盖 */
+
+.fac-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.fac-wrap > section {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.fac-hero-card {
+  padding: 16px 18px;
+}
+
+.fac-hero-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.fac-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.fac-btn {
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fac-btn:hover {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+.fac-btn.is-primary {
+  background: var(--c-accent-bg);
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+
+.fac-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.fac-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.fac-kpi {
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  padding: 9px 11px;
+  min-width: 0;
+}
+
+.fac-kpi-label {
+  font-size: 11px;
+  color: var(--c-muted);
+  margin-bottom: 3px;
+}
+
+.fac-kpi-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--c-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fac-kpi-val.is-up { color: var(--c-up); }
+.fac-kpi-val.is-down { color: var(--c-down); }
+.fac-kpi-val.is-warn { color: var(--c-warn); }
+.fac-kpi-val.is-accent { color: var(--c-accent); }
+
+/* 3D 工厂画布容器 */
+.fac-stage-shell {
+  position: relative;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-md);
+  background: var(--c-bg);
+  overflow: hidden;
+}
+
+.fac-3d-host {
+  position: relative;
+  width: 100%;
+  height: 430px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.fac-3d-host:active {
+  cursor: grabbing;
+}
+
+.fac-3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fac-3d-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fac-3d-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fac-3d-tag.is-active {
+  border-color: var(--c-accent);
+  background: var(--c-accent-bg);
+  color: var(--c-accent);
+}
+
+.fac-stage-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-top: 1px solid var(--c-border);
+  background: var(--c-surface-2);
+  font-size: 11.5px;
+  color: var(--c-muted);
+}
+
+.fac-hud-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.fac-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: 11px;
+  font-weight: 600;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+.fac-pill.is-up { color: var(--c-up); background: var(--c-up-bg); border-color: var(--c-up); }
+.fac-pill.is-down { color: var(--c-down); background: var(--c-down-bg); border-color: var(--c-down); }
+.fac-pill.is-warn { color: var(--c-warn); background: var(--c-warn-bg); border-color: var(--c-warn); }
+.fac-pill.is-accent { color: var(--c-accent); background: var(--c-accent-bg); border-color: var(--c-accent); }
+
+/* 横向可点击生产工作流节点条（对齐参考截图） */
+.fac-flow-rail {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+}
+
+.fac-node-card {
+  flex: 0 0 186px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  color: var(--c-text);
+  cursor: pointer;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.fac-node-card:hover {
+  border-color: var(--c-accent);
+  transform: translateY(-2px);
+}
+
+.fac-node-card.is-active {
+  border-color: var(--c-accent);
+  background: var(--c-accent-bg);
+}
+
+.fac-node-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.fac-node-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.fac-node-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--c-muted);
+}
+
+.fac-flow-arrow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  color: var(--c-muted);
+  font-size: 15px;
+  user-select: none;
+}
+
+.fac-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--c-border);
+}
+
+.fac-step-hint {
+  font-size: 12px;
+  color: var(--c-muted);
+  text-align: center;
+}
+
+/* 节点产物与输入/输出 JSON 检查器 */
+.fac-inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.fac-inspector-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.fac-inspector-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 12px;
+}
+
+.fac-panel-box {
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  padding: 12px;
+  min-width: 0;
+}
+
+.fac-panel-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.fac-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.fac-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.fac-table th,
+.fac-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--c-border);
+  color: var(--c-text);
+  vertical-align: top;
+}
+
+.fac-table th {
+  font-size: 11px;
+  color: var(--c-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.fac-json-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.fac-json-pre {
+  margin: 0;
+  padding: 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-size: 11.5px;
+  line-height: 1.5;
+  max-height: 310px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 决策流转时间线 */
+.fac-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fac-tl-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  cursor: pointer;
+}
+
+.fac-tl-row:hover {
+  border-color: var(--c-accent);
+}
+
+.fac-tl-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fac-tl-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+
+.fac-tl-detail {
+  font-size: 11.5px;
+  color: var(--c-muted);
+  line-height: 1.45;
+}
+
+.fac-tl-time {
+  flex: none;
+  font-size: 11px;
+  color: var(--c-muted);
+  white-space: nowrap;
+}
+
+.fac-tl-meta {
+  font-size: 11.5px;
+  color: var(--c-muted);
+  line-height: 1.45;
+  white-space: normal;
+  max-width: 100%;
+}
+
+@media (max-width: 1024px) {
+  .fac-kpi-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .fac-inspector-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fac-inspector-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .fac-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fac-3d-host {
+    height: 320px;
+  }
+  .fac-node-card {
+    flex: 0 0 162px;
+  }
+  .fac-tl-row {
+    flex-direction: column;
+  }
+  .fac-hero-card {
+    padding: 12px;
+  }
+  .fac-step-hint {
+    order: 3;
+    width: 100%;
+  }
+}
