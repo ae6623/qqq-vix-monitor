@@ -16,7 +16,7 @@
 | 统一数据与策略 | `lib/data/*` + `lib/strategies/*` | 多源降级 `market-hub`、2KB `WorldState` 事实快照、26 套统一契约策略 + 共享指标/宏观阈值 |
 | AI 哨兵与推送 | `lib/ai/*` + `lib/notify.js` | 10 分钟 0-Token Diff 哨兵、6 白名单工具自愈、DeepSeek 开箱即用（未配即关闭零 Token）、企业微信首选通道 |
 | 存储 | SQLite（`node:sqlite`）+ JSON 降级 | `kv` / `daily_closes` / 7 张 `analytics_*` / 3 张 AI 运维表（`market_facts` / `agent_events` / `agent_runs`） |
-| 前端 | 原生 HTML / CSS / JS + 手写 SVG | 无构建步骤、无打包器、无前端框架；`server/html-shell.js` 统一壳层 + 34 个共享组件 |
+| 前端 | 原生 HTML / CSS / JS + 手写 SVG | 无构建步骤、无打包器、无前端框架；`server/html-shell.js` 统一壳层 + 37 个共享组件 |
 
 **这意味着：**
 - 不要引入 npm 依赖。真的需要，先开 openspec 变更说明理由。
@@ -220,7 +220,7 @@ fear-greed 的磁盘缓存 at 恒为 0 导致从未命中，本次一并修复�
   - 请求优先走 `window.App.api.getJson`（自动 in-flight 去重与超时控制）；
   - 跨模块/跨图表联动走 `window.App.bus`（事件总线）；通用状态卡/胶囊/术语提示复用 `window.App.ui`；
   - 新建 SVG 折线图/坐标刻度/十字准星优先复用 `window.App.chart`（`public/core/svg-chart-kit.js`）与 `window.ChartTimeBrush`（`public/core/chart-time-brush.js`）
-- **统一壳层与声明式配置（33 共享组件）**：
+- **统一壳层与声明式配置（37 共享组件）**：
   - 新增共享或页面脚本/样式，**只修改 `server/html-shell.js`（`BASE_CSS` / `BASE_JS` / `PAGE_SHELL` / `THEMED_SHELL`）**，**禁止**在 10 个旧页或 5 套主题页 HTML 中手写 `<link>/<script>`；
   - AI 哨兵抽屉 `SiteAiDrawer`（`public/site-ai-drawer.{js,css}`）经共享顶栏 `SiteHeader` `[data-ai-drawer-open]` 统一挂载，所有页面自动可用，禁止逐页再造 AI 入口；
   - 页面模块顺序、默认展开与懒加载元数据登记至 `public/config/page-modules.js`；
@@ -319,7 +319,7 @@ README 与本文件同步维护「更新说明（精简版）」，按日期倒�
 
 | 日期 | 核心迭代变化 |
 |---|---|
-| 2026-12-26 | QQQ 三大稳健策略升级为四档阶梯波段「高抛低吸」引擎；完成架构现代组件化 P0–P3（Brotli/Gzip、零构建资产包、统一壳层与 App 运行时、架构门禁）；策略补齐至 26 套 / 14 分组；落地 AI-Native 智能盯盘闭环、L0–L4 物理数据底仓与尾 Tab `/factory` 3D 生产工厂及全站动态数据血缘流转图；策略与风控模块 2 新增「本次反弹撤退雷达」（含境内东财股吧情绪源与诚实缺数标注）；新增全站可配置信息提示弹框；修复腾讯行情兜底未解析 IOPV；修复核心缓存长期陈旧（多源日线兜底、M5/情绪周期刷新与旧告警自动归档）；细节优化 |
+| 2026-12-26 | QQQ 三大稳健策略升级为四档阶梯波段「高抛低吸」引擎；完成架构现代组件化 P0–P3（Brotli/Gzip、零构建资产包、统一壳层与 App 运行时、架构门禁）；策略补齐至 26 套 / 14 分组；落地 AI-Native 智能盯盘闭环、L0–L4 物理数据底仓与尾 Tab `/factory` Three.js 3D 生产工厂、全站动态数据血缘图、AI 指标活体导航地图、大盘可回溯预警中心与报表大脑（含自动退避自愈）；策略与风控模块 2 新增「本次反弹撤退雷达」（含境内东财股吧情绪源与诚实缺数标注）；新增全站可配置信息提示弹框；修复腾讯行情兜底未解析 IOPV；修复核心缓存长期陈旧与休市误报；细节优化 |
 | 2026-12-25 | 资金流新增 CFTC 全球资产投机持仓；纳指 ETF V2 支持美股休市日境内定价；策略与风控新增量化美股买卖点分析系统；QQQ 三大稳健策略组件上线并统一全站模块编号折叠；共享组件库与 `/api` 组件库页发布；细节优化 |
 | 2026-12-24 | 新增多策略回测与实盘加减仓引擎；策略库新增仅做多 Tab；顶部导航新增 A 股监控；修复 sharecode 透传回归；细节优化 |
 | 2026-12-23 | 纳指 ETF V2 重构为配置化多因子引擎（溢价走廊与杀溢价回归、161130 均价因子）；策略与风控新增上涨驱动力拆解；补充 V1/V2 算法说明；细节优化 |

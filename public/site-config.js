@@ -278,11 +278,12 @@
     ],
     '/factory': [
       ['3D 工厂', '#fac3dSection', 'globe'],
+      ['指标活地图', '#facBrainMapSection', 'compass'],
+      ['预警大脑', '#facAlertsSection', 'bell'],
       ['动态血缘', '#facLineageSection', 'split'],
       ['生产工作流', '#facWorkflowSection', 'route'],
       ['血缘与产物', '#facInspectorSection', 'eye'],
       ['沙盘推演', '#facSimSection', 'chart'],
-      ['预警处置', '#facAlertsSection', 'check'],
       ['流转时间线', '#facTimelineSection', 'calendar'],
     ],
   };
@@ -384,6 +385,7 @@
     clCatalog: { code: 'api.catalog.main', name: '组件目录' },
     clDocs: { code: 'api.docs.rules', name: '组件规范与维护' },
     fac3dSection: { code: 'factory.scene.3d', name: '3D 生产工厂与 AI 大脑' },
+    facBrainMapSection: { code: 'factory.brain.map', name: '指标大脑与报表大脑活地图' },
     facLineageSection: { code: 'factory.lineage.dag', name: '全站数据依赖动态流转图' },
     facWorkflowSection: { code: 'factory.workflow.rail', name: '生产工作流链路' },
     facInspectorSection: { code: 'factory.inspector.io', name: '数据血缘链路图与节点产物' },

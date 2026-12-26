@@ -806,6 +806,7 @@
     $('refreshBtn')?.addEventListener('click', () => {
       loadFactory().catch(() => {});
       if (window.SiteDataLineageGraph) window.SiteDataLineageGraph.refresh();
+      if (window.SiteIndicatorBrain) window.SiteIndicatorBrain.refresh();
     });
 
     // 窗口宽度变化时 1:1 重绘血缘图，防止比例缩放变形
@@ -824,6 +825,9 @@
   }
 
   bindEvents();
+  if (window.SiteIndicatorBrain) {
+    window.SiteIndicatorBrain.mount({ mapHost: $('facBrainMapBody'), alertsHost: $('facMarketAlertsBody') });
+  }
   if (window.SiteDataLineageGraph) window.SiteDataLineageGraph.mount($('facLineageBody'));
   loadFactory().catch((e) => {
     const host = $('facInspectorBody');

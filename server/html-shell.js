@@ -64,8 +64,8 @@ const PAGE_SHELL = {
     js: ['ashare.js'],
   },
   'factory.html': {
-    css: ['vol.css', 'liquidity.css', 'data-lineage-graph.css', 'factory.css'],
-    js: ['data-lineage-graph.js', 'factory-3d.js', 'factory.js'],
+    css: ['vol.css', 'liquidity.css', 'indicator-brain.css', 'data-lineage-graph.css', 'factory.css'],
+    js: ['indicator-brain.js', 'data-lineage-graph.js', 'factory-3d.js', 'factory.js'],
   },
 };
 
