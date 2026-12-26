@@ -8,7 +8,9 @@
  *   - POST /api/ai/events/dismiss  — 忽略指定事件 { id }
  *   - GET  /api/ai/config          — 读取 AI 哨兵与企微配置（脱敏，仅 .env/env，不落库）
  *   - POST /api/ai/config          — 保存 AI 哨兵与企微配置（仅写本机 .env 与进程环境，绝不写入 SQLite）
- *   - GET  /api/ai/factory         — 返回 3D 生产工厂 8 工位实时数据、输入/输出 JSON 与决策流转时间线
+ *   - GET  /api/ai/factory         — 返回 3D 生产工厂 8 工位数据血缘、三 ETF 因子拆解、预警归因与流转时间线
+ *   - POST /api/ai/factory/simulate— 零污染 Dry-Run 沙盘推演（任选起点模块与参数，逐步输出真实计算过程）
+ *   - POST /api/ai/factory/heal    — 触发白名单 heal_module 一键自愈工程陈旧告警
  *   - POST /api/ai/notify/test     — 发送企业微信 / IM 通道连通性测试消息
  *   - POST /api/ai/llm/test        — 探活 DeepSeek / LLM 连通性（极简 ≤16 tokens）
  */
@@ -16,7 +18,7 @@
 const db = require('../../lib/db');
 const config = require('../../lib/config');
 const autopilot = require('../../lib/ai/autopilot');
-const { buildFactoryState } = require('../../lib/factory-state');
+const { buildFactoryState, simulatePipeline, healAlert } = require('../../lib/factory-state');
 
 function sendJson(res, status, obj) {
   res.writeHead(status, {
@@ -69,6 +71,47 @@ function createAiRoutes() {
         return true;
       }
       sendJson(res, 200, data);
+      return true;
+    }
+
+    if (p === '/api/ai/factory/simulate') {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: '仅支持 POST' });
+        return true;
+      }
+      let body;
+      try { body = await readJsonBody(req); } catch (e) {
+        sendJson(res, e.status || 400, { ok: false, error: e.message });
+        return true;
+      }
+      try {
+        const out = simulatePipeline({
+          startStage: String(body.startStage || 'sources'),
+          overrides: body.overrides && typeof body.overrides === 'object' ? body.overrides : {},
+        });
+        sendJson(res, 200, out);
+      } catch (e) {
+        sendJson(res, 500, { ok: false, error: String(e && (e.message || e)) });
+      }
+      return true;
+    }
+
+    if (p === '/api/ai/factory/heal') {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: '仅支持 POST' });
+        return true;
+      }
+      let body;
+      try { body = await readJsonBody(req); } catch (e) {
+        sendJson(res, e.status || 400, { ok: false, error: e.message });
+        return true;
+      }
+      try {
+        const out = await healAlert({ eventId: body.eventId, moduleKey: body.moduleKey });
+        sendJson(res, out.ok ? 200 : 400, out);
+      } catch (e) {
+        sendJson(res, 500, { ok: false, error: String(e && (e.message || e)) });
+      }
       return true;
     }
 

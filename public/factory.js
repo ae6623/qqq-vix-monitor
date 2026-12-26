@@ -1,7 +1,8 @@
-/* AI 工厂大脑（/factory）主交互脚本：
- *   - 拉取 GET /api/ai/factory 实时 8 工位数据与决策流转时间线
- *   - 驱动 Factory3D（Three.js / 3D Canvas）↔ 横向工作流节点条 ↔ 节点输入/输出 JSON 检查器三向联动
- *   - 支持全链路自动演示巡航、立即触发 0-Token 哨兵巡检、一键打开 AI 哨兵抽屉 */
+/* AI 工厂大脑（/factory）云脑驾驶舱主脚本：
+ *   - 3D 工厂 ↔ 8 工位横向工作流 ↔ 每工位原生 SVG 三列数据血缘链路图（输入→加工公式→输出）
+ *   - 工位 4 纳指三 ETF 专线全因子拆解（V1/V2 对照、溢价走廊、8 因子逐项贡献）
+ *   - 云脑沙盘推演台（任选起点工位 + 调参 → POST /api/ai/factory/simulate 真实逐步公式计算追踪）
+ *   - 预警归因与一键处置中心（为何预警 + 影响 + 一键 heal_module 自愈 / 追问 AI / 忽略） */
 (function () {
   'use strict';
 
@@ -10,11 +11,17 @@
 
   const state = {
     data: null,
-    activeId: 'sources',
+    activeId: 'etf_line',
     jsonMode: 'output',
     demoTimer: null,
     autoRotate: true,
     busyMonitor: false,
+    busySim: false,
+    busyHealId: null,
+    alertFeedback: '',
+    simResult: null,
+    simStart: 'etf_line',
+    simInitialized: false,
     engineName: '初始化中…',
   };
 
@@ -36,10 +43,147 @@
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
 
+  function fmtPct(v) {
+    if (v == null || !Number.isFinite(Number(v))) return '--';
+    const n = Number(v);
+    return `${n > 0 ? '+' : ''}${n.toFixed(2)}%`;
+  }
+
+  function cut(s, maxLen) {
+    const str = String(s == null ? '' : s);
+    return str.length > maxLen ? `${str.slice(0, maxLen - 1)}…` : str;
+  }
+
   function getActiveStage() {
     const stages = state.data?.stages || [];
     return stages.find((s) => s.id === state.activeId) || stages[0] || null;
   }
+
+  /* ---------------- 原生 SVG 三列数据血缘链路图（输入 → 加工算子 → 输出） ---------------- */
+  function buildLineageSvg(lineage, stageName) {
+    if (!lineage) return '';
+    const ins = Array.isArray(lineage.inputs) ? lineage.inputs : [];
+    const ops = Array.isArray(lineage.transforms) ? lineage.transforms : [];
+    const outs = Array.isArray(lineage.outputs) ? lineage.outputs : [];
+    const maxRows = Math.max(ins.length, ops.length, outs.length, 1);
+
+    const W = 920;
+    const cardH = 66;
+    const gapY = 14;
+    const topY = 34;
+    const H = topY + maxRows * cardH + Math.max(0, maxRows - 1) * gapY + 18;
+    const colX = [14, 326, 638];
+    const colW = 268;
+
+    const layoutCol = (list, x) => {
+      const totalH = list.length * cardH + Math.max(0, list.length - 1) * gapY;
+      const startY = topY + Math.max(0, ((H - topY - 14) - totalH) / 2);
+      return list.map((item, idx) => ({
+        item,
+        x,
+        y: startY + idx * (cardH + gapY),
+        cy: startY + idx * (cardH + gapY) + cardH / 2,
+      }));
+    };
+
+    const inNodes = layoutCol(ins, colX[0]);
+    const opNodes = layoutCol(ops, colX[1]);
+    const outNodes = layoutCol(outs, colX[2]);
+
+    const curve = (x1, y1, x2, y2, cls) => {
+      const mx = (x1 + x2) / 2;
+      return `<path d="M ${x1} ${y1.toFixed(1)} C ${mx} ${y1.toFixed(1)}, ${mx} ${y2.toFixed(1)}, ${x2} ${y2.toFixed(1)}" class="${cls}"></path>`;
+    };
+
+    const edges = [];
+    for (const a of inNodes) {
+      for (const b of opNodes) edges.push(curve(a.x + colW, a.cy, b.x, b.cy, 'fac-lin-edge'));
+    }
+    for (const a of opNodes) {
+      for (const b of outNodes) edges.push(curve(a.x + colW, a.cy, b.x, b.cy, 'fac-lin-edge-out'));
+    }
+
+    const renderBox = (n, boxCls, line1, line2, line3) => `<g>
+      <rect x="${n.x}" y="${n.y.toFixed(1)}" width="${colW}" height="${cardH}" rx="8" class="${boxCls}"></rect>
+      <text x="${n.x + 11}" y="${(n.y + 20).toFixed(1)}" class="fac-lin-name">${esc(cut(line1, 24))}</text>
+      <text x="${n.x + 11}" y="${(n.y + 38).toFixed(1)}" class="fac-lin-val">${esc(cut(line2, 34))}</text>
+      <text x="${n.x + 11}" y="${(n.y + 54).toFixed(1)}" class="fac-lin-sub">${esc(cut(line3, 36))}</text>
+    </g>`;
+
+    return `<div class="fac-lineage-box">
+      <div class="fac-lineage-head">
+        <span class="fac-panel-title" style="margin:0">数据血缘链路图 · ${esc(stageName)}（抽取输入 → 加工算法 → 产出流向）</span>
+        <span class="fac-tl-meta">真实实时数据样本驱动</span>
+      </div>
+      <svg class="fac-lineage-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(stageName)} 输入加工输出血缘链路图">
+        <text x="${colX[0]}" y="18" class="fac-lin-col-title">① 原始抽取输入 (INPUTS)</text>
+        <text x="${colX[1]}" y="18" class="fac-lin-col-title">② 加工算子与公式 (TRANSFORMS)</text>
+        <text x="${colX[2]}" y="18" class="fac-lin-col-title">③ 产出指标与去向 (OUTPUTS)</text>
+        ${edges.join('')}
+        ${inNodes.map((n) => renderBox(n, 'fac-lin-box-in', n.item.name, n.item.sample, `字段：${n.item.field || '--'}`)).join('')}
+        ${opNodes.map((n) => renderBox(n, 'fac-lin-box-op', `${n.item.step}. ${n.item.op}`, n.item.formula, `入口：${n.item.codeRef || '--'}`)).join('')}
+        ${outNodes.map((n) => renderBox(n, 'fac-lin-box-out', n.item.name, n.item.sample, `流向：${n.item.consumer || '--'}`)).join('')}
+      </svg>
+    </div>`;
+  }
+
+  /* ---------------- 工位 4 专属：纳指三 ETF 全因子拆解面板 ---------------- */
+  function renderEtfDeepPanel(deep) {
+    if (!deep || !Array.isArray(deep.items)) return '';
+    const b = deep.benchmarks || {};
+    const benchPills = [
+      `<span class="fac-pill is-accent">定价模式：${esc(b.usHolidayClosed ? '美股休市·境内独立定价' : b.pricingMode)}</span>`,
+      `<span class="fac-pill">QQQ 现货：$${b.qqqLatest ?? '--'}（${fmtPct(b.qqq1dPct)} · ${esc(b.qqqDate)}）</span>`,
+      `<span class="fac-pill">QQQ 夜盘：$${b.qqqExtPrice ?? '--'}（${fmtPct(b.qqqExtDeltaPct)} · ${esc(b.qqqExtStatus)}）</span>`,
+      `<span class="fac-pill">NQ00Y 期货：${b.nq00yPrice ?? '--'}（${fmtPct(b.nq00yChgPct)}）</span>`,
+      `<span class="fac-pill">161130 广发均价：${b.lof161130Price ?? '--'}（${fmtPct(b.lof161130ChgPct)}）</span>`,
+      `<span class="fac-pill">USD/CNY：${fmtPct(b.fxChg1dPct)}</span>`,
+    ].join('');
+
+    const cards = deep.items.map((x) => {
+      const stCls = x.status === 'ceiling' ? 'is-up' : x.status === 'high' ? 'is-warn' : 'is-down';
+      const factorsHtml = (x.factors || []).length
+        ? `<div class="fac-factor-list">
+            <div class="fac-kpi-label" style="margin-bottom:2px">V2 收盘预判因子逐项贡献（合计 ${fmtPct(x.v2ClosePct)}）</div>
+            ${x.factors.map((f) => {
+              const fc = f.contributionPct > 0 ? 'is-up' : f.contributionPct < 0 ? 'is-down' : '';
+              return `<div class="fac-factor-row" title="${esc(f.reason)}">
+                <span class="fac-factor-name">${esc(f.name)}</span>
+                <span class="fac-factor-val ${fc}">${fmtPct(f.contributionPct)} (${esc(f.status)})</span>
+              </div>`;
+            }).join('')}
+          </div>`
+        : '<div class="fac-tl-detail">当前暂无 V2 因子拆解明细</div>';
+
+      return `<div class="fac-etf-card">
+        <div class="fac-etf-card-head">
+          <strong>${esc(x.name)} (${esc(x.code)})</strong>
+          <span class="fac-pill ${stCls}">${esc(x.v2Action || x.statusLabel)}</span>
+        </div>
+        <div class="fac-tl-detail">
+          现价 <b>${x.price ?? '--'}</b>（${fmtPct(x.chgPct)}）· 净值 ${x.nav ?? '--'}（${esc(x.navDate)}）· 申赎：<b>${esc(x.sgzt)}</b>
+        </div>
+        <div class="fac-tl-detail">
+          溢价 <b class="${stCls === 'is-up' ? 'fac-factor-val is-up' : ''}">${x.premPct != null ? `${x.premPct}%` : '--'}</b>（${esc(x.premSource)}）· 警戒 ${x.warnLine}% / 天花板 ${x.ceiling}%${x.breachDropProbPct ? ` · 回落率 ${x.breachDropProbPct}%` : ''}
+        </div>
+        <div class="fac-tl-detail">
+          V1 收盘 <b>${fmtPct(x.v1ClosePct)}</b> vs V2 收盘 <b>${fmtPct(x.v2ClosePct)}</b> · β ${x.beta ?? '--'} → 钝化 β_eff ${x.effectiveBeta ?? '--'} · 额 ${x.turnoverYi ?? '--'}亿（${x.amtMultiple ?? '--'}x）
+        </div>
+        ${factorsHtml}
+      </div>`;
+    }).join('');
+
+    return `<div class="fac-panel-box" style="margin-bottom:12px">
+      <div class="fac-lineage-head">
+        <h4 class="fac-panel-title" style="margin:0">纳指三 ETF 全因子加工拆解（国泰 513100 · 华夏 513300 · 纳指科技 159509）</h4>
+        <span class="fac-tl-meta">综合判定：${esc(deep.verdictLabel)} · 国泰−华夏价差：${deep.cathayHuaxiaSpread != null ? `${deep.cathayHuaxiaSpread > 0 ? '+' : ''}${deep.cathayHuaxiaSpread}%` : '--'}</span>
+      </div>
+      <div class="fac-etf-bench">${benchPills}</div>
+      <div class="fac-etf-deep-grid">${cards}</div>
+    </div>`;
+  }
+
+  /* ---------------- 顶栏 / KPI / 工作流 / 检查器 ---------------- */
 
   function renderTopTicker() {
     const s = state.data?.summary;
@@ -50,7 +194,7 @@
       `<span class="vol-tk"><b>底仓</b> ${s.freshCaches}/${s.totalCaches} 新鲜</span>`,
       `<span class="vol-tk"><b>策略</b> ${s.totalStrategies} 套</span>`,
       `<span class="vol-tk"><b>WorldState</b> ${(s.worldBytes / 1024).toFixed(2)}KB</span>`,
-      `<span class="vol-tk"><b>大脑</b> ${esc(s.llmMode === 'llm' ? s.llmModel : '零 Token 规则')}</span>`,
+      `<span class="vol-tk"><b>预警</b> ${s.openEvents} 待处理</span>`,
       `<span class="vol-tk"><b>IM</b> ${esc(s.notifyChannel)}</span>`,
     ].join('');
     const asof = $('asof');
@@ -63,16 +207,16 @@
     const el = $('facKpiStrip');
     const s = state.data?.summary;
     if (!el || !s) return;
-    const c = s.consensus || { bullish: 0, neutral: 0, bearish: 0, conflictScore: 0 };
+    const c = s.consensus || { bullish: 0, neutral: 0, bearish: 0 };
     const cards = [
-      { label: 'L1/L2 数据底仓', value: `${s.freshCaches}/${s.totalCaches} 新鲜`, tone: s.freshCaches >= s.totalCaches ? 'down' : 'warn' },
-      { label: '统一策略引擎', value: `${s.totalStrategies} 套 / 14 组`, tone: 'accent' },
-      { label: 'WorldState 压缩', value: `${(s.worldBytes / 1024).toFixed(2)} KB`, tone: 'down' },
-      { label: '全站多空共识', value: `多${c.bullish} / 中${c.neutral} / 空${c.bearish}`, tone: c.bullish > c.bearish ? 'up' : c.bearish > c.bullish ? 'down' : 'warn' },
-      { label: '哨兵待关注 / 自愈', value: `${s.openEvents} 告警 · ${s.selfHealedToday} 自愈`, tone: s.openEvents > 0 ? 'up' : 'down' },
-      { label: '大脑引擎 / 企微', value: `${s.llmMode === 'llm' ? s.llmModel : '0-Token'} · ${s.notifyChannel}`, tone: s.llmMode === 'llm' ? 'accent' : 'down' },
+      { label: 'L1/L2 数据底仓', value: `${s.freshCaches}/${s.totalCaches} 新鲜`, tone: s.freshCaches >= s.totalCaches ? 'down' : 'warn', jump: 'stage:warehouse' },
+      { label: '统一策略引擎', value: `${s.totalStrategies} 套 / 14 组`, tone: 'accent', jump: 'stage:strategies' },
+      { label: 'WorldState 压缩', value: `${(s.worldBytes / 1024).toFixed(2)} KB`, tone: 'down', jump: 'stage:world_state' },
+      { label: '全站多空共识', value: `多${c.bullish} / 中${c.neutral} / 空${c.bearish}`, tone: c.bullish > c.bearish ? 'up' : c.bearish > c.bullish ? 'down' : 'warn', jump: 'stage:world_state' },
+      { label: '哨兵待关注（点此处置）', value: `${s.openEvents} 告警 · ${s.selfHealedToday} 自愈`, tone: s.openEvents > 0 ? 'up' : 'down', jump: 'alerts' },
+      { label: '大脑引擎 / 企微', value: `${s.llmMode === 'llm' ? s.llmModel : '0-Token'} · ${s.notifyChannel}`, tone: s.llmMode === 'llm' ? 'accent' : 'down', jump: 'stage:brain' },
     ];
-    el.innerHTML = cards.map((k) => `<div class="fac-kpi">
+    el.innerHTML = cards.map((k) => `<div class="fac-kpi is-clickable" data-kpi-jump="${esc(k.jump)}">
       <div class="fac-kpi-label">${esc(k.label)}</div>
       <div class="fac-kpi-val ${toneCls(k.tone)}">${esc(k.value)}</div>
     </div>`).join('');
@@ -116,6 +260,9 @@
       <div class="fac-kpi-val ${toneCls(k.tone)}">${esc(k.value)}</div>
     </div>`).join('');
 
+    const lineageHtml = buildLineageSvg(st.lineage, st.name);
+    const etfDeepHtml = st.id === 'etf_line' && st.etfDeepDetail ? renderEtfDeepPanel(st.etfDeepDetail) : '';
+
     const cols = st.tableCols || [];
     const rows = st.tableRows || [];
     const tableHtml = rows.length
@@ -133,10 +280,15 @@
           <div class="eyebrow">工位 ${st.idx} · ${esc(st.zone)}</div>
           <h3 style="margin:2px 0 0;font-size:16px">${esc(st.icon)} ${esc(st.name)}</h3>
         </div>
-        <span class="fac-pill ${toneCls(st.status?.tone)}">${esc(st.status?.label || '--')}</span>
+        <div class="fac-hero-actions">
+          <span class="fac-pill ${toneCls(st.status?.tone)}">${esc(st.status?.label || '--')}</span>
+          <button type="button" class="fac-btn is-primary" data-sim-from="${esc(st.id)}">▶ 从此工位推演计算过程</button>
+        </div>
       </div>
       <p style="margin:0 0 10px;font-size:12.5px;color:var(--c-muted)">${esc(st.desc)}</p>
       <div class="fac-inspector-kpis">${kpisHtml}</div>
+      ${lineageHtml}
+      ${etfDeepHtml}
       <div class="fac-inspector-grid">
         <div class="fac-panel-box">
           <h4 class="fac-panel-title">${esc(st.tableTitle || '结构化产物明细')}</h4>
@@ -152,11 +304,208 @@
       </div>`;
   }
 
+  /* ---------------- 云脑沙盘推演台 ---------------- */
+
+  function renderSimControls() {
+    const box = $('facSimControls');
+    if (!box || !state.data) return;
+    if (state.simInitialized && box.querySelector('#simStartStage')) return;
+    const d = state.data.summary?.simDefaults || {};
+    const stages = state.data.stages || [];
+    box.innerHTML = `<form class="fac-sim-form" id="facSimForm">
+      <div class="fac-sim-field">
+        <label for="simStartStage">起点出发模块</label>
+        <select class="fac-sim-select" id="simStartStage" name="startStage">
+          ${stages.map((s) => `<option value="${esc(s.id)}"${s.id === state.simStart ? ' selected' : ''}>${s.idx}. ${esc(s.name)}</option>`).join('')}
+        </select>
+      </div>
+      <div class="fac-sim-field">
+        <label for="simQqqChg">模拟 QQQ 涨跌幅 (%)</label>
+        <input class="fac-sim-input" id="simQqqChg" name="qqqChgPct" type="number" step="0.5" value="${esc(d.qqqChgPct ?? 0)}" />
+      </div>
+      <div class="fac-sim-field">
+        <label for="simVix">模拟 VIX 指数</label>
+        <input class="fac-sim-input" id="simVix" name="vix" type="number" step="0.5" value="${esc(d.vix ?? 18.5)}" />
+      </div>
+      <div class="fac-sim-field">
+        <label for="simStale">模拟故障陈旧模块</label>
+        <select class="fac-sim-select" id="simStale" name="staleModule">
+          <option value="">无（正常）</option>
+          <option value="cta">CTA 趋势与仓位 (cta)</option>
+          <option value="liquidity">美元流动性 (liquidity)</option>
+          <option value="etf">纳指 ETF 快照 (etf)</option>
+        </select>
+      </div>
+      <div class="fac-sim-field">
+        <label for="simP100">国泰 513100 溢价 (%)</label>
+        <input class="fac-sim-input" id="simP100" name="prem513100" type="number" step="0.5" value="${esc(d.prem513100 ?? 20.33)}" />
+      </div>
+      <div class="fac-sim-field">
+        <label for="simP300">华夏 513300 溢价 (%)</label>
+        <input class="fac-sim-input" id="simP300" name="prem513300" type="number" step="0.5" value="${esc(d.prem513300 ?? 18.83)}" />
+      </div>
+      <div class="fac-sim-field">
+        <label for="simP509">纳指科技 159509 溢价 (%)</label>
+        <input class="fac-sim-input" id="simP509" name="prem159509" type="number" step="0.5" value="${esc(d.prem159509 ?? 40.67)}" />
+      </div>
+      <div class="fac-sim-field" style="justify-content:flex-end">
+        <label>&nbsp;</label>
+        <button type="submit" class="fac-btn is-primary" id="facRunSimBtn">${state.busySim ? '推演中…' : '▶ 从此模块推演计算过程'}</button>
+      </div>
+    </form>`;
+    state.simInitialized = true;
+  }
+
+  function renderSimOutput() {
+    const out = $('facSimOutput');
+    if (!out) return;
+    const r = state.simResult;
+    if (!r) return;
+    const b = r.consensusDiff?.before || {};
+    const a = r.consensusDiff?.after || {};
+    const head = `<div class="fac-feedback-bar">
+      <strong>Dry-Run 沙盘推演完成（起点：${esc(r.startStage)}，未修改真实 DB）</strong>：
+      共识 多${b.bullish}→<b>${a.bullish}</b> / 中${b.neutral}→<b>${a.neutral}</b> / 空${b.bearish}→<b>${a.bearish}</b> ·
+      新增触发哨兵事件 <b>${(r.triggeredEvents || []).length}</b> 条
+    </div>`;
+    const stepsHtml = (r.steps || []).map((st) => `<div class="fac-trace-step">
+      <div class="fac-trace-head">
+        <strong>${esc(st.stageName)}</strong>
+        <span class="fac-pill is-accent">${esc(st.outputSummary)}</span>
+      </div>
+      <div class="fac-trace-formula">加工公式：${esc(st.formula)}</div>
+      <ul class="fac-trace-list">${(st.calcSteps || []).map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
+    </div>`).join('');
+    out.innerHTML = head + `<div class="fac-sim-trace">${stepsHtml}</div>`;
+  }
+
+  async function runSimulation(overrideStart) {
+    const form = $('facSimForm');
+    if (!form || state.busySim) return;
+    if (overrideStart) {
+      const sel = $('simStartStage');
+      if (sel) sel.value = overrideStart;
+      state.simStart = overrideStart;
+    }
+    state.busySim = true;
+    const btn = $('facRunSimBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '推演计算中…'; }
+    try {
+      const fd = new FormData(form);
+      const startStage = String(fd.get('startStage') || 'sources');
+      const overrides = {
+        qqqChgPct: Number(fd.get('qqqChgPct')),
+        vix: Number(fd.get('vix')),
+        prem513100: Number(fd.get('prem513100')),
+        prem513300: Number(fd.get('prem513300')),
+        prem159509: Number(fd.get('prem159509')),
+        staleModule: String(fd.get('staleModule') || ''),
+      };
+      const res = await fetch('/api/ai/factory/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startStage, overrides }),
+      }).then((x) => x.json());
+      if (!res.ok) throw new Error(res.error || '推演失败');
+      state.simResult = res;
+      renderSimOutput();
+      // 同步在 3D 工厂聚焦到起点工位
+      selectStage(startStage, true);
+    } catch (e) {
+      const out = $('facSimOutput');
+      if (out) out.innerHTML = `<div class="fac-feedback-bar">推演异常：${esc(String(e && (e.message || e)))}</div>`;
+    } finally {
+      state.busySim = false;
+      if (btn) { btn.disabled = false; btn.textContent = '▶ 从此模块推演计算过程'; }
+    }
+  }
+
+  /* ---------------- 预警归因与一键处置中心 ---------------- */
+
+  function renderAlerts() {
+    const box = $('facAlertsList');
+    const meta = $('facAlertsMeta');
+    const fb = $('facAlertFeedback');
+    if (fb) fb.innerHTML = state.alertFeedback ? `<div class="fac-feedback-bar">${esc(state.alertFeedback)}</div>` : '';
+    const alerts = state.data?.alerts || [];
+    const openCnt = alerts.filter((a) => a.status === 'open' || a.status === 'escalated').length;
+    if (meta) meta.textContent = `当前活跃待处理 ${openCnt} 条 / 近 ${alerts.length} 条（含根因公式与一键处置）`;
+    if (!box) return;
+    if (!alerts.length) {
+      box.innerHTML = '<div class="fac-tl-detail">当前全站无未处理预警，26 策略与数据底仓运行健康。</div>';
+      return;
+    }
+    box.innerHTML = alerts.map((a) => {
+      const isOpen = a.status === 'open' || a.status === 'escalated';
+      const isHealed = a.status === 'self_healed';
+      const sevCls = a.severity === 'P0' ? 'is-up' : a.severity === 'P1' ? 'is-warn' : '';
+      const stText = isHealed ? '已自愈' : a.status === 'escalated' ? '已升级' : '待处理';
+      const stCls = isHealed ? 'is-down' : 'is-up';
+      const healBusy = state.busyHealId === a.id;
+      return `<div class="fac-alert-card${isOpen ? ' is-open' : ''}${isHealed ? ' is-healed' : ''}">
+        <div class="fac-alert-top">
+          <div class="fac-hud-pills">
+            <span class="fac-pill ${sevCls}">${esc(a.severity)}</span>
+            <span class="fac-pill ${stCls}">${esc(stText)}</span>
+            <span class="fac-pill">${esc(a.kind)}</span>
+          </div>
+          <span class="fac-tl-time">${esc(fmtTime(a.ts))}</span>
+        </div>
+        <div class="fac-alert-title">${esc(a.title)}</div>
+        <div class="fac-alert-formula">${esc(a.formula)}</div>
+        <div class="fac-alert-sec"><strong>为何触发：</strong>${esc(a.why)}</div>
+        <div class="fac-alert-sec"><strong>影响范围：</strong>${esc(a.impact)}</div>
+        <div class="fac-alert-sec"><strong>如何处理：</strong>${esc((a.howToHandle || []).join(' '))}</div>
+        ${a.resolutionSummary ? `<div class="fac-alert-sec"><strong>处置记录：</strong>${esc(a.resolutionSummary)}</div>` : ''}
+        <div class="fac-alert-actions">
+          ${a.canHeal ? `<button type="button" class="fac-btn is-heal" data-heal-event="${a.id}" data-heal-mod="${esc(a.healModuleKey || '')}"${healBusy ? ' disabled' : ''}>${healBusy ? '自愈刷新中…' : '⚡ 一键自愈刷新'}</button>` : ''}
+          <button type="button" class="fac-btn is-primary" data-ask-alert="${esc(a.askPrompt)}">🧠 唤起大脑裁决</button>
+          <button type="button" class="fac-btn" data-tl-stage="${esc(a.stageId)}">定位 3D 工位</button>
+          ${isOpen ? `<button type="button" class="fac-btn" data-dismiss-alert="${a.id}">✓ 已知晓并忽略</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  async function handleHeal(eventId, moduleKey) {
+    state.busyHealId = eventId;
+    state.alertFeedback = '';
+    renderAlerts();
+    try {
+      const res = await fetch('/api/ai/factory/heal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eventId, moduleKey }),
+      }).then((r) => r.json());
+      state.alertFeedback = res.ok
+        ? `✅ 已成功执行 heal_module 刷新模块「${res.moduleKey}」并标记自愈。`
+        : `⚠️ 刷新模块「${moduleKey}」未完全恢复：${res.error || res.healRes?.error || '上游降级，已保留旧缓存'}`;
+      await loadFactory();
+    } catch (e) {
+      state.alertFeedback = `自愈请求失败：${String(e && (e.message || e))}`;
+    } finally {
+      state.busyHealId = null;
+      renderAlerts();
+    }
+  }
+
+  async function handleDismiss(eventId) {
+    try {
+      await fetch('/api/ai/events/dismiss', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: eventId }),
+      });
+      state.alertFeedback = `已忽略并归档预警 #${eventId}。`;
+      await loadFactory();
+    } catch {}
+  }
+
   function renderTimeline() {
     const box = $('facTimeline');
     const meta = $('facTimelineMeta');
     const items = state.data?.timeline || [];
-    if (meta) meta.textContent = `共 ${items.length} 条 · 融合 WorldState 帧 / 0-Token 哨兵事件 / 大脑运行留痕（点击行跳转对应 3D 工位）`;
+    if (meta) meta.textContent = `共 ${items.length} 条 · 融合 WorldState 帧 / 0-Token 哨兵事件 / 大脑运行留痕（点击跳转对应 3D 工位）`;
     if (!box) return;
     if (!items.length) {
       box.innerHTML = '<div class="fac-tl-detail">暂无流转事件，点击上方「立即触发哨兵巡检」即可生成首帧流转记录。</div>';
@@ -180,20 +529,14 @@
   }
 
   function stopDemo() {
-    if (state.demoTimer) {
-      clearInterval(state.demoTimer);
-      state.demoTimer = null;
-    }
+    if (state.demoTimer) { clearInterval(state.demoTimer); state.demoTimer = null; }
     if (scene3d) scene3d.setDemoPlaying(false);
     const btn = $('facDemoBtn');
     if (btn) btn.textContent = '▶ 演示全链路流转';
   }
 
   function toggleDemo() {
-    if (state.demoTimer) {
-      stopDemo();
-      return;
-    }
+    if (state.demoTimer) { stopDemo(); return; }
     const stages = state.data?.stages || [];
     if (!stages.length) return;
     const btn = $('facDemoBtn');
@@ -222,10 +565,7 @@
           stages: data.stages,
           activeId: state.activeId,
           autoRotate: state.autoRotate,
-          onSelect: (id) => {
-            stopDemo();
-            selectStage(id, true);
-          },
+          onSelect: (id) => { stopDemo(); selectStage(id, true); },
           onEngineReady: (name) => {
             state.engineName = name;
             const pill = $('facEnginePill');
@@ -241,6 +581,8 @@
     renderKpis();
     renderFlowRail();
     renderInspector();
+    renderSimControls();
+    renderAlerts();
     renderTimeline();
   }
 
@@ -262,6 +604,22 @@
     }
   }
 
+  function applySimPreset(preset) {
+    const d = state.data?.summary?.simDefaults || {};
+    const set = (id, v) => { const el = $(id); if (el) el.value = v; };
+    if (preset === 'crash') {
+      set('simStartStage', 'sources'); set('simQqqChg', '-4.5'); set('simVix', '31'); set('simStale', '');
+    } else if (preset === 'etf_hot') {
+      set('simStartStage', 'etf_line'); set('simP100', '22.5'); set('simP300', '16.8'); set('simP509', '43.0'); set('simStale', '');
+    } else if (preset === 'stale_ops') {
+      set('simStartStage', 'warehouse'); set('simStale', 'cta');
+    } else {
+      set('simStartStage', 'sources'); set('simQqqChg', d.qqqChgPct ?? 0); set('simVix', d.vix ?? 18.5);
+      set('simP100', d.prem513100 ?? 20.33); set('simP300', d.prem513300 ?? 18.83); set('simP509', d.prem159509 ?? 40.67); set('simStale', '');
+    }
+    runSimulation();
+  }
+
   function bindEvents() {
     document.addEventListener('click', (e) => {
       const nodeBtn = e.target.closest('[data-fac-stage]');
@@ -270,10 +628,49 @@
         selectStage(nodeBtn.getAttribute('data-fac-stage'), true);
         return;
       }
+      const kpiJump = e.target.closest('[data-kpi-jump]');
+      if (kpiJump) {
+        const target = kpiJump.getAttribute('data-kpi-jump') || '';
+        if (target === 'alerts') {
+          $('facAlertsSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (target.startsWith('stage:')) {
+          stopDemo();
+          selectStage(target.slice(6), true);
+          $('facInspectorSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        return;
+      }
       const jBtn = e.target.closest('[data-json-mode]');
       if (jBtn) {
         state.jsonMode = jBtn.getAttribute('data-json-mode') || 'output';
         renderInspector();
+        return;
+      }
+      const simFrom = e.target.closest('[data-sim-from]');
+      if (simFrom) {
+        const sid = simFrom.getAttribute('data-sim-from');
+        $('facSimSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        runSimulation(sid);
+        return;
+      }
+      const simPreset = e.target.closest('[data-sim-preset]');
+      if (simPreset) {
+        applySimPreset(simPreset.getAttribute('data-sim-preset'));
+        return;
+      }
+      const healBtn = e.target.closest('[data-heal-event]');
+      if (healBtn) {
+        handleHeal(Number(healBtn.getAttribute('data-heal-event')), healBtn.getAttribute('data-heal-mod'));
+        return;
+      }
+      const askAlert = e.target.closest('[data-ask-alert]');
+      if (askAlert) {
+        if (window.SiteAiDrawer) window.SiteAiDrawer.ask(askAlert.getAttribute('data-ask-alert'));
+        return;
+      }
+      const disBtn = e.target.closest('[data-dismiss-alert]');
+      if (disBtn) {
+        handleDismiss(Number(disBtn.getAttribute('data-dismiss-alert')));
         return;
       }
       const preset = e.target.closest('[data-fac-preset]');
@@ -290,11 +687,16 @@
       }
     });
 
+    document.addEventListener('submit', (e) => {
+      if (e.target.closest('#facSimForm')) {
+        e.preventDefault();
+        runSimulation();
+      }
+    });
+
     $('facDemoBtn')?.addEventListener('click', toggleDemo);
     $('facMonitorBtn')?.addEventListener('click', triggerMonitor);
-    $('facOpenAiBtn')?.addEventListener('click', () => {
-      if (window.SiteAiDrawer) window.SiteAiDrawer.open('plan');
-    });
+    $('facOpenAiBtn')?.addEventListener('click', () => { if (window.SiteAiDrawer) window.SiteAiDrawer.open('plan'); });
     $('facRotateBtn')?.addEventListener('click', (e) => {
       state.autoRotate = !state.autoRotate;
       if (scene3d) scene3d.setAutoRotate(state.autoRotate);

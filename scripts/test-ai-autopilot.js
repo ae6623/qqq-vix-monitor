@@ -16,7 +16,7 @@ const notify = require('../lib/notify');
 const llmClient = require('../lib/ai/llm-client');
 const { runAgent, buildSystemPrompt } = require('../lib/ai/agent');
 const autopilot = require('../lib/ai/autopilot');
-const { buildFactoryState } = require('../lib/factory-state');
+const { buildFactoryState, simulatePipeline, diagnoseAlert } = require('../lib/factory-state');
 const { createAiRoutes } = require('../server/routes/ai-api');
 const htmlShell = require('../server/html-shell');
 
@@ -486,13 +486,39 @@ function callRoute(route, method, urlPath, body) {
       ['sources', 'warehouse', 'strategies', 'etf_line', 'world_state', 'sentinel', 'brain', 'output']
     );
     assert.ok(fac.stages.every((s) => s.inputJson && s.outputJson && Array.isArray(s.kpis) && s.kpis.length >= 4));
+    assert.ok(fac.stages.every((s) => s.lineage && s.lineage.inputs.length >= 2 && s.lineage.transforms.length >= 2 && s.lineage.outputs.length >= 2), '全部 8 工位必须包含完整 lineage 血缘');
+    const etfStage = fac.stages.find((s) => s.id === 'etf_line');
+    assert.ok(etfStage.etfDeepDetail && etfStage.etfDeepDetail.items.length === 3 && etfStage.etfDeepDetail.benchmarks, '工位 4 必须包含三 ETF 深度拆解');
+    assert.ok(Array.isArray(fac.alerts), '工厂状态必须返回结构化预警归因清单');
     assert.ok(Array.isArray(fac.timeline));
+
+    // 沙盘推演 dry-run：从工位 4 (etf_line) 出发，应产出 5 站计算步骤 (4..8)
+    const sim = simulatePipeline({
+      startStage: 'etf_line',
+      overrides: { vix: 31, qqqChgPct: -4.2, prem513100: 22.5, prem513300: 16.5, prem159509: 42.0 },
+    });
+    assert.equal(sim.ok, true);
+    assert.equal(sim.dryRun, true);
+    assert.equal(sim.steps.length, 5);
+    assert.equal(sim.steps[0].stageId, 'etf_line');
+    assert.ok(sim.steps.every((st) => st.formula && Array.isArray(st.calcSteps) && st.calcSteps.length >= 1));
+
+    // 预警归因诊断：B 类 ops 陈旧告警必须支持 canHeal
+    const diagOps = diagnoseAlert({ id: 9, kind: 'ops', severity: 'P2', status: 'open', dedupKey: 'ops:stale:cta', title: '核心缓存异常：CTA', payload: { moduleKey: 'cta', staleMod: { label: 'CTA', has: true, ageMin: 120, ttlMin: 30 } } }, {});
+    assert.equal(diagOps.canHeal, true);
+    assert.equal(diagOps.healModuleKey, 'cta');
+    assert.ok(diagOps.why.includes('CTA') && diagOps.formula.includes('2.5'));
 
     const route = createAiRoutes();
     const res = await callRoute(route, 'GET', '/api/ai/factory');
     assert.equal(res.status, 200);
     assert.equal(res.json.ok, true);
     assert.equal(res.json.stages.length, 8);
+
+    const simRoute = await callRoute(route, 'POST', '/api/ai/factory/simulate', { startStage: 'strategies', overrides: { vix: 29 } });
+    assert.equal(simRoute.status, 200);
+    assert.equal(simRoute.json.ok, true);
+    assert.equal(simRoute.json.steps.length, 6);
 
     // 壳层注册与尾 Tab 检查
     assert.ok(htmlShell.PAGE_SHELL['factory.html'], 'factory.html 必须接入 html-shell');

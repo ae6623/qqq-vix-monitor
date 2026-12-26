@@ -278,7 +278,9 @@
     '/factory': [
       ['3D 工厂', '#fac3dSection', 'globe'],
       ['生产工作流', '#facWorkflowSection', 'route'],
-      ['节点产物', '#facInspectorSection', 'eye'],
+      ['血缘与产物', '#facInspectorSection', 'eye'],
+      ['沙盘推演', '#facSimSection', 'chart'],
+      ['预警处置', '#facAlertsSection', 'check'],
       ['流转时间线', '#facTimelineSection', 'calendar'],
     ],
   };
@@ -380,7 +382,9 @@
     clDocs: { code: 'api.docs.rules', name: '组件规范与维护' },
     fac3dSection: { code: 'factory.scene.3d', name: '3D 生产工厂与 AI 大脑' },
     facWorkflowSection: { code: 'factory.workflow.rail', name: '生产工作流链路' },
-    facInspectorSection: { code: 'factory.inspector.io', name: '节点产物与输入输出 JSON' },
+    facInspectorSection: { code: 'factory.inspector.io', name: '数据血缘链路图与节点产物' },
+    facSimSection: { code: 'factory.simulator.main', name: '云脑沙盘推演计算过程' },
+    facAlertsSection: { code: 'factory.alerts.remediation', name: '预警归因与一键处置' },
     facTimelineSection: { code: 'factory.timeline.main', name: '大脑决策流转时间线' },
   };
 
