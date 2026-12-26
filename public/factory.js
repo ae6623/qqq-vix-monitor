@@ -59,26 +59,36 @@
     return stages.find((s) => s.id === state.activeId) || stages[0] || null;
   }
 
-  /* ---------------- 原生 SVG 三列数据血缘链路图（输入 → 加工算子 → 输出） ---------------- */
-  function buildLineageSvg(lineage, stageName) {
+  /* ---------------- 原生 SVG 三列动态数据血缘链路图（1:1 像素容器宽度 + 流动脉冲光球 + 悬停高亮） ---------------- */
+  function buildLineageSvg(lineage, stageName, containerWidth) {
     if (!lineage) return '';
     const ins = Array.isArray(lineage.inputs) ? lineage.inputs : [];
     const ops = Array.isArray(lineage.transforms) ? lineage.transforms : [];
     const outs = Array.isArray(lineage.outputs) ? lineage.outputs : [];
     const maxRows = Math.max(ins.length, ops.length, outs.length, 1);
 
-    const W = 920;
-    const cardH = 66;
-    const gapY = 14;
-    const topY = 34;
-    const H = topY + maxRows * cardH + Math.max(0, maxRows - 1) * gapY + 18;
-    const colX = [14, 326, 638];
-    const colW = 268;
+    // 严格按容器实际宽度 1:1 构图（绝不固定 920px 后靠 CSS 拉伸成巨人字号），高恒定 ~270px、超宽屏自然铺满不截断
+    const W = Math.max(760, Math.min(2200, Math.round(containerWidth || 1040)));
+    const padX = 12;
+    const gapX = Math.max(66, Math.min(150, Math.round(W * 0.08)));
+    const colW = Math.floor((W - padX * 2 - gapX * 2) / 3);
+    const colX = [padX, padX + colW + gapX, padX + (colW + gapX) * 2];
 
-    const layoutCol = (list, x) => {
+    const cardH = 68;
+    const gapY = 12;
+    const topY = 30;
+    const H = topY + maxRows * cardH + Math.max(0, maxRows - 1) * gapY + 12;
+
+    // 按实际列宽动态算字数截断上限（中文按 ~11.5px/字，宽屏几乎完全不截断）
+    const maxChTitle = Math.max(16, Math.floor((colW - 24) / 13));
+    const maxChVal = Math.max(20, Math.floor((colW - 24) / 10.5));
+    const maxChSub = Math.max(22, Math.floor((colW - 24) / 9.8));
+
+    const layoutCol = (list, x, prefix) => {
       const totalH = list.length * cardH + Math.max(0, list.length - 1) * gapY;
-      const startY = topY + Math.max(0, ((H - topY - 14) - totalH) / 2);
+      const startY = topY + Math.max(0, ((H - topY - 10) - totalH) / 2);
       return list.map((item, idx) => ({
+        id: `${prefix}_${idx}`,
         item,
         x,
         y: startY + idx * (cardH + gapY),
@@ -86,45 +96,122 @@
       }));
     };
 
-    const inNodes = layoutCol(ins, colX[0]);
-    const opNodes = layoutCol(ops, colX[1]);
-    const outNodes = layoutCol(outs, colX[2]);
-
-    const curve = (x1, y1, x2, y2, cls) => {
-      const mx = (x1 + x2) / 2;
-      return `<path d="M ${x1} ${y1.toFixed(1)} C ${mx} ${y1.toFixed(1)}, ${mx} ${y2.toFixed(1)}, ${x2} ${y2.toFixed(1)}" class="${cls}"></path>`;
-    };
+    const inNodes = layoutCol(ins, colX[0], 'in');
+    const opNodes = layoutCol(ops, colX[1], 'op');
+    const outNodes = layoutCol(outs, colX[2], 'out');
 
     const edges = [];
+    const pulses = [];
+    let edgeSeq = 0;
+    const addEdge = (a, b, isOut) => {
+      edgeSeq += 1;
+      const x1 = a.x + colW;
+      const y1 = a.cy;
+      const x2 = b.x;
+      const y2 = b.cy;
+      const mx = (x1 + x2) / 2;
+      const d = `M ${x1} ${y1.toFixed(1)} C ${mx.toFixed(1)} ${y1.toFixed(1)}, ${mx.toFixed(1)} ${y2.toFixed(1)}, ${x2} ${y2.toFixed(1)}`;
+      const pid = `linPath_${edgeSeq}`;
+      const dur = (isOut ? 2.1 : 2.4) + (edgeSeq % 3) * 0.35;
+      const begin = ((edgeSeq * 0.37) % 1.8).toFixed(2);
+      const attrs = `data-from="${a.id}" data-to="${b.id}"`;
+      edges.push(`<path id="${pid}" d="${d}" class="fac-lin-edge-bg" ${attrs}></path>`);
+      edges.push(`<path d="${d}" class="${isOut ? 'fac-lin-edge-out' : 'fac-lin-edge'}" ${attrs}></path>`);
+      pulses.push(`<g class="fac-lin-pulse-wrap" ${attrs}>
+        <circle r="3.4" class="${isOut ? 'fac-lin-pulse-out' : 'fac-lin-pulse-in'}">
+          <animateMotion dur="${dur.toFixed(2)}s" begin="${begin}s" repeatCount="indefinite" path="${d}" />
+        </circle>
+        <circle r="6.5" class="${isOut ? 'fac-lin-pulse-out' : 'fac-lin-pulse-in'}" opacity="0.24">
+          <animateMotion dur="${dur.toFixed(2)}s" begin="${begin}s" repeatCount="indefinite" path="${d}" />
+        </circle>
+      </g>`);
+    };
+
     for (const a of inNodes) {
-      for (const b of opNodes) edges.push(curve(a.x + colW, a.cy, b.x, b.cy, 'fac-lin-edge'));
+      for (const b of opNodes) addEdge(a, b, false);
     }
     for (const a of opNodes) {
-      for (const b of outNodes) edges.push(curve(a.x + colW, a.cy, b.x, b.cy, 'fac-lin-edge-out'));
+      for (const b of outNodes) addEdge(a, b, true);
     }
 
-    const renderBox = (n, boxCls, line1, line2, line3) => `<g>
+    const renderBox = (n, boxCls, line1, line2, line3, fullTip) => `<g class="fac-lin-node" data-lin-id="${n.id}" data-lin-tip="${esc(fullTip)}">
       <rect x="${n.x}" y="${n.y.toFixed(1)}" width="${colW}" height="${cardH}" rx="8" class="${boxCls}"></rect>
-      <text x="${n.x + 11}" y="${(n.y + 20).toFixed(1)}" class="fac-lin-name">${esc(cut(line1, 24))}</text>
-      <text x="${n.x + 11}" y="${(n.y + 38).toFixed(1)}" class="fac-lin-val">${esc(cut(line2, 34))}</text>
-      <text x="${n.x + 11}" y="${(n.y + 54).toFixed(1)}" class="fac-lin-sub">${esc(cut(line3, 36))}</text>
+      <text x="${n.x + 12}" y="${(n.y + 21).toFixed(1)}" class="fac-lin-name">${esc(cut(line1, maxChTitle))}</text>
+      <text x="${n.x + 12}" y="${(n.y + 40).toFixed(1)}" class="fac-lin-val">${esc(cut(line2, maxChVal))}</text>
+      <text x="${n.x + 12}" y="${(n.y + 57).toFixed(1)}" class="fac-lin-sub">${esc(cut(line3, maxChSub))}</text>
     </g>`;
 
-    return `<div class="fac-lineage-box">
+    return `<div class="fac-lineage-box" id="facLineageBox">
       <div class="fac-lineage-head">
-        <span class="fac-panel-title" style="margin:0">数据血缘链路图 · ${esc(stageName)}（抽取输入 → 加工算法 → 产出流向）</span>
-        <span class="fac-tl-meta">真实实时数据样本驱动</span>
+        <span class="fac-panel-title" style="margin:0">动态数据血缘链路图 · ${esc(stageName)}（实时流动光脉 · 悬停或点击节点追踪上下游）</span>
+        <span class="fac-tl-meta">1:1 自适应 ${W}×${H}px · 零拉伸</span>
       </div>
-      <svg class="fac-lineage-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(stageName)} 输入加工输出血缘链路图">
-        <text x="${colX[0]}" y="18" class="fac-lin-col-title">① 原始抽取输入 (INPUTS)</text>
-        <text x="${colX[1]}" y="18" class="fac-lin-col-title">② 加工算子与公式 (TRANSFORMS)</text>
-        <text x="${colX[2]}" y="18" class="fac-lin-col-title">③ 产出指标与去向 (OUTPUTS)</text>
-        ${edges.join('')}
-        ${inNodes.map((n) => renderBox(n, 'fac-lin-box-in', n.item.name, n.item.sample, `字段：${n.item.field || '--'}`)).join('')}
-        ${opNodes.map((n) => renderBox(n, 'fac-lin-box-op', `${n.item.step}. ${n.item.op}`, n.item.formula, `入口：${n.item.codeRef || '--'}`)).join('')}
-        ${outNodes.map((n) => renderBox(n, 'fac-lin-box-out', n.item.name, n.item.sample, `流向：${n.item.consumer || '--'}`)).join('')}
-      </svg>
+      <div class="fac-lineage-stage">
+        <svg class="fac-lineage-svg" id="facLineageSvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(stageName)} 输入加工输出动态血缘链路图">
+          <text x="${colX[0]}" y="16" class="fac-lin-col-title">① 原始抽取输入 (INPUTS)</text>
+          <text x="${colX[1]}" y="16" class="fac-lin-col-title">② 加工算子与公式 (TRANSFORMS)</text>
+          <text x="${colX[2]}" y="16" class="fac-lin-col-title">③ 产出指标与去向 (OUTPUTS)</text>
+          ${edges.join('')}
+          ${pulses.join('')}
+          ${inNodes.map((n) => renderBox(n, 'fac-lin-box-in', n.item.name, n.item.sample, `字段：${n.item.field || '--'}`, `【输入】${n.item.name}｜实时值：${n.item.sample}｜字段：${n.item.field || '--'}`)).join('')}
+          ${opNodes.map((n) => renderBox(n, 'fac-lin-box-op', `${n.item.step}. ${n.item.op}`, n.item.formula, `入口：${n.item.codeRef || '--'}`, `【加工算子】${n.item.op}｜公式/逻辑：${n.item.formula}｜代码入口：${n.item.codeRef || '--'}`)).join('')}
+          ${outNodes.map((n) => renderBox(n, 'fac-lin-box-out', n.item.name, n.item.sample, `流向：${n.item.consumer || '--'}`, `【产出】${n.item.name}｜实时结果：${n.item.sample}｜下游消费：${n.item.consumer || '--'}`)).join('')}
+        </svg>
+      </div>
+      <div class="fac-lin-detail-bar" id="facLinDetailBar">悬停或点击上方任意血缘节点，查看完整不截断的字段数值、公式说明并高亮关联上下游链路。</div>
     </div>`;
+  }
+
+  function bindLineageInteractions() {
+    const svg = $('facLineageSvg');
+    const detailBar = $('facLinDetailBar');
+    if (!svg) return;
+    let lockedId = null;
+
+    const applyFocus = (focusId) => {
+      if (!focusId) {
+        svg.classList.remove('has-focus');
+        svg.querySelectorAll('.is-hi').forEach((el) => el.classList.remove('is-hi'));
+        if (detailBar) detailBar.textContent = '悬停或点击上方任意血缘节点，查看完整不截断的字段数值、公式说明并高亮关联上下游链路。';
+        return;
+      }
+      svg.classList.add('has-focus');
+      svg.querySelectorAll('.is-hi').forEach((el) => el.classList.remove('is-hi'));
+      const relatedNodes = new Set([focusId]);
+      svg.querySelectorAll('[data-from][data-to]').forEach((el) => {
+        const f = el.getAttribute('data-from');
+        const t = el.getAttribute('data-to');
+        if (f === focusId || t === focusId) {
+          el.classList.add('is-hi');
+          relatedNodes.add(f);
+          relatedNodes.add(t);
+        }
+      });
+      relatedNodes.forEach((nid) => {
+        const nd = svg.querySelector(`[data-lin-id="${nid}"]`);
+        if (nd) nd.classList.add('is-hi');
+      });
+      const focusNode = svg.querySelector(`[data-lin-id="${focusId}"]`);
+      if (focusNode && detailBar) {
+        detailBar.innerHTML = `<strong>链路追踪：</strong>${esc(focusNode.getAttribute('data-lin-tip') || '')}`;
+      }
+    };
+
+    svg.addEventListener('pointerover', (e) => {
+      if (lockedId) return;
+      const nd = e.target.closest('[data-lin-id]');
+      if (nd) applyFocus(nd.getAttribute('data-lin-id'));
+    });
+    svg.addEventListener('pointerleave', () => {
+      if (!lockedId) applyFocus(null);
+    });
+    svg.addEventListener('click', (e) => {
+      const nd = e.target.closest('[data-lin-id]');
+      if (!nd) { lockedId = null; applyFocus(null); return; }
+      const nid = nd.getAttribute('data-lin-id');
+      lockedId = lockedId === nid ? null : nid;
+      applyFocus(lockedId);
+    });
   }
 
   /* ---------------- 工位 4 专属：纳指三 ETF 全因子拆解面板 ---------------- */
@@ -260,7 +347,8 @@
       <div class="fac-kpi-val ${toneCls(k.tone)}">${esc(k.value)}</div>
     </div>`).join('');
 
-    const lineageHtml = buildLineageSvg(st.lineage, st.name);
+    const availW = Math.max(760, Math.round((host.clientWidth || 1040) - 32));
+    const lineageHtml = buildLineageSvg(st.lineage, st.name, availW);
     const etfDeepHtml = st.id === 'etf_line' && st.etfDeepDetail ? renderEtfDeepPanel(st.etfDeepDetail) : '';
 
     const cols = st.tableCols || [];
@@ -302,6 +390,7 @@
           <pre class="fac-json-pre">${esc(jsonText)}</pre>
         </div>
       </div>`;
+    bindLineageInteractions();
   }
 
   /* ---------------- 云脑沙盘推演台 ---------------- */
@@ -715,6 +804,20 @@
       if (idx >= 0 && idx < stages.length - 1) selectStage(stages[idx + 1].id, true);
     });
     $('refreshBtn')?.addEventListener('click', () => loadFactory().catch(() => {}));
+
+    // 窗口宽度变化时 1:1 重绘血缘图，防止比例缩放变形
+    const inspSec = $('facInspectorSection');
+    if (inspSec && typeof ResizeObserver === 'function') {
+      let lastW = 0;
+      const ro = new ResizeObserver(() => {
+        const w = Math.round(inspSec.clientWidth || 0);
+        if (w > 0 && Math.abs(w - lastW) > 24 && state.data) {
+          lastW = w;
+          renderInspector();
+        }
+      });
+      ro.observe(inspSec);
+    }
   }
 
   bindEvents();
