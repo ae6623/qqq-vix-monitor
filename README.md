@@ -61,58 +61,63 @@ node server.js
 ## 系统架构
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"fontFamily":"system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif","fontSize":"13px","primaryColor":"#ffffff","primaryTextColor":"#0f172a","primaryBorderColor":"#cbd5e1","lineColor":"#64748b","clusterBkg":"#f8fafc","clusterBorder":"#e2e8f0","titleColor":"#0f172a","edgeLabelBackground":"#ffffff"}}}%%
-flowchart TB
-  subgraph Browser["① 浏览器层 · 10 旧页 + 5 主题页 + /api 组件库（共 16 页 · 33 共享组件）"]
-    direction LR
-    Runtime["<b>window.App 运行时</b><br/>app-runtime · dom-utils · api-client<br/>ui-primitives · svg-chart-kit · chart-time-brush"]
-    ShellUI["<b>共享壳层</b><br/>SiteHeader + AI 哨兵抽屉 SiteAiDrawer<br/>SiteFooter · StrategyGuide<br/>SitePinBanner · SitePageRail"]
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif","fontSize":"13px","primaryColor":"#ffffff","primaryTextColor":"#0f172a","primaryBorderColor":"#93c5fd","lineColor":"#3b82f6","clusterBkg":"#f8fbff","clusterBorder":"#bfdbfe","titleColor":"#1e3a8a","edgeLabelBackground":"#ffffff"}}}%%
+flowchart LR
+  subgraph Browser["① 浏览器层 · 16 页 / 33 组件"]
+    direction TB
+    Runtime["<b>window.App 运行时</b><br/>app-runtime · api-client<br/>ui-primitives · svg-chart-kit"]
+    ShellUI["<b>共享壳层</b><br/>SiteHeader · SiteFooter<br/>SiteAiDrawer · StrategyGuide<br/>SitePinBanner · SitePageRail"]
     Runtime --> ShellUI
   end
 
-  subgraph Edge["② 服务端接入与零构建合并（Node 22+ 原生 http）"]
-    direction LR
-    Middleware["<b>middleware.js</b><br/>Brotli / Gzip · ETag / 304<br/>限流"]
-    Routes["<b>routes/*</b><br/>pages · market · vol-m5<br/>strategy · component · ai-api · ops"]
+  subgraph Edge["② 服务端接入 · 零构建资产包"]
+    direction TB
+    Middleware["<b>middleware.js</b><br/>Brotli / Gzip<br/>ETag / 304 · 限流"]
+    Routes["<b>routes/*</b><br/>pages · market · strategy<br/>vol-m5 · ai-api · ops"]
     HtmlShell["<b>html-shell.js</b><br/>16 页统一壳层注入<br/>/assets/bundle/* 内存合并"]
-    Scheduler["<b>scheduler.js</b><br/>预热 + 15m 刷新<br/>10m 哨兵心跳<br/>08:30 / 21:00 定策<br/>15:15 / 05:30 简报"]
+    Scheduler["<b>scheduler.js</b><br/>预热 · 15m 刷新<br/>10m 哨兵 · 定策 · 简报"]
     Middleware --> Routes --> HtmlShell
+    HtmlShell ~~~ Scheduler
   end
 
-  subgraph Core["③ 统一数据层 · 26 策略核心 · AI-Native 闭环（零依赖 CommonJS）"]
-    direction LR
-    DataHub["<b>lib/data</b><br/>market-hub 多源降级 + 健康追踪<br/>fact-snapshot · WorldState / 0-Token diffFacts"]
-    Strategies["<b>lib/strategies</b><br/>26 策略 / 14 分组<br/>indicators.js · macro-thresholds.js"]
-    AiLoop["<b>lib/ai</b><br/>llm-client（DeepSeek，未配即关闭）<br/>tools（6 白名单）· agent · autopilot"]
-    Notify["<b>lib/notify.js</b><br/>企业微信 Markdown · errcode 校验<br/>兼容飞书 / 钉钉 / Telegram"]
-    Cache["<b>缓存层</b><br/>api-cache + kv-cache<br/>L1 内存 + L2 SQLite<br/>SWR · Single-Flight"]
+  subgraph Core["③ 数据 · 26 策略 · AI 闭环"]
+    direction TB
+    Strategies["<b>lib/strategies</b><br/>26 策略 / 14 分组<br/>indicators · macro-thresholds"]
+    AiLoop["<b>lib/ai</b><br/>llm-client · tools · agent<br/>autopilot（未配即关闭）"]
+    DataHub["<b>lib/data</b><br/>market-hub 多源降级<br/>fact-snapshot · WorldState<br/>0-Token diffFacts"]
+    Cache["<b>缓存层</b><br/>api-cache · kv-cache<br/>L1 内存 · L2 SQLite · SWR"]
+    Notify["<b>lib/notify.js</b><br/>企业微信 · 飞书<br/>钉钉 · Telegram"]
+    Strategies --> AiLoop
     AiLoop --> DataHub
-    AiLoop --> Strategies
-    AiLoop --> Notify
     DataHub --> Cache
+    Cache ~~~ Notify
   end
 
   subgraph Storage["④ 持久化与外部数据源"]
-    direction LR
-    SQLite["<b>SQLite · data/dashboard.db</b><br/>kv · daily_closes · analytics_* 7 表<br/>market_facts · agent_events · agent_runs<br/>+ data/seed/"]
-    Upstreams["<b>外部数据源</b><br/>腾讯 · 东财 · 新浪 · Yahoo · FRED<br/>CFTC · 美国财政部 · CNN · RSS"]
+    direction TB
+    SQLite["<b>SQLite · dashboard.db</b><br/>kv · daily_closes<br/>analytics_* · AI 运维表<br/>+ data/seed/"]
+    Upstreams["<b>外部数据源</b><br/>腾讯 · 东财 · 新浪 · Yahoo · FRED<br/>CFTC · 财政部 · CNN · RSS"]
+    SQLite ~~~ Upstreams
   end
 
-  Browser -- "HTML · /assets/bundle/* · /api/*" --> Edge
-  Routes --> Core
-  Scheduler --> Core
-  Cache --> SQLite
-  AiLoop --> SQLite
-  DataHub --> Upstreams
+  Browser -- "HTML / bundle / API" --> Edge
+  Edge -- "路由 / 调度" --> Core
+  Core -- "SQLite / 上游" --> Storage
 
-  classDef blue fill:#eff6ff,stroke:#60a5fa,stroke-width:1.5px,color:#1e3a8a
-  classDef cyan fill:#ecfeff,stroke:#22d3ee,stroke-width:1.5px,color:#155e75
-  classDef amber fill:#fff7ed,stroke:#fb923c,stroke-width:1.5px,color:#9a3412
-  classDef green fill:#ecfdf5,stroke:#34d399,stroke-width:1.5px,color:#065f46
+  classDef blue fill:#eff6ff,stroke:#3b82f6,stroke-width:1.5px,color:#1e3a8a
+  classDef sky fill:#e0f2fe,stroke:#0284c7,stroke-width:1.5px,color:#075985
+  classDef steel fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#1e40af
+  classDef deep fill:#f0f9ff,stroke:#0369a1,stroke-width:1.5px,color:#0c4a6e
   class Runtime,ShellUI blue
-  class Middleware,Routes,HtmlShell,Scheduler cyan
-  class DataHub,Strategies,AiLoop,Notify,Cache amber
-  class SQLite,Upstreams green
+  class Middleware,Routes,HtmlShell,Scheduler sky
+  class Strategies,AiLoop,DataHub,Cache,Notify steel
+  class SQLite,Upstreams deep
+
+  style Browser fill:#f8fbff,stroke:#bfdbfe,stroke-width:1.5px,color:#1e3a8a
+  style Edge fill:#f8fbff,stroke:#bfdbfe,stroke-width:1.5px,color:#1e3a8a
+  style Core fill:#f8fbff,stroke:#bfdbfe,stroke-width:1.5px,color:#1e3a8a
+  style Storage fill:#f8fbff,stroke:#bfdbfe,stroke-width:1.5px,color:#1e3a8a
+  linkStyle default stroke:#3b82f6,stroke-width:1.5px
 ```
 
 - **AI-Native 极简闭环**：26 套策略负责确定性算账 → `fact-snapshot.js` 压缩为 ~2KB `WorldState` → 每 10 分钟零 Token `diffFacts` 巡检 → 工程故障优先 `heal_module` 自动自愈 → 交易冲突/高优急报按需唤醒 DeepSeek（未配 Key 时 0 Token 规则引擎无缝兜底）→ 企业微信推送。
