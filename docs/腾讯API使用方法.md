@@ -1,8 +1,8 @@
 # 腾讯行情 / K 线接口使用方法
 
-- 适用范围：本项目 `lib/etf.js`、`lib/etf-peers.js`、`lib/tencent-kline.js` 实际使用的腾讯公开行情接口（零 SDK，直接 HTTPS GET）。
-- 定位：东财行情失败时的**兜底源**；腾讯不返回 IOPV，溢价只能回退官方净值静态口径。
-- 实测日期：2026-12-23。
+- 适用范围：本项目 `lib/etf.js`、`lib/etf-peers.js`、`lib/tencent-quote.js`、`lib/tencent-kline.js` 实际使用的腾讯公开行情接口（零 SDK，直接 HTTPS GET）。
+- 定位：东财行情失败时的**兜底源**；腾讯实时行情含 `f[78]` IOPV 与 `f[30]` 行情时间，可保持实时 IOPV 口径；仅 `f[78] <= 0`/缺失时回退官方净值静态口径。
+- 实测日期：2026-12-23（2026-12-26 复核 `f[78]` IOPV 与 `f[30]` 时间）。
 
 ---
 
@@ -69,44 +69,28 @@ v_sh513300="...~";
 | 57 | 成交额（万元） | 优先取 57，缺失回退 37，`/ 1e4` 得亿元 |
 | 72 / 76 / 73 | 份额相关字段 | 依次回退取份额估算 |
 | 77 | 溢价率（%） | 有 IOPV 时用 `price/iopv-1` 重算，否则直接用 |
-| 78 | IOPV | 仅当 77/78 存在时使用；本项目核心兜底 `fetchTencentSpot()` 不解读 IOPV，始终置 `null` |
+| 78 | IOPV | 仅当数值 `> 0` 时有效；核心兜底 `fetchTencentSpot()` 与全市场 `fetchTencentQuotes()` 均经共享 `lib/tencent-quote.js` 解析，`fetchTencentSpot()` 输出 `iopv` 与 `quoteAt`，空值/0 置 `null` |
 
 ### 本项目用法 A：核心 ETF 实时行情兜底（`fetchTencentSpot`）
 
 位置：`lib/etf.js`。东财 `push2.eastmoney.com/api/qt/ulist.np/get` 失败时调用。
 
 ```js
-const list = ETFS.map((e) => tencentCode(e.secid)).join(','); // sh513100,sh513300,sz159509
+// lib/tencent-quote.js 统一解析，lib/etf.js#fetchTencentSpot 复用
+const { parseTencentQuoteText } = require('./tencent-quote');
 const text = await curlGet(`https://qt.gtimg.cn/q=${list}`, {
   timeout: 12,
   headers: { 'User-Agent': UA, Accept: '*/*', Referer: 'https://gu.qq.com/' },
 });
 if (/^\s*</.test(text)) throw new Error('返回 HTML 拦截页');
 
-const map = new Map();
-for (const m of text.matchAll(/v_(\w+)="([^"]*)"/g)) {
-  const f = m[2].split('~');
-  if (!f[2]) continue;
-  const num = (i) => (Number.isFinite(Number(f[i])) ? Number(f[i]) : null);
-  map.set(String(f[2]), {
-    price: num(3),
-    chgPct: num(32),
-    volLots: num(6),
-    turnoverYi: num(37) != null ? num(37) / 1e4 : null, // 腾讯为万元
-    turnoverRate: num(38),
-    volRatio: num(49),
-    high: num(33),
-    low: num(34),
-    open: num(5),
-    prevClose: num(4),
-    iopv: null,                 // 兜底源拿不到可靠 IOPV
-    quoteAt: null,
-  });
-}
-if (!map.size) throw new Error('腾讯实时行情无数据');
+const parsed = parseTencentQuoteText(text); // Map<code, quote>
+// quote 含 price / chgPct / volLots / turnoverYi / turnoverRate / volRatio /
+// high / low / open / prevClose / iopv(f78>0) / premiumPct / quoteAtMs(f30) / sharesRaw
+if (!parsed.size) throw new Error('腾讯实时行情无数据');
 ```
 
-> 注意：兜底源无 IOPV，V2 会用 `navPremiumPct` 或 `closeIopvPremHist` 静态溢价回退，不会把静态溢价当实时 IOPV。
+> 注意：腾讯兜底携带真实 IOPV 时仍按实时口径计算 `premiumPct = price/iopv - 1` 并标 `iopvSource='tencent'`；仅当 `f[78]` 缺失/`<= 0` 才回退官方净值静态口径，V2 严禁把静态溢价当实时 IOPV。
 
 ### 本项目用法 B：全市场纳指 ETF / LOF 行情兜底（`fetchTencentQuotes`）
 
@@ -319,7 +303,7 @@ curl -s -H 'User-Agent: Mozilla/5.0' -H 'Referer: https://gu.qq.com/' \
 
 ## 六、注意事项
 
-1. **IOPV**：核心 ETF 腾讯兜底不返回 IOPV；拿不到真实 IOPV 时 V2 严禁把静态溢价当实时溢价，`premiumPct=null`/`navPremiumPct` 回退。
+1. **IOPV**：腾讯实时行情含 `f[78]` IOPV（如 `513100=1.8691`），核心兜底与全市场对比均经 `lib/tencent-quote.js` 解析；`iopvSource='tencent'` 与 `eastmoney` 同属实时 IOPV 来源（见 `lib/etf-iopv.js`）。仅拿不到真实 IOPV 时 V2 严禁把静态溢价当实时溢价，`premiumPct=null`/`navPremiumPct` 回退。
 2. **单位**：`qt.gtimg.cn` 成交量是「手」，成交额是「万元」；日 K `r[8]` 成交额是「万元」；转换亿元统一 `/ 1e4`（元 `/ 1e8`）。
 3. **时间**：`f[30]` 全市场是 `YYYYMMDDHHMMSS` 北京时间，转毫秒要减 8 小时；`usQQQ` 的 `f[30]` 是 `HH:MM:SS`。
 4. **HTML 拦截**：两个接口都可能返回 HTML 验证页，必须先判断 `/^\s*</`，且日志只记录错误摘要，不能把整页 HTML 写入错误信息。

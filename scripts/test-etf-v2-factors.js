@@ -629,6 +629,29 @@ test('溢价历史因子：数组 clip [-1.8,1.5] 生效并输出 clipBounds', (
   near(eDn.signalPct, -1.8, 1e-4);
 });
 
+test('腾讯兜底实时 IOPV（tencent）等效东财盘中口径，不降级为静态溢价', () => {
+  const hist = mkPremHist(40, () => 17.5);
+  const r = engine.computeForecastV2Model(mkPricedInput({
+    hist,
+    etfOver: {
+      premiumPct: 20,
+      iopvSource: 'tencent',
+      quality: { iopvSource: 'tencent' },
+      closeIopvPremHist: [{ d: '2026-12-22', v: 18 }],
+    },
+    inputOver: { phase: 'pm' },
+  }));
+  const it = r.items[0];
+  assert.equal(it.iopvAvailable, true);
+  assert.equal(it.premiumSource, 'tencent');
+  near(it.premiumPct, 20, 1e-9);
+  const live = phrEntry(r.live.items[0].factorBreakdown);
+  assert.equal(live.meta.iopvAvailable, true);
+  assert.equal(live.meta.intradayMissing, false);
+  assert.equal(live.meta.deltaIntradayPp, 2);
+  near(live.meta.sIntraday, -0.22 * (2 - 1.5), 1e-6);
+});
+
 // ===== 修复回归：P0 正交溢价输入 / P1 结构、组上限、双擎、161130 / P2 停牌边界 =====
 test('P0 引擎：IOPV 缺失时 effPrem 不读 dynamicPremiumPct，仅作展示并回退静态溢价', () => {
   const hist = mkPremHist(40, () => 12);

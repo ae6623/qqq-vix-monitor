@@ -4,6 +4,12 @@
   const { $, esc, pctStr, toneCls, renderVerdictCard } = global.UIKit;
   const { fmtP, fmtYi, premCls, sgStateCls, SG_STATE_LABEL, premVal, premTxtOf } = global.EtfFormat;
 
+  function liveIopvSourceLabel(source) {
+    if (source === 'eastmoney') return '东财 IOPV';
+    if (source === 'tencent') return '腾讯 IOPV';
+    return '';
+  }
+
   function renderTicker(etfs, live) {
     const el = $('etfTicker');
     if (!el || !Array.isArray(etfs)) return;
@@ -410,7 +416,7 @@
       const isAct = activeCardCode === e.code;
       const q = e.quality || {};
       const iopvLabel = '参考净值 IOPV';
-      const iopvValue = e.iopvSource === 'eastmoney' ? `¥${fmtP(e.iopvDisplay)}` : '—';
+      const iopvValue = liveIopvSourceLabel(e.iopvSource) ? `¥${fmtP(e.iopvDisplay)}` : '—';
       const warnHtml = (q.warnings || []).length
         ? `<div class="etf-q-warn" style="margin-top:8px;font-size:11px;line-height:1.5;color:#f5b942">⚠ ${esc((q.warnings || []).join('；'))}</div>`
         : '';
@@ -451,8 +457,9 @@
     body.innerHTML = etfs.map((e) => {
       const pv = premVal(e);
       const q = e.quality || {};
-      const iopvCell = e.iopvSource === 'eastmoney'
-        ? `¥${fmtP(e.iopvDisplay)}<div style="font-size:11px;color:#64748b">东财 IOPV · 净值 ¥${fmtP(e.nav)} (${esc(e.navDate || '--')})</div>`
+      const iopvLabel = liveIopvSourceLabel(e.iopvSource);
+      const iopvCell = iopvLabel
+        ? `¥${fmtP(e.iopvDisplay)}<div style="font-size:11px;color:#64748b">${iopvLabel} · 净值 ¥${fmtP(e.nav)} (${esc(e.navDate || '--')})</div>`
         : `—<div style="font-size:11px;color:#f5b942">IOPV 缺失 · 官方净值 ¥${fmtP(e.nav)} (${esc(e.navDate || '--')})</div>`;
       const premCell = e.premiumPct != null
         ? `<span class="etf-prem-badge ${premCls(e.premiumPct)}">${(e.premiumPct >= 0 ? '+' : '') + e.premiumPct.toFixed(2)}%</span>`
