@@ -493,22 +493,210 @@
   font-family: var(--font-mono);
 }
 
+/* ==================== 华尔街 CIO 决策台视图 ==================== */
+.ib-cio-top-grid,
+.ib-cio-pivots-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ib-cio-quad-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ib-cio-quad {
+  padding: 10px 11px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  opacity: 0.7;
+}
+
+.ib-cio-quad.is-active {
+  opacity: 1;
+  border-color: var(--c-accent);
+  background: var(--c-accent-bg);
+}
+
+.ib-cio-quad-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--c-text);
+  margin-bottom: 3px;
+}
+
+.ib-cio-metrics-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ib-cio-mech {
+  font-size: 11.5px;
+  color: var(--c-text);
+  line-height: 1.48;
+}
+
+.ib-cio-alloc-hero {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ib-cio-alloc-kpi {
+  padding: 9px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+}
+
+.ib-cio-big {
+  font-size: 20px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+  color: var(--c-accent);
+  margin-top: 2px;
+}
+
+.ib-cio-big.is-muted {
+  color: var(--c-text);
+}
+
+.ib-cio-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ib-cio-kv {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  padding: 5px 8px;
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-muted);
+}
+
+.ib-cio-kv strong {
+  color: var(--c-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: right;
+}
+
+.ib-cio-etf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ib-cio-etf-row {
+  padding: 8px 9px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ib-cio-etf-row.is-hit {
+  border-color: rgba(248, 113, 113, 0.45);
+}
+
+.ib-cio-chains-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ib-cio-chain {
+  padding: 10px 11px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ib-cio-chain.is-hit {
+  border-color: rgba(248, 113, 113, 0.5);
+}
+
+.ib-cio-chain.is-warn {
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.ib-cio-pivot {
+  padding: 9px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ib-cio-pivot.is-bull {
+  border-left: 3px solid var(--c-up);
+}
+
+.ib-cio-pivot.is-bear {
+  border-left: 3px solid var(--c-down);
+}
+
+.ib-mono {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ib-mono.is-up {
+  color: var(--c-up);
+}
+
+.ib-mono.is-down {
+  color: var(--c-down);
+}
+
+.ib-mono.is-down-deep {
+  color: var(--c-down);
+  background: var(--c-down-bg);
+  border-radius: 4px;
+  padding: 2px 5px;
+}
+
 @media (max-width: 1240px) {
   .ib-lanes {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .ib-report-grid {
+  .ib-report-grid,
+  .ib-cio-top-grid,
+  .ib-cio-pivots-grid {
     grid-template-columns: 1fr;
+  }
+
+  .ib-cio-chains-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 720px) {
-  .ib-lanes {
-    grid-template-columns: 1fr;
-  }
-
-  .ib-chain-grid {
+  .ib-lanes,
+  .ib-chain-grid,
+  .ib-cio-quad-grid,
+  .ib-cio-alloc-hero,
+  .ib-cio-etf-grid,
+  .ib-cio-chains-grid {
     grid-template-columns: 1fr;
   }
 }
