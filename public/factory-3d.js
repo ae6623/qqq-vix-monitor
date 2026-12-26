@@ -8,8 +8,8 @@
   if (window.Factory3D) return;
 
   const THREE_CDNS = [
+    '/vendor/three.min.js',
     'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js',
-    'https://cdn.bootcdn.net/ajax/libs/three.js/0.160.0/three.min.js',
   ];
 
   // 紧凑饱满的 8 工位双层马蹄形产线布局（前后纵深错位防遮挡，居中抬升 AI 核心大脑）

@@ -20,6 +20,7 @@ const warnings = [];
 
 function walk(dir, ext, out = []) {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (ent.isDirectory() && ent.name === 'vendor') continue;
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) walk(full, ext, out);
     else if (ent.isFile() && full.endsWith(ext)) out.push(full);

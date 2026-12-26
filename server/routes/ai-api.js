@@ -25,6 +25,8 @@ const { buildRetreatRadar } = require('../../lib/strategies/retreat-radar');
 const { getRetailSentiment } = require('../../lib/retail-sentiment');
 const { getFearGreed } = require('../../lib/api-cache');
 const { buildWorldState } = require('../../lib/data/fact-snapshot');
+const { buildIndicatorBrain } = require('../../lib/ai/indicator-brain');
+const { sendNotification } = require('../../lib/notify');
 
 function sendJson(res, status, obj) {
   res.writeHead(status, {
@@ -117,6 +119,58 @@ function createAiRoutes() {
         sendJson(res, out.ok ? 200 : 400, out);
       } catch (e) {
         sendJson(res, 500, { ok: false, error: String(e && (e.message || e)) });
+      }
+      return true;
+    }
+
+    if (p === '/api/ai/brain/overview') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        sendJson(res, 405, { ok: false, error: '仅支持 GET' });
+        return true;
+      }
+      const data = buildIndicatorBrain();
+      if (req.method === 'HEAD') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.end();
+        return true;
+      }
+      sendJson(res, 200, data);
+      return true;
+    }
+
+    if (p === '/api/ai/brain/report') {
+      if (req.method !== 'GET') {
+        sendJson(res, 405, { ok: false, error: '仅支持 GET' });
+        return true;
+      }
+      const data = buildIndicatorBrain();
+      sendJson(res, 200, { ok: true, report: data.executiveReport, summary: data.summary });
+      return true;
+    }
+
+    if (p === '/api/ai/brain/report/push') {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: '仅支持 POST' });
+        return true;
+      }
+      try {
+        const brain = buildIndicatorBrain();
+        const rpt = brain.executiveReport;
+        const bullets = [
+          `QQQ 总定调：${rpt.headline}（撤退分 ${rpt.retreatScore ?? '--'}/100）`,
+          `纳指三 ETF：${rpt.etfHeadline}`,
+          `大盘预警：P0 ${rpt.alertCounts.p0} 条 · P1 ${rpt.alertCounts.p1} 条`,
+          ...(rpt.actionChecklist || []).slice(0, 3).map((c) => `[${c.severity}] ${c.action}`),
+        ];
+        const pushRes = await sendNotification({
+          severity: rpt.alertCounts.p0 > 0 ? 'P0' : 'P1',
+          title: `AI 工厂大脑投研总报（${rpt.day}）`,
+          bullets,
+          footer: '落雨 AI 报表大脑 · 一键推送',
+        });
+        sendJson(res, 200, { ok: !!pushRes?.ok, pushRes });
+      } catch (e) {
+        sendJson(res, 500, { ok: false, error: String((e && e.message) || e) });
       }
       return true;
     }
