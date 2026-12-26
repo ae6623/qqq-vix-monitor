@@ -65,7 +65,17 @@ const PAGE_SHELL = {
   },
   'factory.html': {
     css: ['vol.css', 'liquidity.css', 'indicator-brain.css', 'data-lineage-graph.css', 'factory.css'],
-    js: ['indicator-brain.js', 'data-lineage-graph.js', 'factory-3d.js', 'factory.js'],
+    js: [
+      'modules/brain/brain-shared.js',
+      'modules/brain/brain-chains.js',
+      'modules/brain/brain-cio.js',
+      'modules/brain/brain-report.js',
+      'modules/brain/brain-alerts.js',
+      'indicator-brain.js',
+      'data-lineage-graph.js',
+      'factory-3d.js',
+      'factory.js',
+    ],
   },
 };
 
