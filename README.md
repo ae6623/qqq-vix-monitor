@@ -10,7 +10,8 @@
 
 **在线体验** → 
 
-https://luoyu-qqq-98591.app.workbuddy.host/?sharecode=4YNRSKESKE (v2)
+https://qqq-luoyu.app.workbuddy.host/?sharecode=4YNRSKESKE (v2)
+
 https://luoyu-qqq.app.workbuddy.host/?sharecode=Z53PBXNMAC （v1）
 
 ---
