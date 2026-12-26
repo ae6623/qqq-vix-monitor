@@ -87,19 +87,40 @@
   <section id="facAlertsSection" class="card liq-card" data-no-fold="1">
     <div class="card-head">
       <div>
-        <div class="eyebrow">ALERT BRAIN · 大盘监测可回溯证据链（主） + 数据链路自动自愈运维（辅）</div>
-        <h2>预警大脑 · 大盘监测归因与一键处置中心</h2>
+        <div class="eyebrow">MARKET ALERT BRAIN · 纯业务与策略指标预警（QQQ / 纳指三 ETF / 华尔街暗线 · 可回溯证据链）</div>
+        <h2>大盘指标预警中心（交易与风控信号）</h2>
       </div>
       <span class="fac-tl-meta" id="facAlertsMeta">--</span>
     </div>
-    <div id="facMarketAlertsBody" style="margin-bottom:14px">
+    <div id="facMarketAlertsBody">
       <div class="liq-loading">正在计算全站大盘/QQQ/ETF 实时预警与因果证据链…</div>
     </div>
-    <div class="eyebrow" style="margin:6px 0 8px">OPS AUTO-HEAL · 数据底仓与技术链路运维（支持 15m/30m/60m 自动退避重愈）</div>
-    <div id="facAlertFeedback"></div>
-    <div class="fac-alerts-grid" id="facAlertsList">
-      <div class="liq-loading">加载技术运维告警…</div>
+    <details class="fac-sub-fold" id="facBizEventsFold">
+      <summary class="fac-sub-fold-sum" id="facBizEventsSummary">查看哨兵触发的历史业务异动事件（不含技术运维）</summary>
+      <div class="fac-alerts-grid" id="facBizAlertsList" style="margin-top:10px"></div>
+    </details>
+  </section>
+
+  <section id="facOpsSection" class="card liq-card" data-no-fold="1">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">OPS AUTO-HEAL ENGINE · 纯技术链路与缓存保鲜（陈旧自动后台拉新，无需人工处理）</div>
+        <h2>技术链路与全自动自愈中心</h2>
+      </div>
+      <div class="fac-hero-actions">
+        <span class="fac-tl-meta" id="facOpsMeta">--</span>
+        <button type="button" class="fac-btn" id="facHealAllBtn">⚡ 立即全量自愈</button>
+      </div>
     </div>
+    <div id="facOpsStatusBanner"></div>
+    <div id="facAlertFeedback"></div>
+    <div class="fac-alerts-grid" id="facOpsActiveList">
+      <div class="liq-loading">检查全站缓存新鲜度与后台自动拉新状态…</div>
+    </div>
+    <details class="fac-sub-fold" id="facOpsHealedFold">
+      <summary class="fac-sub-fold-sum" id="facOpsHealedSummary">查看后台已全自动自愈日志</summary>
+      <div class="fac-alerts-grid" id="facOpsHealedList" style="margin-top:10px"></div>
+    </details>
   </section>
 
   <section id="facLineageSection" class="card liq-card" data-no-fold="1">

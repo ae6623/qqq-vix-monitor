@@ -279,7 +279,8 @@
     '/factory': [
       ['3D 工厂', '#fac3dSection', 'globe'],
       ['指标活地图', '#facBrainMapSection', 'compass'],
-      ['预警大脑', '#facAlertsSection', 'bell'],
+      ['指标预警', '#facAlertsSection', 'bell'],
+      ['技术运维', '#facOpsSection', 'shield'],
       ['动态血缘', '#facLineageSection', 'split'],
       ['生产工作流', '#facWorkflowSection', 'route'],
       ['血缘与产物', '#facInspectorSection', 'eye'],
@@ -390,7 +391,8 @@
     facWorkflowSection: { code: 'factory.workflow.rail', name: '生产工作流链路' },
     facInspectorSection: { code: 'factory.inspector.io', name: '数据血缘链路图与节点产物' },
     facSimSection: { code: 'factory.simulator.main', name: '云脑沙盘推演计算过程' },
-    facAlertsSection: { code: 'factory.alerts.remediation', name: '预警归因与一键处置' },
+    facAlertsSection: { code: 'factory.alerts.market', name: '大盘指标预警中心' },
+    facOpsSection: { code: 'factory.ops.autoheal', name: '技术链路与全自动自愈中心' },
     facTimelineSection: { code: 'factory.timeline.main', name: '大脑决策流转时间线' },
   };
 

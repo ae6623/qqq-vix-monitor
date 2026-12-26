@@ -813,6 +813,52 @@
   color: var(--c-text);
 }
 
+.fac-ops-banner {
+  margin-bottom: 10px;
+  padding: 10px 13px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface-2);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-text);
+}
+
+.fac-ops-banner.is-ok {
+  border-color: var(--c-ok);
+  background: var(--c-down-bg);
+}
+
+.fac-ops-banner.is-healing {
+  border-color: var(--c-accent);
+  background: var(--c-accent-bg);
+}
+
+.fac-ops-banner.is-warn {
+  border-color: var(--c-warn);
+  background: var(--c-warn-bg);
+}
+
+.fac-sub-fold {
+  margin-top: 12px;
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--r-sm);
+  padding: 8px 11px;
+  background: var(--c-surface);
+}
+
+.fac-sub-fold-sum {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-muted);
+  user-select: none;
+}
+
+.fac-sub-fold[open] .fac-sub-fold-sum {
+  color: var(--c-text);
+}
+
 /* 决策流转时间线 */
 .fac-timeline {
   display: flex;

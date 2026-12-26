@@ -509,51 +509,139 @@
     }
   }
 
-  /* ---------------- 预警归因与一键处置中心 ---------------- */
+  /* ---------------- 独立模块 1（指标预警）与独立模块 2（纯技术全自动自愈） ---------------- */
+
+  let opsAutoRefreshTimer = null;
+
+  function renderEventCard(a) {
+    const isOpen = a.status === 'open' || a.status === 'escalated';
+    const isHealed = a.status === 'self_healed';
+    const sevCls = a.severity === 'P0' ? 'is-up' : a.severity === 'P1' ? 'is-warn' : '';
+    const stText = isHealed ? '已自动自愈' : a.status === 'escalated' ? '待关注' : '待处理';
+    const stCls = isHealed ? 'is-down' : 'is-up';
+    const healBusy = state.busyHealId === a.id;
+    return `<div class="fac-alert-card${isOpen ? ' is-open' : ''}${isHealed ? ' is-healed' : ''}">
+      <div class="fac-alert-top">
+        <div class="fac-hud-pills">
+          <span class="fac-pill ${sevCls}">${esc(a.severity)}</span>
+          <span class="fac-pill ${stCls}">${esc(stText)}</span>
+          <span class="fac-pill">${esc(a.kind)}</span>
+        </div>
+        <span class="fac-tl-time">${esc(fmtTime(a.ts))}</span>
+      </div>
+      <div class="fac-alert-title">${esc(a.title)}</div>
+      <div class="fac-alert-formula">${esc(a.formula)}</div>
+      <div class="fac-alert-sec"><strong>为何触发：</strong>${esc(a.why)}</div>
+      <div class="fac-alert-sec"><strong>影响范围：</strong>${esc(a.impact)}</div>
+      ${a.resolutionSummary ? `<div class="fac-alert-sec"><strong>自动处置记录：</strong>${esc(a.resolutionSummary)}</div>` : ''}
+      <div class="fac-alert-actions">
+        ${a.canHeal ? `<button type="button" class="fac-btn is-heal" data-heal-event="${a.id}" data-heal-mod="${esc(a.healModuleKey || '')}"${healBusy ? ' disabled' : ''}>${healBusy ? '拉新自愈中…' : '⚡ 立即重拉此模块'}</button>` : ''}
+        <button type="button" class="fac-btn is-primary" data-ask-alert="${esc(a.askPrompt)}">🧠 唤起大脑裁决</button>
+        <button type="button" class="fac-btn" data-tl-stage="${esc(a.stageId)}">定位 3D 工位</button>
+        ${isOpen ? `<button type="button" class="fac-btn" data-dismiss-alert="${a.id}">✓ 忽略</button>` : ''}
+      </div>
+    </div>`;
+  }
 
   function renderAlerts() {
-    const box = $('facAlertsList');
-    const meta = $('facAlertsMeta');
     const fb = $('facAlertFeedback');
     if (fb) fb.innerHTML = state.alertFeedback ? `<div class="fac-feedback-bar">${esc(state.alertFeedback)}</div>` : '';
-    const alerts = state.data?.alerts || [];
-    const openCnt = alerts.filter((a) => a.status === 'open' || a.status === 'escalated').length;
-    if (meta) meta.textContent = `当前活跃待处理 ${openCnt} 条 / 近 ${alerts.length} 条（含根因公式与一键处置）`;
-    if (!box) return;
-    if (!alerts.length) {
-      box.innerHTML = '<div class="fac-tl-detail">当前全站无未处理预警，26 策略与数据底仓运行健康。</div>';
-      return;
+
+    // 1. 业务指标预警模块（只放非 ops 的业务异动历史，彻底与技术问题隔离）
+    const allAlerts = state.data?.alerts || [];
+    const bizAlerts = Array.isArray(state.data?.marketEventAlerts)
+      ? state.data.marketEventAlerts
+      : allAlerts.filter((a) => a.kind !== 'ops');
+    const bizOpen = bizAlerts.filter((a) => a.status === 'open' || a.status === 'escalated').length;
+    const alertsMeta = $('facAlertsMeta');
+    if (alertsMeta) alertsMeta.textContent = `纯业务指标预警 · 哨兵活跃异动 ${bizOpen} 条 / 近 ${bizAlerts.length} 条（已隔离技术运维）`;
+    const bizSum = $('facBizEventsSummary');
+    if (bizSum) bizSum.textContent = `哨兵历史业务异动事件：共 ${bizAlerts.length} 条（活跃 ${bizOpen} 条 · 点击展开，已隔离全部技术问题）`;
+    const bizBox = $('facBizAlertsList');
+    if (bizBox) {
+      bizBox.innerHTML = bizAlerts.length
+        ? bizAlerts.map(renderEventCard).join('')
+        : '<div class="fac-tl-detail">暂无哨兵历史业务异动记录。</div>';
     }
-    box.innerHTML = alerts.map((a) => {
-      const isOpen = a.status === 'open' || a.status === 'escalated';
-      const isHealed = a.status === 'self_healed';
-      const sevCls = a.severity === 'P0' ? 'is-up' : a.severity === 'P1' ? 'is-warn' : '';
-      const stText = isHealed ? '已自愈' : a.status === 'escalated' ? '已升级' : '待处理';
-      const stCls = isHealed ? 'is-down' : 'is-up';
-      const healBusy = state.busyHealId === a.id;
-      return `<div class="fac-alert-card${isOpen ? ' is-open' : ''}${isHealed ? ' is-healed' : ''}">
-        <div class="fac-alert-top">
-          <div class="fac-hud-pills">
-            <span class="fac-pill ${sevCls}">${esc(a.severity)}</span>
-            <span class="fac-pill ${stCls}">${esc(stText)}</span>
-            <span class="fac-pill">${esc(a.kind)}</span>
-          </div>
-          <span class="fac-tl-time">${esc(fmtTime(a.ts))}</span>
-        </div>
-        <div class="fac-alert-title">${esc(a.title)}</div>
-        <div class="fac-alert-formula">${esc(a.formula)}</div>
-        <div class="fac-alert-sec"><strong>为何触发：</strong>${esc(a.why)}</div>
-        <div class="fac-alert-sec"><strong>影响范围：</strong>${esc(a.impact)}</div>
-        <div class="fac-alert-sec"><strong>如何处理：</strong>${esc((a.howToHandle || []).join(' '))}</div>
-        ${a.resolutionSummary ? `<div class="fac-alert-sec"><strong>处置记录：</strong>${esc(a.resolutionSummary)}</div>` : ''}
-        <div class="fac-alert-actions">
-          ${a.canHeal ? `<button type="button" class="fac-btn is-heal" data-heal-event="${a.id}" data-heal-mod="${esc(a.healModuleKey || '')}"${healBusy ? ' disabled' : ''}>${healBusy ? '自愈刷新中…' : '⚡ 一键自愈刷新'}</button>` : ''}
-          <button type="button" class="fac-btn is-primary" data-ask-alert="${esc(a.askPrompt)}">🧠 唤起大脑裁决</button>
-          <button type="button" class="fac-btn" data-tl-stage="${esc(a.stageId)}">定位 3D 工位</button>
-          ${isOpen ? `<button type="button" class="fac-btn" data-dismiss-alert="${a.id}">✓ 已知晓并忽略</button>` : ''}
-        </div>
-      </div>`;
-    }).join('');
+
+    // 2. 纯技术链路与全自动自愈模块（只放 kind === 'ops'，且自动后台拉新，历史已自愈默认折叠）
+    const opsActive = Array.isArray(state.data?.opsActiveAlerts)
+      ? state.data.opsActiveAlerts
+      : allAlerts.filter((a) => a.kind === 'ops' && (a.status === 'open' || a.status === 'escalated'));
+    const opsHealed = Array.isArray(state.data?.opsHealedAlerts)
+      ? state.data.opsHealedAlerts
+      : allAlerts.filter((a) => a.kind === 'ops' && a.status === 'self_healed');
+    const staleMods = Array.isArray(state.data?.staleCoreModules) ? state.data.staleCoreModules : [];
+    const autoHeal = state.data?.opsAutoHeal || { runningModules: [], runningCount: 0, recentResults: [] };
+    const sum = state.data?.summary || {};
+
+    const opsMeta = $('facOpsMeta');
+    if (opsMeta) {
+      opsMeta.textContent = `底仓新鲜 ${sum.freshCaches ?? '--'}/${sum.totalCaches ?? '--'} · 陈旧 ${staleMods.length} · 后台拉新中 ${autoHeal.runningCount || 0} · 已自愈 ${opsHealed.length}`;
+    }
+
+    const banner = $('facOpsStatusBanner');
+    if (banner) {
+      if (autoHeal.runningCount > 0) {
+        banner.innerHTML = `<div class="fac-ops-banner is-healing">
+          <strong>🔄 后台全自动自愈引擎正在拉取新数据（无需人工处理）：</strong>
+          正在后台静默刷新 ${autoHeal.runningCount} 个陈旧模块（<code>${esc(autoHeal.runningModules.join(', '))}</code>），拉取完成后将自动更新底仓并归档旧告警（页面 8 秒后自动复刷）。
+        </div>`;
+        if (!opsAutoRefreshTimer) {
+          opsAutoRefreshTimer = setTimeout(() => {
+            opsAutoRefreshTimer = null;
+            loadFactory().catch(() => {});
+          }, 8000);
+        }
+      } else if (opsActive.length > 0 || staleMods.length > 0) {
+        const names = staleMods.map((m) => `${m.label}(${m.ageMin ?? '--'}m)`).join('、');
+        banner.innerHTML = `<div class="fac-ops-banner is-warn">
+          <strong>⚙️ 后台保鲜守护检测：</strong>
+          当前有 ${staleMods.length} 个模块待刷新${names ? `（${esc(names)}）` : ''}，哨兵按 5 分钟防抖周期自动拉新；如遇休市/上游限流将自动保留旧值不崩页。
+        </div>`;
+      } else {
+        banner.innerHTML = `<div class="fac-ops-banner is-ok">
+          <strong>✅ 全站技术链路与缓存底仓健康（${esc(sum.freshCaches ?? '--')}/${esc(sum.totalCaches ?? '--')} 新鲜）：</strong>
+          后台全自动自愈保鲜运行中，当前无未恢复的技术故障，无需任何人工处理。
+        </div>`;
+      }
+    }
+
+    const activeBox = $('facOpsActiveList');
+    if (activeBox) {
+      activeBox.innerHTML = opsActive.length
+        ? opsActive.map(renderEventCard).join('')
+        : '';
+    }
+
+    const healedFold = $('facOpsHealedFold');
+    const healedSum = $('facOpsHealedSummary');
+    const healedBox = $('facOpsHealedList');
+    if (healedSum) healedSum.textContent = `历史后台已全自动自愈记录：共 ${opsHealed.length} 条（默认折叠，不干扰大盘监控）`;
+    if (healedBox) {
+      healedBox.innerHTML = opsHealed.length
+        ? opsHealed.map(renderEventCard).join('')
+        : '<div class="fac-tl-detail">近期暂无历史技术自愈记录。</div>';
+    }
+    if (healedFold && !opsHealed.length) healedFold.open = false;
+  }
+
+  async function handleHealAll() {
+    const btn = $('facHealAllBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '后台拉新中…'; }
+    try {
+      const res = await fetch('/api/ai/factory/heal-all', { method: 'POST' }).then((r) => r.json());
+      const started = Array.isArray(res.started) ? res.started : [];
+      state.alertFeedback = started.length
+        ? `🔄 已在后台并发触发 ${started.length} 个陈旧模块拉新（${started.join(', ')}），页面将在 8 秒后自动刷新最新状态。`
+        : '✅ 当前所有核心缓存均为新鲜状态或已在后台拉新队列中，无需额外操作。';
+      await loadFactory();
+    } catch (e) {
+      state.alertFeedback = `全量自愈请求异常：${String(e && (e.message || e))}`;
+      renderAlerts();
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '⚡ 立即全量自愈'; }
+    }
   }
 
   async function handleHeal(eventId, moduleKey) {
@@ -785,6 +873,7 @@
 
     $('facDemoBtn')?.addEventListener('click', toggleDemo);
     $('facMonitorBtn')?.addEventListener('click', triggerMonitor);
+    $('facHealAllBtn')?.addEventListener('click', handleHealAll);
     $('facOpenAiBtn')?.addEventListener('click', () => { if (window.SiteAiDrawer) window.SiteAiDrawer.open('plan'); });
     $('facRotateBtn')?.addEventListener('click', (e) => {
       state.autoRotate = !state.autoRotate;

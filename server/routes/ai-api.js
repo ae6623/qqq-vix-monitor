@@ -72,6 +72,13 @@ function createAiRoutes() {
         sendJson(res, 405, { ok: false, error: '仅支持 GET' });
         return true;
       }
+      // 只要检测到核心缓存陈旧，后台立即自动拉新自愈（不阻塞本次响应、每模块 5m 冷却防抖）
+      if (req.method === 'GET') {
+        try {
+          const w = buildWorldState();
+          if (w.opsHealth?.staleCoreModules?.length) autopilot.triggerProactiveAutoHeal(w);
+        } catch { /* ignore */ }
+      }
       const data = buildFactoryState();
       if (req.method === 'HEAD') {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -117,6 +124,21 @@ function createAiRoutes() {
       try {
         const out = await healAlert({ eventId: body.eventId, moduleKey: body.moduleKey });
         sendJson(res, out.ok ? 200 : 400, out);
+      } catch (e) {
+        sendJson(res, 500, { ok: false, error: String(e && (e.message || e)) });
+      }
+      return true;
+    }
+
+    if (p === '/api/ai/factory/heal-all') {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { ok: false, error: '仅支持 POST' });
+        return true;
+      }
+      try {
+        const w = buildWorldState();
+        const resHeal = autopilot.triggerProactiveAutoHeal(w, { force: true });
+        sendJson(res, 200, { ok: true, ...resHeal, opsAutoHeal: autopilot.getAutoHealState() });
       } catch (e) {
         sendJson(res, 500, { ok: false, error: String(e && (e.message || e)) });
       }

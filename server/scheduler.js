@@ -299,7 +299,8 @@ function startScheduler({ DATA_DIR, warmFromDisk, getState, refreshNow }) {
       })
       .catch((e) => console.warn('[ai-autopilot] 心跳异常:', e && e.message ? e.message : e));
   }
-  setTimeout(runAiHeartbeat, 22000);
+  // 启动后延迟 65 秒再跑首次 AI 巡检，待 5s–20s 预热刷新全部落库，杜绝冷启动瞬间误报「已陈旧 8333 分钟」
+  setTimeout(runAiHeartbeat, 65000);
   setInterval(runAiHeartbeat, AI_HEARTBEAT_MS);
   setInterval(() => { try { db.aiPrune(90); } catch {} }, 24 * 3600 * 1000);
 }
