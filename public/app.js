@@ -751,6 +751,34 @@ async function loadRallyDriver(force) {
   }
 }
 
+let retreatRadarCache = null;
+
+async function loadRetreatRadar(force) {
+  const host = $('m5RetreatRadarBody');
+  if (!host || !window.SiteRetreatRadar) return;
+  try {
+    const res = await fetch('/api/retreat-radar' + (force ? '?refresh=1' : ''), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data && data.available !== false && Array.isArray(data.dimensions)) {
+      retreatRadarCache = data;
+      window.SiteRetreatRadar.render(host, data);
+      return;
+    }
+    if (retreatRadarCache) {
+      window.SiteRetreatRadar.render(host, { ...retreatRadarCache, stale: true });
+      return;
+    }
+    window.SiteRetreatRadar.render(host, data || { available: false, error: '数据暂不可用' });
+  } catch (e) {
+    if (retreatRadarCache) {
+      window.SiteRetreatRadar.render(host, { ...retreatRadarCache, stale: true });
+    } else {
+      window.SiteRetreatRadar.render(host, { available: false, error: '无法连接撤退雷达接口：' + e.message });
+    }
+  }
+}
+
 let strategyLabCache = null;
 
 async function loadStrategyLab(force) {
@@ -901,7 +929,7 @@ async function load(force) {
   }
 }
 
-$('refreshBtn').addEventListener('click', () => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); loadStrategyLab(true); loadChandong(chandongSymbol, true); });
+$('refreshBtn').addEventListener('click', () => { load(true); loadPulse(); loadRetreatRadar(true); loadVolAlerts(); loadRallyDriver(true); loadStrategyLab(true); loadChandong(chandongSymbol, true); });
 
 let resizeTimer = null;
 window.addEventListener('resize', () => {
@@ -925,9 +953,10 @@ document.addEventListener('site:moduleexpand', (e) => {
 
 load(false);
 loadPulse();
+loadRetreatRadar(false);
 loadVolAlerts();
 loadRallyDriver(false);
 loadStrategyLab(false);
 loadChandong('QQQ', false);
 // 每 30 分钟强制回源一次，拉 QQQ 最新价（?refresh=1 忽略 raw 缓存直连上游）
-setInterval(() => { load(true); loadPulse(); loadVolAlerts(); loadRallyDriver(true); loadStrategyLab(true); loadChandong(chandongSymbol, true); }, 30 * 60 * 1000);
+setInterval(() => { load(true); loadPulse(); loadRetreatRadar(true); loadVolAlerts(); loadRallyDriver(true); loadStrategyLab(true); loadChandong(chandongSymbol, true); }, 30 * 60 * 1000);

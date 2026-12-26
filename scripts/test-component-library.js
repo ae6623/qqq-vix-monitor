@@ -61,7 +61,7 @@ function callRoute(route, method, urlPath, body) {
     assert.equal(data.docsSource, 'openspec/specs/components/spec.md');
     assert.equal(data.pageCount, 18);
     assert.equal(data.categories.length, 5);
-    assert.equal(data.components.length, 34);
+    assert.equal(data.components.length, 35);
     const ids = new Set();
     const cats = new Set(data.categories.map((c) => c.id));
     assert.equal(cats.size, 5);
@@ -108,7 +108,7 @@ function callRoute(route, method, urlPath, body) {
       assert.ok(fs.statSync(abs).size > 4000, `${c.id} 截图文件过小：${abs}`);
     }
     const noImages = data.components.filter((c) => !c.image);
-    assert.equal(noImages.length, 13);
+    assert.equal(noImages.length, 14);
     for (const c of noImages) assert.ok(c.global, `${c.id} 无截图时应提供 global 代码入口`);
   });
 
@@ -133,7 +133,7 @@ function callRoute(route, method, urlPath, body) {
     assert.equal(get.headers['Content-Type'], 'application/json; charset=utf-8');
     assert.equal(get.headers['Cache-Control'], 'no-store');
     assert.equal(get.json.ok, true);
-    assert.equal(get.json.components.length, 34);
+    assert.equal(get.json.components.length, 35);
     assert.equal(get.json.categories.length, 5);
     assert.equal(get.json.page.path, '/api');
 

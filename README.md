@@ -135,7 +135,7 @@ flowchart LR
 | 接口分组 | 主要路径 |
 |---|---|
 | 运维与配置 | `/api/health` · `/api/cache/stats` · `/api/config` · `/api/config/backup` · `/api/restart` |
-| 市场与策略 | `/api/etf` · `/api/qqq-top3-strategy` · `/api/state` · `/api/chandong/signal` · `/api/strategy-lab` · `/api/vol/state` · `/api/leading` · `/api/cta` · `/api/cftc-speculative` · `/api/liquidity` · `/api/fed` · `/api/buybacks` · `/api/commodities` · `/api/lihuo` |
+| 市场与策略 | `/api/etf` · `/api/qqq-top3-strategy` · `/api/state` · `/api/retreat-radar` · `/api/chandong/signal` · `/api/strategy-lab` · `/api/vol/state` · `/api/leading` · `/api/cta` · `/api/cftc-speculative` · `/api/liquidity` · `/api/fed` · `/api/buybacks` · `/api/commodities` · `/api/lihuo` |
 | 契约与组件库 | `GET /api/strategies` · `POST /api/strategies/evaluate` · `GET /api/components` · `GET /assets/bundle/:name` |
 | AI 哨兵与企微 | `GET /api/ai/overview` · `GET /api/ai/factory` · `POST /api/ai/run` · `POST /api/ai/ask` · `POST /api/ai/events/dismiss` · `GET/POST /api/ai/config` · `POST /api/ai/notify/test` · `POST /api/ai/llm/test` |
 
@@ -148,8 +148,8 @@ flowchart LR
 │   ├── ai/                  # llm-client（DeepSeek 预设/未配关闭）、tools（6 白名单）、agent、autopilot
 │   ├── notify.js & db.js    # 企业微信首选推送器、SQLite（含 3 张 AI 运维表）与 JSON 降级
 │   └── ...                  # etf / vol / liquidity / fed / buybacks / cta / cftc / leading / commodities / lihuo
-├── public/                  # 10 旧页 + etf-themed/ 5 主题页 + core/（window.App）+ 34 个共享组件
-├── scripts/                 # lint-arch.js 架构门禁 + 14 套离线单测（scripts/test-*.js）
+├── public/                  # 10 旧页 + etf-themed/ 5 主题页 + core/（window.App）+ 35 个共享组件
+├── scripts/                 # lint-arch.js 架构门禁 + 16 套离线单测（scripts/test-*.js）
 ├── data/seed/               # 只读真实种子基线（初次启动零空白）
 ├── docs/ & openspec/        # 需求记录（REQ）、变更提案（changes）与长期规范（specs）
 └── AGENTS.md                # 协作契约、强制流程与架构铁律
@@ -172,7 +172,7 @@ flowchart LR
 
 | 日期 | 核心迭代变化 |
 |---|---|
-| 2026-12-26 | QQQ 三大稳健策略升级为四档阶梯波段「高抛低吸」引擎；完成架构现代组件化 P0–P3（Brotli/Gzip、零构建资产包、统一壳层与 App 运行时、架构门禁）；策略补齐至 26 套 / 14 分组；落地 AI-Native 智能盯盘闭环（统一数据底座、事实层、零 Token 哨兵、DeepSeek 可选推理、企业微信推送、全站五页签 AI 哨兵抽屉及尾 Tab `/factory` 3D 生产工厂与大脑决策流转）；新增全站可配置信息提示弹框（设置面板全局信息提示分组、整屏可关闭弹框、网址当前页跳转）；细节优化 |
+| 2026-12-26 | QQQ 三大稳健策略升级为四档阶梯波段「高抛低吸」引擎；完成架构现代组件化 P0–P3（Brotli/Gzip、零构建资产包、统一壳层与 App 运行时、架构门禁）；策略补齐至 26 套 / 14 分组；落地 AI-Native 智能盯盘闭环（统一数据底座、事实层、零 Token 哨兵、DeepSeek 可选推理、企业微信推送、全站五页签 AI 哨兵抽屉及尾 Tab `/factory` 3D 生产工厂与大脑决策流转）；策略与风控模块 2 新增「本次反弹撤退雷达」；新增全站可配置信息提示弹框；细节优化 |
 | 2026-12-25 | 资金流新增 CFTC 全球资产投机持仓；纳指 ETF V2 支持美股休市日境内定价；策略与风控新增量化美股买卖点分析系统；QQQ 三大稳健策略组件上线并统一全站模块编号折叠；共享组件库与 `/api` 组件库页发布；细节优化 |
 | 2026-12-24 | 新增多策略回测与实盘加减仓引擎；策略库新增仅做多 Tab；顶部导航新增 A 股监控；修复 sharecode 透传回归；细节优化 |
 | 2026-12-23 | 纳指 ETF V2 重构为配置化多因子引擎（溢价走廊与杀溢价回归、161130 均价因子）；策略与风控新增上涨驱动力拆解；补充 V1/V2 算法说明；细节优化 |

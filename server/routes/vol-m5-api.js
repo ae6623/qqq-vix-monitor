@@ -8,6 +8,7 @@ const { getRallyDriver } = require('../../lib/rally-driver');
 const { getStrategyLab } = require('../../lib/strategy-lab');
 const { getChandong, getChandongScan, getChandongBreadth } = require('../../lib/chandong');
 const { applyMarketBreadth } = require('../../lib/chandong-engine');
+const { buildRetreatRadar } = require('../../lib/strategies/retreat-radar');
 const apiCache = require('../../lib/api-cache');
 const { send } = require('../middleware');
 
@@ -110,6 +111,21 @@ function createVolM5Routes(ctx) {
       } catch (e) {
         const error = String((e && e.message) || e || 'unknown').replace(/\s+/g, ' ').slice(0, 160);
         return send(res, 200, JSON.stringify({ available: false, stale: true, rows: [], error }));
+      }
+    }
+
+    if (url.pathname === '/api/retreat-radar') {
+      try {
+        const userConfig = {};
+        if (url.searchParams.has('margin')) userConfig.marginRatioPct = url.searchParams.get('margin');
+        if (url.searchParams.has('leverage')) userConfig.leverageX = url.searchParams.get('leverage');
+        if (url.searchParams.has('thanks')) userConfig.thanksLevel = url.searchParams.get('thanks');
+        if (url.searchParams.has('brag')) userConfig.bragLevel = url.searchParams.get('brag');
+        const out = buildRetreatRadar({ userConfig });
+        return send(res, 200, JSON.stringify(out));
+      } catch (e) {
+        const error = String((e && e.message) || e || 'unknown').replace(/\s+/g, ' ').slice(0, 160);
+        return send(res, 200, JSON.stringify({ available: false, stale: true, error }));
       }
     }
 

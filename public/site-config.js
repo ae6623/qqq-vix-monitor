@@ -221,6 +221,7 @@
     ],
     '/m5': [
       ['市场脉搏', '#pulse', 'pulse'],
+      ['撤退雷达', '#m5RetreatRadar', 'check'],
       ['量化买卖点', '#m5ChandongSignal', 'bolt'],
       ['策略回测', '#m5StrategyLab', 'scales'],
       ['波动率告警', '#m5VolAlerts', 'bell'],
@@ -289,6 +290,7 @@
   // 同一语义模块在所有主题页使用相同的 code 后缀，再由 currentTheme() 拼接主题前缀区分不同主题；
   // 大模块（一级/二级等前缀层级）全站统一，仅靠后的细分子模块允许不同主题存在差异。
   const ANALYTICS_MODULES = {
+    m5RetreatRadar: { code: 'm5.retreat.radar', name: '本次反弹撤退雷达' },
     m5ChandongSignal: { code: 'm5.chandong.signal', name: '量化美股买卖点分析系统' },
     m5StrategyLab: { code: 'm5.strategy.lab', name: '多策略回测与实盘加减仓' },
     m5VolAlerts: { code: 'm5.overview.alerts', name: '波动率告警摘要' },
