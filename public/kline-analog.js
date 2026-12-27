@@ -614,7 +614,32 @@
       </details>
     ` : '';
 
-    const vd = data.verdict || null;
+    const vd = data.verdict || (() => {
+      const redP = Number.isFinite(st.upProbPct) ? Number(st.upProbPct) : 50;
+      const grnP = Number(Math.max(0, 100 - redP).toFixed(1));
+      const p50 = Number.isFinite(st.p50Pct) ? Number(st.p50Pct) : 0;
+      const patLean = pat.bias === 'bullish' ? 18 : pat.bias === 'bearish' ? -18 : 0;
+      const sc = (redP - 50) * 1.4 + Math.max(-25, Math.min(25, p50 * 6)) + patLean;
+      const isRed = sc >= 0;
+      const strong = Math.abs(sc) >= 12;
+      return {
+        call: strong ? (isRed ? 'red' : 'green') : (isRed ? 'tilt_red' : 'tilt_green'),
+        tone: isRed ? 'up' : 'down',
+        confidence: Math.abs(sc) >= 30 ? '高' : strong ? '中' : '低',
+        badge: strong ? (isRed ? '预判偏红 ▲（看涨）' : '预判偏绿 ▼（看跌）') : (isRed ? '震荡略偏红 ▲' : '震荡略偏绿 ▼'),
+        shortBadge: strong ? (isRed ? '预判偏红 ▲' : '预判偏绿 ▼') : (isRed ? '略偏红 ▲' : '略偏绿 ▼'),
+        redProbPct: redP,
+        greenProbPct: grnP,
+        p50Pct: p50,
+        horizonLabel: `未来${data.horizon}${unit}`,
+        next1: {
+          tone: p50 >= 0 ? 'up' : 'down',
+          label: p50 >= 0 ? '偏收红 ▲' : '偏收绿 ▼',
+          midPct: Number((p50 / Math.max(1, data.horizon || 15)).toFixed(2)),
+        },
+        summary: `综合形态与相似K中枢 ${fmtPct(p50)}（红涨 ${redP}% / 绿跌 ${grnP}%），接下来 ${data.horizon}${unit} ${strong ? (isRed ? '预判偏红 ▲（看涨）' : '预判偏绿 ▼（看跌）') : (isRed ? '震荡略偏红 ▲' : '震荡略偏绿 ▼')}。`,
+      };
+    })();
     const verdictHtml = vd ? `
       <div class="ka-verdict-bar is-${vd.tone}">
         <div class="ka-verdict-top">
