@@ -81,6 +81,17 @@
   `;
   document.body.insertBefore(header, document.body.firstChild);
   if (window.SiteQuery && typeof window.SiteQuery.apply === 'function') window.SiteQuery.apply(header);
+  const renderThemeNavTabs = () => {
+    const navEl = header.querySelector('.top-nav.ticker-nav');
+    if (!navEl) return;
+    const tabs = (window.SITE_CONFIG && window.SITE_CONFIG.TABS) || [];
+    navEl.innerHTML = tabs.map((t) => {
+      const active = t.href === '/etf' ? ' class="active"' : '';
+      const target = t.href === '/etf' ? (PACK_THEME_PATHS[pack.theme] || t.href) : t.href;
+      return `<a${active} href="${withQuery(target)}"${t.href === '/etf' ? ' aria-current="page"' : ''}>${esc(t.label)}</a>`;
+    }).join('');
+  };
+  window.addEventListener('site:layoutchange', renderThemeNavTabs);
 
   // ===== 共享设置面板（SiteSettings：与旧页同一 #cfgModal 实现） =====
   if (window.SiteSettings) {

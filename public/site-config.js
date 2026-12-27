@@ -396,6 +396,67 @@
     facTimelineSection: { code: 'factory.timeline.main', name: '大脑决策流转时间线' },
   };
 
+  // 从服务端 DB 缓存注入的 window.__SITE_LAYOUT__ 同步 Tab 顺序/名称与模块元数据
+  const DEFAULT_TAB_MAP = new Map(TABS.map((t, i) => [t.href, { label: t.label, index: i + 1 }]));
+
+  function applyLayoutToTabs(layout) {
+    if (!layout || !Array.isArray(layout.tabs) || !layout.tabs.length) return;
+    const byHref = new Map();
+    const byCode = new Map();
+    layout.tabs.forEach((lt, idx) => {
+      if (!lt) return;
+      const item = { ...lt, _ord: Number.isFinite(Number(lt.index)) ? Number(lt.index) : idx + 1 };
+      if (lt.href) byHref.set(lt.href, item);
+      if (lt.tabCode) byCode.set(lt.tabCode, item);
+    });
+    TABS.forEach((tab, i) => {
+      const code = String(tab.href || '').replace(/^\//, '') || 'etf';
+      const lt = byHref.get(tab.href) || byCode.get(code);
+      const def = DEFAULT_TAB_MAP.get(tab.href);
+      if (lt) {
+        tab.tabId = lt.tabId || `tab-${code}`;
+        tab.tabCode = lt.tabCode || code;
+        tab.index = lt._ord;
+        tab.label = lt.tabName || (def ? def.label : tab.label);
+        tab.dataSources = Array.isArray(lt.dataSources) ? lt.dataSources : [];
+        tab.modules = Array.isArray(lt.modules) ? lt.modules : [];
+      } else {
+        tab.index = 1000 + i;
+      }
+    });
+    TABS.sort((a, b) => (a.index || 999) - (b.index || 999));
+  }
+
+  function getTabLayout(pathname) {
+    const clean = String(pathname || location.pathname || '/').replace(/\/+$/, '') || '/';
+    const layout = window.__SITE_LAYOUT__;
+    const tabs = (layout && Array.isArray(layout.tabs) && layout.tabs.length) ? layout.tabs : TABS;
+    if (/^\/etf(\/|$)/.test(clean)) {
+      return tabs.find((t) => t.tabCode === 'etf' || t.href === '/etf') || null;
+    }
+    if (clean === '/' || clean === '/index.html') {
+      return tabs.find((t) => t.tabCode === 'm5' || t.href === '/m5') || null;
+    }
+    return tabs.find((t) => {
+      if (t.href === clean) return true;
+      const cfgTab = TABS.find((x) => x.href === t.href);
+      return !!(cfgTab && Array.isArray(cfgTab.aliases) && cfgTab.aliases.includes(clean));
+    }) || null;
+  }
+
+  function applyLayout(layout) {
+    if (!layout || !Array.isArray(layout.tabs)) return;
+    window.__SITE_LAYOUT__ = layout;
+    applyLayoutToTabs(layout);
+    try {
+      window.dispatchEvent(new CustomEvent('site:layoutchange', { detail: { layout } }));
+    } catch (_) { /* ignore */ }
+  }
+
+  if (window.__SITE_LAYOUT__) {
+    applyLayoutToTabs(window.__SITE_LAYOUT__);
+  }
+
   window.SITE_CONFIG = {
     APP_VERSION,
     FOOTER_DISCLAIMER,
@@ -412,5 +473,7 @@
     PACKS,
     RAILS,
     ANALYTICS_MODULES,
+    applyLayout,
+    getTabLayout,
   };
 })();

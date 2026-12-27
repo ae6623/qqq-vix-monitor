@@ -128,13 +128,17 @@
   const nav = document.querySelector('.top-nav.ticker-nav') || document.querySelector('.top-nav');
   if (!nav) return;
 
-  const etfTabBase = curTheme.id !== 'default' && PACK_THEME_PATHS[curTheme.id] ? PACK_THEME_PATHS[curTheme.id] : '/etf';
-  nav.innerHTML = TABS.map((tab) => {
-    const base = tab.href === '/etf' ? etfTabBase : tab.href;
-    const href = withQuery(base);
-    const cls = tab === curTab ? ' class="active"' : '';
-    return `<a href="${href}"${cls}>${tab.label}</a>`;
-  }).join('');
+  const renderNavTabs = () => {
+    const etfTabBase = curTheme.id !== 'default' && PACK_THEME_PATHS[curTheme.id] ? PACK_THEME_PATHS[curTheme.id] : '/etf';
+    nav.innerHTML = TABS.map((tab) => {
+      const base = tab.href === '/etf' ? etfTabBase : tab.href;
+      const href = withQuery(base);
+      const cls = isActiveTab(tab) ? ' class="active"' : '';
+      return `<a href="${href}"${cls}>${tab.label}</a>`;
+    }).join('');
+  };
+  renderNavTabs();
+  window.addEventListener('site:layoutchange', renderNavTabs);
 
   if (ticker && curTab.tickerId && !document.getElementById(curTab.tickerId)) {
     const slot = document.createElement('div');

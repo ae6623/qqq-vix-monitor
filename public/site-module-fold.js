@@ -167,6 +167,61 @@
     });
   }
 
+  function moduleIdOf(el) {
+    if (!el) return '';
+    if (el.dataset && el.dataset.siteFold) return el.dataset.siteFold;
+    if (el.tagName === 'DETAILS' && el.classList.contains('site-fold-node')) {
+      const sec = el.querySelector(':scope > .site-fold-body > section.site-fold-inner');
+      if (sec && sec.id) return sec.id;
+    }
+    return el.id || '';
+  }
+
+  /** 按服务端 DB 缓存的模块定义顺序重排宿主内顶层模块（兼容折叠模块与 data-no-fold 模块） */
+  function applyModuleOrder(host) {
+    const cfg = window.SITE_CONFIG;
+    if (!cfg || typeof cfg.getTabLayout !== 'function') return new Map();
+    const tabLayout = cfg.getTabLayout(location.pathname);
+    const defs = (tabLayout && Array.isArray(tabLayout.modules)) ? tabLayout.modules : [];
+    const metaById = new Map();
+    if (!defs.length) return metaById;
+
+    defs.forEach((m, i) => {
+      const order = Number.isFinite(Number(m.index)) ? Number(m.index) : (i + 1);
+      const entry = { order, moduleName: m.moduleName || '', customized: !!(window.__SITE_LAYOUT__ && window.__SITE_LAYOUT__.customized) };
+      if (m.moduleId) metaById.set(m.moduleId, entry);
+      if (Array.isArray(m.aliases)) {
+        m.aliases.forEach((a) => { if (a) metaById.set(a, entry); });
+      }
+    });
+
+    const directChildren = Array.from(host.children);
+    const sortable = [];
+    directChildren.forEach((el, domIdx) => {
+      const id = moduleIdOf(el);
+      if (!id || !metaById.has(id)) return;
+      sortable.push({ el, domIdx, order: metaById.get(id).order });
+    });
+    if (sortable.length < 2) return metaById;
+
+    const sorted = sortable.slice().sort((a, b) => (a.order - b.order) || (a.domIdx - b.domIdx));
+    const changed = sorted.some((item, i) => item.el !== sortable[i].el);
+    if (!changed) return metaById;
+
+    // 锚定到首个可排序元素之前，按新顺序逐一重插，不打乱非模块固定头部/页脚元素
+    const anchor = sortable[0].el.nextSibling;
+    const refParent = host;
+    const firstNonSortAfter = (() => {
+      const lastDomIdx = sortable[sortable.length - 1].domIdx;
+      return directChildren[lastDomIdx + 1] || null;
+    })();
+    sorted.forEach((item) => {
+      refParent.insertBefore(item.el, firstNonSortAfter);
+    });
+    void anchor;
+    return metaById;
+  }
+
   function sync() {
     if (syncing) return;
     const resolved = resolveHost();
@@ -178,6 +233,7 @@
       observer = null;
     }
     try {
+      const layoutMeta = applyModuleOrder(host);
       const modules = collectModules(host, themed, skip);
       if (!modules.length) return;
       let firstDet = null;
@@ -185,10 +241,13 @@
       modules.forEach((el, idx) => {
         const n = idx + 1;
         const badge = EN.formatIdx(String(n));
+        const mid = moduleIdOf(el);
+        const customMeta = mid ? layoutMeta.get(mid) : null;
+        const customTitle = (customMeta && customMeta.customized && customMeta.moduleName) ? customMeta.moduleName : '';
         if (el.tagName === 'DETAILS') {
           if (el.classList.contains('site-fold-node')) {
             const sec = el.querySelector(':scope > .site-fold-body > section.site-fold-inner');
-            const title = sec ? titleOf(sec, n) : clean(el.getAttribute('data-fold-title')) || clean(el.getAttribute('data-node-title')) || `模块 ${n}`;
+            const title = customTitle || (sec ? titleOf(sec, n) : clean(el.getAttribute('data-fold-title')) || clean(el.getAttribute('data-node-title')) || `模块 ${n}`);
             const sub = clean((sec && sec.getAttribute('data-fold-sub')) || el.getAttribute('data-node-sub') || '');
             applySummary(el, badge, title, sub, {
               titleClass: el.getAttribute('data-node-title-class') || '',
@@ -199,7 +258,7 @@
             if (sec && sec.id) el.dataset.siteFold = sec.id;
             if (sec && sec.hasAttribute('data-fold-managed-children')) el.setAttribute('data-fold-managed-children', '');
           } else {
-            const title = clean(el.getAttribute('data-node-title')) || clean(el.getAttribute('data-fold-title')) || clean(el.id) || `模块 ${n}`;
+            const title = customTitle || clean(el.getAttribute('data-node-title')) || clean(el.getAttribute('data-fold-title')) || clean(el.id) || `模块 ${n}`;
             const sub = clean(el.getAttribute('data-node-sub')) || clean(el.getAttribute('data-fold-sub'));
             el.dataset.nodeIdx = badge;
             applySummary(el, badge, title, sub, {
@@ -213,6 +272,10 @@
           return;
         }
         const det = wrapSection(el, badge, n, themed);
+        if (customTitle) {
+          const sub = clean(el.getAttribute('data-fold-sub'));
+          applySummary(det, badge, customTitle, sub);
+        }
         syncPeersPrefix(el, badge);
         if (!firstDet) firstDet = det;
       });
@@ -266,6 +329,7 @@
   }
 
   window.addEventListener('hashchange', openHash);
+  window.addEventListener('site:layoutchange', () => { sync(); });
   window.SiteModuleFold = { sync, refresh: sync };
   sync();
   openHash();

@@ -21,6 +21,10 @@
             <h2 id="cfgTitle">系统设置 <span>API Key 与运行配置</span></h2>
             <p class="cfg-sub">按分组整块保存：先自动备份当前配置再写入 SQLite 与本地 <code>.env</code>；需重启项保存后由服务端验证新进程启动，失败自动回滚旧配置。始终保留「上次成功 + 本次成功」2 份历史配置。敏感项默认脱敏；写入型密钥（如热更新部署令牌）保存后仅显示掩码、不可查看明文，只能重新输入覆盖。</p>
             <p class="cfg-deploy-note">重新部署会重建运行时文件（SQLite / <code>.env</code> / 历史快照），已保存配置可能被清空。本浏览器会自动备份当前配置，并在新部署页面加载时恢复缺失的数据源凭据 / 翻译服务项（不自动改端口等需重启项、不覆盖已有值）。跨设备或长期部署请使用「导出备份 / 导入备份」（含明文，勿分享或提交仓库），或把凭据配置到平台环境变量。</p>
+            <div class="cfg-tabs" role="tablist">
+              <button type="button" class="cfg-tab-btn is-active" data-cfg-tab="config" role="tab" aria-selected="true">API Key 与运行配置</button>
+              <button type="button" class="cfg-tab-btn" data-cfg-tab="layout" role="tab" aria-selected="false">Tab 与模块排序</button>
+            </div>
           </div>
           <button class="cfg-x" type="button" data-close="1" aria-label="关闭">✕</button>
         </div>
@@ -51,6 +55,10 @@
     let statusInfo = null;
     const revealed = {};
     let editingGroup = null;
+    let activeTab = 'config';
+    let layoutDraft = null;
+    let selectedTabCode = '';
+    let layoutDirty = false;
     let toastTimer = null;
     let restarting = false;
     let pendingRestoreNotice = 0;
@@ -298,13 +306,142 @@
       renderStatus();
     };
 
+    const reindexList = (arr) => {
+      arr.forEach((it, idx) => { it.index = idx + 1; });
+    };
+
+    const moveItem = (arr, idx, delta) => {
+      const next = idx + delta;
+      if (next < 0 || next >= arr.length) return false;
+      const [item] = arr.splice(idx, 1);
+      arr.splice(next, 0, item);
+      reindexList(arr);
+      return true;
+    };
+
+    const moveToTop = (arr, idx) => {
+      if (idx <= 0 || idx >= arr.length) return false;
+      const [item] = arr.splice(idx, 1);
+      arr.unshift(item);
+      reindexList(arr);
+      return true;
+    };
+
+    const syncTabButtons = () => {
+      modal.querySelectorAll('.cfg-tab-btn').forEach((btn) => {
+        const isAct = btn.dataset.cfgTab === activeTab;
+        btn.classList.toggle('is-active', isAct);
+        btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+      });
+    };
+
+    const renderLayout = () => {
+      if (!layoutDraft || !Array.isArray(layoutDraft.tabs)) {
+        bodyEl.innerHTML = '<div class="cfg-loading">加载 Tab 与模块定义中…</div>';
+        return;
+      }
+      const tabs = layoutDraft.tabs;
+      if (!selectedTabCode || !tabs.some((t) => t.tabCode === selectedTabCode)) {
+        const cur = window.SITE_CONFIG && typeof window.SITE_CONFIG.getTabLayout === 'function'
+          ? window.SITE_CONFIG.getTabLayout(location.pathname)
+          : null;
+        selectedTabCode = (cur && cur.tabCode) || (tabs[0] && tabs[0].tabCode) || '';
+      }
+      const activeTabObj = tabs.find((t) => t.tabCode === selectedTabCode) || tabs[0];
+      const mods = (activeTabObj && Array.isArray(activeTabObj.modules)) ? activeTabObj.modules : [];
+      const badgeText = layoutDirty
+        ? '有未保存修改'
+        : (layoutDraft.customized ? `已自定义 · ${fmtAt(layoutDraft.updatedAt)}` : '默认排序');
+
+      const tabRowsHtml = tabs.map((t, i) => {
+        const isSel = activeTabObj && t.tabCode === activeTabObj.tabCode;
+        const dsText = (t.dataSources || []).map((d) => d.api).filter(Boolean).join(' · ') || '—';
+        return `
+          <div class="cfg-lo-row${isSel ? ' is-selected' : ''}" data-lo-tab-idx="${i}" data-lo-tab-code="${esc(t.tabCode)}">
+            <span class="cfg-lo-idx">#${t.index}</span>
+            <div class="cfg-lo-main">
+              <div class="cfg-lo-line">
+                <input class="cfg-lo-input" type="text" value="${esc(t.tabName)}" data-lo-tab-name="${esc(t.tabCode)}" aria-label="Tab 名称" maxlength="24">
+                <span class="cfg-lo-meta"><code>TabId: ${esc(t.tabId)}</code> · <code>TabCode: ${esc(t.tabCode)}</code> · <code>${esc(t.href)}</code></span>
+              </div>
+              <div class="cfg-lo-ds">数据源：${esc(dsText)}</div>
+            </div>
+            <div class="cfg-lo-acts">
+              <button type="button" class="cfg-lo-btn" data-tab-move="-1"${i === 0 ? ' disabled' : ''} title="上移">↑</button>
+              <button type="button" class="cfg-lo-btn" data-tab-move="1"${i === tabs.length - 1 ? ' disabled' : ''} title="下移">↓</button>
+              <button type="button" class="cfg-lo-btn" data-tab-top="1"${i === 0 ? ' disabled' : ''} title="置顶">置顶</button>
+              <button type="button" class="cfg-lo-btn cfg-lo-pick${isSel ? ' is-active' : ''}" data-tab-select="${esc(t.tabCode)}">模块 (${(t.modules || []).length})</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      const modRowsHtml = mods.length ? mods.map((m, i) => {
+        const ds = m.dataSource || {};
+        const dsLine = [ds.api, ds.source].filter(Boolean).join(' · ') || '—';
+        return `
+          <div class="cfg-lo-row" data-lo-mod-idx="${i}" data-lo-mod-id="${esc(m.moduleId)}">
+            <span class="cfg-lo-idx">#${m.index}</span>
+            <div class="cfg-lo-main">
+              <div class="cfg-lo-line">
+                <input class="cfg-lo-input cfg-lo-input-wide" type="text" value="${esc(m.moduleName)}" data-lo-mod-name="${esc(m.moduleId)}" aria-label="模块名称" maxlength="60">
+                <span class="cfg-lo-meta"><code>ModuleId: ${esc(m.moduleId)}</code> · <code>ModuleCode: ${esc(m.moduleCode)}</code></span>
+              </div>
+              <div class="cfg-lo-ds">数据源：${esc(dsLine)}</div>
+            </div>
+            <div class="cfg-lo-acts">
+              <button type="button" class="cfg-lo-btn" data-mod-move="-1"${i === 0 ? ' disabled' : ''} title="上移">↑</button>
+              <button type="button" class="cfg-lo-btn" data-mod-move="1"${i === mods.length - 1 ? ' disabled' : ''} title="下移">↓</button>
+              <button type="button" class="cfg-lo-btn" data-mod-top="1"${i === 0 ? ' disabled' : ''} title="置顶">置顶</button>
+            </div>
+          </div>`;
+      }).join('') : '<div class="cfg-loading">当前 Tab 暂无可排序模块</div>';
+
+      bodyEl.innerHTML = `
+        <div class="cfg-lo-wrap">
+          <div class="cfg-lo-bar">
+            <div class="cfg-lo-bar-info">
+              <b>全站 Tab 与模块定义 · 动态排序</b>
+              <span class="cfg-lo-status${layoutDirty ? ' is-dirty' : ''}">${esc(badgeText)}</span>
+            </div>
+            <div class="cfg-lo-bar-acts">
+              <button type="button" class="cfg-block-btn cfg-block-save" data-lo-save="1">保存布局并刷新缓存</button>
+              <button type="button" class="cfg-block-btn cfg-block-cancel" data-lo-reset="1">恢复默认排序</button>
+            </div>
+          </div>
+          <div class="cfg-lo-section">
+            <div class="cfg-lo-sec-head">
+              <span>1. Tab 定义与排序（共 ${tabs.length} 个 · 调整顶部导航顺序与名称）</span>
+              <span class="cfg-lo-hint">点击「模块 (N)」切换下方对应 Tab 的模块列表</span>
+            </div>
+            <div class="cfg-lo-list">${tabRowsHtml}</div>
+          </div>
+          <div class="cfg-lo-section">
+            <div class="cfg-lo-sec-head">
+              <span>2.「${esc(activeTabObj ? activeTabObj.tabName : '')}」Tab 内模块定义与排序（共 ${mods.length} 个）</span>
+              <span class="cfg-lo-hint">保存后写入 SQLite 并刷新服务端缓存，页面首屏直读 DB 缓存并自动重排 ①②③…</span>
+            </div>
+            <div class="cfg-lo-list">${modRowsHtml}</div>
+          </div>
+        </div>
+      `;
+    };
+
+    const fetchLayout = async (force = false) => {
+      const r = await fetch('/api/layout' + (force ? '?refresh=1' : ''), { cache: 'no-store' });
+      const data = await r.json();
+      if (!r.ok || !data || !data.layout) throw new Error((data && data.error) || ('HTTP ' + r.status));
+      layoutDraft = JSON.parse(JSON.stringify(data.layout));
+      layoutDirty = false;
+      if (activeTab === 'layout') renderLayout();
+    };
+
     const fetchList = async () => {
       const r = await fetch('/api/config', { cache: 'no-store' });
       const data = await r.json();
       if (!r.ok) throw new Error((data && data.error) || ('HTTP ' + r.status));
       items = Array.isArray(data.items) ? data.items : [];
       statusInfo = data.status || null;
-      render();
+      if (activeTab === 'config') render();
     };
 
     const open = () => {
@@ -312,16 +449,23 @@
       document.body.classList.add('cfg-open');
       toastEl.hidden = true;
       editingGroup = null;
+      syncTabButtons();
       bodyEl.innerHTML = '<div class="cfg-loading">加载配置中…</div>';
-      fetchList().then(() => {
-        syncLocalBackup();
-        if (pendingRestoreNotice > 0) {
-          showToast(`已从本浏览器备份自动恢复 ${pendingRestoreNotice} 项缺失配置`, true);
-          pendingRestoreNotice = 0;
-        }
-      }).catch((e) => {
-        bodyEl.innerHTML = `<div class="cfg-loading err">加载失败：${esc(e.message || e)}</div>`;
-      });
+      if (activeTab === 'layout') {
+        fetchLayout(false).catch((e) => {
+          bodyEl.innerHTML = `<div class="cfg-loading err">加载失败：${esc(e.message || e)}</div>`;
+        });
+      } else {
+        fetchList().then(() => {
+          syncLocalBackup();
+          if (pendingRestoreNotice > 0) {
+            showToast(`已从本浏览器备份自动恢复 ${pendingRestoreNotice} 项缺失配置`, true);
+            pendingRestoreNotice = 0;
+          }
+        }).catch((e) => {
+          bodyEl.innerHTML = `<div class="cfg-loading err">加载失败：${esc(e.message || e)}</div>`;
+        });
+      }
     };
     const close = () => {
       modal.hidden = true;
@@ -330,8 +474,134 @@
     };
 
     cfgBtn.addEventListener('click', open);
+    modal.addEventListener('input', (e) => {
+      if (activeTab !== 'layout' || !layoutDraft) return;
+      const tabInp = e.target.closest('[data-lo-tab-name]');
+      if (tabInp) {
+        const t = layoutDraft.tabs.find((x) => x.tabCode === tabInp.dataset.loTabName);
+        if (t) { t.tabName = tabInp.value; layoutDirty = true; }
+        return;
+      }
+      const modInp = e.target.closest('[data-lo-mod-name]');
+      if (modInp) {
+        const tabObj = layoutDraft.tabs.find((x) => x.tabCode === selectedTabCode);
+        const m = tabObj && (tabObj.modules || []).find((x) => x.moduleId === modInp.dataset.loModName);
+        if (m) { m.moduleName = modInp.value; layoutDirty = true; }
+      }
+    });
+
     modal.addEventListener('click', (e) => {
       if (e.target.closest('[data-close]')) { close(); return; }
+      const tabSwitch = e.target.closest('.cfg-tab-btn');
+      if (tabSwitch && tabSwitch.dataset.cfgTab) {
+        const next = tabSwitch.dataset.cfgTab;
+        if (next === activeTab) return;
+        activeTab = next;
+        syncTabButtons();
+        if (activeTab === 'layout') {
+          if (layoutDraft) renderLayout();
+          else {
+            bodyEl.innerHTML = '<div class="cfg-loading">加载 Tab 与模块定义中…</div>';
+            fetchLayout(false).catch((err) => { bodyEl.innerHTML = `<div class="cfg-loading err">加载失败：${esc(err.message || err)}</div>`; });
+          }
+        } else {
+          if (items.length) render();
+          else {
+            bodyEl.innerHTML = '<div class="cfg-loading">加载配置中…</div>';
+            fetchList().catch((err) => { bodyEl.innerHTML = `<div class="cfg-loading err">加载失败：${esc(err.message || err)}</div>`; });
+          }
+        }
+        return;
+      }
+
+      if (activeTab === 'layout' && layoutDraft) {
+        const saveBtn = e.target.closest('[data-lo-save]');
+        if (saveBtn) {
+          saveBtn.disabled = true;
+          fetch('/api/layout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tabs: layoutDraft.tabs }),
+          })
+            .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+            .then(({ ok, d }) => {
+              if (!ok || !d || !d.layout) throw new Error((d && d.error) || '保存失败');
+              layoutDraft = JSON.parse(JSON.stringify(d.layout));
+              layoutDirty = false;
+              if (window.SITE_CONFIG && typeof window.SITE_CONFIG.applyLayout === 'function') {
+                window.SITE_CONFIG.applyLayout(d.layout);
+              }
+              renderLayout();
+              showToast('已保存 Tab 与模块排序至 SQLite 并刷新缓存，当前页面已热生效', true);
+            })
+            .catch((err) => {
+              saveBtn.disabled = false;
+              showToast('保存布局失败：' + (err.message || err), false);
+            });
+          return;
+        }
+        const resetBtn = e.target.closest('[data-lo-reset]');
+        if (resetBtn) {
+          resetBtn.disabled = true;
+          fetch('/api/layout/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+            .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+            .then(({ ok, d }) => {
+              if (!ok || !d || !d.layout) throw new Error((d && d.error) || '重置失败');
+              layoutDraft = JSON.parse(JSON.stringify(d.layout));
+              layoutDirty = false;
+              if (window.SITE_CONFIG && typeof window.SITE_CONFIG.applyLayout === 'function') {
+                window.SITE_CONFIG.applyLayout(d.layout);
+              }
+              renderLayout();
+              showToast('已恢复默认 Tab 与模块排序并刷新缓存', true);
+            })
+            .catch((err) => {
+              resetBtn.disabled = false;
+              showToast('恢复默认失败：' + (err.message || err), false);
+            });
+          return;
+        }
+        const pickTab = e.target.closest('[data-tab-select]');
+        if (pickTab) {
+          selectedTabCode = pickTab.dataset.tabSelect;
+          renderLayout();
+          return;
+        }
+        const tabRow = e.target.closest('[data-lo-tab-idx]');
+        if (tabRow) {
+          const idx = Number(tabRow.dataset.loTabIdx);
+          const mv = e.target.closest('[data-tab-move]');
+          if (mv && moveItem(layoutDraft.tabs, idx, Number(mv.dataset.tabMove))) {
+            layoutDirty = true;
+            renderLayout();
+            return;
+          }
+          if (e.target.closest('[data-tab-top]') && moveToTop(layoutDraft.tabs, idx)) {
+            layoutDirty = true;
+            renderLayout();
+            return;
+          }
+        }
+        const modRow = e.target.closest('[data-lo-mod-idx]');
+        if (modRow) {
+          const tabObj = layoutDraft.tabs.find((x) => x.tabCode === selectedTabCode);
+          const mods = tabObj && tabObj.modules;
+          const idx = Number(modRow.dataset.loModIdx);
+          const mv = e.target.closest('[data-mod-move]');
+          if (mods && mv && moveItem(mods, idx, Number(mv.dataset.modMove))) {
+            layoutDirty = true;
+            renderLayout();
+            return;
+          }
+          if (mods && e.target.closest('[data-mod-top]') && moveToTop(mods, idx)) {
+            layoutDirty = true;
+            renderLayout();
+            return;
+          }
+        }
+        return;
+      }
+
       const groupEl = e.target.closest('.cfg-group');
       const row = e.target.closest('.cfg-row');
 

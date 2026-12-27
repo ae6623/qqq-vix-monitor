@@ -9,6 +9,7 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const { compressBody } = require('./middleware');
+const layoutRegistry = require('../lib/layout-registry');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const ANALYTICS_CDN = '<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>';
@@ -279,7 +280,8 @@ function renderThemedPage(file) {
   let html = fs.readFileSync(full, 'utf8');
   const head = buildThemedHead(file);
   const scripts = buildThemedScripts(file);
-  if (head && html.includes('<!-- SHELL:HEAD -->')) html = html.replace('<!-- SHELL:HEAD -->', head);
+  const layoutScript = layoutRegistry.getInlineScript();
+  if (head && html.includes('<!-- SHELL:HEAD -->')) html = html.replace('<!-- SHELL:HEAD -->', `${head}\n${layoutScript}`);
   if (scripts && html.includes('<!-- SHELL:SCRIPTS -->')) html = html.replace('<!-- SHELL:SCRIPTS -->', scripts);
   return html;
 }
@@ -290,7 +292,8 @@ function renderPage(page) {
   let html = fs.readFileSync(file, 'utf8');
   const head = buildHead(page);
   const scripts = buildScripts(page);
-  if (head && html.includes('<!-- SHELL:HEAD -->')) html = html.replace('<!-- SHELL:HEAD -->', head);
+  const layoutScript = layoutRegistry.getInlineScript();
+  if (head && html.includes('<!-- SHELL:HEAD -->')) html = html.replace('<!-- SHELL:HEAD -->', `${head}\n${layoutScript}`);
   if (scripts && html.includes('<!-- SHELL:SCRIPTS -->')) html = html.replace('<!-- SHELL:SCRIPTS -->', scripts);
   return html;
 }

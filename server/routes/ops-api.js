@@ -4,6 +4,7 @@
 
 const fs = require('fs');
 const config = require('../../lib/config');
+const layoutRegistry = require('../../lib/layout-registry');
 const analytics = require('../../lib/analytics');
 const dbBackup = require('../../lib/db-backup');
 const rateLimit = require('../../lib/rate-limit');
@@ -208,6 +209,34 @@ function createOpsRoutes(ctx) {
         } catch (e) {
           const msg = String(e.message || e);
           return send(res, /未知配置项|没有可保存|缺少|格式不合法|必须是|仅支持|不属于/.test(msg) ? 400 : 500, JSON.stringify({ error: msg }));
+        }
+      }
+      return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+    }
+
+    if (url.pathname === '/api/layout/reset') {
+      if (req.method !== 'POST') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+      try {
+        const layout = layoutRegistry.resetLayout();
+        return send(res, 200, JSON.stringify({ ok: true, layout }), null, { 'Cache-Control': 'no-store' });
+      } catch (e) {
+        return send(res, 500, JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) }));
+      }
+    }
+
+    if (url.pathname === '/api/layout') {
+      if (req.method === 'GET') {
+        const forceDb = url.searchParams.get('refresh') === '1';
+        return send(res, 200, JSON.stringify({ ok: true, layout: layoutRegistry.getLayout({ forceDb }) }), null, { 'Cache-Control': 'no-store' });
+      }
+      if (req.method === 'POST') {
+        try {
+          const body = await readJsonBody(req, 128 * 1024);
+          const layout = layoutRegistry.saveLayout(body);
+          return send(res, 200, JSON.stringify({ ok: true, layout }), null, { 'Cache-Control': 'no-store' });
+        } catch (e) {
+          const msg = String(e && e.message ? e.message : e);
+          return send(res, /缺少|不合法/.test(msg) ? 400 : 500, JSON.stringify({ ok: false, error: msg }));
         }
       }
       return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
