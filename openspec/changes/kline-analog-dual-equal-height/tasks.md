@@ -17,4 +17,4 @@
 
 ## 文档与发布
 - [x] 更新 `README.md` / `AGENTS.md` 2026-12-27 精简行与 `docs/CHANGELOG.md`
-- [ ] 语义化 commit、push main
+- [x] 语义化 commit、push main

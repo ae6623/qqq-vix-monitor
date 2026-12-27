@@ -20,4 +20,4 @@
 ## 文档与发布
 - [x] 更新数据与缓存规范 TTL/数据源说明
 - [x] 更新 `README.md` / `AGENTS.md` 2026-12-27 精简行与 `docs/CHANGELOG.md`
-- [ ] 语义化 commit、push main
+- [x] 语义化 commit、push main
