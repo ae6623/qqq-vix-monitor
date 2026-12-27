@@ -919,6 +919,16 @@
     const metaTxt = isV2
       ? `V2 口径（${fc.engineVersion || '因子化引擎'}）：${holidayMeta}${fc.windowLabel || '--'} · 融合 QQQ 夜盘/盘后（权重 ${Math.round(((fc.sources?.qqqExtended?.weight) ?? 0) * 100)}%）+ NQ00Y 当月连续（权重 ${Math.round(((fc.sources?.nq00y?.weight) ?? 0) * 100)}%，16:00 ET 收盘锚点）+ 高溢价钝化 Beta + 溢价走廊回归（国泰 20%→18% / 华夏 18%→15.8% / 纳指科技 38%→35.5%，下跌日杀溢价 ×0.35）+ 成交额区间与盘中 U 型量价拟合（5/10/20 日均额四象限 + 15 分钟进度拟合）+ 国泰-华夏价差走廊（中枢 2.45pp）+ 161130 均价锚（${esc(fc.sources?.lof161130?.reason || '不可用时权重为 0')}）；停牌标的（价格恒定且零成交）自动锁定为停牌价。`
       : `当前时段：${fc.windowLabel || '--'} · 美股 QQQ 最新收盘 $${fc.qqqLatest != null ? fc.qqqLatest.toFixed(2) : '--'}（每日 00:00 盘中映射 / 09:00 盘前定调）`;
+    const v2Analog15mHtml = isV2 ? `
+      <details class="sfc-history sfc-v2-15m-fold" open>
+        <summary class="sfc-hist-summary">
+          <span class="sfc-hist-arrow" aria-hidden="true"></span>
+          <span class="sfc-hist-title">V2 每 15 分钟预测 K 图（实盘 + 剩余虚线蜡烛）</span>
+          <span class="sfc-hist-range">兼容 10:30 停牌模板 · 锚定 V2 / 纯形态切换</span>
+          <span class="sfc-hist-count"><span class="sfc-hist-when-closed">点击展开</span><span class="sfc-hist-when-open">点击收起</span></span>
+        </summary>
+        <div class="sfc-v2-15m-host" style="padding:10px 6px 4px"></div>
+      </details>` : '';
     const node = panelEl._sfcNode && window.EtfNode ? panelEl._sfcNode : null;
     let html;
     if (node) {
@@ -926,23 +936,27 @@
       if (node.staticOpen) {
         html = `<div class="etp-fold etp-node-fold etp-node-static sfc-node-static" data-sfc-node="${ver}">
           <div class="etp-node-head">${window.EtfNode.headHtml(node.idx, nt.title, { titleClass: 'sfc-ver-title', pillHtml: nt.pillHtml, subHtml: nt.subHtml })}</div>
-          <div class="etp-fold-body sfc-node-body">${tableHtml}${factorsHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
+          <div class="etp-fold-body sfc-node-body">${tableHtml}${factorsHtml}${v2Analog15mHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
         </div>`;
       } else {
         const isOpen = panelEl._sfcOpen === true;
         html = `<details class="etp-fold etp-node-fold sfc-node-fold" data-sfc-node="${ver}"${isOpen ? ' open' : ''}>
           <summary class="etp-fold-summary">${window.EtfNode.summaryHtml(node.idx, nt.title, { titleClass: 'sfc-ver-title', pillHtml: nt.pillHtml, subHtml: nt.subHtml })}</summary>
-          <div class="etp-fold-body sfc-node-body">${tableHtml}${factorsHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
+          <div class="etp-fold-body sfc-node-body">${tableHtml}${factorsHtml}${v2Analog15mHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
         </details>`;
       }
     } else {
-      html = `${headHtml}${tableHtml}${factorsHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
+      html = `${headHtml}${tableHtml}${factorsHtml}${v2Analog15mHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
     }
     const sig = `${width}|${html}`;
     if (panelEl.dataset.sfcSig !== sig) {
       panelEl.dataset.sfcSig = sig;
       panelEl.innerHTML = html;
       if (bindChart) bindChart(panelEl);
+      if (isV2 && window.SiteKlineAnalog && typeof window.SiteKlineAnalog.render15m === 'function') {
+        const host15m = panelEl.querySelector('.sfc-v2-15m-host');
+        if (host15m) window.SiteKlineAnalog.render15m(host15m, { code: '513100' });
+      }
       const facDet = panelEl.querySelector('details.sfc-factors');
       if (facDet) {
         facDet.open = facOpen;

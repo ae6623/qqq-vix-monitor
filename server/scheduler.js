@@ -16,6 +16,8 @@ const { getBuybacks, warmupBuybacks } = require('../lib/buybacks');
 const { getEtf, warmupEtf, TTL_MS: ETF_REFRESH_MS } = require('../lib/etf');
 const { getEtfMidterm, warmupEtfMidterm } = require('../lib/etf-midterm');
 const { getQqqTop3Strategy, warmupQqqTop3Strategy } = require('../lib/qqq-top3-strategy');
+const { refreshAllEtf15m } = require('../lib/kline-analog');
+const { runCalibration } = require('../scripts/backtest-kline-analog');
 const { getPackFeedsJson } = require('../lib/etf-pack-feed');
 const { scheduleAligned } = require('../lib/schedule');
 const { getLihuo, warmupLihuo } = require('../lib/lihuo');
@@ -303,6 +305,25 @@ function startScheduler({ DATA_DIR, warmFromDisk, getState, refreshNow }) {
   setTimeout(runAiHeartbeat, 65000);
   setInterval(runAiHeartbeat, AI_HEARTBEAT_MS);
   setInterval(() => { try { db.aiPrune(90); } catch {} }, 24 * 3600 * 1000);
+
+  // 19. 相似 K 线 15m 增量拉取（A 股盘中每 15 分钟）与每日 Walk-Forward 校准
+  setTimeout(() => {
+    refreshAllEtf15m({ backfill: false }).catch((e) => console.warn('[kline-analog] 15m 预热失败:', e.message));
+  }, 24000);
+  setInterval(() => {
+    const bjt = new Date(Date.now() + 8 * 3600 * 1000);
+    const dow = bjt.getUTCDay();
+    const min = bjt.getUTCHours() * 60 + bjt.getUTCMinutes();
+    if (dow >= 1 && dow <= 5 && min >= 570 && min <= 905) {
+      refreshAllEtf15m({ backfill: false }).catch((e) => console.warn('[kline-analog] 15m 增量失败:', e.message));
+    }
+  }, 15 * 60 * 1000);
+  setTimeout(() => {
+    try { runCalibration('QQQ', 30, 15); } catch {}
+  }, 35000);
+  setInterval(() => {
+    try { runCalibration('QQQ', 30, 15); } catch {}
+  }, 24 * 3600 * 1000);
 }
 
 module.exports = { startScheduler };

@@ -9,6 +9,7 @@
     '/etf': [
       { id: 'etfForecastModule', title: '今日预判与实时预判历史', defaultOpen: true, lazy: false, api: '/api/etf' },
       { id: 'qqqTop3StrategyBox', title: 'QQQ 三大稳健策略', defaultOpen: true, lazy: false, api: '/api/qqq-top3-strategy' },
+      { id: 'etfAnalogBox', title: '纳指 ETF 日 K 相似形态匹配与关键点位', defaultOpen: false, lazy: true, api: '/api/etf/analog' },
       { id: 'etfMidtermBox', title: '中期选举走势对比 2026 vs 2018', defaultOpen: false, lazy: true, api: '/api/etf-midterm' },
       { id: 'etfPeersModule', title: 'A 股纳指 ETF 全市场对比', defaultOpen: false, lazy: true, api: '/api/etf-peers' },
       { id: 'etfVerdictCard', title: '场内纳指 ETF 溢价与配置综合判定', defaultOpen: false, lazy: true, api: '/api/etf' },
@@ -24,6 +25,7 @@
       { id: 'm5DecisionSection', title: 'M5+ 决策总控台', defaultOpen: true, lazy: false, api: '/api/state' },
       { id: 'rallyDriverBox', title: '上涨驱动力拆解', defaultOpen: true, lazy: false, api: '/api/rally-driver' },
       { id: 'chandongSignalBox', title: '量化 · 美股买卖点分析系统', defaultOpen: true, lazy: false, api: '/api/chandong/signal' },
+      { id: 'm5KlineAnalog', title: 'QQQ 相似 K 线形态匹配与关键点位推演', defaultOpen: true, lazy: false, api: '/api/kline-analog' },
       { id: 'strategyLabBox', title: '多策略回测与实盘加减仓引擎', defaultOpen: false, lazy: true, api: '/api/strategy-lab' },
     ],
     '/flows': [

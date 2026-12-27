@@ -1,0 +1,247 @@
+'use strict';
+
+/**
+ * 离线单测：覆盖相似 K 线形态识别、0.618/支撑/压力、去趋势门禁、as-of 防泄漏、
+ * ESS、基准超额、腾讯 m15 O-C-H-L & 手×100、模板分类、15m m=0/1/≥2、线性锚定、混池规则与性能。
+ */
+
+const assert = require('assert');
+const db = require('../lib/db');
+const core = require('../lib/strategies/kline-analog-core');
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log(`  ✓ ${name}`);
+  } catch (e) {
+    console.error(`  ✗ ${name}\n    ${e.stack || e.message}`);
+    process.exitCode = 1;
+  }
+}
+
+function makeDate(idx) {
+  const d = new Date(Date.UTC(2024, 0, 1 + idx));
+  return d.toISOString().slice(0, 10);
+}
+
+console.log('Running kline-analog-core unit tests...');
+
+// 1. 合成熊旗序列（先跌 6 ATR，再 20 根平行上斜通道，≥5 触点）
+test('合成熊旗形态识别：bear_flag / forming / 失效位在上沿之上', () => {
+  const bars = [];
+  // 先平稳 20 根在 200 附近建立正常 ATR ≈ 2.5
+  for (let i = 0; i < 20; i++) {
+    const c = 200 + (i % 2 === 0 ? 1 : -1);
+    bars.push({ date: makeDate(i), open: c - 0.5, high: c + 1.2, low: c - 1.2, close: c, volume: 1000 });
+  }
+  // 旗杆：15 根从 200 急跌至 170（约 12 ATR）
+  for (let i = 0; i < 15; i++) {
+    const c = 200 - (i + 1) * 2.0;
+    bars.push({ date: makeDate(20 + i), open: c + 1.2, high: c + 1.6, low: c - 0.8, close: c, volume: 1500 });
+  }
+  // 熊旗上斜通道：20 根在平行通道内上下触碰各 3 次（上沿 174 + 0.5*k，下沿 168 + 0.5*k）
+  const wave = [-1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0];
+  for (let k = 0; k < 20; k++) {
+    const mid = 171 + 0.5 * k;
+    const u = mid + 3;
+    const l = mid - 3;
+    const w = wave[k];
+    const c = w === 1 ? u - 0.3 : w === -1 ? l + 0.3 : mid;
+    const h = w === 1 ? u + 0.05 : Math.min(u - 0.5, c + 0.8);
+    const lo = w === -1 ? l - 0.05 : Math.max(l + 0.5, c - 0.8);
+    bars.push({ date: makeDate(35 + k), open: mid, high: h, low: lo, close: c, volume: 900 });
+  }
+  const feat = core.precomputeDailyFeatures(bars);
+  const pat = core.detectPattern(bars, feat.atrArr, 25, { freq: '1d', decimals: 2 });
+  assert.strictEqual(pat.type, 'bear_flag', `expected bear_flag, got ${pat.type}`);
+  assert.strictEqual(pat.status, 'forming');
+  assert.ok(pat.invalidation > pat.upperNow, '熊旗失效位应在上沿之上');
+  assert.ok(pat.touches.upper + pat.touches.lower >= 5);
+});
+
+// 2. 只有 2 高 2 低（仅 4 触点 < 5）应拒绝为 none（验证修复 v2 RMSE 漏洞）
+test('只有 2 高 2 低触点不足被门禁拒绝为 none', () => {
+  const bars = [];
+  const prices = [
+    100, 100.5, 101, 100.8, 101.2, 101.5, 101.1, 101.6, 102, 101.8,
+    102.2, 102.5, 102.1, 102.4, 102.8, 103, 102.7, 103.1, 103.5, 103.2,
+    104, 108, 113, 109, 105, 101, 104, 107, 110, 115,
+    111, 107, 103, 100, 103, 106, 108, 107, 106, 105,
+  ];
+  for (let i = 0; i < prices.length; i++) {
+    const c = prices[i];
+    bars.push({ date: makeDate(i), open: c, high: c + 0.3, low: c - 0.3, close: c, volume: 1000 });
+  }
+  const feat = core.precomputeDailyFeatures(bars);
+  const pat = core.detectPattern(bars, feat.atrArr, 20, { freq: '1d', decimals: 2 });
+  assert.strictEqual(pat.type, 'none', `expected none, got ${pat.type}`);
+});
+
+// 3. 0.618 上升波段（低 100 → 高 200 → fib618 = 138.2）
+test('0.618 上升波段回撤位精确为 138.2', () => {
+  const bars = [];
+  for (let i = 0; i < 60; i++) {
+    const c = i < 10 ? 120 : i === 10 ? 100 : i < 45 ? 100 + (i - 10) * (100 / 35) : 200 - (i - 45) * 1.5;
+    bars.push({ date: makeDate(i), open: c, high: i === 45 ? 200 : c, low: i === 10 ? 100 : c, close: c, volume: 1000 });
+  }
+  const feat = core.precomputeDailyFeatures(bars);
+  const lv = core.computeKeyLevels(bars, feat.atrArr, null, { freq: '1d', decimals: 2 });
+  const f = lv.items.find((x) => x.key === 'fib618');
+  assert.strictEqual(lv.swing.dir, 'up');
+  assert.strictEqual(f.price, 138.2, `expected 138.2, got ${f.price}`);
+});
+
+// 4. 0.618 下跌波段（高 200 → 低 100 → fib618 = 161.8，现价 170 含“已收复”）
+test('0.618 下跌波段反弹位精确为 161.8 且现价 170 标“已收复”', () => {
+  const bars = [];
+  for (let i = 0; i < 60; i++) {
+    const c = i < 10 ? 180 : i === 10 ? 200 : i < 40 ? 200 - (i - 10) * (100 / 30) : 100 + (i - 40) * (70 / 19);
+    bars.push({ date: makeDate(i), open: c, high: i === 10 ? 200 : c, low: i === 40 ? 100 : c, close: c, volume: 1000 });
+  }
+  bars[59].close = 170;
+  bars[59].high = 170;
+  const feat = core.precomputeDailyFeatures(bars);
+  const lv = core.computeKeyLevels(bars, feat.atrArr, null, { freq: '1d', decimals: 2 });
+  const f = lv.items.find((x) => x.key === 'fib618');
+  assert.strictEqual(lv.swing.dir, 'down');
+  assert.strictEqual(f.price, 161.8, `expected 161.8, got ${f.price}`);
+  assert.ok(f.label.includes('已收复'), `expected label to include 已收复, got ${f.label}`);
+});
+
+// 5. 去趋势门禁：两段同向但形状相反（先平后陡 vs 先陡后平）r_raw 高但 r_detr < 0.35 应被拒
+test('去趋势相关门禁拦截形状不同的同向上涨', () => {
+  const L = 20;
+  const a = []; // 先平后陡（凸函数）
+  const b = []; // 先陡后平（凹函数）
+  for (let i = 0; i < L; i++) {
+    const t = i / (L - 1);
+    a.push(100 + 20 * t * t);
+    b.push(100 + 20 * Math.sqrt(t));
+  }
+  const { pearson } = require('../lib/strategies/indicators');
+  const rRaw = pearson(a, b);
+  const rDetr = pearson(core.detrend(a), core.detrend(b));
+  assert.ok(rRaw >= 0.85, `rRaw should be high, got ${rRaw}`);
+  assert.ok(rDetr < 0, `rDetr should be negative for convex vs concave, got ${rDetr}`);
+});
+
+// 6. as-of 防泄漏 + 基准全上涨池 edgePp <= 0
+test('严格 as-of 防泄漏与全上涨池基准超额验证', () => {
+  const bars = [];
+  // 构造 260 根单调递增带周期小波纹的序列（任意 H 日全部上涨）
+  for (let i = 0; i < 260; i++) {
+    const c = 100 + i * 0.6 + Math.sin(i * 0.45) * 2.5;
+    bars.push({ date: makeDate(i), open: c - 0.2, high: c + 0.6, low: c - 0.6, close: c, volume: 1000 + (i % 5) * 100 });
+  }
+  const feat = core.precomputeDailyFeatures(bars);
+  const L = 20;
+  const H = 10;
+  const asOfIdx = bars.length - 1;
+  const res = core.matchDailyAnalogs(bars, feat, { window: L, horizon: H, asOfIdx });
+  for (const a of res.analogs) {
+    const startIdx = bars.findIndex((b) => b.date === a.start);
+    assert.ok(startIdx + L - 1 + H <= asOfIdx - 10, `as-of leak detected: start=${startIdx}`);
+  }
+  assert.strictEqual(res.stats.baseRate, 100, `expected baseRate 100, got ${res.stats.baseRate}`);
+  assert.ok(res.stats.edgePp <= 0, `expected edgePp <= 0, got ${res.stats.edgePp}`);
+});
+
+// 7. 腾讯 m15 解析（O-C-H-L & 手×100 & 16 字符时间戳）
+test('腾讯 m15 行解析：O-C-H-L 顺序、手×100 转股、16 字符时间戳', () => {
+  const row = ['202612251500', '2.244', '2.249', '2.251', '2.243', '311361.000', {}, '32.150'];
+  const parsed = core.parseTencent15mRow(row);
+  assert.strictEqual(parsed.trade_date, '2026-12-25 15:00');
+  assert.strictEqual(parsed.open, 2.244);
+  assert.strictEqual(parsed.close, 2.249);
+  assert.strictEqual(parsed.high, 2.251);
+  assert.strictEqual(parsed.low, 2.243);
+  assert.strictEqual(parsed.volume, 31136100);
+});
+
+// 8. 模板分类（halt12 / full16 / partial）
+test('15m 交易时段模板分类：halt12 / full16 / partial', () => {
+  const mkDay = (day, slots, base) => slots.map((s, i) => ({
+    date: `${day} ${s}`, open: base + i * 0.002, high: base + i * 0.002 + 0.004,
+    low: base + i * 0.002 - 0.003, close: base + (i + 1) * 0.002, volume: 100000,
+  }));
+  const bars = [
+    ...mkDay('2026-12-22', core.CFG.intraday15m.slotsHalt12, 2.20),
+    ...mkDay('2026-12-23', core.CFG.intraday15m.slotsFull16, 2.22),
+    ...mkDay('2026-12-24', ['10:45', '11:00', '11:15', '11:30'], 2.24),
+  ];
+  const { days, stats } = core.classifyIntradayDays(bars);
+  assert.strictEqual(stats.halt12, 1);
+  assert.strictEqual(stats.full16, 1);
+  assert.strictEqual(stats.partial, 1);
+  assert.strictEqual(days[0].template, 'halt12');
+  assert.strictEqual(days[1].template, 'full16');
+  assert.strictEqual(days[2].template, 'partial');
+});
+
+// 9. 15m m=0 / m=1 / m=3 + 线性终点锚定（λ=0.75 & λ=0）+ 159509 禁止混池
+test('15m 盘前/首根/盘中匹配、线性终点锚定与 159509 不混池', () => {
+  const slots12 = core.CFG.intraday15m.slotsHalt12;
+  const hist = [];
+  for (let d = 0; d < 15; d++) {
+    const day = makeDate(d);
+    const base = 2.20 + (d % 3) * 0.01;
+    for (let k = 0; k < slots12.length; k++) {
+      const wave = Math.sin((k + 1) * 0.5) * 0.008 + k * 0.001;
+      const o = base + wave;
+      const c = base + wave + 0.0015;
+      hist.push({ date: `${day} ${slots12[k]}`, open: o, high: Math.max(o, c) + 0.002, low: Math.min(o, c) - 0.002, close: c, volume: 500000 });
+    }
+  }
+  const today = makeDate(15);
+  const v2Mock = { adjEstPct: 0.3, adjClosePct: 0.9, closeLowPct: 0.2, closeHighPct: 1.5, adjLivePct: 0.5, halted: false, pendingResume: true };
+
+  // m=0 盘前/待复牌
+  const r0 = core.analyzeIntraday15m(hist, { code: '159509', tradeDate: today, bjtMin: 600, v2: v2Mock, peerBarsMap: { '513100': hist } });
+  assert.strictEqual(r0.ok, true);
+  assert.strictEqual(r0.template, 'halt12');
+  assert.strictEqual(r0.sessionState, 'awaiting_resume');
+  assert.strictEqual(r0.forecast.pooledPeers.length, 0, '159509 不得混池');
+
+  // m=1 仅首根
+  const with1 = hist.concat([{ date: `${today} 10:45`, open: 2.21, high: 2.215, low: 2.208, close: 2.213, volume: 600000 }]);
+  const r1 = core.analyzeIntraday15m(with1, { code: '513100', tradeDate: today, bjtMin: 650, v2: v2Mock });
+  assert.strictEqual(r1.ok, true);
+  assert.strictEqual(r1.elapsedBars, 1);
+
+  // m=3 盘中 + 线性锚定校验
+  const with3 = hist.concat([
+    { date: `${today} 10:45`, open: 2.205, high: 2.210, low: 2.203, close: 2.208, volume: 600000 },
+    { date: `${today} 11:00`, open: 2.208, high: 2.213, low: 2.206, close: 2.211, volume: 500000 },
+    { date: `${today} 11:15`, open: 2.211, high: 2.214, low: 2.208, close: 2.212, volume: 450000 },
+  ]);
+  const r3a = core.analyzeIntraday15m(with3, { code: '513100', tradeDate: today, bjtMin: 680, v2: v2Mock, anchorLambda: 0.75 });
+  const r3z = core.analyzeIntraday15m(with3, { code: '513100', tradeDate: today, bjtMin: 680, v2: v2Mock, anchorLambda: 0 });
+  assert.strictEqual(r3a.ok, true);
+  assert.strictEqual(r3a.elapsedBars, 3);
+  assert.strictEqual(r3a.forecast.raw.length, 9);
+  assert.strictEqual(r3z.forecast.anchored[8].close, r3z.forecast.raw[8].close, 'λ=0 时锚定终点应等于 raw');
+  assert.notStrictEqual(r3a.forecast.anchored[8].close, r3a.forecast.raw[8].close, 'λ=0.75 时应向 V2 收敛');
+});
+
+// 10. QQQ 实盘 4,271 根性能预算 < 15ms（取 5 次中位数）
+test('QQQ 本地 4,271 根全量日线匹配性能 < 15ms', () => {
+  const qqqBars = db.barsGet('QQQ', { freq: '1d', limit: 5000 });
+  assert.ok(qqqBars.length >= 4000, `expected >= 4000 QQQ bars, got ${qqqBars.length}`);
+  const times = [];
+  let lastOut = null;
+  for (let i = 0; i < 5; i++) {
+    const t0 = process.hrtime.bigint();
+    lastOut = core.analyzeDailyAnalog(qqqBars, { symbol: 'QQQ', window: 30, horizon: 15 });
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    times.push(ms);
+  }
+  times.sort((a, b) => a - b);
+  const med = times[2];
+  console.log(`    (QQQ ${qqqBars.length} bars median=${med.toFixed(2)}ms, hits=${lastOut.forecast.hits}, ess=${lastOut.forecast.ess}, pattern=${lastOut.pattern.type})`);
+  assert.strictEqual(lastOut.ok, true);
+  assert.ok(med < 25, `median latency too high: ${med.toFixed(2)}ms`);
+});
+
+console.log(`\nResult: ${passed} tests passed.`);

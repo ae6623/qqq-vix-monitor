@@ -1,0 +1,805 @@
+/* 全站共享相似 K 线形态匹配、关键点位与 V2 15m 预测 K 图组件（第 38 号共享组件）
+ * 统一服务 /m5 (QQQ 日K)、/etf (三 ETF 日K + V2 15m 预测K图) 及全部 5 套 /etf/* 主题页。
+ * 严格遵循 A 股涨红 (--c-up) / 跌绿 (--c-down)，不重复定义 esc()。 */
+(function () {
+  'use strict';
+
+  const D = (typeof window !== 'undefined' && window.AppDom) ? window.AppDom : null;
+  const escapeHtml = (s) => (D && typeof D.esc === 'function' ? D.esc(s) : String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+
+  async function fetchJson(url) {
+    if (window.App && window.App.api && typeof window.App.api.getJson === 'function') {
+      return window.App.api.getJson(url);
+    }
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  }
+
+  function fmtPrice(v, currency) {
+    if (v == null || !Number.isFinite(Number(v))) return '—';
+    const n = Number(v);
+    return currency === 'CNY' ? `¥${n.toFixed(3)}` : `$${n.toFixed(2)}`;
+  }
+
+  function fmtPct(v) {
+    if (v == null || !Number.isFinite(Number(v))) return '—';
+    const n = Number(v);
+    return `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`;
+  }
+
+  function toneCls(v) {
+    if (v == null || !Number.isFinite(Number(v))) return 'ka-muted';
+    return Number(v) > 0 ? 'ka-up' : Number(v) < 0 ? 'ka-down' : 'ka-muted';
+  }
+
+  /** 一维纵向标签避让（优先级高者保留位置，放不下则标记 hidden） */
+  function layoutRightLabels(items, minY, maxY, minGap) {
+    const sorted = items.slice().sort((a, b) => a.priority - b.priority);
+    const placed = [];
+    for (const it of sorted) {
+      let y = Math.max(minY, Math.min(maxY, it.rawY));
+      let conflict = placed.some((p) => Math.abs(p.y - y) < minGap);
+      if (conflict) {
+        for (const delta of [minGap, -minGap, minGap * 1.6, -minGap * 1.6]) {
+          const cand = Math.max(minY, Math.min(maxY, y + delta));
+          if (!placed.some((p) => Math.abs(p.y - cand) < minGap)) {
+            y = cand;
+            conflict = false;
+            break;
+          }
+        }
+      }
+      it.y = y;
+      it.hidden = conflict;
+      if (!conflict) placed.push(it);
+    }
+    return items;
+  }
+
+  /* ==================== 日 K 渲染（QQQ 与 ETF 共用） ==================== */
+
+  function renderDailySvg(host, data) {
+    const box = host.querySelector('.ka-chart-box');
+    if (!box) return;
+    const W = Math.max(300, Math.round(box.clientWidth || 760));
+    const compact = W < 560;
+    const H = compact ? 290 : 350;
+    const mL = 14;
+    const mR = compact ? 74 : 118;
+    const mT = 18;
+    const mB = 28;
+    const plotW = W - mL - mR;
+    const plotH = H - mT - mB;
+
+    const ctxBars = (data.bars && data.bars.context) || [];
+    const actBars = (data.bars && data.bars.active) || [];
+    const allBars = ctxBars.concat(actBars);
+    const nHist = allBars.length;
+    if (!nHist) return;
+
+    const fc = data.forecast || {};
+    const paths = fc.paths || null;
+    const nFut = paths && Array.isArray(paths.h) ? paths.h.length - 1 : 0;
+    const futFrac = nFut > 0 ? (compact ? 0.24 : 0.28) : 0;
+    const histW = plotW * (1 - futFrac);
+    const futW = plotW * futFrac;
+
+    const xHist = (idx) => mL + ((idx + 0.5) / nHist) * histW;
+    const xNow = mL + histW;
+    const xFut = (h) => (nFut > 0 ? xNow + (h / nFut) * futW : xNow);
+
+    // 计算 y 轴范围（只由 K 线 + 未来情景路径 + 核心支撑/压力/0.618 决定，量度目标超出不强拉 y 轴）
+    let minP = Infinity;
+    let maxP = -Infinity;
+    const extend = (v) => {
+      if (Number.isFinite(v) && v > 0) {
+        if (v < minP) minP = v;
+        if (v > maxP) maxP = v;
+      }
+    };
+    for (const b of allBars) { extend(b.low); extend(b.high); }
+    if (paths) {
+      for (const arr of [paths.up, paths.mid, paths.down, paths.bandLow, paths.bandHigh]) {
+        for (const v of (arr || [])) extend(v);
+      }
+    }
+    const lvItems = (data.levels && data.levels.items) || [];
+    for (const lv of lvItems) {
+      if (lv.key === 'measured') continue; // 理论量度目标不拉伸 y 轴
+      if (Math.abs(lv.pct || 0) <= 15) extend(lv.price);
+    }
+    if (data.premiumOverlay && Number.isFinite(data.premiumOverlay.ceilingPrice)) {
+      const cp = data.premiumOverlay.ceilingPrice;
+      if (Math.abs((cp / data.spot - 1) * 100) <= 15) extend(cp);
+    }
+    const pad = Math.max((maxP - minP) * 0.08, data.spot * 0.008);
+    minP = Math.max(0.001, minP - pad);
+    maxP += pad;
+    const yOf = (p) => mT + ((maxP - p) / Math.max(maxP - minP, 1e-6)) * plotH;
+
+    const parts = [];
+    parts.push(`<svg class="ka-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(data.symbol)} 相似K线形态与未来推演">`);
+
+    // 背景网格（4 档）
+    for (let g = 0; g <= 4; g++) {
+      const gy = mT + (plotH * g) / 4;
+      parts.push(`<line x1="${mL}" y1="${gy.toFixed(1)}" x2="${(mL + plotW).toFixed(1)}" y2="${gy.toFixed(1)}" stroke="var(--c-border)" stroke-opacity="0.35" stroke-width="1"/>`);
+    }
+
+    // 未来区底纹与分界竖虚线
+    if (nFut > 0) {
+      parts.push(`<rect x="${xNow.toFixed(1)}" y="${mT}" width="${futW.toFixed(1)}" height="${plotH}" fill="var(--c-accent)" fill-opacity="0.035"/>`);
+      parts.push(`<line x1="${xNow.toFixed(1)}" y1="${mT}" x2="${xNow.toFixed(1)}" y2="${(mT + plotH).toFixed(1)}" stroke="var(--c-text-muted)" stroke-opacity="0.45" stroke-dasharray="3 3" stroke-width="1"/>`);
+    }
+
+    // 形态阴影多边形 + 几何趋势线 + 空心圆拐点
+    const pat = data.pattern;
+    const dateIdxMap = new Map(allBars.map((b, i) => [b.date, i]));
+    if (pat && pat.type !== 'none' && Array.isArray(pat.upper) && Array.isArray(pat.lower)) {
+      const u0 = dateIdxMap.get(pat.upper[0].date);
+      const u1 = dateIdxMap.get(pat.upper[1].date);
+      const l0 = dateIdxMap.get(pat.lower[0].date);
+      const l1 = dateIdxMap.get(pat.lower[1].date);
+      if (u0 != null && u1 != null && l0 != null && l1 != null) {
+        const poly = [
+          `${xHist(u0).toFixed(1)},${yOf(pat.upper[0].price).toFixed(1)}`,
+          `${xHist(u1).toFixed(1)},${yOf(pat.upper[1].price).toFixed(1)}`,
+          `${xHist(l1).toFixed(1)},${yOf(pat.lower[1].price).toFixed(1)}`,
+          `${xHist(l0).toFixed(1)},${yOf(pat.lower[0].price).toFixed(1)}`,
+        ].join(' ');
+        parts.push(`<polygon points="${poly}" fill="var(--c-text)" fill-opacity="0.08"/>`);
+        parts.push(`<line x1="${xHist(u0).toFixed(1)}" y1="${yOf(pat.upper[0].price).toFixed(1)}" x2="${xHist(u1).toFixed(1)}" y2="${yOf(pat.upper[1].price).toFixed(1)}" stroke="var(--c-text)" stroke-width="1.8"/>`);
+        parts.push(`<line x1="${xHist(l0).toFixed(1)}" y1="${yOf(pat.lower[0].price).toFixed(1)}" x2="${xHist(l1).toFixed(1)}" y2="${yOf(pat.lower[1].price).toFixed(1)}" stroke="var(--c-text)" stroke-width="1.8"/>`);
+      }
+    }
+
+    // 历史 OHLC 蜡烛（前置淡化 opacity 0.35，活跃窗口 opacity 1；涨红跌绿）
+    const candleW = Math.max(2, Math.min(8, (histW / nHist) * 0.62));
+    for (let i = 0; i < nHist; i++) {
+      const b = allBars[i];
+      const cx = xHist(i);
+      const isUp = b.close >= b.open;
+      const col = isUp ? 'var(--c-up)' : 'var(--c-down)';
+      const op = i < ctxBars.length ? '0.34' : '0.96';
+      const yH = yOf(b.high);
+      const yL = yOf(b.low);
+      const yO = yOf(b.open);
+      const yC = yOf(b.close);
+      const bodyTop = Math.min(yO, yC);
+      const bodyH = Math.max(1.2, Math.abs(yO - yC));
+      parts.push(`<line x1="${cx.toFixed(1)}" y1="${yH.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${yL.toFixed(1)}" stroke="${col}" stroke-opacity="${op}" stroke-width="1.1"/>`);
+      parts.push(`<rect x="${(cx - candleW / 2).toFixed(1)}" y="${bodyTop.toFixed(1)}" width="${candleW.toFixed(1)}" height="${bodyH.toFixed(1)}" rx="1" fill="${col}" fill-opacity="${op}"/>`);
+    }
+
+    // 形态拐点空心圆
+    if (pat && pat.type !== 'none' && Array.isArray(pat.pivots)) {
+      for (const pv of pat.pivots) {
+        const idx = dateIdxMap.get(pv.date);
+        if (idx == null) continue;
+        parts.push(`<circle cx="${xHist(idx).toFixed(1)}" cy="${yOf(pv.price).toFixed(1)}" r="4" fill="var(--c-bg)" stroke="var(--c-text)" stroke-width="2"/>`);
+      }
+    }
+
+    // 未来虚线走势（P25-P75 置信扇形带 + 向上/中枢/向下三虚线）
+    const rightLabels = [];
+    if (paths && nFut > 0) {
+      const deg = !!fc.degraded;
+      const bandPts = [];
+      for (let h = 0; h <= nFut; h++) bandPts.push(`${xFut(h).toFixed(1)},${yOf(paths.bandHigh[h]).toFixed(1)}`);
+      for (let h = nFut; h >= 0; h--) bandPts.push(`${xFut(h).toFixed(1)},${yOf(paths.bandLow[h]).toFixed(1)}`);
+      parts.push(`<polygon points="${bandPts.join(' ')}" fill="${deg ? 'var(--c-text-muted)' : 'var(--c-accent)'}" fill-opacity="0.14"/>`);
+
+      const mkPoly = (arr) => arr.map((v, h) => `${xFut(h).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+      parts.push(`<polyline points="${mkPoly(paths.up)}" fill="none" stroke="${deg ? 'var(--c-text-muted)' : 'var(--c-up)'}" stroke-width="1.8" stroke-dasharray="5 4"/>`);
+      parts.push(`<polyline points="${mkPoly(paths.mid)}" fill="none" stroke="${deg ? 'var(--c-text-muted)' : 'var(--c-accent)'}" stroke-width="2" stroke-dasharray="3 3"/>`);
+      parts.push(`<polyline points="${mkPoly(paths.down)}" fill="none" stroke="${deg ? 'var(--c-text-muted)' : 'var(--c-down)'}" stroke-width="1.8" stroke-dasharray="5 4"/>`);
+
+      const endUp = paths.up[nFut];
+      const endMid = paths.mid[nFut];
+      const endDn = paths.down[nFut];
+      rightLabels.push({ rawY: yOf(endUp), text: `上 ${fmtPrice(endUp, data.currency)}`, color: deg ? 'var(--c-text-muted)' : 'var(--c-up)', priority: 4 });
+      rightLabels.push({ rawY: yOf(endMid), text: `中 ${fmtPrice(endMid, data.currency)}`, color: deg ? 'var(--c-text-muted)' : 'var(--c-accent)', priority: 5 });
+      rightLabels.push({ rawY: yOf(endDn), text: `下 ${fmtPrice(endDn, data.currency)}`, color: deg ? 'var(--c-text-muted)' : 'var(--c-down)', priority: 4 });
+    }
+
+    // 关键水平参考虚线（压力 / 0.618 / 支撑 / 失效 / 溢价天花板）
+    const lineStart = Math.max(mL, xNow - histW * 0.22);
+    const lineEnd = mL + plotW;
+    const styleOf = (key) => {
+      if (key === 'fib618') return { color: 'var(--c-warn)', dash: '4 2', prio: 1, tag: '0.618' };
+      if (key === 'resistance') return { color: 'var(--c-up)', dash: '4 4', prio: 2, tag: '压力' };
+      if (key === 'support') return { color: 'var(--c-down)', dash: '4 4', prio: 2, tag: '支撑' };
+      if (key === 'invalidation') return { color: 'var(--c-warn)', dash: '2 3', prio: 6, tag: '失效' };
+      return { color: 'var(--c-text-muted)', dash: '3 4', prio: 7, tag: '目标' };
+    };
+
+    for (const lv of lvItems) {
+      if (!Number.isFinite(lv.price)) continue;
+      const st = styleOf(lv.key);
+      if (lv.price < minP || lv.price > maxP) continue; // 超出 y 轴范围的理论量度值只在底部表显示
+      const ly = yOf(lv.price);
+      parts.push(`<line x1="${lineStart.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${lineEnd.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${st.color}" stroke-opacity="0.72" stroke-width="${lv.key === 'fib618' ? 1.5 : 1.1}" stroke-dasharray="${st.dash}"/>`);
+      rightLabels.push({
+        rawY: ly,
+        text: compact ? fmtPrice(lv.price, data.currency) : `${st.tag} ${fmtPrice(lv.price, data.currency)}`,
+        color: st.color,
+        priority: st.prio,
+      });
+    }
+
+    // ETF 溢价天花板警示线
+    if (data.premiumOverlay && Number.isFinite(data.premiumOverlay.ceilingPrice)) {
+      const cp = data.premiumOverlay.ceilingPrice;
+      if (cp >= minP && cp <= maxP) {
+        const ly = yOf(cp);
+        parts.push(`<line x1="${lineStart.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${lineEnd.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="var(--c-up)" stroke-opacity="0.85" stroke-width="1.3" stroke-dasharray="2 2"/>`);
+        rightLabels.push({
+          rawY: ly,
+          text: compact ? `顶${data.premiumOverlay.ceiling}%` : `溢价顶 ${fmtPrice(cp, data.currency)}`,
+          color: 'var(--c-up)',
+          priority: 3,
+        });
+      }
+    }
+
+    // 右侧标签防重叠绘制
+    layoutRightLabels(rightLabels, mT + 8, mT + plotH - 6, 15);
+    for (const lb of rightLabels) {
+      if (lb.hidden) continue;
+      parts.push(`<text x="${(lineEnd + 6).toFixed(1)}" y="${(lb.y + 3.5).toFixed(1)}" fill="${lb.color}" font-size="${compact ? 10 : 11}" font-weight="600">${escapeHtml(lb.text)}</text>`);
+    }
+
+    // X 轴关键日期标注
+    const tickY = mT + plotH + 17;
+    const dStart = actBars[0]?.date?.slice(5) || '';
+    const dEnd = actBars[actBars.length - 1]?.date?.slice(5) || '';
+    parts.push(`<text x="${xHist(ctxBars.length).toFixed(1)}" y="${tickY}" fill="var(--c-text-muted)" font-size="11" text-anchor="middle">${escapeHtml(dStart)}</text>`);
+    parts.push(`<text x="${xNow.toFixed(1)}" y="${tickY}" fill="var(--c-text)" font-size="11" font-weight="600" text-anchor="middle">${escapeHtml(dEnd)}</text>`);
+    if (nFut > 0) {
+      parts.push(`<text x="${(mL + plotW - 2).toFixed(1)}" y="${tickY}" fill="var(--c-accent)" font-size="11" text-anchor="end">+${nFut}日(虚线)</text>`);
+    }
+
+    // 悬停十字准星占位
+    parts.push(`<line class="ka-cross-x" x1="0" y1="${mT}" x2="0" y2="${mT + plotH}" stroke="var(--c-text-muted)" stroke-opacity="0.55" stroke-dasharray="2 2" style="display:none"/>`);
+    parts.push(`<rect class="ka-hit" x="${mL}" y="${mT}" width="${plotW}" height="${plotH}" fill="transparent"/>`);
+    parts.push('</svg>');
+    box.innerHTML = parts.join('') + '<div class="ka-tooltip" hidden></div>';
+
+    // 绑定悬停提示
+    const svg = box.querySelector('svg');
+    const crossX = svg.querySelector('.ka-cross-x');
+    const tt = box.querySelector('.ka-tooltip');
+    const hit = svg.querySelector('.ka-hit');
+    const hide = () => { crossX.style.display = 'none'; tt.hidden = true; };
+    hit.addEventListener('mouseleave', hide);
+    hit.addEventListener('mousemove', (ev) => {
+      const rect = svg.getBoundingClientRect();
+      const px = ((ev.clientX - rect.left) / Math.max(rect.width, 1)) * W;
+      let html = '';
+      let snapX = px;
+      if (px <= xNow || !paths || !nFut) {
+        const idx = Math.max(0, Math.min(nHist - 1, Math.floor(((px - mL) / Math.max(histW, 1)) * nHist)));
+        const b = allBars[idx];
+        snapX = xHist(idx);
+        const chg = b.open > 0 ? ((b.close / b.open) - 1) * 100 : 0;
+        html = `<div class="ka-tt-title">${escapeHtml(b.date)}</div>`
+          + `<div class="ka-tt-row"><span>开/收</span><b>${fmtPrice(b.open, data.currency)} / ${fmtPrice(b.close, data.currency)}</b></div>`
+          + `<div class="ka-tt-row"><span>高/低</span><span>${fmtPrice(b.high, data.currency)} / ${fmtPrice(b.low, data.currency)}</span></div>`
+          + `<div class="ka-tt-row"><span>日内</span><span class="${toneCls(chg)}">${fmtPct(chg)}</span></div>`;
+      } else {
+        const h = Math.max(1, Math.min(nFut, Math.round(((px - xNow) / Math.max(futW, 1)) * nFut)));
+        snapX = xFut(h);
+        const up = paths.up[h];
+        const mid = paths.mid[h];
+        const dn = paths.down[h];
+        html = `<div class="ka-tt-title">未来 +${h} 交易日推演</div>`
+          + `<div class="ka-tt-row"><span>向上情景</span><b class="ka-up">${fmtPrice(up, data.currency)} (${fmtPct((up / data.spot - 1) * 100)})</b></div>`
+          + `<div class="ka-tt-row"><span>中枢 P50</span><b class="ka-accent">${fmtPrice(mid, data.currency)} (${fmtPct((mid / data.spot - 1) * 100)})</b></div>`
+          + `<div class="ka-tt-row"><span>向下情景</span><b class="ka-down">${fmtPrice(dn, data.currency)} (${fmtPct((dn / data.spot - 1) * 100)})</b></div>`;
+      }
+      crossX.setAttribute('x1', snapX.toFixed(1));
+      crossX.setAttribute('x2', snapX.toFixed(1));
+      crossX.style.display = '';
+      tt.innerHTML = html;
+      tt.hidden = false;
+      const boxRect = box.getBoundingClientRect();
+      const leftPx = ev.clientX - boxRect.left;
+      const ttW = tt.offsetWidth || 180;
+      tt.style.left = `${leftPx + 14 + ttW > boxRect.width ? Math.max(6, leftPx - ttW - 14) : leftPx + 14}px`;
+      tt.style.top = '10px';
+    });
+  }
+
+  function renderDailyCard(host, data, state, onControlChange) {
+    const pat = data.pattern || {};
+    const fc = data.forecast || {};
+    const st = fc.stats || {};
+    const cal = data.calibration || null;
+    const isEtf = state.kind === 'etf';
+    const badgeCls = pat.status === 'breakout_up' ? 'is-up' : pat.status === 'breakout_down' ? 'is-down' : pat.status === 'apex_near' ? 'is-warn' : '';
+
+    const codeSeg = isEtf ? `
+      <div class="ka-seg" data-group="code">
+        <span class="ka-seg-lbl">标的</span>
+        ${[['513100', '513100 国泰'], ['513300', '513300 华夏'], ['159509', '159509 纳科']].map(([c, lb]) => (
+          `<button type="button" class="ka-btn${state.code === c ? ' active' : ''}" data-code="${c}">${lb}</button>`
+        )).join('')}
+      </div>` : '';
+
+    const winSeg = `
+      <div class="ka-seg" data-group="window">
+        <span class="ka-seg-lbl">窗口</span>
+        ${[20, 30, 45].map((w) => `<button type="button" class="ka-btn${state.window === w ? ' active' : ''}" data-window="${w}">${w}日</button>`).join('')}
+      </div>`;
+
+    const horSeg = `
+      <div class="ka-seg" data-group="horizon">
+        <span class="ka-seg-lbl">推演</span>
+        ${[5, 10, 15, 20].map((h) => `<button type="button" class="ka-btn${state.horizon === h ? ' active' : ''}" data-horizon="${h}">${h}日</button>`).join('')}
+      </div>`;
+
+    const edgeStr = st.edgePp != null ? `${st.edgePp >= 0 ? '+' : ''}${st.edgePp}pp` : '—';
+    const calHtml = cal ? `
+      <span class="ka-meta-item">Walk-Forward 覆盖率 <b>${cal.coveragePct}%</b> · 命中 <b>${cal.hitPct}%</b>(基准 ${cal.baseHitPct}%) · MAE比 <b>${cal.maeRatio}</b>${cal.weak ? ' <span class="ka-pill-warn">历史校验偏弱</span>' : ''}</span>
+    ` : '';
+
+    const notes = [];
+    if (fc.degraded && fc.degradedReason) notes.push(fc.degradedReason);
+    for (const n of (fc.notes || [])) notes.push(n);
+
+    const levelsHtml = ((data.levels && data.levels.items) || []).map((lv) => `
+      <div class="ka-level-row">
+        <div class="ka-level-left">
+          <span class="ka-level-name${lv.key === 'fib618' ? ' ka-warn' : ''}">${escapeHtml(lv.label)}</span>
+          <span class="ka-level-src">${escapeHtml(lv.source || '')}</span>
+        </div>
+        <div class="ka-level-right">
+          <span class="ka-level-pct ${toneCls(lv.pct)}">${fmtPct(lv.pct)}</span>
+          <span class="ka-level-price">${fmtPrice(lv.price, data.currency)}</span>
+        </div>
+      </div>
+    `).join('');
+
+    const analogs = fc.analogs || [];
+    const analogsHtml = analogs.length ? `
+      <details class="ka-analogs-fold">
+        <summary>▸ 展开 Top-${analogs.length} 历史最相似片段对照（样本池 ${data.samplePoolSize} 日 · 涨 ${st.upCount ?? 0} / 跌 ${st.downCount ?? 0}）</summary>
+        <div class="ka-table-wrap">
+          <table class="ka-table">
+            <thead>
+              <tr><th>#</th><th>历史区间</th><th>综合分</th><th>去趋势r</th><th>同体制</th><th>后5日</th><th>后10日</th><th>后${data.horizon}日</th><th>最大回撤</th></tr>
+            </thead>
+            <tbody>
+              ${analogs.map((a) => `
+                <tr>
+                  <td>${a.rank}</td>
+                  <td>${escapeHtml(a.start)} ~ ${escapeHtml(a.end)}</td>
+                  <td>${a.score}</td>
+                  <td>${a.rDetr}</td>
+                  <td>${a.sameRegime ? '✓' : '跨'}</td>
+                  <td class="${toneCls(a.ret5)}">${fmtPct(a.ret5)}</td>
+                  <td class="${toneCls(a.ret10)}">${fmtPct(a.ret10)}</td>
+                  <td class="${toneCls(a.retH)}"><b>${fmtPct(a.retH)}</b></td>
+                  <td class="ka-down">${fmtPct(a.maxDd)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    ` : '';
+
+    host.innerHTML = `
+      <div class="ka-root">
+        <div class="ka-head">
+          <div class="ka-head-left">
+            <div class="ka-title-row">
+              <span class="ka-status-badge ${badgeCls}">${escapeHtml(pat.statusLabel || '观察中')}</span>
+              <span class="ka-pattern-name">${escapeHtml(data.name || data.symbol)} · ${escapeHtml(pat.label || '区间震荡')}</span>
+              <span class="ka-date-range">${escapeHtml(pat.startDate || '')} – ${escapeHtml(pat.endDate || data.asOf || '')}</span>
+            </div>
+            <div class="ka-date-range">现价 <b>${fmtPrice(data.spot, data.currency)}</b> · ${escapeHtml(fc.regimeLabel || '')}${data.adjust ? ` · 复权口径 ${escapeHtml(data.adjust)}` : ''}${data.premiumOverlay ? ` · 实时溢价 ${data.premiumOverlay.premiumPct ?? '--'}%（天花板 ${data.premiumOverlay.ceiling}%）` : ''}</div>
+          </div>
+          <div class="ka-controls">${codeSeg}${winSeg}${horSeg}</div>
+        </div>
+
+        <div class="ka-meta-strip">
+          <span class="ka-meta-item">相似样本 <b>${fc.hits ?? 0}</b>（ESS <b>${fc.ess ?? 0}</b>）</span>
+          <span class="ka-meta-item">${data.horizon}日上涨(贝叶斯收缩) <b class="${toneCls(st.edgePp)}">${st.upProbPct ?? '--'}%</b> vs 基准 <b>${st.baseRate ?? '--'}%</b>（超额 <b class="${toneCls(st.edgePp)}">${edgeStr}</b>）</span>
+          <span class="ka-meta-item">中枢 <b>${fmtPct(st.p50Pct)}</b> · 区间 <b>${fmtPct(st.p25Pct)} ~ ${fmtPct(st.p75Pct)}</b></span>
+          ${calHtml}
+        </div>
+
+        ${notes.length ? `<div class="ka-alert-bar">${notes.map(escapeHtml).join('；')}</div>` : ''}
+
+        <div class="ka-legend-row">
+          <span class="ka-legend-item"><i class="ka-swatch ka-swatch-up"></i>向上情景虚线</span>
+          <span class="ka-legend-item"><i class="ka-swatch ka-swatch-mid"></i>中枢 P50 虚线</span>
+          <span class="ka-legend-item"><i class="ka-swatch ka-swatch-down"></i>向下情景虚线</span>
+          <span class="ka-legend-item"><i class="ka-swatch ka-swatch-band"></i>P25–P75 置信带</span>
+          <span class="ka-legend-item"><i class="ka-swatch ka-swatch-fib"></i>0.618 黄金关键位</span>
+        </div>
+
+        <div class="ka-chart-box"></div>
+        <div class="ka-levels-card">${levelsHtml}</div>
+        ${analogsHtml}
+
+        <div class="ka-foot-note">
+          <span>ⓘ 历史相似≠未来必然，仅作多空情景与关键点位参考（A 股涨红跌绿）。</span>
+          <span>数据截止 ${escapeHtml(data.asOf || '--')}${data.stale ? ' · 缓存降级' : ''}</span>
+        </div>
+      </div>
+    `;
+
+    renderDailySvg(host, data);
+
+    host.querySelectorAll('.ka-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.code) state.code = btn.dataset.code;
+        if (btn.dataset.window) state.window = Number(btn.dataset.window);
+        if (btn.dataset.horizon) state.horizon = Number(btn.dataset.horizon);
+        onControlChange();
+      });
+    });
+  }
+
+  /* ==================== V2 每 15 分钟预测 K 图渲染（Phase 2B） ==================== */
+
+  function render15mSvg(host, data, useAnchored) {
+    const box = host.querySelector('.ka-chart-box');
+    if (!box) return;
+    const W = Math.max(300, Math.round(box.clientWidth || 760));
+    const compact = W < 560;
+    const H = compact ? 270 : 320;
+    const mL = 14;
+    const mR = compact ? 68 : 108;
+    const mT = 18;
+    const mB = 28;
+    const plotW = W - mL - mR;
+    const plotH = H - mT - mB;
+
+    const allSlots = [
+      '09:45', '10:00', '10:15', '10:30', '10:45', '11:00', '11:15', '11:30',
+      '13:15', '13:30', '13:45', '14:00', '14:15', '14:30', '14:45', '15:00',
+    ];
+    const slotIdx = new Map(allSlots.map((s, i) => [s, i]));
+    const actualMap = new Map((data.slots || []).map((s) => [s.slot, s]));
+    const fcList = (useAnchored && data.forecast && data.forecast.anchored)
+      ? data.forecast.anchored
+      : ((data.forecast && data.forecast.raw) || []);
+    const fcMap = new Map(fcList.map((f) => [f.slot, f]));
+
+    let minP = Infinity;
+    let maxP = -Infinity;
+    const extend = (v) => {
+      if (Number.isFinite(v) && v > 0) {
+        if (v < minP) minP = v;
+        if (v > maxP) maxP = v;
+      }
+    };
+    for (const s of (data.slots || [])) {
+      extend(s.low); extend(s.high); extend(s.price);
+    }
+    for (const f of fcList) {
+      extend(f.low); extend(f.high); extend(f.bandLow); extend(f.bandHigh);
+    }
+    // V2 15:00 收盘区间误差棒
+    let v2CloseLo = null;
+    let v2CloseHi = null;
+    let v2CloseMid = null;
+    if (data.v2 && data.v2.available && data.prevClose > 0) {
+      if (Number.isFinite(data.v2.closeLowPct)) v2CloseLo = data.prevClose * (1 + data.v2.closeLowPct / 100);
+      if (Number.isFinite(data.v2.closeHighPct)) v2CloseHi = data.prevClose * (1 + data.v2.closeHighPct / 100);
+      if (Number.isFinite(data.v2.adjClosePct)) v2CloseMid = data.prevClose * (1 + data.v2.adjClosePct / 100);
+      extend(v2CloseLo); extend(v2CloseHi);
+    }
+    if (!Number.isFinite(minP)) {
+      minP = (data.spot || 2) * 0.98;
+      maxP = (data.spot || 2) * 1.02;
+    }
+    const pad = Math.max((maxP - minP) * 0.12, (data.spot || 2) * 0.004);
+    minP = Math.max(0.001, minP - pad);
+    maxP += pad;
+
+    const xOf = (i) => mL + ((i + 0.5) / 16) * plotW;
+    const yOf = (p) => mT + ((maxP - p) / Math.max(maxP - minP, 1e-6)) * plotH;
+    const cw = Math.max(4, Math.min(14, (plotW / 16) * 0.56));
+
+    const parts = [];
+    parts.push(`<svg class="ka-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(data.code)} V2 15分钟预测K图">`);
+    for (let g = 0; g <= 4; g++) {
+      const gy = mT + (plotH * g) / 4;
+      parts.push(`<line x1="${mL}" y1="${gy.toFixed(1)}" x2="${(mL + plotW).toFixed(1)}" y2="${gy.toFixed(1)}" stroke="var(--c-border)" stroke-opacity="0.35" stroke-width="1"/>`);
+    }
+
+    // 停牌槽位灰底（halt12 前 4 槽）
+    if (data.template === 'halt12') {
+      const haltW = (4 / 16) * plotW;
+      parts.push(`<rect x="${mL}" y="${mT}" width="${haltW.toFixed(1)}" height="${plotH}" fill="var(--c-text-muted)" fill-opacity="0.1"/>`);
+      parts.push(`<text x="${(mL + haltW / 2).toFixed(1)}" y="${(mT + plotH / 2).toFixed(1)}" fill="var(--c-text-muted)" font-size="11" font-weight="600" text-anchor="middle">09:30–10:30 停牌</text>`);
+    }
+
+    // 预测置信带多边形
+    if (fcList.length >= 2) {
+      const hiPts = [];
+      const loPts = [];
+      for (const f of fcList) {
+        const i = slotIdx.get(f.slot);
+        if (i == null) continue;
+        hiPts.push(`${xOf(i).toFixed(1)},${yOf(f.bandHigh).toFixed(1)}`);
+        loPts.unshift(`${xOf(i).toFixed(1)},${yOf(f.bandLow).toFixed(1)}`);
+      }
+      if (hiPts.length >= 2) {
+        parts.push(`<polygon points="${hiPts.concat(loPts).join(' ')}" fill="var(--c-accent)" fill-opacity="0.14"/>`);
+        parts.push(`<polyline points="${hiPts.join(' ')}" fill="none" stroke="var(--c-up)" stroke-width="1.2" stroke-dasharray="4 3"/>`);
+        parts.push(`<polyline points="${loPts.slice().reverse().join(' ')}" fill="none" stroke="var(--c-down)" stroke-width="1.2" stroke-dasharray="4 3"/>`);
+      }
+    }
+
+    // 逐槽绘制实盘 K 线 / 进行中空心点 / 虚线预测蜡烛
+    for (let i = 0; i < 16; i++) {
+      const s = allSlots[i];
+      const cx = xOf(i);
+      const act = actualMap.get(s);
+      const fc = fcMap.get(s);
+      if (act && act.kind === 'actual') {
+        const isUp = act.close >= act.open;
+        const col = isUp ? 'var(--c-up)' : 'var(--c-down)';
+        const top = Math.min(yOf(act.open), yOf(act.close));
+        const bh = Math.max(1.5, Math.abs(yOf(act.open) - yOf(act.close)));
+        parts.push(`<line x1="${cx.toFixed(1)}" y1="${yOf(act.high).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${yOf(act.low).toFixed(1)}" stroke="${col}" stroke-width="1.2"/>`);
+        parts.push(`<rect x="${(cx - cw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${cw.toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="${col}"/>`);
+      } else if (act && act.kind === 'forming' && Number.isFinite(act.price)) {
+        parts.push(`<circle cx="${cx.toFixed(1)}" cy="${yOf(act.price).toFixed(1)}" r="4" fill="var(--c-bg)" stroke="var(--c-accent)" stroke-width="2"/>`);
+      } else if (fc) {
+        const isUp = fc.close >= fc.open;
+        const col = isUp ? 'var(--c-up)' : 'var(--c-down)';
+        const top = Math.min(yOf(fc.open), yOf(fc.close));
+        const bh = Math.max(2, Math.abs(yOf(fc.open) - yOf(fc.close)));
+        parts.push(`<line x1="${cx.toFixed(1)}" y1="${yOf(fc.high).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${yOf(fc.low).toFixed(1)}" stroke="${col}" stroke-dasharray="2 2" stroke-width="1.2"/>`);
+        parts.push(`<rect x="${(cx - cw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${cw.toFixed(1)}" height="${bh.toFixed(1)}" rx="1" fill="var(--c-bg)" stroke="${col}" stroke-dasharray="3 2" stroke-width="1.3"/>`);
+      }
+    }
+
+    // 15:00 处 V2 收盘目标误差棒
+    const rightLabels = [];
+    if (v2CloseLo != null && v2CloseHi != null) {
+      const x15 = xOf(15) + cw * 0.7;
+      parts.push(`<line x1="${x15.toFixed(1)}" y1="${yOf(v2CloseHi).toFixed(1)}" x2="${x15.toFixed(1)}" y2="${yOf(v2CloseLo).toFixed(1)}" stroke="var(--c-warn)" stroke-width="2.2"/>`);
+      if (v2CloseMid != null) {
+        parts.push(`<circle cx="${x15.toFixed(1)}" cy="${yOf(v2CloseMid).toFixed(1)}" r="3.5" fill="var(--c-warn)"/>`);
+        rightLabels.push({ rawY: yOf(v2CloseMid), text: `V2收 ¥${v2CloseMid.toFixed(3)}`, color: 'var(--c-warn)', priority: 1 });
+      }
+    }
+
+    // 日内关键水平线（0.618 / 压力 / 支撑 / 溢价天花板）
+    const lineEnd = mL + plotW;
+    for (const lv of ((data.levels && data.levels.items) || [])) {
+      if (!Number.isFinite(lv.price) || lv.price < minP || lv.price > maxP) continue;
+      if (!['fib618', 'resistance', 'support'].includes(lv.key)) continue;
+      const col = lv.key === 'fib618' ? 'var(--c-warn)' : lv.key === 'resistance' ? 'var(--c-up)' : 'var(--c-down)';
+      const ly = yOf(lv.price);
+      parts.push(`<line x1="${mL}" y1="${ly.toFixed(1)}" x2="${lineEnd.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${col}" stroke-opacity="0.6" stroke-dasharray="3 3" stroke-width="1"/>`);
+      rightLabels.push({ rawY: ly, text: `${lv.key === 'fib618' ? '0.618' : lv.label.slice(0, 2)} ¥${lv.price.toFixed(3)}`, color: col, priority: lv.key === 'fib618' ? 2 : 3 });
+    }
+    if (data.premiumOverlay && Number.isFinite(data.premiumOverlay.ceilingPrice)) {
+      const cp = data.premiumOverlay.ceilingPrice;
+      if (cp >= minP && cp <= maxP) {
+        const ly = yOf(cp);
+        parts.push(`<line x1="${mL}" y1="${ly.toFixed(1)}" x2="${lineEnd.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="var(--c-up)" stroke-dasharray="2 2" stroke-width="1.2"/>`);
+        rightLabels.push({ rawY: ly, text: `溢价顶 ¥${cp.toFixed(3)}`, color: 'var(--c-up)', priority: 2 });
+      }
+    }
+
+    layoutRightLabels(rightLabels, mT + 8, mT + plotH - 6, 15);
+    for (const lb of rightLabels) {
+      if (lb.hidden) continue;
+      parts.push(`<text x="${(lineEnd + 6).toFixed(1)}" y="${(lb.y + 3.5).toFixed(1)}" fill="${lb.color}" font-size="${compact ? 10 : 11}" font-weight="600">${escapeHtml(lb.text)}</text>`);
+    }
+
+    // X 轴关键时间槽
+    const tickY = mT + plotH + 17;
+    for (const idx of [0, 4, 7, 8, 12, 15]) {
+      parts.push(`<text x="${xOf(idx).toFixed(1)}" y="${tickY}" fill="var(--c-text-muted)" font-size="10.5" text-anchor="middle">${allSlots[idx]}</text>`);
+    }
+    parts.push('</svg>');
+    box.innerHTML = parts.join('');
+  }
+
+  async function render15m(container, opts = {}) {
+    if (!container) return;
+    const state = {
+      code: opts.code || '513100',
+      anchored: opts.anchored !== false,
+    };
+    const load = async (force = false) => {
+      container.innerHTML = '<div class="ka-loading">正在加载 V2 每 15 分钟预测 K 图…</div>';
+      try {
+        const data = await fetchJson(`/api/etf/analog?code=${encodeURIComponent(state.code)}&mode=15m${force ? '&refresh=1' : ''}`);
+        if (!data || !data.ok) throw new Error(data?.error || '15m 数据暂不可用');
+        const fc = data.forecast || {};
+        const canAnchor = !!(data.v2 && data.v2.available && fc.anchored);
+        const useAnchored = canAnchor && state.anchored;
+        const sessionLabels = {
+          pre_open: '盘前推演',
+          awaiting_resume: '10:30 临停待复牌',
+          trading: '盘中实时',
+          closed: '盘后完整复盘',
+        };
+        const badges = [
+          `<span class="ka-status-badge">${escapeHtml(sessionLabels[data.sessionState] || data.sessionState)}</span>`,
+          `<span class="ka-status-badge">${data.template === 'halt12' ? '12槽停牌模板(10:45起)' : '16槽全天模板'}</span>`,
+        ];
+        if (data.usHolidayClosed) badges.push('<span class="ka-status-badge is-warn">美股休市·境内定价</span>');
+        if (fc.divergenceAlert) badges.push(`<span class="ka-status-badge is-warn">形态与V2分歧 ${fc.divergencePct}%</span>`);
+
+        const shadowHtml = data.shadowSummary
+          ? `<span class="ka-meta-item">Shadow观测(${data.shadowSummary.days}日) 方向命中 <b>${data.shadowSummary.dirHitPct}%</b> · 反事实MAE变化 <b>${data.shadowSummary.maeImprovePct >= 0 ? '-' : '+'}${Math.abs(data.shadowSummary.maeImprovePct)}%</b></span>`
+          : '';
+
+        container.innerHTML = `
+          <div class="ka-root">
+            <div class="ka-head">
+              <div class="ka-head-left">
+                <div class="ka-title-row">${badges.join('')}<span class="ka-date-range">${escapeHtml(data.tradeDate || '')} · 现价 ${fmtPrice(data.spot, 'CNY')}</span></div>
+              </div>
+              <div class="ka-controls">
+                <div class="ka-seg">
+                  ${[['513100', '513100 国泰'], ['513300', '513300 华夏'], ['159509', '159509 纳科']].map(([c, lb]) => (
+                    `<button type="button" class="ka-btn${state.code === c ? ' active' : ''}" data-15m-code="${c}">${lb}</button>`
+                  )).join('')}
+                </div>
+                ${canAnchor ? `
+                  <div class="ka-seg">
+                    <button type="button" class="ka-btn${useAnchored ? ' active' : ''}" data-15m-anchor="1">锚定 V2 目标</button>
+                    <button type="button" class="ka-btn${!useAnchored ? ' active' : ''}" data-15m-anchor="0">纯 15m 形态</button>
+                  </div>
+                ` : '<span class="ka-pill-warn">V2 缓存暂不可用·纯形态</span>'}
+              </div>
+            </div>
+            <div class="ka-meta-strip">
+              <span class="ka-meta-item">相似历史日 <b>${fc.hits ?? 0}</b> / ${fc.historyDays ?? 0}（ESS <b>${fc.ess ?? 0}</b>）</span>
+              ${fc.upProbPct != null ? `<span class="ka-meta-item">剩余时段收涨概率 <b>${fc.upProbPct}%</b></span>` : ''}
+              ${fc.pooledPeers && fc.pooledPeers.length ? `<span class="ka-pill-warn">已启用同指数互补池: ${escapeHtml(fc.pooledPeers.join(','))}</span>` : ''}
+              ${shadowHtml}
+            </div>
+            ${fc.degraded && fc.degradedReason ? `<div class="ka-alert-bar">${escapeHtml(fc.degradedReason)}</div>` : ''}
+            <div class="ka-chart-box"></div>
+            <div class="ka-levels-card">
+              ${((data.levels && data.levels.items) || []).slice(0, 4).map((lv) => `
+                <div class="ka-level-row">
+                  <div class="ka-level-left">
+                    <span class="ka-level-name${lv.key === 'fib618' ? ' ka-warn' : ''}">${escapeHtml(lv.label)}</span>
+                    <span class="ka-level-src">${escapeHtml(lv.source || '')}</span>
+                  </div>
+                  <div class="ka-level-right">
+                    <span class="ka-level-pct ${toneCls(lv.pct)}">${fmtPct(lv.pct)}</span>
+                    <span class="ka-level-price">${fmtPrice(lv.price, 'CNY')}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="ka-foot-note">
+              <span>ⓘ 实心为已收线 15m 蜡烛，虚线空心为每 15 分钟预测 K 线；15:00 琥珀竖线为 V2 收盘预测区间。</span>
+              <span>最新棒 ${escapeHtml(data.dataQuality?.lastBar || '--')} · 剔除残缺日 ${data.dataQuality?.partialDays ?? 0}</span>
+            </div>
+          </div>
+        `;
+        render15mSvg(container, data, useAnchored);
+        container._ka15mData = data;
+        container._ka15mState = state;
+
+        container.querySelectorAll('[data-15m-code]').forEach((b) => {
+          b.addEventListener('click', () => { state.code = b.dataset['15mCode']; load(false); });
+        });
+        container.querySelectorAll('[data-15m-anchor]').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.anchored = b.dataset['15mAnchor'] === '1';
+            container.querySelectorAll('[data-15m-anchor]').forEach((x) => x.classList.toggle('active', x === b));
+            render15mSvg(container, data, state.anchored);
+          });
+        });
+      } catch (e) {
+        container.innerHTML = `<div class="ka-error">15 分钟预测 K 图加载失败：${escapeHtml(e.message || e)}</div>`;
+      }
+    };
+    container._kaReload = load;
+    return load(false);
+  }
+
+  /* ==================== 主挂载入口（/m5、/etf 与 5 套主题页） ==================== */
+
+  function mount(host, opts = {}) {
+    if (!host) return;
+    const state = {
+      kind: opts.kind === 'etf' ? 'etf' : 'qqq',
+      symbol: opts.symbol || 'QQQ',
+      code: opts.code || '513100',
+      window: Number(opts.window || 30),
+      horizon: Number(opts.horizon || 15),
+    };
+    const bodyEl = host.querySelector('.ka-mount-body') || host;
+    const run = async (force = false) => {
+      bodyEl.innerHTML = '<div class="ka-loading">正在计算历史相似 K 线形态与关键点位…</div>';
+      try {
+        const url = state.kind === 'etf'
+          ? `/api/etf/analog?code=${encodeURIComponent(state.code)}&mode=daily&window=${state.window}&horizon=${state.horizon}${force ? '&refresh=1' : ''}`
+          : `/api/kline-analog?symbol=${encodeURIComponent(state.symbol)}&window=${state.window}&horizon=${state.horizon}${force ? '&refresh=1' : ''}`;
+        const data = await fetchJson(url);
+        if (!data || !data.ok) throw new Error(data?.error || '数据暂不可用');
+        host._kaData = data;
+        host._kaState = state;
+        renderDailyCard(bodyEl, data, state, () => run(false));
+      } catch (e) {
+        bodyEl.innerHTML = `<div class="ka-error">相似 K 线模块加载失败：${escapeHtml(e.message || e)}</div>`;
+      }
+    };
+    host._kaRun = run;
+    return run(false);
+  }
+
+  function mountTheme() {
+    if (!document.documentElement.dataset.pack) return;
+    if (document.getElementById('etfAnalogThemeBox')) return;
+    const anchor = document.getElementById('qqqTop3StrategyThemeBox') || document.querySelector('main');
+    if (!anchor) return;
+    const sec = document.createElement('section');
+    sec.id = 'etfAnalogThemeBox';
+    sec.className = 'card ka-theme-box';
+    sec.dataset.foldTitle = '纳指 ETF 日 K 相似形态匹配与关键点位';
+    sec.dataset.foldSub = '513100 / 513300 / 159509 前复权日线形态 · 未来虚线推演 · 压力/0.618/支撑/溢价天花板';
+    if (anchor.id === 'qqqTop3StrategyThemeBox' && anchor.parentNode) {
+      anchor.parentNode.insertBefore(sec, anchor.nextSibling);
+    } else {
+      anchor.appendChild(sec);
+    }
+    mount(sec, { kind: 'etf', code: '513100' });
+  }
+
+  const API = {
+    mount,
+    mountTheme,
+    render15m,
+    refresh: (force) => {
+      for (const id of ['m5KlineAnalog', 'etfAnalogBox', 'etfAnalogThemeBox']) {
+        const el = document.getElementById(id);
+        if (el && typeof el._kaRun === 'function') el._kaRun(!!force);
+      }
+    },
+  };
+
+  if (typeof window !== 'undefined') {
+    window.SiteKlineAnalog = API;
+    const boot = () => {
+      const m5 = document.getElementById('m5KlineAnalog');
+      if (m5) mount(m5, { kind: 'qqq', symbol: 'QQQ' });
+      const etf = document.getElementById('etfAnalogBox');
+      if (etf) mount(etf, { kind: 'etf', code: '513100' });
+      if (document.documentElement.dataset.pack) {
+        setTimeout(mountTheme, 60);
+      }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+
+    let rAF = 0;
+    const repaintAll = () => {
+      for (const id of ['m5KlineAnalog', 'etfAnalogBox', 'etfAnalogThemeBox']) {
+        const el = document.getElementById(id);
+        if (el && el._kaData) renderDailySvg(el, el._kaData);
+      }
+      document.querySelectorAll('.sfc-v2-15m-host').forEach((el) => {
+        if (el._ka15mData) render15mSvg(el, el._ka15mData, el._ka15mState ? el._ka15mState.anchored : true);
+      });
+    };
+    document.addEventListener('site:moduleexpand', () => requestAnimationFrame(repaintAll));
+    window.addEventListener('resize', () => {
+      if (rAF) return;
+      rAF = requestAnimationFrame(() => {
+        rAF = 0;
+        repaintAll();
+      });
+    }, { passive: true });
+  }
+})();
