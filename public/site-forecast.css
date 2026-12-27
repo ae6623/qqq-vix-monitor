@@ -1463,6 +1463,10 @@ html[data-pack="v5"] .sfc-module {
   .sfc-algo-doc { margin-top: 14px; padding: 14px 12px; }
   .sfc-algo-row { grid-template-columns: 1fr; gap: 8px; }
   .sfc-algo-time { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .sfc-hist-summary { align-items: flex-start; }
+  .sfc-hist-title,
+  .sfc-hist-range { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+  .sfc-hist-count { margin-left: 0; }
 }
 
 /* P2: V1/V2 预判紧凑视图切换胶囊（全语义 token，零硬编码颜色） */

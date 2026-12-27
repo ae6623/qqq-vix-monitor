@@ -33,6 +33,137 @@
     return Number(v) > 0 ? 'ka-up' : Number(v) < 0 ? 'ka-down' : 'ka-muted';
   }
 
+  function clampNum(v, lo, hi) {
+    return Math.max(lo, Math.min(hi, v));
+  }
+
+  /** 悬停准星图层（日 K 与 15m 预测 K 图共用单一来源） */
+  function hoverLayerSvg(mL, mT, plotW, plotH) {
+    const x2 = (mL + plotW).toFixed(1);
+    const y2 = (mT + plotH).toFixed(1);
+    return [
+      `<line class="ka-cross-x" x1="0" y1="${mT}" x2="0" y2="${y2}" stroke="var(--c-text-muted)" stroke-opacity="0.7" stroke-dasharray="3 3" pointer-events="none" style="display:none"/>`,
+      `<line class="ka-cross-y" x1="${mL}" y1="0" x2="${x2}" y2="0" stroke="var(--c-text-muted)" stroke-opacity="0.55" stroke-dasharray="3 3" pointer-events="none" style="display:none"/>`,
+      `<circle class="ka-hover-dot" cx="0" cy="0" r="3.4" fill="var(--c-text)" stroke="var(--c-bg)" stroke-width="1.6" pointer-events="none" style="display:none"/>`,
+      `<rect class="ka-hit" x="${mL}" y="${mT}" width="${plotW}" height="${plotH}" fill="transparent" pointer-events="all" style="cursor:crosshair"/>`,
+    ].join('');
+  }
+
+  /** 日 K / 15m 共用悬停控制器：rAF 节流、鼠标 + 触摸、浮层四边翻转钳制 */
+  function bindAnalogHover(box, opts) {
+    const { W, H, mL, mT, plotW, plotH, resolve } = opts;
+    const svg = box.querySelector('svg');
+    const hit = svg && svg.querySelector('.ka-hit');
+    const crossX = svg && svg.querySelector('.ka-cross-x');
+    const crossY = svg && svg.querySelector('.ka-cross-y');
+    const dot = svg && svg.querySelector('.ka-hover-dot');
+    const tt = box.querySelector('.ka-tooltip');
+    if (!svg || !hit || !crossX || !crossY || !dot || !tt) return;
+
+    if (box._kaHoverAc) { try { box._kaHoverAc.abort(); } catch (e) { /* ignore */ } }
+    const ac = new AbortController();
+    box._kaHoverAc = ac;
+
+    let rect = null;
+    let boxRect = null;
+    let raf = 0;
+    let lastPt = null;
+    const measure = () => {
+      rect = svg.getBoundingClientRect();
+      boxRect = box.getBoundingClientRect();
+    };
+    const hide = () => {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      lastPt = null;
+      crossX.style.display = 'none';
+      crossY.style.display = 'none';
+      dot.style.display = 'none';
+      tt.hidden = true;
+    };
+
+    const render = () => {
+      raf = 0;
+      if (!lastPt || !rect || !boxRect || rect.width <= 0 || rect.height <= 0) return;
+      const px = clampNum(((lastPt.x - rect.left) / rect.width) * W, mL, mL + plotW);
+      const py = clampNum(((lastPt.y - rect.top) / rect.height) * H, mT, mT + plotH);
+      const res = resolve(px, py);
+      if (!res) { hide(); return; }
+      crossX.setAttribute('x1', res.snapX.toFixed(1));
+      crossX.setAttribute('x2', res.snapX.toFixed(1));
+      crossX.style.display = '';
+      crossY.setAttribute('y1', py.toFixed(1));
+      crossY.setAttribute('y2', py.toFixed(1));
+      crossY.style.display = '';
+      if (res.dotY != null && Number.isFinite(res.dotY)) {
+        dot.setAttribute('cx', res.snapX.toFixed(1));
+        dot.setAttribute('cy', res.dotY.toFixed(1));
+        dot.style.display = '';
+      } else {
+        dot.style.display = 'none';
+      }
+      tt.innerHTML = res.html;
+      tt.hidden = false;
+      const ttW = tt.offsetWidth || 180;
+      const ttH = tt.offsetHeight || 72;
+      const localX = lastPt.x - boxRect.left;
+      const localY = lastPt.y - boxRect.top;
+      let left = localX + 14;
+      if (left + ttW > boxRect.width - 6) left = localX - ttW - 14;
+      left = clampNum(left, 6, Math.max(6, boxRect.width - ttW - 6));
+      let top = localY - ttH - 12;
+      if (top < 6) top = localY + 16;
+      if (top + ttH > boxRect.height - 6) top = boxRect.height - ttH - 6;
+      top = clampNum(top, 6, Math.max(6, boxRect.height - ttH - 6));
+      tt.style.left = `${left.toFixed(1)}px`;
+      tt.style.top = `${top.toFixed(1)}px`;
+    };
+
+    const schedule = (x, y) => {
+      if (!rect) measure();
+      lastPt = { x, y };
+      if (!raf) raf = requestAnimationFrame(render);
+    };
+
+    hit.addEventListener('pointerenter', measure);
+    hit.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'touch') return;
+      measure();
+      schedule(ev.clientX, ev.clientY);
+    });
+    hit.addEventListener('pointermove', (ev) => {
+      if (ev.pointerType === 'touch') return;
+      schedule(ev.clientX, ev.clientY);
+    });
+    hit.addEventListener('pointerleave', (ev) => {
+      if (ev.pointerType === 'touch') return;
+      hide();
+    });
+    hit.addEventListener('pointercancel', hide);
+
+    // 触控横向滑动读数（touch-action: pan-y 保留页面纵向滚动）
+    let touchStart = null;
+    hit.addEventListener('touchstart', (ev) => {
+      const t = ev.touches && ev.touches[0];
+      if (!t) return;
+      touchStart = { x: t.clientX, y: t.clientY };
+      measure();
+      schedule(t.clientX, t.clientY);
+    }, { passive: true });
+    hit.addEventListener('touchmove', (ev) => {
+      const t = ev.touches && ev.touches[0];
+      if (!t) return;
+      if (touchStart && Math.abs(t.clientX - touchStart.x) > Math.abs(t.clientY - touchStart.y) && Math.abs(t.clientX - touchStart.x) > 6 && ev.cancelable) {
+        ev.preventDefault();
+      }
+      schedule(t.clientX, t.clientY);
+    }, { passive: false });
+    hit.addEventListener('touchend', () => { touchStart = null; hide(); }, { passive: true });
+    hit.addEventListener('touchcancel', () => { touchStart = null; hide(); }, { passive: true });
+
+    window.addEventListener('scroll', () => { rect = null; boxRect = null; hide(); }, { passive: true, signal: ac.signal });
+    window.addEventListener('resize', () => { rect = null; boxRect = null; }, { passive: true, signal: ac.signal });
+  }
+
   /** 一维纵向标签避让（优先级高者保留位置，放不下则标记 hidden） */
   function layoutRightLabels(items, minY, maxY, minGap) {
     const sorted = items.slice().sort((a, b) => a.priority - b.priority);
@@ -303,54 +434,42 @@
       parts.push(`<text x="${(mL + plotW - 2).toFixed(1)}" y="${tickY}" fill="var(--c-accent)" font-size="11" text-anchor="end">+${nFut}${unit}(虚线)</text>`);
     }
 
-    // 悬停十字准星占位
-    parts.push(`<line class="ka-cross-x" x1="0" y1="${mT}" x2="0" y2="${mT + plotH}" stroke="var(--c-text-muted)" stroke-opacity="0.65" stroke-dasharray="2 2" pointer-events="none" style="display:none"/>`);
-    parts.push(`<rect class="ka-hit" x="${mL}" y="${mT}" width="${plotW}" height="${plotH}" fill="transparent" pointer-events="all" style="cursor:crosshair"/>`);
+    // 悬停准星、高亮点与命中热区（与 15m 共用 hoverLayerSvg / bindAnalogHover）
+    parts.push(hoverLayerSvg(mL, mT, plotW, plotH));
     parts.push('</svg>');
     box.innerHTML = parts.join('') + '<div class="ka-tooltip" hidden></div>';
 
-    // 绑定悬停提示
-    const svg = box.querySelector('svg');
-    const crossX = svg.querySelector('.ka-cross-x');
-    const tt = box.querySelector('.ka-tooltip');
-    const hit = svg.querySelector('.ka-hit');
-    const hide = () => { crossX.style.display = 'none'; tt.hidden = true; };
-    hit.addEventListener('mouseleave', hide);
-    hit.addEventListener('mousemove', (ev) => {
-      const rect = svg.getBoundingClientRect();
-      const px = ((ev.clientX - rect.left) / Math.max(rect.width, 1)) * W;
-      let html = '';
-      let snapX = px;
-      if (px <= xNow || !paths || !nFut) {
-        const idx = Math.max(0, Math.min(nHist - 1, Math.floor(((px - mL) / Math.max(histW, 1)) * nHist)));
-        const b = allBars[idx];
-        snapX = xHist(idx);
-        const chg = b.open > 0 ? ((b.close / b.open) - 1) * 100 : 0;
-        html = `<div class="ka-tt-title">${escapeHtml(b.date)}</div>`
-          + `<div class="ka-tt-row"><span>开/收</span><b>${fmtPrice(b.open, data.currency)} / ${fmtPrice(b.close, data.currency)}</b></div>`
-          + `<div class="ka-tt-row"><span>高/低</span><span>${fmtPrice(b.high, data.currency)} / ${fmtPrice(b.low, data.currency)}</span></div>`
-          + `<div class="ka-tt-row"><span>日内</span><span class="${toneCls(chg)}">${fmtPct(chg)}</span></div>`;
-      } else {
+    bindAnalogHover(box, {
+      W, H, mL, mT, plotW, plotH,
+      resolve(px) {
+        if (px <= xNow || !paths || !nFut) {
+          const idx = Math.max(0, Math.min(nHist - 1, Math.floor(((px - mL) / Math.max(histW, 1)) * nHist)));
+          const b = allBars[idx];
+          if (!b) return null;
+          const chg = b.open > 0 ? ((b.close / b.open) - 1) * 100 : 0;
+          const amp = b.low > 0 ? ((b.high / b.low) - 1) * 100 : null;
+          const html = `<div class="ka-tt-title">${escapeHtml(b.date)}</div>`
+            + `<div class="ka-tt-row"><span>开/收</span><b>${fmtPrice(b.open, data.currency)} / ${fmtPrice(b.close, data.currency)}</b></div>`
+            + `<div class="ka-tt-row"><span>高/低</span><span>${fmtPrice(b.high, data.currency)} / ${fmtPrice(b.low, data.currency)}</span></div>`
+            + `<div class="ka-tt-row"><span>日内</span><span class="${toneCls(chg)}">${fmtPct(chg)}</span></div>`
+            + (amp != null ? `<div class="ka-tt-row"><span>振幅</span><span>${amp.toFixed(2)}%</span></div>` : '');
+          return { snapX: xHist(idx), dotY: yOf(b.close), html };
+        }
         const h = Math.max(1, Math.min(nFut, Math.round(((px - xNow) / Math.max(futW, 1)) * nFut)));
-        snapX = xFut(h);
         const up = paths.up[h];
         const mid = paths.mid[h];
         const dn = paths.down[h];
-        html = `<div class="ka-tt-title">未来 +${h} 交易日推演</div>`
+        const bandLo = Array.isArray(paths.bandLow) ? paths.bandLow[h] : null;
+        const bandHi = Array.isArray(paths.bandHigh) ? paths.bandHigh[h] : null;
+        const html = `<div class="ka-tt-title">未来 +${h} 交易日推演</div>`
           + `<div class="ka-tt-row"><span>向上情景</span><b class="ka-up">${fmtPrice(up, data.currency)} (${fmtPct((up / data.spot - 1) * 100)})</b></div>`
           + `<div class="ka-tt-row"><span>中枢 P50</span><b class="ka-accent">${fmtPrice(mid, data.currency)} (${fmtPct((mid / data.spot - 1) * 100)})</b></div>`
-          + `<div class="ka-tt-row"><span>向下情景</span><b class="ka-down">${fmtPrice(dn, data.currency)} (${fmtPct((dn / data.spot - 1) * 100)})</b></div>`;
-      }
-      crossX.setAttribute('x1', snapX.toFixed(1));
-      crossX.setAttribute('x2', snapX.toFixed(1));
-      crossX.style.display = '';
-      tt.innerHTML = html;
-      tt.hidden = false;
-      const boxRect = box.getBoundingClientRect();
-      const leftPx = ev.clientX - boxRect.left;
-      const ttW = tt.offsetWidth || 180;
-      tt.style.left = `${leftPx + 14 + ttW > boxRect.width ? Math.max(6, leftPx - ttW - 14) : leftPx + 14}px`;
-      tt.style.top = '10px';
+          + `<div class="ka-tt-row"><span>向下情景</span><b class="ka-down">${fmtPrice(dn, data.currency)} (${fmtPct((dn / data.spot - 1) * 100)})</b></div>`
+          + (bandLo != null && bandHi != null
+            ? `<div class="ka-tt-row"><span>P25–P75</span><span>${fmtPrice(bandLo, data.currency)} ~ ${fmtPrice(bandHi, data.currency)}</span></div>`
+            : '');
+        return { snapX: xFut(h), dotY: yOf(mid), html };
+      },
     });
   }
 
@@ -481,7 +600,7 @@
         ${analogsHtml}
 
         <div class="ka-foot-note">
-          <span>ⓘ 历史相似≠未来必然，仅作多空情景与关键点位参考（A 股涨红跌绿）。</span>
+          <span>ⓘ 悬停十字准星查看逐日 OHLC 与未来推演情景；历史相似≠未来必然，仅作多空情景与关键点位参考（A 股涨红跌绿）。</span>
           <span>数据截止 ${escapeHtml(data.asOf || '--')}${data.stale ? ' · 缓存降级' : ''}</span>
         </div>
       </div>
@@ -672,66 +791,53 @@
     for (const idx of [0, 4, 7, 8, 12, 15]) {
       parts.push(`<text x="${xOf(idx).toFixed(1)}" y="${tickY}" fill="var(--c-text-muted)" font-size="10.5" text-anchor="middle">${allSlots[idx]}</text>`);
     }
-    // 悬停竖线与热区
-    parts.push(`<line class="ka-cross-x" x1="0" y1="${mT}" x2="0" y2="${mT + plotH}" stroke="var(--c-text-muted)" stroke-opacity="0.7" stroke-dasharray="2 2" pointer-events="none" style="display:none"/>`);
-    parts.push(`<rect class="ka-hit" x="${mL}" y="${mT}" width="${plotW}" height="${plotH}" fill="transparent" pointer-events="all" style="cursor:crosshair"/>`);
+    // 悬停准星、高亮点与命中热区（与日 K 共用 hoverLayerSvg / bindAnalogHover）
+    parts.push(hoverLayerSvg(mL, mT, plotW, plotH));
     parts.push('</svg>');
     box.innerHTML = parts.join('') + '<div class="ka-tooltip" hidden></div>';
 
-    // 绑定 15m 鼠标悬停竖线与涨跌/数值提示
-    const svg = box.querySelector('svg');
-    const crossX = svg.querySelector('.ka-cross-x');
-    const tt = box.querySelector('.ka-tooltip');
-    const hit = svg.querySelector('.ka-hit');
     const prevC = Number(data.prevClose) > 0 ? Number(data.prevClose) : null;
-    const hide = () => { crossX.style.display = 'none'; tt.hidden = true; };
-    hit.addEventListener('mouseleave', hide);
-    hit.addEventListener('mousemove', (ev) => {
-      const rect = svg.getBoundingClientRect();
-      const px = ((ev.clientX - rect.left) / Math.max(rect.width, 1)) * W;
-      const idx = Math.max(0, Math.min(15, Math.floor(((px - mL) / Math.max(plotW, 1)) * 16)));
-      const slot = allSlots[idx];
-      const snapX = xOf(idx);
-      const act = actualMap.get(slot);
-      const fc = fcMap.get(slot);
-      let html = '';
-      if (act && act.kind === 'halted') {
-        html = `<div class="ka-tt-title">${slot} · 早盘临停</div><div class="ka-tt-row"><span>状态</span><span class="ka-muted">09:30–10:30 停牌</span></div>`;
-      } else if (act && act.kind === 'actual') {
-        const barChg = act.open > 0 ? ((act.close / act.open) - 1) * 100 : 0;
-        const dayChg = prevC ? ((act.close / prevC) - 1) * 100 : null;
-        html = `<div class="ka-tt-title">${escapeHtml(data.tradeDate || '')} ${slot}（实盘）</div>`
-          + `<div class="ka-tt-row"><span>开 / 收</span><b>¥${act.open.toFixed(3)} / ¥${act.close.toFixed(3)}</b></div>`
-          + `<div class="ka-tt-row"><span>高 / 低</span><span>¥${act.high.toFixed(3)} / ¥${act.low.toFixed(3)}</span></div>`
-          + `<div class="ka-tt-row"><span>本根涨跌</span><b class="${toneCls(barChg)}">${fmtPct(barChg)}</b></div>`
-          + (dayChg != null ? `<div class="ka-tt-row"><span>较昨收</span><b class="${toneCls(dayChg)}">${fmtPct(dayChg)}</b></div>` : '')
-          + (act.volume != null ? `<div class="ka-tt-row"><span>成交量</span><span>${(act.volume / 1e4).toFixed(1)} 万股</span></div>` : '');
-      } else if (act && act.kind === 'forming' && Number.isFinite(act.price)) {
-        const dayChg = prevC ? ((act.price / prevC) - 1) * 100 : null;
-        html = `<div class="ka-tt-title">${slot}（进行中）</div>`
-          + `<div class="ka-tt-row"><span>当前价</span><b>¥${act.price.toFixed(3)}</b></div>`
-          + (dayChg != null ? `<div class="ka-tt-row"><span>较昨收</span><b class="${toneCls(dayChg)}">${fmtPct(dayChg)}</b></div>` : '');
-      } else if (fc) {
-        const vsSpot = data.spot > 0 ? ((fc.close / data.spot) - 1) * 100 : 0;
-        const dayChg = prevC ? ((fc.close / prevC) - 1) * 100 : null;
-        html = `<div class="ka-tt-title">${slot}（15m 预测）</div>`
-          + `<div class="ka-tt-row"><span>预测开/收</span><b>¥${fc.open.toFixed(3)} / ¥${fc.close.toFixed(3)}</b></div>`
-          + `<div class="ka-tt-row"><span>置信区间</span><span>¥${fc.bandLow.toFixed(3)} ~ ¥${fc.bandHigh.toFixed(3)}</span></div>`
-          + `<div class="ka-tt-row"><span>较现价</span><b class="${toneCls(vsSpot)}">${fmtPct(vsSpot)}</b></div>`
-          + (dayChg != null ? `<div class="ka-tt-row"><span>较昨收</span><b class="${toneCls(dayChg)}">${fmtPct(dayChg)}</b></div>` : '');
-      } else {
-        html = `<div class="ka-tt-title">${slot}</div><div class="ka-tt-row"><span>状态</span><span class="ka-muted">暂无数据</span></div>`;
-      }
-      crossX.setAttribute('x1', snapX.toFixed(1));
-      crossX.setAttribute('x2', snapX.toFixed(1));
-      crossX.style.display = '';
-      tt.innerHTML = html;
-      tt.hidden = false;
-      const boxRect = box.getBoundingClientRect();
-      const leftPx = ev.clientX - boxRect.left;
-      const ttW = tt.offsetWidth || 180;
-      tt.style.left = `${leftPx + 14 + ttW > boxRect.width ? Math.max(6, leftPx - ttW - 14) : leftPx + 14}px`;
-      tt.style.top = '10px';
+    bindAnalogHover(box, {
+      W, H, mL, mT, plotW, plotH,
+      resolve(px) {
+        const idx = Math.max(0, Math.min(15, Math.floor(((px - mL) / Math.max(plotW, 1)) * 16)));
+        const slot = allSlots[idx];
+        const act = actualMap.get(slot);
+        const fc = fcMap.get(slot);
+        let html = '';
+        let dotY = null;
+        if (act && act.kind === 'halted') {
+          html = `<div class="ka-tt-title">${slot} · 早盘临停</div><div class="ka-tt-row"><span>状态</span><span class="ka-muted">09:30–10:30 停牌</span></div>`;
+        } else if (act && act.kind === 'actual') {
+          const barChg = act.open > 0 ? ((act.close / act.open) - 1) * 100 : 0;
+          const dayChg = prevC ? ((act.close / prevC) - 1) * 100 : null;
+          dotY = yOf(act.close);
+          html = `<div class="ka-tt-title">${escapeHtml(data.tradeDate || '')} ${slot}（实盘）</div>`
+            + `<div class="ka-tt-row"><span>开 / 收</span><b>¥${act.open.toFixed(3)} / ¥${act.close.toFixed(3)}</b></div>`
+            + `<div class="ka-tt-row"><span>高 / 低</span><span>¥${act.high.toFixed(3)} / ¥${act.low.toFixed(3)}</span></div>`
+            + `<div class="ka-tt-row"><span>本根涨跌</span><b class="${toneCls(barChg)}">${fmtPct(barChg)}</b></div>`
+            + (dayChg != null ? `<div class="ka-tt-row"><span>较昨收</span><b class="${toneCls(dayChg)}">${fmtPct(dayChg)}</b></div>` : '')
+            + (act.volume != null ? `<div class="ka-tt-row"><span>成交量</span><span>${(act.volume / 1e4).toFixed(1)} 万股</span></div>` : '');
+        } else if (act && act.kind === 'forming' && Number.isFinite(act.price)) {
+          const dayChg = prevC ? ((act.price / prevC) - 1) * 100 : null;
+          dotY = yOf(act.price);
+          html = `<div class="ka-tt-title">${slot}（进行中）</div>`
+            + `<div class="ka-tt-row"><span>当前价</span><b>¥${act.price.toFixed(3)}</b></div>`
+            + (dayChg != null ? `<div class="ka-tt-row"><span>较昨收</span><b class="${toneCls(dayChg)}">${fmtPct(dayChg)}</b></div>` : '');
+        } else if (fc) {
+          const vsSpot = data.spot > 0 ? ((fc.close / data.spot) - 1) * 100 : 0;
+          const dayChg = prevC ? ((fc.close / prevC) - 1) * 100 : null;
+          dotY = yOf(fc.close);
+          html = `<div class="ka-tt-title">${slot}（15m 预测）</div>`
+            + `<div class="ka-tt-row"><span>预测开/收</span><b>¥${fc.open.toFixed(3)} / ¥${fc.close.toFixed(3)}</b></div>`
+            + `<div class="ka-tt-row"><span>置信区间</span><span>¥${fc.bandLow.toFixed(3)} ~ ¥${fc.bandHigh.toFixed(3)}</span></div>`
+            + `<div class="ka-tt-row"><span>较现价</span><b class="${toneCls(vsSpot)}">${fmtPct(vsSpot)}</b></div>`
+            + (dayChg != null ? `<div class="ka-tt-row"><span>较昨收</span><b class="${toneCls(dayChg)}">${fmtPct(dayChg)}</b></div>` : '');
+        } else {
+          html = `<div class="ka-tt-title">${slot}</div><div class="ka-tt-row"><span>状态</span><span class="ka-muted">暂无数据</span></div>`;
+        }
+        return { snapX: xOf(idx), dotY, html };
+      },
     });
   }
 
@@ -847,7 +953,7 @@
             </div>
             ${analogs15mHtml}
             <div class="ka-foot-note">
-              <span>ⓘ 悬停竖线查看各 15m 槽位涨跌与数值；实心为已收线蜡烛，虚线空心为预测 K 线；15:00 琥珀竖线为 V2 收盘区间。</span>
+              <span>ⓘ 悬停十字准星查看各 15m 槽位涨跌与数值；实心为已收线蜡烛，虚线空心为预测 K 线；15:00 琥珀竖线为 V2 收盘区间。</span>
               <span>最新棒 ${escapeHtml(data.dataQuality?.lastBar || '--')} · 剔除残缺日 ${data.dataQuality?.partialDays ?? 0}</span>
             </div>
           </div>

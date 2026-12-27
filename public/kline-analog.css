@@ -185,6 +185,17 @@
   user-select: none;
 }
 
+.ka-hit {
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.ka-cross-x,
+.ka-cross-y,
+.ka-hover-dot {
+  pointer-events: none;
+}
+
 .ka-tooltip {
   position: absolute;
   z-index: 20;

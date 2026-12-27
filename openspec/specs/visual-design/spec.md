@@ -48,10 +48,11 @@
 - V4（TQQQ）配色（强制）：严禁黄色/金黄色/酸黄系（`#f2da1d`、`#fff3b8`、`#fffbe6`、`#fff1db`、`#b96508`、`#f5b942` 等），原黄色强调位统一改为黑白（黑底白字或白底黑框/中性灰），语义涨跌红/绿与既有主题色保持；覆盖主题页、旧页 V4、预判/对比模块与共享壳层。
 - 顶部组件统一（强制）：旧页与五主题页使用同一套 `public/site-header.css` 与 DOM（`header.topbar.site-header` + `div.ticker.site-header`），品牌行（logo + 落雨 · 页面标题 副标题 + 说明）与独立第二行导航；V1–V5 的品牌字号/字重/圆点色/logo 边框阴影/顶栏底色/分隔线/导航带与激活态只由 `site-header.css` 按 `html[data-theme]` 提供，同主题 `/etf?theme=x` 与 `/etf/x` 顶部逐项属性必须 0 diff（V4 为黑框偏移 logo + 中性浅色顶带/导航带 + 黑底白字激活，全主题**禁止黄色**）。窄屏顶栏控件必须可压缩（QQQ 标签文案隐藏、liveText 截断、主题选择框限宽），grid 子项用 `minmax(0,1fr)`/`min-width:0`，装饰性绝对定位元素必须被容器裁剪，确保 320px 起无横向溢出。
 - 全站页内导航宽屏（≥1180px）为左侧悬浮竖向纯图标栏 `#pageRail`（宽 56px、38×38 按钮、圆角 20px、blur(18px)，仅悬停 title/aria-label），覆盖五风格主题页、全部 12 个旧页与组件库页 `/api`（含 `/etf?theme=default`）；窄屏隐藏侧栏，主题页保留顶部 `.tc-subnav`，旧页显示正文顶部 `.page-rail-mobile` 可换行胶囊锚点。侧栏必须与正文保持 ≥12px 间距且不遮挡内容；**配色必须跟随主题**：默认暗色与 V2/V5 用深色毛玻璃 + 亮图标（默认 `rgba(22,32,36,0.66)` + `#f1f5f9` + 薄荷绿 `#46dba2` 激活，4.89:1 / 7.11:1），V1/V3/V4 浅色主题必须用浅色透明框 + 深色图标 + 对应主题强调色激活（对比度 5.61 / 9.03 / 13.02）；V2/V5 分别用蓝/金主题强调色（5.13 / 8.65）。禁止浅色主题配深色栏，禁止浅色低对比图标。
-- 宽表格在窄屏用容器内横向滚动或列折叠，页面级不得溢出。
+- 宽表格在窄屏用容器内横向滚动或列折叠，页面级不得溢出；折叠摘要的长标题/副标题在 ≤640px 必须允许换行（`white-space: normal; overflow-wrap: anywhere`），禁止 `nowrap` 撑宽布局视口导致触摸坐标偏移。
 - 图表尺寸：同页同类图表高度一致；SVG `viewBox` 宽度必须等于容器实际可用宽度（按容器 `clientWidth` 重建，容器尺寸变化由 `SiteChart` 的 `ResizeObserver` 自动重建），禁止固定 1400/460 等固定宽度后靠 CSS 拉伸导致宽屏文字与柱体被等比放大。全站折线/柱状/漏斗统一由 `public/site-chart.{js,css}` 的 `SiteChart` 组件渲染，尺寸只读 `site-chart.css` 的全局 `--chart-*`（主折线 `--chart-main-height: 270px`、柱状/漏斗 `--chart-height: 164px`、tick 10px、label 11px、legend 10.5px；主题差异仅在 `html[data-pack="v1".."v5"]` 覆盖颜色变量，包括浅色主题 `--chart-label-color`），新增/调整图表只改变量。ETF 预判历史折线图由共享 `site-forecast.css`/`site-forecast.js` 渲染，桌面约 320px / 手机约 236px；全市场走势图桌面 440px / 手机约 330px。预判模块禁止横向滚动条：不设 `min-width`、不使用 `overflow-x:auto`，`≤880px` 表头隐藏降为分组列表。
 - 盘中预测折线图标签防重叠：0%（昨收）基准虚线与两端最小/最大百分比标签之间至少保留 86px 横向间距（不足时动态扩展 minP/maxP 域），不得出现标签/虚线重叠。
 - 图表悬停：读数采用 `SiteChart` 统一自绘即时浮层 `.sc-chart-tip` / `.chart-tooltip`（含标题 + 色点/名称/数值行 + 口径说明），鼠标与触摸均可用、贴容器边缘自动翻转；禁止原生 `<title>` 延迟提示；命中区域不得被文字遮挡（`funnel` 文本 `pointer-events: none`）。
+- 相似 K 线悬停（强制，2026-12-27）：共享组件 `public/kline-analog.js` 的日 K 与 15m 预测 K 图必须复用同一悬停控制器，显示竖向+横向虚线准星与当前数据点高亮点、`requestAnimationFrame` 节流、浮层随指针四边翻转钳制；支持鼠标与触控横向滑动（命中区 `touch-action: pan-y`，不得阻断页面纵向滚动）；提示浮层只用语义 token（`--c-bg/--c-border/--c-text/--c-up/--c-down/--c-accent`），禁止原生 `<title>` 与固定单边定位。
 - 主题页移动端（640px 以下）单列纵向，圆环/矩阵等装饰元素不得遮挡卡片。
 
 ## 5. 信息条 / 跑马灯
