@@ -43,6 +43,7 @@
 - `document.documentElement.scrollWidth === document.documentElement.clientWidth`（允许 1px 误差），桌面与手机都不能横向溢出。
 - 顶部全站导航（旧页与主题页统一 `.site-header .top-nav`）与窄屏页内锚点（`.tc-subnav`）必须 `flex-wrap: wrap` 换行铺开，不能横向滚动裁掉右侧 Tab。
 - 顶部右上角控件（刷新按钮、主题选择框）：所有 18 页/主题必须同一高度且纵向中心对齐（桌面 34px，V2 32px，手机 32px）；刷新按钮文字必须单行 `white-space:nowrap`、宽度随内容自适应，禁止被交付包内联 `40×40` 规则压成竖排两行。
+- 全站视图偏好 Aa（强制，2026-12-27）：全部 18 页默认按 80% 页面缩放（`html.site-view-prefs { zoom: var(--site-page-scale, 0.8) }`），右上角统一由共享顶栏提供 `Aa` 按钮（`[data-view-prefs-open]`，位于 AI 哨兵按钮之后）打开右上角浮层 `#siteViewPrefsPanel`，三组三段可选：页面缩放 `小 70% / 中 80% / 大 100%`、字体大小 `小 90% / 中 100% / 大 115%`、模块间隔 `小 0.75× / 中 1× / 大 1.5×`；偏好仅保存在本机 `localStorage['__site_view_prefs_v1']` 并提供「恢复默认」；固定浮层（`.cfg-modal` / `.sn-modal` / `.sg-modal` / `.ai-drawer` / `.view-prefs-modal`）必须使用 `--site-page-scale-inv` 反比缩放保持物理视口尺寸；样式全部 `.vp-*` 前缀与语义 Token，零硬编码 Hex / 零 `!important`；禁止逐页复制 Aa 入口、面板或针对单主题写缩放补丁。
 - 顶部操作栏统一（强制）：全部 18 页的 `.top-actions` 由共享 `SiteHeader` 组件生成，整组控件（LIVE 状态 / 时间 / QQQ 开关 / 设置 / 刷新 / 主题下拉）统一靠右对齐（`justify-content:flex-end`），禁止单按钮 `margin-left:auto` 或逐页覆盖；手机端各控件统一 32px 高、间距一致、`cfg-btn` 32×32，操作栏控件数量按页面能力由同一模板 opts 决定；手机端 LIVE 无背景/无边框、贴最左并完整显示，更新时间桌面固定右上角、无边框/底色且带 `YYYY-MM-DD HH:MM:SS`。
 - QQQ 叠加开关配色（强制）：轨道/滑块用 `currentColor`，按钮底色/边框/圆角/阴影必须与同主题最右侧主题选择按钮一致（复用主题规则），禁止为主题逐个写死黄色或其他强调色。
 - V4（TQQQ）配色（强制）：严禁黄色/金黄色/酸黄系（`#f2da1d`、`#fff3b8`、`#fffbe6`、`#fff1db`、`#b96508`、`#f5b942` 等），原黄色强调位统一改为黑白（黑底白字或白底黑框/中性灰），语义涨跌红/绿与既有主题色保持；覆盖主题页、旧页 V4、预判/对比模块与共享壳层。

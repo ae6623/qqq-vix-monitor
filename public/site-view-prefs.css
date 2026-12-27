@@ -1,0 +1,235 @@
+/* 全站共享 Aa 视图偏好面板样式（SiteViewPrefs）：页面缩放 / 字体大小 / 模块间隔，全部走语义 Token。 */
+html {
+  --site-page-scale: 0.8;
+  --site-page-scale-inv: 1.25;
+  --site-font-scale: 1;
+  --site-gap-scale: 1;
+}
+html.site-view-prefs {
+  zoom: var(--site-page-scale, 0.8);
+  --site-gap-base: 18px;
+  --site-panel-pad: 44px;
+}
+html.site-view-prefs[data-theme="editorial"] { --site-gap-base: 22px; }
+html.site-view-prefs[data-theme="terminal"] { --site-gap-base: 12px; }
+html.site-view-prefs[data-theme="briefing"] { --site-gap-base: 24px; }
+html.site-view-prefs[data-theme="tqqq"] { --site-gap-base: 22px; }
+html.site-view-prefs[data-theme="cyberhud"] { --site-gap-base: 16px; }
+html.site-view-prefs[data-pack="v1"] { --site-gap-base: 22px; --site-panel-pad: 44px; }
+html.site-view-prefs[data-pack="v2"] { --site-gap-base: 16px; }
+html.site-view-prefs[data-pack="v3"] { --site-gap-base: 28px; }
+html.site-view-prefs[data-pack="v4"] { --site-gap-base: 24px; }
+html.site-view-prefs[data-pack="v5"] { --site-gap-base: 18px; }
+
+/* 固定浮层与 html 缩放做反比还原，保证面板/抽屉/提示框仍按真实视口尺寸铺开 */
+.cfg-modal,
+.sn-modal,
+.sg-modal,
+.ai-drawer,
+.view-prefs-modal {
+  zoom: var(--site-page-scale-inv, 1.25);
+}
+
+/* 模块间隔：主要页面容器 + 常用网格 + 相似 K 线双栏 */
+html.site-view-prefs main.wrap {
+  gap: calc(var(--site-gap-base, 18px) * var(--site-gap-scale, 1));
+}
+html.site-view-prefs[data-pack="v2"] main.desk { gap: calc(16px * var(--site-gap-scale, 1)); }
+html.site-view-prefs[data-pack="v3"] main.page { gap: calc(28px * var(--site-gap-scale, 1)); }
+html.site-view-prefs[data-pack="v5"] main.shell { gap: calc(18px * var(--site-gap-scale, 1)); }
+html.site-view-prefs[data-pack="v1"] .main-wrap > .panel {
+  padding-top: calc(var(--site-panel-pad, 44px) * var(--site-gap-scale, 1));
+  padding-bottom: calc(var(--site-panel-pad, 44px) * var(--site-gap-scale, 1));
+}
+html.site-view-prefs .grid-2,
+html.site-view-prefs .charts-grid,
+html.site-view-prefs .macro-grid,
+html.site-view-prefs .hero {
+  gap: calc(18px * var(--site-gap-scale, 1));
+}
+html.site-view-prefs .pulse { gap: calc(22px * var(--site-gap-scale, 1)); }
+html.site-view-prefs .ka-root { gap: calc(12px * var(--site-gap-scale, 1)); }
+html.site-view-prefs .ka-dual-grid { gap: calc(14px * var(--site-gap-scale, 1)); }
+
+/* ---------- 顶栏 Aa 按钮 ---------- */
+.site-header .view-prefs-btn { padding: 0 10px; }
+.site-header .view-prefs-btn .view-prefs-aa {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1;
+}
+
+/* ---------- Aa 面板（右上角浮层） ---------- */
+body.site-view-prefs-open { overflow: hidden; }
+.view-prefs-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1450;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 68px 20px 20px;
+  font-family: var(--font-sans);
+}
+.view-prefs-modal[hidden] { display: none; }
+.vp-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.28);
+  backdrop-filter: blur(2px);
+}
+.vp-dialog {
+  position: relative;
+  width: min(350px, 100%);
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  padding: 16px 16px 14px;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface);
+  color: var(--c-text);
+  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.45);
+  animation: vp-pop 0.16s ease-out;
+}
+@keyframes vp-pop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.vp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.vp-eyebrow {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--c-accent);
+}
+.vp-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 3px 0 0;
+  font-size: 17px;
+  font-weight: 750;
+  color: var(--c-text);
+}
+.vp-title-aa { font-size: 18px; font-weight: 800; color: var(--c-accent); }
+.vp-close {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: var(--c-bg);
+  color: var(--c-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.vp-close:hover { color: var(--c-text); border-color: var(--c-accent); }
+.vp-body { display: flex; flex-direction: column; gap: 8px; }
+.vp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--c-border);
+  background: var(--c-surface-2);
+}
+.vp-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vp-label { font-size: 12.5px; font-weight: 700; color: var(--c-text); }
+.vp-val {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--c-accent);
+  font-variant-numeric: tabular-nums;
+}
+.vp-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.vp-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-family: inherit;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.vp-opt b { font-size: 12.5px; font-weight: 700; }
+.vp-opt span { font-size: 10.5px; color: var(--c-muted); font-variant-numeric: tabular-nums; }
+.vp-opt:hover { border-color: var(--c-accent); }
+.vp-opt.is-active {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-bg);
+}
+.vp-opt.is-active span { color: var(--c-bg); opacity: 0.82; }
+.vp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--c-border);
+}
+.vp-hint {
+  flex: 1 1 170px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--c-muted);
+}
+.vp-reset {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: transparent;
+  color: var(--c-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.vp-reset:hover { border-color: var(--c-accent); color: var(--c-accent); }
+
+@media (max-width: 720px) {
+  html.site-view-prefs { --site-gap-base: 12px; --site-panel-pad: 30px; }
+  html.site-view-prefs[data-pack="v2"] { --site-gap-base: 14px; }
+  html.site-view-prefs[data-pack="v3"] { --site-gap-base: 18px; }
+  html.site-view-prefs[data-pack="v4"] { --site-gap-base: 16px; }
+  html.site-view-prefs[data-pack="v5"] { --site-gap-base: 14px; }
+  html.site-view-prefs main.wrap {
+    gap: calc(var(--site-gap-base, 12px) * var(--site-gap-scale, 1));
+  }
+  html.site-view-prefs .ka-root { gap: calc(10px * var(--site-gap-scale, 1)); }
+  html.site-view-prefs .ka-dual-grid { gap: calc(12px * var(--site-gap-scale, 1)); }
+  .site-header .view-prefs-btn { width: 32px; padding: 0; justify-content: center; }
+  .view-prefs-modal { padding: 54px 10px 10px; }
+  .vp-dialog { width: 100%; max-height: calc(100vh - 70px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vp-dialog { animation: none; }
+}

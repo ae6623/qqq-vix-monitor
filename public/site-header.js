@@ -38,6 +38,9 @@
           <span class="ai-btn-label">AI 哨兵</span>
           <span class="ai-btn-badge" data-ai-badge hidden>0</span>
         </button>`);
+      actions.push(`<button class="refresh-btn view-prefs-btn" type="button" data-view-prefs-open="1" aria-haspopup="dialog" aria-controls="siteViewPrefsPanel" title="页面显示设置：缩放 / 字体大小 / 模块间隔（Aa）" aria-label="页面显示设置 Aa">
+          <span class="view-prefs-aa" aria-hidden="true">Aa</span>
+        </button>`);
       actions.push(`<button class="refresh-btn cfg-btn" id="${esc(settingsId)}" type="button" title="设置 API Key 与运行配置（脱敏显示，可显示/修改）" aria-label="设置">
           ${SETTINGS_ICON}
           <span class="cfg-btn-label">设置</span>
