@@ -298,4 +298,39 @@ test('TradingView 扩展形态：上升楔形（rising_wedge）与杯柄形态�
   assert.strictEqual(pC.status, 'breakout_up');
 });
 
+// 13. 突破日量度目标防漂移 + 骨架起终点贴合真实 K 线 + 多空形态冲突裁剪
+test('头肩底突破日锁定目标不漂移、骨架起终点贴合真实K线、反向形态冲突已裁剪', () => {
+  const qqqBars = db.barsGet('QQQ', { freq: '1d', limit: 5000 });
+  const out1 = core.analyzeDailyAnalog(qqqBars, { symbol: 'QQQ', window: 30, horizon: 15 });
+  const pat1 = out1.pattern;
+  assert.strictEqual(pat1.type, 'inv_head_shoulders');
+  assert.strictEqual(pat1.status, 'breakout_up');
+  assert.ok(pat1.breakoutDate, '必须记录真实突破日 breakoutDate');
+  assert.strictEqual(pat1.endDate, pat1.breakoutDate, '已突破形态 endDate 应锁定在突破日');
+  assert.strictEqual(pat1.contour[pat1.contour.length - 1].date, pat1.breakoutDate, '骨架终点必须落在真实突破日');
+
+  // 起点必须落在真实 K 线的 [low, high] 内
+  const leadBar = qqqBars.find((b) => b.date === pat1.contour[0].date);
+  assert.ok(leadBar, '骨架起点日期必须存在于真实 K 线中');
+  assert.ok(pat1.contour[0].price >= leadBar.low - 0.02 && pat1.contour[0].price <= leadBar.high + 0.02, '骨架起点价格必须贴合真实 K 线');
+
+  // 追加 1 根平盘日线后，突破日锁定的 measuredUp 不得继续漂移
+  const last = qqqBars[qqqBars.length - 1];
+  const extBars = qqqBars.concat([{
+    date: '2026-12-28', open: last.close, high: last.close + 1, low: last.close - 1, close: last.close, volume: last.volume,
+  }]);
+  const out2 = core.analyzeDailyAnalog(extBars, { symbol: 'QQQ', window: 30, horizon: 15 });
+  assert.strictEqual(out2.pattern.measuredUp, pat1.measuredUp, `突破日锁定目标不得漂移: ${pat1.measuredUp} vs ${out2.pattern.measuredUp}`);
+
+  // 反向冲突形态必须被裁剪（主形态看涨时，candidates 不得含 bearish）
+  assert.ok(pat1.candidates.every((c) => c.bias !== 'bearish'), `主形态看涨但候选仍含看跌冲突: ${JSON.stringify(pat1.candidates)}`);
+
+  // 513300 同样验证
+  const b513300 = db.barsGet('513300', { freq: '1d', limit: 3500 });
+  const etfOut = core.analyzeDailyAnalog(b513300, { symbol: '513300', currency: 'CNY', window: 30, horizon: 15 });
+  console.log(`    (QQQ: ${pat1.startDate}..${pat1.endDate}, break=${pat1.breakoutDate}, neckBreak=${pat1.neckBreakout}, target=$${pat1.measuredUp}, cands=${pat1.candidates.map(c => c.label).join('/')})`);
+  console.log(`    (513300: ${etfOut.pattern.startDate}..${etfOut.pattern.endDate}, break=${etfOut.pattern.breakoutDate}, neckBreak=${etfOut.pattern.neckBreakout}, target=¥${etfOut.pattern.measuredUp}, cands=${etfOut.pattern.candidates.map(c => c.label).join('/')})`);
+  assert.ok(etfOut.pattern.candidates.every((c) => etfOut.pattern.bias !== 'bullish' || c.bias !== 'bearish'));
+});
+
 console.log(`\nResult: ${passed} tests passed.`);
