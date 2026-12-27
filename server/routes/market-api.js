@@ -16,6 +16,7 @@ const { getEtfMidterm } = require('../../lib/etf-midterm');
 const { getQqqTop3Strategy } = require('../../lib/qqq-top3-strategy');
 const { getKlineAnalog, getEtfAnalog } = require('../../lib/kline-analog');
 const { getPremiumAnalog } = require('../../lib/premium-analog');
+const KA_CFG = require('../../lib/strategies/kline-analog.config');
 const { getLihuo } = require('../../lib/lihuo');
 const { send } = require('../middleware');
 
@@ -185,7 +186,7 @@ function createMarketRoutes() {
         const symbol = url.searchParams.get('symbol') || 'QQQ';
         const freq = url.searchParams.get('freq') || '1d';
         const window = Number(url.searchParams.get('window') || 30);
-        const horizon = Number(url.searchParams.get('horizon') || 15);
+        const horizon = Number(url.searchParams.get('horizon') || KA_CFG.daily.defaultHorizon);
         const force = url.searchParams.get('refresh') === '1';
         const out = await getKlineAnalog({ symbol, freq, window, horizon, force });
         return send(res, 200, JSON.stringify(out));
@@ -213,7 +214,7 @@ function createMarketRoutes() {
         const mode = url.searchParams.get('mode') || 'daily';
         const freq = url.searchParams.get('freq') || '1d';
         const window = Number(url.searchParams.get('window') || 30);
-        const horizon = Number(url.searchParams.get('horizon') || 15);
+        const horizon = Number(url.searchParams.get('horizon') || KA_CFG.daily.defaultHorizon);
         const withPremium = url.searchParams.get('withPremium') === '1';
         const force = url.searchParams.get('refresh') === '1';
         const out = await getEtfAnalog({ code, mode, freq, window, horizon, withPremium, force });

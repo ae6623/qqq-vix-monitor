@@ -37,6 +37,7 @@
     return Math.max(lo, Math.min(hi, v));
   }
 
+  const DEFAULT_HORIZON = 5;
   const FIB_ORDER = ['0.382', '0.5', '0.618', '0.786', '1.272', '1.618'];
 
   function fibEntries(levels) {
@@ -993,7 +994,7 @@
         next1: {
           tone: p50 >= 0 ? 'up' : 'down',
           label: p50 >= 0 ? '偏收红 ▲' : '偏收绿 ▼',
-          midPct: Number((p50 / Math.max(1, data.horizon || 15)).toFixed(2)),
+          midPct: Number((p50 / Math.max(1, data.horizon || DEFAULT_HORIZON)).toFixed(2)),
         },
         summary: `综合形态与相似K中枢 ${fmtPct(p50)}（红涨 ${redP}% / 绿跌 ${grnP}%），接下来 ${data.horizon}${unit} ${strong ? (isRed ? '预判偏红 ▲（看涨）' : '预判偏绿 ▼（看跌）') : (isRed ? '震荡略偏红 ▲' : '震荡略偏绿 ▼')}。`,
       };
@@ -1785,7 +1786,7 @@
     const state = {
       code: opts.code || '513300',
       window: Number(opts.window || 10),
-      horizon: Number(opts.horizon || 5),
+      horizon: Number(opts.horizon || DEFAULT_HORIZON),
     };
     const load = async (force = false) => {
       container.innerHTML = '<div class="ka-loading">正在计算纳指 ETF 溢价走势相似波段与 OU 回归…</div>';
@@ -1911,7 +1912,7 @@
       code: opts.code || '513300',
       freq: opts.freq || '1d',
       window: Number(opts.window || 30),
-      horizon: Number(opts.horizon || 15),
+      horizon: Number(opts.horizon || DEFAULT_HORIZON),
       withPremium: opts.kind === 'etf' ? (opts.withPremium !== false) : false,
     };
     const bodyEl = host.querySelector('.ka-mount-body') || host;

@@ -10,7 +10,7 @@
 const db = require('../lib/db');
 const core = require('../lib/strategies/kline-analog-core');
 
-function runCalibration(symbol = 'QQQ', window = 30, horizon = 15, opts = {}) {
+function runCalibration(symbol = 'QQQ', window = 30, horizon = core.CFG.daily.defaultHorizon, opts = {}) {
   const bars = core.normalizeBars(db.barsGet(symbol, { freq: '1d', limit: 5500 }));
   if (bars.length < window + horizon + 60) {
     return null;
@@ -67,7 +67,7 @@ if (require.main === module) {
   const targets = syms.length ? syms : ['QQQ'];
   for (const sym of targets) {
     const t0 = Date.now();
-    const cal = runCalibration(sym, 30, 15);
+    const cal = runCalibration(sym, 30);
     console.log(`[backtest] ${sym} (${Date.now() - t0}ms):`, JSON.stringify(cal));
   }
 }

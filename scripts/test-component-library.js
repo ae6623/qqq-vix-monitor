@@ -96,6 +96,30 @@ function callRoute(route, method, urlPath, body) {
     }
   });
 
+  await test('相似 K 线共享组件默认推演周期为未来 5 日', () => {
+    const ka = fs.readFileSync(path.join(ROOT, 'public', 'kline-analog.js'), 'utf8');
+    assert.ok(ka.includes('const DEFAULT_HORIZON = 5;'), '相似 K 线应统一定义默认推演周期 5');
+    assert.ok(ka.includes('horizon: Number(opts.horizon || DEFAULT_HORIZON)'), 'mount 与溢价模块应使用 DEFAULT_HORIZON');
+    assert.ok(!/opts\.horizon \|\| 15/.test(ka), '相似 K 线不得再以 15 作为默认推演周期');
+    const cd = fs.readFileSync(path.join(ROOT, 'public', 'chandong-signal.js'), 'utf8');
+    assert.ok(cd.includes('horizon: prev.horizon,'), '长东信号应透传已选周期，未选时走共享默认 5');
+    assert.ok(!/prev\.horizon \|\| 15/.test(cd), '长东信号不得保留 15 日回退默认');
+    const cfg = require('../lib/strategies/kline-analog.config');
+    assert.equal(cfg.daily.defaultHorizon, 5, '策略配置默认推演周期必须为 5 日');
+    const core = require('../lib/strategies/kline-analog-core');
+    assert.equal(core.CFG.daily.defaultHorizon, 5, '核心算法默认推演周期必须为 5 日');
+    const service = fs.readFileSync(path.join(ROOT, 'lib', 'kline-analog.js'), 'utf8');
+    assert.ok(!/horizon = 15/.test(service), '相似 K 线服务层不得保留 15 日默认');
+    const routes = fs.readFileSync(path.join(ROOT, 'server', 'routes', 'market-api.js'), 'utf8');
+    assert.ok(!/searchParams\.get\('horizon'\) \|\| 15/.test(routes), '相似 K 线接口不得保留 15 日回退');
+    const strat = fs.readFileSync(path.join(ROOT, 'lib', 'strategies', 'kline-analog.js'), 'utf8');
+    assert.ok(!/ctx\.horizon \|\| 15/.test(strat), '相似 K 线策略适配器不得保留 15 日默认');
+    const cal = fs.readFileSync(path.join(ROOT, 'scripts', 'backtest-kline-analog.js'), 'utf8');
+    assert.ok(!/horizon = 15/.test(cal), 'Walk-Forward 校准不得默认 15 日');
+    const sched = fs.readFileSync(path.join(ROOT, 'server', 'scheduler.js'), 'utf8');
+    assert.ok(!/runCalibration\('QQQ', 30, 15\)/.test(sched), '定时校准不得写死 15 日');
+  });
+
   await test('组件截图文件存在且注册路径合法', () => {
     const data = library.buildComponentLibrary();
     const withImages = data.components.filter((c) => c.image);

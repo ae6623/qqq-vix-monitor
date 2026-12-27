@@ -320,10 +320,10 @@ function startScheduler({ DATA_DIR, warmFromDisk, getState, refreshNow }) {
     }
   }, 15 * 60 * 1000);
   setTimeout(() => {
-    try { runCalibration('QQQ', 30, 15); } catch {}
+    try { runCalibration('QQQ', 30); } catch {}
   }, 35000);
   setInterval(() => {
-    try { runCalibration('QQQ', 30, 15); } catch {}
+    try { runCalibration('QQQ', 30); } catch {}
   }, 24 * 3600 * 1000);
 
   // 20. 每日 23:50 后（北京时间）自动生成 1 份数据库持久快照，独立于 7 天清理的临时备份目录

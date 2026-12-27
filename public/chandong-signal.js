@@ -247,7 +247,7 @@
       symbol: target,
       freq: prev.freq || '1d',
       window: prev.window || 30,
-      horizon: prev.horizon || 15,
+      horizon: prev.horizon,
       force: !!force,
     });
   }

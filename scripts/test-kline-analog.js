@@ -358,4 +358,16 @@ test('头肩底突破日锁定目标不漂移、骨架起终点贴合真实K线�
   assert.ok(etfOut.pattern.candidates.every((c) => etfOut.pattern.bias !== 'bullish' || c.bias !== 'bearish'));
 });
 
+// 14. 默认推演周期统一为未来 5 日（核心算法/策略适配器/前端共享默认）
+test('默认推演周期为未来 5 日', () => {
+  const qqqBars = db.barsGet('QQQ', { freq: '1d', limit: 5000 });
+  const out = core.analyzeDailyAnalog(qqqBars, { symbol: 'QQQ', window: 30 });
+  assert.strictEqual(out.horizon, 5, `默认 horizon 应为 5，实际 ${out.horizon}`);
+  assert.strictEqual(out.verdict.horizonLabel, '未来5日');
+  const strat = require('../lib/strategies/kline-analog');
+  const ev = strat.evaluateKlineAnalog({ bars: qqqBars });
+  assert.ok(ev.asOf && Array.isArray(ev.reasons), `策略适配器默认参数评估失败：${ev.error || ''}`);
+  assert.ok(ev.reasons.some((r) => r.includes('5日胜率')), `策略适配器默认应输出 5 日胜率：${ev.reasons.join(' | ')}`);
+});
+
 console.log(`\nResult: ${passed} tests passed.`);
