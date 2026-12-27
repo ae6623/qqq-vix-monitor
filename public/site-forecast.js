@@ -923,7 +923,7 @@
       <details class="sfc-history sfc-v2-15m-fold" open>
         <summary class="sfc-hist-summary">
           <span class="sfc-hist-arrow" aria-hidden="true"></span>
-          <span class="sfc-hist-title">V2 每 15 分钟预测 K 图（实盘 + 剩余虚线蜡烛）</span>
+          <span class="sfc-hist-title">V2 每 15 分钟预测 K 图 & 纳指 ETF 日 K 相似形态（桌面左右并排 · 手机平铺）</span>
           <span class="sfc-hist-range">兼容 10:30 停牌模板 · 锚定 V2 / 纯形态切换</span>
           <span class="sfc-hist-count"><span class="sfc-hist-when-closed">点击展开</span><span class="sfc-hist-when-open">点击收起</span></span>
         </summary>
@@ -955,7 +955,7 @@
       if (bindChart) bindChart(panelEl);
       if (isV2 && window.SiteKlineAnalog && typeof window.SiteKlineAnalog.render15m === 'function') {
         const host15m = panelEl.querySelector('.sfc-v2-15m-host');
-        if (host15m) window.SiteKlineAnalog.render15m(host15m, { code: '513100' });
+        if (host15m) (window.SiteKlineAnalog.renderDualEtf ? window.SiteKlineAnalog.renderDualEtf(host15m, { code: '513100' }) : window.SiteKlineAnalog.render15m(host15m, { code: '513100' }));
       }
       const facDet = panelEl.querySelector('details.sfc-factors');
       if (facDet) {

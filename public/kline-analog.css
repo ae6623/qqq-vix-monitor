@@ -271,6 +271,9 @@
   border-radius: 8px;
   border: 1px solid var(--c-border, rgba(148, 163, 184, 0.2));
   background: var(--c-surface-alt, rgba(148, 163, 184, 0.05));
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .ka-analogs-fold > summary {
@@ -369,6 +372,46 @@
 .ka-swatch-fib { border-top: 2px solid var(--c-warn); height: 0; }
 .ka-swatch-band { height: 8px; background: var(--c-accent); opacity: 0.22; }
 
+.ka-dual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+
+.ka-dual-pane {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--c-surface-alt, rgba(148, 163, 184, 0.04));
+  border: 1px solid var(--c-border, rgba(148, 163, 184, 0.18));
+}
+
+.ka-dual-15m,
+.ka-dual-daily {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ka-pane-kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--c-accent);
+  margin-bottom: 8px;
+}
+
+@media (max-width: 1100px) {
+  .ka-dual-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
 @media (max-width: 640px) {
   .ka-levels-card {
     grid-template-columns: 1fr;
@@ -377,5 +420,8 @@
   }
   .ka-pattern-name {
     font-size: 16px;
+  }
+  .ka-dual-pane {
+    padding: 8px;
   }
 }
