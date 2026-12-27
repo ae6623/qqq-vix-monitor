@@ -26,7 +26,7 @@
 2. **上传制品**：
    - `POST /api/admin/artifacts`：Bearer `DEPLOY_TOKEN` 鉴权；零依赖流式接收 multipart/form-data（同时兼容原始二进制带 `X-Release-Id`/`X-Checksum-Sha256`）；落盘 `data/deploy/incoming/<uploadId>.part` 并同步计算 sha256；校验通过后原子改名为 `<uploadId>.tgz` 并写 meta；限制体积/清理 `.part`；返回 `uploadId/sha256/size/expiresAt`。
    - 归档为 `tar.gz`，白名单仅允许 `RELEASE.json`、`package.json`、`server.js`、`server/`、`lib/`、`public/`、`scripts/backtest-kline-analog.js`；拒绝绝对路径、`..`、软硬链接、设备文件以及 `data/`、`.env*`、`.git/`、`node_modules/`、密钥文件；限制文件数/单文件/解压总量。
-   - 打包发布脚本 `scripts/release.js`：校验 `git status` 干净且不落后 `origin/main` → 生成 `RELEASE.json` 与 `<releaseId>.tar.gz` → 上传 → 触发部署 → 轮询 `phase=ok` + `/api/health` + `/api/version` 版本握手；支持 `--check` 预演、`--force` 应急。
+   - 打包发布脚本 `scripts/release.js`：校验 `git status` 干净且不落后 `origin/main` → 生成 `RELEASE.json` 与 `<releaseId>.tar.gz` → 上传 → 触发部署 → 轮询 `phase=ok` + `/api/health` + `/api/version` 版本握手；支持 `--check` 预演、`--force` 应急；`--url` 可直接传页面/带 `sharecode` 的 URL（自动取 origin 并在所有接口请求附带 `sharecode` 适配分享网关），亦支持 `--sharecode` / `DEPLOY_SHARECODE`。
 3. **版本化部署与自动回滚**：
    - 归档解包至 `data/deploy/releases/<releaseId>/`（先临时目录再原子改名）；`data/deploy/state/active.json` 指向当前版本，`previous.json` 保存上一版本；`last.json`/`audit.log` 记录状态与审计。
    - `POST /api/admin/deploy` 依次执行：并发门（409）→ 归档校验（400）→ 幂等门（`same_artifact`/`same_commit`/`in_flight`/`stale_artifact`）→ busy 门（409）→ `check` 预演（不落盘不切换）→ 部署前 DB 快照 → 切 `active.json` → 触发父子进程重启握手。

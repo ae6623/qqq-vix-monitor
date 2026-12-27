@@ -131,7 +131,7 @@ deploy/
   - 默认检查 `git status --porcelain` 为空且不落后 `@{upstream}`（`--skip-git-check` 仅测试用）；
   - 打包白名单文件 → 生成 `RELEASE.json` → `tar.packTar` + gzip → sha256 → 上传 → `POST /api/admin/deploy` → 轮询 `deploy/status` 直到 `phase=ok` 并核对 `/api/version.releaseId`；
   - 退出码：0 成功/跳过/预检；1 预检/上传/请求失败；2 已受理但回滚或失败；
-  - 参数：`--url`、`--token`、`--check`、`--force`、`--skip-git-check`、`--pack-only --out <file>`、`--actor`。
+  - 参数：`--url`（支持直接传页面/带 `sharecode` 的 URL，取 origin 并保留查询串中的 `sharecode`）、`--token`、`--sharecode`（默认 `DEPLOY_SHARECODE` 或 URL 查询串）、`--check`、`--force`、`--skip-git-check`、`--pack-only --out <file>`、`--actor`；所有 `/api/admin/*` 与 `/api/version` 请求自动附带 `sharecode` 以适配分享网关。
 - 安全强制：
   - `DEPLOY_TOKEN` 在 `lib/config.js` 中 `secret:true, noDb:true`，仅保存/读取本机 `.env` 与进程环境变量，禁止写入 SQLite 与 `/api/config/backup`；
   - 部署与备份接口必须带令牌；未配置令牌时关闭接口返回 503；校验收敛为 SHA-256 + `timingSafeEqual`；

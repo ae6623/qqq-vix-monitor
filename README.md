@@ -65,7 +65,7 @@ node server.js
 
 ### 热更新部署与数据库备份
 
-- 发布（需先提交干净工作区并配好本机 `DEPLOY_TOKEN`）：`node scripts/release.js --url https://<host> --token <DEPLOY_TOKEN>`，脚本自动打包当前 commit、上传制品、触发部署并轮询 `/api/version` 验证新版本存活；失败自动回滚到上一版本，也可 `POST /api/admin/deploy/rollback` 手动回滚；`--check` 仅预演校验，`--pack-only` 仅生成归档。
+- 发布（需先提交干净工作区并配好本机 `DEPLOY_TOKEN`）：`node scripts/release.js --url https://<host>/etf?sharecode=<code> --token <DEPLOY_TOKEN>`（`--url` 也可只填域名，`--url` 中的 `sharecode` 会自动附加到全部接口请求）。脚本自动打包当前 commit、上传制品、触发部署并轮询 `/api/version` 验证新版本存活；失败自动回滚到上一版本，也可 `POST /api/admin/deploy/rollback` 手动回滚；`--check` 仅预演校验，`--pack-only` 仅生成归档。
 - 接口：`POST /api/admin/artifacts` · `POST /api/admin/deploy` · `GET /api/admin/deploy/status` · `POST /api/admin/deploy/rollback` · `GET /api/version`。
 - 数据库持久快照存于 `data/backup-db/snapshots/`（含 sha256 与完整性校验元数据）：部署前自动快照、每日 23:50 自动快照；`GET /api/db/backups` 列表、`POST /api/db/backups` 立即生成、`GET /api/db/backups/<name>` 下载。保留策略：自动快照最多 7 份 / 14 天，手动与部署前快照 30 天，总上限 24 份。
 - 版本目录与共享数据目录分离：设置 `APP_DATA_DIR` / `APP_CONFIG_DIR` 可让多个版本复用同一份数据与配置；详见 [openspec/specs/deploy-backup/spec.md](./openspec/specs/deploy-backup/spec.md)。

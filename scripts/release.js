@@ -22,6 +22,7 @@ function parseArgs(argv) {
   const out = {
     url: process.env.DEPLOY_URL || 'http://127.0.0.1:8787',
     token: process.env.DEPLOY_TOKEN || '',
+    sharecode: process.env.DEPLOY_SHARECODE || '',
     check: false,
     force: false,
     skipGitCheck: false,
@@ -34,6 +35,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--url') out.url = argv[++i] || out.url;
     else if (a === '--token') out.token = argv[++i] || '';
+    else if (a === '--sharecode') out.sharecode = argv[++i] || '';
     else if (a === '--check') out.check = true;
     else if (a === '--force') out.force = true;
     else if (a === '--skip-git-check') out.skipGitCheck = true;
@@ -43,8 +45,22 @@ function parseArgs(argv) {
     else if (a === '-h' || a === '--help') out.help = true;
     else throw new Error('未知参数: ' + a);
   }
-  out.url = String(out.url || '').replace(/\/+$/, '');
+  const raw = String(out.url || '').trim();
+  try {
+    const parsed = new URL(raw);
+    out.url = parsed.origin;
+    if (!out.sharecode) out.sharecode = parsed.searchParams.get('sharecode') || '';
+  } catch {
+    out.url = raw.replace(/\/+$/, '');
+  }
+  out.sharecode = String(out.sharecode || '').trim();
   return out;
+}
+
+function apiUrl(options, pathname) {
+  const u = new URL(pathname, options.url);
+  if (options.sharecode) u.searchParams.set('sharecode', options.sharecode);
+  return u.toString();
 }
 
 function git(args) {
@@ -153,7 +169,7 @@ async function uploadArtifact(options, built) {
     'X-Release-Id': built.manifest.releaseId,
     'X-Checksum-Sha256': built.sha256,
   };
-  const res = await requestJson(`${options.url}/api/admin/artifacts`, {
+  const res = await requestJson(apiUrl(options, '/api/admin/artifacts'), {
     method: 'POST',
     headers,
     body: built.gz,
@@ -172,7 +188,7 @@ async function pollDeploy(options, built, timeoutMs = 120000) {
     await new Promise((r) => setTimeout(r, 1000));
     let st;
     try {
-      st = await requestJson(`${options.url}/api/admin/deploy/status`, { headers: { Authorization: `Bearer ${options.token}` } });
+      st = await requestJson(apiUrl(options, '/api/admin/deploy/status'), { headers: { Authorization: `Bearer ${options.token}` } });
     } catch (e) {
       if (!lastPhase) lastPhase = 'restarting';
       process.stdout.write('.');
@@ -191,7 +207,7 @@ async function pollDeploy(options, built, timeoutMs = 120000) {
     }
     if (phase === 'ok' && body.last && body.last.ok === true) {
       let ver = null;
-      try { ver = await requestJson(`${options.url}/api/version`); } catch { /* ignore */ }
+      try { ver = await requestJson(apiUrl(options, '/api/version')); } catch { /* ignore */ }
       const got = ver && ver.json ? ver.json.releaseId : null;
       if (got === built.manifest.releaseId) return { ok: true, phase, body, version: ver.json };
       // 新版本尚未接替请求时继续等待
@@ -207,8 +223,9 @@ async function pollDeploy(options, built, timeoutMs = 120000) {
 
 function printHelp() {
   console.log(`用法: node scripts/release.js [options]
-  --url <url>         服务地址，默认 DEPLOY_URL 或 http://127.0.0.1:8787
+  --url <url>         服务地址，支持页面/带 sharecode 的 URL，默认 DEPLOY_URL 或 http://127.0.0.1:8787
   --token <token>     部署令牌，默认环境变量 DEPLOY_TOKEN
+  --sharecode <code>  待分享网关参数，默认取环境变量 DEPLOY_SHARECODE 或 --url 查询串
   --check             只上传并做预检（不切换、不重启）
   --force             忽略同包/同提交幂等跳过与繁忙门
   --skip-git-check    跳过工作区干净与落后远端检查（仅本地测试）
@@ -260,7 +277,7 @@ async function main() {
     force: options.force,
     actor: options.actor || 'release-script',
   };
-  const dep = await requestJson(`${options.url}/api/admin/deploy`, {
+  const dep = await requestJson(apiUrl(options, '/api/admin/deploy'), {
     method: 'POST',
     headers: { Authorization: `Bearer ${options.token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
