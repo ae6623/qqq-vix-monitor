@@ -577,7 +577,7 @@
   min-width: 0;
   border-radius: var(--r-md, 12px);
   background: var(--c-surface-2, rgba(148, 163, 184, 0.05));
-  box-shadow: 0 0 0 1px var(--c-border-strong, var(--c-border, rgba(148, 163, 184, 0.32)));
+  box-shadow: 0 0 0 1px var(--c-accent);
 }
 
 .ka-dual-pane {
