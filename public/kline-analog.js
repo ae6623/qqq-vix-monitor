@@ -754,10 +754,6 @@
       </div>`;
 
     const edgeStr = st.edgePp != null ? `${st.edgePp >= 0 ? '+' : ''}${st.edgePp}pp` : '—';
-    const calHtml = cal ? `
-      <span class="ka-meta-item">Walk-Forward 覆盖率 <b>${cal.coveragePct}%</b> · 命中 <b>${cal.hitPct}%</b>(基准 ${cal.baseHitPct}%) · MAE比 <b>${cal.maeRatio}</b>${cal.weak ? ' <span class="ka-pill-warn">历史校验偏弱</span>' : ''}</span>
-    ` : '';
-
     const notes = [];
     if (fc.degraded && fc.degradedReason) notes.push(fc.degradedReason);
     for (const n of (fc.notes || [])) notes.push(n);
@@ -830,53 +826,65 @@
         summary: `综合形态与相似K中枢 ${fmtPct(p50)}（红涨 ${redP}% / 绿跌 ${grnP}%），接下来 ${data.horizon}${unit} ${strong ? (isRed ? '预判偏红 ▲（看涨）' : '预判偏绿 ▼（看跌）') : (isRed ? '震荡略偏红 ▲' : '震荡略偏绿 ▼')}。`,
       };
     })();
-    const verdictHtml = vd ? `
-      <div class="ka-verdict-bar is-${vd.tone}">
-        <div class="ka-verdict-top">
-          <div class="ka-verdict-main">
-            <span class="ka-verdict-pill is-${vd.tone}">${escapeHtml(vd.horizonLabel)} ${escapeHtml(vd.badge)}</span>
-            <span class="ka-verdict-conf">置信度：<b>${escapeHtml(vd.confidence)}</b></span>
-            <span class="ka-verdict-next">下一${unit} <b class="${vd.next1.tone === 'up' ? 'ka-up' : 'ka-down'}">${escapeHtml(vd.next1.label)}</b>（${fmtPct(vd.next1.midPct)}）</span>
-          </div>
-          <div class="ka-rg-wrap" title="A股口径：红涨绿跌">
-            <span class="ka-up">红涨 ${vd.redProbPct}%</span>
-            <span class="ka-rg-meter"><i class="ka-rg-red" style="width:${Math.max(4, Math.min(96, vd.redProbPct))}%"></i><i class="ka-rg-green" style="width:${Math.max(4, Math.min(96, vd.greenProbPct))}%"></i></span>
-            <span class="ka-down">绿跌 ${vd.greenProbPct}%</span>
-          </div>
-        </div>
-        <div class="ka-verdict-desc">${escapeHtml(vd.summary)} <span class="ka-muted">（红涨绿跌）</span></div>
+    const vdTone = vd.tone === 'down' ? 'down' : 'up';
+    const heroMeta = [
+      `<span class="ka-hero-price">当前价 <b>${fmtPrice(data.spot, data.currency)}</b></span>`,
+      fc.regimeLabel ? `<span>${escapeHtml(fc.regimeLabel)}</span>` : '',
+      data.adjust ? `<span>口径 ${escapeHtml(data.adjust)}</span>` : '',
+      data.premiumOverlay ? `<span>实时溢价 ${data.premiumOverlay.premiumPct ?? '--'}%（天花板 ${data.premiumOverlay.ceiling}%）</span>` : '',
+    ].filter(Boolean).join('');
+    const heroRows = `
+      <div class="ka-kv">
+        <span class="ka-kv-label">红涨 / 绿跌概率</span>
+        <span class="ka-kv-right ka-kv-prob" title="A股口径：红涨绿跌">
+          <em class="ka-up">红涨 ${vd.redProbPct}%</em>
+          <span class="ka-rg-meter"><i class="ka-rg-red" style="width:${Math.max(4, Math.min(96, vd.redProbPct))}%"></i><i class="ka-rg-green" style="width:${Math.max(4, Math.min(96, vd.greenProbPct))}%"></i></span>
+          <em class="ka-down">绿跌 ${vd.greenProbPct}%</em>
+        </span>
       </div>
-    ` : '';
+      <div class="ka-kv">
+        <span class="ka-kv-label">${data.horizon}${unit}中枢 · 区间（P25–P75）</span>
+        <span class="ka-kv-right">
+          <b class="${toneCls(st.p50Pct)}">${fmtPct(st.p50Pct)}</b>
+          <em class="ka-muted">${fmtPct(st.p25Pct)} ~ ${fmtPct(st.p75Pct)}</em>
+        </span>
+      </div>
+      <div class="ka-kv">
+        <span class="ka-kv-label">历史样本 · 上涨概率</span>
+        <span class="ka-kv-right">
+          <b>${fc.hits ?? 0} 个<span class="ka-kv-sub">ESS ${fc.ess ?? 0}</span></b>
+          <em class="${toneCls(st.edgePp)}">${st.upProbPct ?? '--'}%</em>
+          <em class="ka-muted">基准 ${st.baseRate ?? '--'}% · 超额 ${edgeStr}</em>
+        </span>
+      </div>`;
+    const heroFoot = `
+      <span>下一${unit} <b class="${vd.next1.tone === 'up' ? 'ka-up' : 'ka-down'}">${escapeHtml(vd.next1.label)}</b>（${fmtPct(vd.next1.midPct)}）</span>
+      <span>置信度 <b>${escapeHtml(vd.confidence)}</b></span>
+      ${cal ? `<span>Walk-Forward 覆盖率 <b>${cal.coveragePct}%</b> · 命中 <b>${cal.hitPct}%</b>（基准 ${cal.baseHitPct}%）· MAE 比 <b>${cal.maeRatio}</b>${cal.weak ? ' <span class="ka-pill-warn">历史校验偏弱</span>' : ''}</span>` : ''}`;
 
     disposeChart(host);
     host.innerHTML = `
       <div class="ka-root">
         <div class="ka-pane-top">
-          <div class="ka-head">
-            <div class="ka-head-left">
-              <div class="ka-title-row">
-                <span class="ka-status-badge ${badgeCls}">${escapeHtml(pat.statusLabel || '观察中')}</span>
-                <span class="ka-pattern-name">${escapeHtml(data.name || data.symbol)} · ${escapeHtml(freqLabels[state.freq] || '日K')} · ${escapeHtml(pat.label || '区间震荡')}</span>
-                <span class="ka-date-range">${escapeHtml(pat.startDate || '')} – ${escapeHtml(pat.endDate || data.asOf || '')}</span>
+          <div class="ka-hero is-${vdTone}">
+            <div class="ka-hero-head">
+              <div class="ka-hero-head-main">
+                <div class="ka-hero-title">${escapeHtml(data.name || data.symbol)} · ${escapeHtml(freqLabels[state.freq] || '日K')} · ${escapeHtml(pat.label || '区间震荡')}</div>
+                <div class="ka-hero-sub">
+                  <b class="ka-hero-status ${badgeCls}">${escapeHtml(pat.statusLabel || '观察中')}</b>
+                  <span>${escapeHtml(pat.startDate || '')} – ${escapeHtml(pat.endDate || data.asOf || '')}</span>
+                </div>
               </div>
-              <div class="ka-head-sub">
-                <span class="ka-head-price">当前价 <b>${fmtPrice(data.spot, data.currency)}</b></span>
-                <span>${escapeHtml(fc.regimeLabel || '')}</span>${data.adjust ? `<span>口径 ${escapeHtml(data.adjust)}</span>` : ''}${data.premiumOverlay ? `<span>实时溢价 ${data.premiumOverlay.premiumPct ?? '--'}%（天花板 ${data.premiumOverlay.ceiling}%）</span>` : ''}
-              </div>
+              <span class="ka-hero-badge is-${vdTone}" title="${escapeHtml(vd.summary || '')}">${escapeHtml(vd.horizonLabel)} ${escapeHtml(vd.shortBadge)}</span>
             </div>
-            <div class="ka-controls">${codeSeg}${freqSeg}${winSeg}${horSeg}</div>
-          </div>
-
-          ${verdictHtml}
-
-          <div class="ka-meta-strip">
-            <span class="ka-meta-item">相似样本 <b>${fc.hits ?? 0}</b>（ESS <b>${fc.ess ?? 0}</b>）</span>
-            <span class="ka-meta-item">${data.horizon}${unit}上涨(贝叶斯收缩) <b class="${toneCls(st.edgePp)}">${st.upProbPct ?? '--'}%</b> vs 基准 <b>${st.baseRate ?? '--'}%</b>（超额 <b class="${toneCls(st.edgePp)}">${edgeStr}</b>）</span>
-            <span class="ka-meta-item">中枢 <b>${fmtPct(st.p50Pct)}</b> · 区间 <b>${fmtPct(st.p25Pct)} ~ ${fmtPct(st.p75Pct)}</b></span>
-            ${calHtml}
+            <div class="ka-hero-meta">${heroMeta}</div>
+            <div class="ka-hero-rows">${heroRows}</div>
+            <div class="ka-hero-foot">${heroFoot}</div>
           </div>
 
           ${notes.length ? `<div class="ka-alert-bar">${notes.map(escapeHtml).join('；')}</div>` : ''}
+
+          <div class="ka-controls">${codeSeg}${freqSeg}${winSeg}${horSeg}</div>
 
           <div class="ka-legend-row">
             <span class="ka-legend-item"><i class="ka-swatch ka-swatch-up"></i>向上情景虚线</span>
@@ -1268,16 +1276,29 @@
           trading: '盘中实时',
           closed: '盘后完整复盘',
         };
-        const badges = [
-          `<span class="ka-status-badge">${escapeHtml(sessionLabels[data.sessionState] || data.sessionState)}</span>`,
-          `<span class="ka-status-badge">${data.template === 'halt12' ? '12槽停牌模板(10:45起)' : '16槽全天模板'}</span>`,
-        ];
-        if (data.usHolidayClosed) badges.push('<span class="ka-status-badge is-warn">美股休市·境内定价</span>');
-        if (fc.divergenceAlert) badges.push(`<span class="ka-status-badge is-warn">形态与V2分歧 ${fc.divergencePct}%</span>`);
+        const codeLabels = { '513300': '华夏', '513100': '国泰', '159509': '纳科' };
+        const sessionLabel = sessionLabels[data.sessionState] || data.sessionState || '';
+        const templateLabel = data.template === 'halt12' ? '12槽停牌模板（10:45起）' : '16槽全天模板';
+        const subWarns = [];
+        if (data.usHolidayClosed) subWarns.push('<b class="ka-warn">美股休市 · 境内定价</b>');
+        if (fc.divergenceAlert) subWarns.push(`<b class="ka-warn">形态与V2分歧 ${fc.divergencePct}%</b>`);
 
-        const shadowHtml = data.shadowSummary
-          ? `<span class="ka-meta-item">Shadow观测(${data.shadowSummary.days}日) 方向命中 <b>${data.shadowSummary.dirHitPct}%</b> · 反事实MAE变化 <b>${data.shadowSummary.maeImprovePct >= 0 ? '-' : '+'}${Math.abs(data.shadowSummary.maeImprovePct)}%</b></span>`
-          : '';
+        const shadowRow = data.shadowSummary ? `
+          <div class="ka-kv">
+            <span class="ka-kv-label">Shadow 观测（${data.shadowSummary.days}日）</span>
+            <span class="ka-kv-right">
+              <b>方向命中 ${data.shadowSummary.dirHitPct}%</b>
+              <em class="ka-muted">反事实 MAE ${data.shadowSummary.maeImprovePct >= 0 ? '-' : '+'}${Math.abs(data.shadowSummary.maeImprovePct)}%</em>
+            </span>
+          </div>` : '';
+        const sampleRow = `
+          <div class="ka-kv">
+            <span class="ka-kv-label">相似历史日 · ESS</span>
+            <span class="ka-kv-right">
+              <b>${fc.hits ?? 0} / ${fc.historyDays ?? 0} 日</b>
+              <em class="ka-muted">ESS ${fc.ess ?? 0}</em>
+            </span>
+          </div>`;
 
         const analogs15m = fc.analogs || [];
         const analogs15mHtml = analogs15m.length ? `
@@ -1311,70 +1332,77 @@
             <button type="button" class="ka-btn${!useAnchored ? ' active' : ''}" data-15m-anchor="0">纯 15m 形态</button>
           </div>
         ` : (data.sessionState === 'closed'
-          ? '<span class="ka-status-badge">已收盘·实盘完整复盘</span>'
-          : '<span class="ka-pill-warn">V2 缓存暂不可用·纯形态</span>');
+          ? ''
+          : '<span class="ka-pill-warn">V2 缓存暂不可用 · 纯形态</span>');
 
         const fcList15 = (useAnchored && fc.anchored) ? fc.anchored : (fc.raw || []);
         const lastFc15 = fcList15.length ? fcList15[fcList15.length - 1] : null;
         const dayRet15 = data.prevClose > 0 && data.spot > 0 ? ((data.spot / data.prevClose) - 1) * 100 : 0;
-        let verdict15Html = '';
+        let heroTone = 'up';
+        let heroBadge = '';
+        let verdictRow = '';
+        let verdictFoot = '';
         if (data.sessionState === 'closed') {
           const isRed = dayRet15 >= 0;
-          verdict15Html = `
-            <div class="ka-verdict-bar is-${isRed ? 'up' : 'down'}">
-              <div class="ka-verdict-top">
-                <div class="ka-verdict-main">
-                  <span class="ka-verdict-pill is-${isRed ? 'up' : 'down'}">当日实盘 ${isRed ? '已收红 ▲（涨）' : '已收绿 ▼（跌）'}</span>
-                  <span class="ka-verdict-next">较昨收 <b class="${isRed ? 'ka-up' : 'ka-down'}">${fmtPct(dayRet15)}</b></span>
-                </div>
-                <span class="ka-muted">A股口径：红涨绿跌</span>
-              </div>
+          heroTone = isRed ? 'up' : 'down';
+          heroBadge = `当日实盘 ${isRed ? '已收红 ▲' : '已收绿 ▼'}`;
+          verdictRow = `
+            <div class="ka-kv">
+              <span class="ka-kv-label">当日涨跌 · 较昨收</span>
+              <span class="ka-kv-right"><b class="${isRed ? 'ka-up' : 'ka-down'}">${fmtPct(dayRet15)}</b></span>
             </div>`;
+          verdictFoot = '<span>已收盘 · 实盘完整复盘</span>';
         } else if (lastFc15 || fc.upProbPct != null) {
           const remPct = lastFc15 && data.spot > 0 ? ((lastFc15.close / data.spot) - 1) * 100 : 0;
           const redP = fc.upProbPct != null ? Number(fc.upProbPct) : (remPct >= 0 ? 55 : 45);
           const grnP = Number((100 - redP).toFixed(1));
           const isRed = remPct > 0 || (remPct === 0 && redP >= 50);
-          verdict15Html = `
-            <div class="ka-verdict-bar is-${isRed ? 'up' : 'down'}">
-              <div class="ka-verdict-top">
-                <div class="ka-verdict-main">
-                  <span class="ka-verdict-pill is-${isRed ? 'up' : 'down'}">剩余时段 ${isRed ? '预判偏红 ▲（看涨）' : '预判偏绿 ▼（看跌）'}</span>
-                  <span class="ka-verdict-next">较现价预计 <b class="${isRed ? 'ka-up' : 'ka-down'}">${fmtPct(remPct)}</b></span>
-                </div>
-                <div class="ka-rg-wrap" title="A股口径：红涨绿跌">
-                  <span class="ka-up">红涨 ${redP}%</span>
-                  <span class="ka-rg-meter"><i class="ka-rg-red" style="width:${Math.max(4, Math.min(96, redP))}%"></i><i class="ka-rg-green" style="width:${Math.max(4, Math.min(96, grnP))}%"></i></span>
-                  <span class="ka-down">绿跌 ${grnP}%</span>
-                </div>
-              </div>
+          heroTone = isRed ? 'up' : 'down';
+          heroBadge = `剩余时段 ${isRed ? '预判偏红 ▲' : '预判偏绿 ▼'}`;
+          verdictRow = `
+            <div class="ka-kv">
+              <span class="ka-kv-label">剩余时段收涨概率</span>
+              <span class="ka-kv-right ka-kv-prob" title="A股口径：红涨绿跌">
+                <em class="ka-up">红涨 ${redP}%</em>
+                <span class="ka-rg-meter"><i class="ka-rg-red" style="width:${Math.max(4, Math.min(96, redP))}%"></i><i class="ka-rg-green" style="width:${Math.max(4, Math.min(96, grnP))}%"></i></span>
+                <em class="ka-down">绿跌 ${grnP}%</em>
+              </span>
             </div>`;
+          verdictFoot = `<span>较现价预计 <b class="${isRed ? 'ka-up' : 'ka-down'}">${fmtPct(remPct)}</b></span>`;
         }
+        const pooledFoot = fc.pooledPeers && fc.pooledPeers.length
+          ? `<span class="ka-warn">已启用同指数互补池：${escapeHtml(fc.pooledPeers.join('、'))}</span>`
+          : '';
+        const heroMeta15 = [
+          `<span class="ka-hero-price">当前价 <b>${fmtPrice(data.spot, 'CNY')}</b></span>`,
+          `<span>较昨收 <b class="${toneCls(dayRet15)}">${fmtPct(dayRet15)}</b></span>`,
+          data.prevClose > 0 ? `<span>昨收 ${fmtPrice(data.prevClose, 'CNY')}</span>` : '',
+        ].filter(Boolean).join('');
 
         container.innerHTML = `
           <div class="ka-root">
             <div class="ka-pane-top">
-              <div class="ka-head">
-                <div class="ka-head-left">
-                  <div class="ka-title-row">${badges.join('')}<span class="ka-date-range">${escapeHtml(data.tradeDate || '')} · 当前价 <b>${fmtPrice(data.spot, 'CNY')}</b></span></div>
-                </div>
-                <div class="ka-controls">
-                  <div class="ka-seg">
-                    ${[['513300', '513300 华夏'], ['513100', '513100 国泰'], ['159509', '159509 纳科']].map(([c, lb]) => (
-                      `<button type="button" class="ka-btn${state.code === c ? ' active' : ''}" data-15m-code="${c}">${lb}</button>`
-                    )).join('')}
+              <div class="ka-hero is-${heroTone}">
+                <div class="ka-hero-head">
+                  <div class="ka-hero-head-main">
+                    <div class="ka-hero-title">V2 15分钟预测 K 图 · ${escapeHtml(state.code)} ${escapeHtml(codeLabels[state.code] || '')}</div>
+                    <div class="ka-hero-sub"><span>${escapeHtml(sessionLabel)} · ${escapeHtml(templateLabel)} · ${escapeHtml(data.tradeDate || '')}</span>${subWarns.length ? ` · ${subWarns.join(' · ')}` : ''}</div>
                   </div>
-                  ${anchorCtrlHtml}
+                  ${heroBadge ? `<span class="ka-hero-badge is-${heroTone}">${escapeHtml(heroBadge)}</span>` : ''}
                 </div>
-              </div>
-              ${verdict15Html}
-              <div class="ka-meta-strip">
-                <span class="ka-meta-item">相似历史日 <b>${fc.hits ?? 0}</b> / ${fc.historyDays ?? 0}（ESS <b>${fc.ess ?? 0}</b>）</span>
-                ${fc.upProbPct != null ? `<span class="ka-meta-item">剩余时段收涨概率 <b>${fc.upProbPct}%</b></span>` : ''}
-                ${fc.pooledPeers && fc.pooledPeers.length ? `<span class="ka-pill-warn">已启用同指数互补池: ${escapeHtml(fc.pooledPeers.join(','))}</span>` : ''}
-                ${shadowHtml}
+                <div class="ka-hero-meta">${heroMeta15}</div>
+                <div class="ka-hero-rows">${verdictRow}${sampleRow}${shadowRow}</div>
+                <div class="ka-hero-foot">${verdictFoot}${pooledFoot}</div>
               </div>
               ${fc.degraded && fc.degradedReason ? `<div class="ka-alert-bar">${escapeHtml(fc.degradedReason)}</div>` : ''}
+              <div class="ka-controls">
+                <div class="ka-seg">
+                  ${[['513300', '513300 华夏'], ['513100', '513100 国泰'], ['159509', '159509 纳科']].map(([c, lb]) => (
+                    `<button type="button" class="ka-btn${state.code === c ? ' active' : ''}" data-15m-code="${c}">${lb}</button>`
+                  )).join('')}
+                </div>
+                ${anchorCtrlHtml}
+              </div>
               <div class="ka-legend-row">
                 <span class="ka-legend-item"><i class="ka-swatch ka-swatch-mid"></i>当前价参考线</span>
                 <span class="ka-legend-item"><i class="ka-swatch ka-swatch-band"></i>剩余时段置信带</span>
