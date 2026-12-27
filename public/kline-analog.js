@@ -43,8 +43,8 @@
     const y2 = (mT + plotH).toFixed(1);
     const yLblW = Math.max(40, mL - 4);
     return [
-      `<line class="ka-cross-x" x1="0" y1="${mT}" x2="0" y2="${y2}" stroke="var(--c-text-muted)" stroke-opacity="0.78" stroke-dasharray="3 3" pointer-events="none" style="display:none"/>`,
-      `<line class="ka-cross-y" x1="${mL}" y1="0" x2="${x2}" y2="0" stroke="var(--c-text-muted)" stroke-opacity="0.72" stroke-dasharray="3 3" pointer-events="none" style="display:none"/>`,
+      `<line class="ka-cross-x" x1="0" y1="${mT}" x2="0" y2="${y2}" stroke="var(--c-muted)" stroke-opacity="0.78" stroke-dasharray="3 3" pointer-events="none" style="display:none"/>`,
+      `<line class="ka-cross-y" x1="${mL}" y1="0" x2="${x2}" y2="0" stroke="var(--c-muted)" stroke-opacity="0.72" stroke-dasharray="3 3" pointer-events="none" style="display:none"/>`,
       `<circle class="ka-hover-dot" cx="0" cy="0" r="4.2" fill="var(--c-bg)" stroke="var(--c-text)" stroke-width="2" pointer-events="none" style="display:none"/>`,
       `<g class="ka-cross-ylbl" pointer-events="none" style="display:none"><rect x="1" y="-9" width="${yLblW}" height="18" rx="3" fill="var(--c-accent)"/><text x="${(yLblW / 2 + 1).toFixed(1)}" y="3.5" fill="var(--c-bg)" font-size="9.5" font-weight="700" text-anchor="middle"></text></g>`,
       `<g class="ka-cross-xlbl" pointer-events="none" style="display:none"><rect x="-34" y="0" width="68" height="17" rx="3" fill="var(--c-accent)"/><text x="0" y="12" fill="var(--c-bg)" font-size="9.5" font-weight="700" text-anchor="middle"></text></g>`,
@@ -291,7 +291,7 @@
       const gy = mT + (plotH * g) / 4;
       const gp = maxP - ((maxP - minP) * g) / 4;
       parts.push(`<line x1="${mL}" y1="${gy.toFixed(1)}" x2="${(mL + plotW).toFixed(1)}" y2="${gy.toFixed(1)}" stroke="var(--c-border)" stroke-opacity="0.35" stroke-width="1"/>`);
-      parts.push(`<text x="${(mL - 5).toFixed(1)}" y="${(gy + 3.5).toFixed(1)}" fill="var(--c-text-muted)" font-size="${compact ? 9.5 : 10.5}" text-anchor="end">${escapeHtml(fmtPrice(gp, data.currency))}</text>`);
+      parts.push(`<text x="${(mL - 5).toFixed(1)}" y="${(gy + 3.5).toFixed(1)}" fill="var(--c-muted)" font-size="${compact ? 9.5 : 10.5}" text-anchor="end">${escapeHtml(fmtPrice(gp, data.currency))}</text>`);
     }
 
     // 未来区底纹与分界竖虚线 + 顶部红涨绿跌预判角标
@@ -299,7 +299,7 @@
       const vd = data.verdict || null;
       const futCol = vd ? (vd.tone === 'up' ? 'var(--c-up)' : 'var(--c-down)') : 'var(--c-accent)';
       parts.push(`<rect x="${xNow.toFixed(1)}" y="${mT}" width="${futW.toFixed(1)}" height="${plotH}" fill="${futCol}" fill-opacity="0.045"/>`);
-      parts.push(`<line x1="${xNow.toFixed(1)}" y1="${mT}" x2="${xNow.toFixed(1)}" y2="${(mT + plotH).toFixed(1)}" stroke="var(--c-text-muted)" stroke-opacity="0.45" stroke-dasharray="3 3" stroke-width="1"/>`);
+      parts.push(`<line x1="${xNow.toFixed(1)}" y1="${mT}" x2="${xNow.toFixed(1)}" y2="${(mT + plotH).toFixed(1)}" stroke="var(--c-muted)" stroke-opacity="0.45" stroke-dasharray="3 3" stroke-width="1"/>`);
       if (vd) {
         const vx = xNow + futW / 2;
         const vTxt = `${vd.shortBadge} ${fmtPct(vd.p50Pct)}`;
@@ -331,7 +331,7 @@
       const n0 = dateIdxMap.get(pat.neckline[0].date);
       const n1 = dateIdxMap.get(pat.neckline[1].date);
       if (n0 != null && n1 != null) {
-        parts.push(`<line x1="${xHist(n0).toFixed(1)}" y1="${yOf(pat.neckline[0].price).toFixed(1)}" x2="${xHist(n1).toFixed(1)}" y2="${yOf(pat.neckline[1].price).toFixed(1)}" stroke="var(--c-text-muted)" stroke-width="1.4" stroke-dasharray="4 3"/>`);
+        parts.push(`<line x1="${xHist(n0).toFixed(1)}" y1="${yOf(pat.neckline[0].price).toFixed(1)}" x2="${xHist(n1).toFixed(1)}" y2="${yOf(pat.neckline[1].price).toFixed(1)}" stroke="var(--c-muted)" stroke-width="1.4" stroke-dasharray="4 3"/>`);
       }
     }
     if (pat && pat.type !== 'none' && Array.isArray(pat.contour) && pat.contour.length >= 3) {
@@ -425,7 +425,7 @@
       if (key === 'resistance') return { color: 'var(--c-up)', dash: '4 4', prio: 2, tag: '压力' };
       if (key === 'support') return { color: 'var(--c-down)', dash: '4 4', prio: 2, tag: '支撑' };
       if (key === 'invalidation') return { color: 'var(--c-warn)', dash: '2 3', prio: 5, tag: '失效' };
-      return { color: 'var(--c-text-muted)', dash: '3 4', prio: 6, tag: '目标' };
+      return { color: 'var(--c-muted)', dash: '3 4', prio: 6, tag: '目标' };
     };
 
     for (const lv of lvItems) {
@@ -480,7 +480,7 @@
     const unit = data.freq && data.freq !== '1d' ? '根' : '日';
     const dStart = actBars[0]?.date?.slice(5) || '';
     const dEnd = actBars[actBars.length - 1]?.date?.slice(5) || '';
-    parts.push(`<text x="${xHist(ctxBars.length).toFixed(1)}" y="${tickY}" fill="var(--c-text-muted)" font-size="11" text-anchor="middle">${escapeHtml(dStart)}</text>`);
+    parts.push(`<text x="${xHist(ctxBars.length).toFixed(1)}" y="${tickY}" fill="var(--c-muted)" font-size="11" text-anchor="middle">${escapeHtml(dStart)}</text>`);
     parts.push(`<text x="${xNow.toFixed(1)}" y="${tickY}" fill="var(--c-text)" font-size="11" font-weight="600" text-anchor="middle">${escapeHtml(dEnd)}</text>`);
     if (nFut > 0) {
       parts.push(`<text x="${(mL + plotW - 2).toFixed(1)}" y="${tickY}" fill="var(--c-accent)" font-size="11" text-anchor="end">+${nFut}${unit}(虚线)</text>`);
@@ -801,8 +801,8 @@
     // 停牌槽位灰底（halt12 前 4 槽）
     if (data.template === 'halt12') {
       const haltW = (4 / 16) * plotW;
-      parts.push(`<rect x="${mL}" y="${mT}" width="${haltW.toFixed(1)}" height="${plotH}" fill="var(--c-text-muted)" fill-opacity="0.1"/>`);
-      parts.push(`<text x="${(mL + haltW / 2).toFixed(1)}" y="${(mT + plotH / 2).toFixed(1)}" fill="var(--c-text-muted)" font-size="11" font-weight="600" text-anchor="middle">09:30–10:30 停牌</text>`);
+      parts.push(`<rect x="${mL}" y="${mT}" width="${haltW.toFixed(1)}" height="${plotH}" fill="var(--c-muted)" fill-opacity="0.1"/>`);
+      parts.push(`<text x="${(mL + haltW / 2).toFixed(1)}" y="${(mT + plotH / 2).toFixed(1)}" fill="var(--c-muted)" font-size="11" font-weight="600" text-anchor="middle">09:30–10:30 停牌</text>`);
     }
 
     // 预测置信带多边形
@@ -898,7 +898,7 @@
     // X 轴关键时间槽
     const tickY = mT + plotH + 17;
     for (const idx of [0, 4, 7, 8, 12, 15]) {
-      parts.push(`<text x="${xOf(idx).toFixed(1)}" y="${tickY}" fill="var(--c-text-muted)" font-size="10.5" text-anchor="middle">${allSlots[idx]}</text>`);
+      parts.push(`<text x="${xOf(idx).toFixed(1)}" y="${tickY}" fill="var(--c-muted)" font-size="10.5" text-anchor="middle">${allSlots[idx]}</text>`);
     }
     // 悬停准星、高亮点与命中热区（与日 K 共用 hoverLayerSvg / bindAnalogHover）
     parts.push(hoverLayerSvg(mL, mT, plotW, plotH));

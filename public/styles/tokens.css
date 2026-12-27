@@ -40,3 +40,25 @@ html[data-theme] {
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
+
+/* 五主题页（html[data-pack]）：语义别名桥接到 theme-chrome.css 的 --tc-* 变量，只引用不重复定义色值。 */
+html[data-pack] {
+  --c-bg: var(--tc-bg);
+  --c-surface: var(--tc-bg-2);
+  --c-surface-2: var(--tc-bg-2);
+  --c-surface-elev: var(--tc-bg-2);
+  --c-text: var(--tc-text);
+  --c-muted: var(--tc-muted);
+  --c-muted-2: var(--tc-muted);
+  --c-border: var(--tc-border);
+  --c-border-strong: var(--tc-border);
+  --c-accent: var(--tc-accent);
+  --c-warn: var(--tc-pin-warn);
+  --c-danger: var(--tc-up);
+  --c-ok: var(--tc-down);
+  --c-up: var(--tc-up);
+  --c-down: var(--tc-down);
+  --c-chart-grid: var(--tc-border);
+  --c-chart-axis: var(--tc-muted);
+  --c-tooltip-bg: var(--tc-bg-2);
+}
