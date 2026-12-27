@@ -294,10 +294,17 @@
       parts.push(`<text x="${(mL - 5).toFixed(1)}" y="${(gy + 3.5).toFixed(1)}" fill="var(--c-text-muted)" font-size="${compact ? 9.5 : 10.5}" text-anchor="end">${escapeHtml(fmtPrice(gp, data.currency))}</text>`);
     }
 
-    // 未来区底纹与分界竖虚线
+    // 未来区底纹与分界竖虚线 + 顶部红涨绿跌预判角标
     if (nFut > 0) {
-      parts.push(`<rect x="${xNow.toFixed(1)}" y="${mT}" width="${futW.toFixed(1)}" height="${plotH}" fill="var(--c-accent)" fill-opacity="0.035"/>`);
+      const vd = data.verdict || null;
+      const futCol = vd ? (vd.tone === 'up' ? 'var(--c-up)' : 'var(--c-down)') : 'var(--c-accent)';
+      parts.push(`<rect x="${xNow.toFixed(1)}" y="${mT}" width="${futW.toFixed(1)}" height="${plotH}" fill="${futCol}" fill-opacity="0.045"/>`);
       parts.push(`<line x1="${xNow.toFixed(1)}" y1="${mT}" x2="${xNow.toFixed(1)}" y2="${(mT + plotH).toFixed(1)}" stroke="var(--c-text-muted)" stroke-opacity="0.45" stroke-dasharray="3 3" stroke-width="1"/>`);
+      if (vd) {
+        const vx = xNow + futW / 2;
+        const vTxt = `${vd.shortBadge} ${fmtPct(vd.p50Pct)}`;
+        parts.push(`<text x="${vx.toFixed(1)}" y="${(mT + 13).toFixed(1)}" fill="${futCol}" font-size="${compact ? 10 : 11}" font-weight="700" text-anchor="middle">${escapeHtml(vTxt)}</text>`);
+      }
     }
 
     // 形态阴影多边形 + 几何趋势线 OR 经典反转形态轮廓折线 + 虚线颈线
@@ -607,6 +614,25 @@
       </details>
     ` : '';
 
+    const vd = data.verdict || null;
+    const verdictHtml = vd ? `
+      <div class="ka-verdict-bar is-${vd.tone}">
+        <div class="ka-verdict-top">
+          <div class="ka-verdict-main">
+            <span class="ka-verdict-pill is-${vd.tone}">${escapeHtml(vd.horizonLabel)} ${escapeHtml(vd.badge)}</span>
+            <span class="ka-verdict-conf">置信度：<b>${escapeHtml(vd.confidence)}</b></span>
+            <span class="ka-verdict-next">下一${unit} <b class="${vd.next1.tone === 'up' ? 'ka-up' : 'ka-down'}">${escapeHtml(vd.next1.label)}</b>（${fmtPct(vd.next1.midPct)}）</span>
+          </div>
+          <div class="ka-rg-wrap" title="A股口径：红涨绿跌">
+            <span class="ka-up">红涨 ${vd.redProbPct}%</span>
+            <span class="ka-rg-meter"><i class="ka-rg-red" style="width:${Math.max(4, Math.min(96, vd.redProbPct))}%"></i><i class="ka-rg-green" style="width:${Math.max(4, Math.min(96, vd.greenProbPct))}%"></i></span>
+            <span class="ka-down">绿跌 ${vd.greenProbPct}%</span>
+          </div>
+        </div>
+        <div class="ka-verdict-desc">${escapeHtml(vd.summary)} <span class="ka-muted">（红涨绿跌）</span></div>
+      </div>
+    ` : '';
+
     host.innerHTML = `
       <div class="ka-root">
         <div class="ka-pane-top">
@@ -621,6 +647,8 @@
             </div>
             <div class="ka-controls">${codeSeg}${freqSeg}${winSeg}${horSeg}</div>
           </div>
+
+          ${verdictHtml}
 
           <div class="ka-meta-strip">
             <span class="ka-meta-item">相似样本 <b>${fc.hits ?? 0}</b>（ESS <b>${fc.ess ?? 0}</b>）</span>
@@ -963,6 +991,43 @@
           ? '<span class="ka-status-badge">已收盘·实盘完整复盘</span>'
           : '<span class="ka-pill-warn">V2 缓存暂不可用·纯形态</span>');
 
+        const fcList15 = (useAnchored && fc.anchored) ? fc.anchored : (fc.raw || []);
+        const lastFc15 = fcList15.length ? fcList15[fcList15.length - 1] : null;
+        const dayRet15 = data.prevClose > 0 && data.spot > 0 ? ((data.spot / data.prevClose) - 1) * 100 : 0;
+        let verdict15Html = '';
+        if (data.sessionState === 'closed') {
+          const isRed = dayRet15 >= 0;
+          verdict15Html = `
+            <div class="ka-verdict-bar is-${isRed ? 'up' : 'down'}">
+              <div class="ka-verdict-top">
+                <div class="ka-verdict-main">
+                  <span class="ka-verdict-pill is-${isRed ? 'up' : 'down'}">当日实盘 ${isRed ? '已收红 ▲（涨）' : '已收绿 ▼（跌）'}</span>
+                  <span class="ka-verdict-next">较昨收 <b class="${isRed ? 'ka-up' : 'ka-down'}">${fmtPct(dayRet15)}</b></span>
+                </div>
+                <span class="ka-muted">A股口径：红涨绿跌</span>
+              </div>
+            </div>`;
+        } else if (lastFc15 || fc.upProbPct != null) {
+          const remPct = lastFc15 && data.spot > 0 ? ((lastFc15.close / data.spot) - 1) * 100 : 0;
+          const redP = fc.upProbPct != null ? Number(fc.upProbPct) : (remPct >= 0 ? 55 : 45);
+          const grnP = Number((100 - redP).toFixed(1));
+          const isRed = remPct > 0 || (remPct === 0 && redP >= 50);
+          verdict15Html = `
+            <div class="ka-verdict-bar is-${isRed ? 'up' : 'down'}">
+              <div class="ka-verdict-top">
+                <div class="ka-verdict-main">
+                  <span class="ka-verdict-pill is-${isRed ? 'up' : 'down'}">剩余时段 ${isRed ? '预判偏红 ▲（看涨）' : '预判偏绿 ▼（看跌）'}</span>
+                  <span class="ka-verdict-next">较现价预计 <b class="${isRed ? 'ka-up' : 'ka-down'}">${fmtPct(remPct)}</b></span>
+                </div>
+                <div class="ka-rg-wrap" title="A股口径：红涨绿跌">
+                  <span class="ka-up">红涨 ${redP}%</span>
+                  <span class="ka-rg-meter"><i class="ka-rg-red" style="width:${Math.max(4, Math.min(96, redP))}%"></i><i class="ka-rg-green" style="width:${Math.max(4, Math.min(96, grnP))}%"></i></span>
+                  <span class="ka-down">绿跌 ${grnP}%</span>
+                </div>
+              </div>
+            </div>`;
+        }
+
         container.innerHTML = `
           <div class="ka-root">
             <div class="ka-pane-top">
@@ -979,6 +1044,7 @@
                   ${anchorCtrlHtml}
                 </div>
               </div>
+              ${verdict15Html}
               <div class="ka-meta-strip">
                 <span class="ka-meta-item">相似历史日 <b>${fc.hits ?? 0}</b> / ${fc.historyDays ?? 0}（ESS <b>${fc.ess ?? 0}</b>）</span>
                 ${fc.upProbPct != null ? `<span class="ka-meta-item">剩余时段收涨概率 <b>${fc.upProbPct}%</b></span>` : ''}

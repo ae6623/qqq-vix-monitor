@@ -254,6 +254,9 @@ test('华夏 513300 日 K 保证 Top-10 且支持头肩底等经典技术形态'
   assert.strictEqual(out.forecast.hits, 10, `expected 10 hits for 513300, got ${out.forecast.hits}`);
   assert.strictEqual(out.forecast.analogs.length, 10);
   assert.strictEqual(out.pattern.scannedTypes, 19);
+  assert.ok(out.verdict && ['red', 'green', 'tilt_red', 'tilt_green'].includes(out.verdict.call), 'verdict.call 必须明确红/绿');
+  assert.ok(out.verdict.next1 && ['red', 'green'].includes(out.verdict.next1.call), 'verdict.next1 必须明确红/绿');
+  assert.ok(Math.abs(out.verdict.redProbPct + out.verdict.greenProbPct - 100) <= 0.2, '红绿概率之和应为 100%');
 });
 
 // 12. TradingView 扩展形态：上升楔形（看跌）与杯柄形态（看涨）合成验证
