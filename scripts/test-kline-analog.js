@@ -91,6 +91,11 @@ test('0.618 上升波段回撤位精确为 138.2', () => {
   const f = lv.items.find((x) => x.key === 'fib618');
   assert.strictEqual(lv.swing.dir, 'up');
   assert.strictEqual(f.price, 138.2, `expected 138.2, got ${f.price}`);
+  assert.deepStrictEqual(Object.keys(lv.fibAll), ['0.382', '0.5', '0.618', '0.786']);
+  assert.strictEqual(lv.fibAll['0.382'], 161.8);
+  assert.strictEqual(lv.fibAll['0.5'], 150);
+  assert.strictEqual(lv.fibAll['0.618'], 138.2);
+  assert.strictEqual(lv.fibAll['0.786'], 121.4);
 });
 
 // 4. 0.618 下跌波段（高 200 → 低 100 → fib618 = 161.8，现价 170 含“已收复”）
@@ -108,6 +113,26 @@ test('0.618 下跌波段反弹位精确为 161.8 且现价 170 标“已收复�
   assert.strictEqual(lv.swing.dir, 'down');
   assert.strictEqual(f.price, 161.8, `expected 161.8, got ${f.price}`);
   assert.ok(f.label.includes('已收复'), `expected label to include 已收复, got ${f.label}`);
+  assert.deepStrictEqual(Object.keys(lv.fibAll), ['0.382', '0.5', '0.618', '0.786']);
+  assert.strictEqual(lv.fibAll['0.382'], 138.2);
+  assert.strictEqual(lv.fibAll['0.5'], 150);
+  assert.strictEqual(lv.fibAll['0.618'], 161.8);
+  assert.strictEqual(lv.fibAll['0.786'], 178.6);
+});
+
+test('逼近波段高点时 fibAll 追加 1.272 / 1.618 扩展位', () => {
+  const bars = [];
+  for (let i = 0; i < 60; i++) {
+    const c = i < 10 ? 120 : i === 10 ? 100 : i < 45 ? 100 + (i - 10) * (100 / 35) : 200 - (i - 45) * 0.2;
+    bars.push({ date: makeDate(i), open: c, high: i === 45 ? 200 : c, low: i === 10 ? 100 : c, close: c, volume: 1000 });
+  }
+  bars[59].close = 199.5;
+  bars[59].high = 199.5;
+  const feat = core.precomputeDailyFeatures(bars);
+  const lv = core.computeKeyLevels(bars, feat.atrArr, null, { freq: '1d', decimals: 2 });
+  assert.strictEqual(lv.swing.dir, 'up');
+  assert.strictEqual(lv.fibAll['1.272'], 227.2);
+  assert.strictEqual(lv.fibAll['1.618'], 261.8);
 });
 
 // 5. 去趋势门禁：两段同向但形状相反（先平后陡 vs 先陡后平）r_raw 高但 r_detr < 0.35 应被拒

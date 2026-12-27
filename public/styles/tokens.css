@@ -26,6 +26,9 @@ html[data-theme] {
   --c-chart-grid: var(--line);
   --c-chart-axis: var(--muted-2);
   --c-tooltip-bg: var(--card-solid, var(--bg-2));
+  /* 斐波那契数值专用高对比胶囊：亮琥珀底 + 黑色字，跨主题保持一致 */
+  --c-fib-bg: #f5b942;
+  --c-fib-ink: #0b1220;
 
   /* 语义间距/圆角/字体 */
   --s-1: 4px;

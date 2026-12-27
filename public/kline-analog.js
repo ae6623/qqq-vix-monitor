@@ -37,6 +37,54 @@
     return Math.max(lo, Math.min(hi, v));
   }
 
+  const FIB_ORDER = ['0.382', '0.5', '0.618', '0.786', '1.272', '1.618'];
+
+  function fibEntries(levels) {
+    const all = levels && levels.fibAll;
+    if (!all || typeof all !== 'object') return [];
+    const out = [];
+    for (const ratio of FIB_ORDER) {
+      const price = Number(all[ratio]);
+      if (Number.isFinite(price) && price > 0) out.push({ ratio, price, key: ratio === '0.618' });
+    }
+    return out;
+  }
+
+  function fibStripHtml(levels, currency) {
+    const fibs = fibEntries(levels);
+    if (!fibs.length) return '';
+    return `<div class="ka-fib-strip" aria-label="斐波那契全档位">
+      <span class="ka-fib-title">斐波那契档位</span>
+      ${fibs.map((f) => `<span class="ka-fib-chip${f.key ? ' is-key' : ''}"><b>${escapeHtml(f.ratio)}</b><span>${fmtPrice(f.price, currency)}</span></span>`).join('')}
+    </div>`;
+  }
+
+  function textWidthEstimate(text, fontSize) {
+    let w = 0;
+    for (const ch of String(text || '')) w += ch.charCodeAt(0) > 255 ? fontSize : fontSize * 0.58;
+    return w;
+  }
+
+  /** 右侧水平线标签：普通标签使用语义颜色，斐波那契标签使用亮琥珀底 + 黑字胶囊 */
+  function pushRightLabels(parts, labels, opts) {
+    const { lineEnd, W, compact } = opts;
+    const baseFs = compact ? 10 : 11;
+    for (const lb of labels) {
+      if (lb.hidden) continue;
+      if (lb.chip) {
+        const fs = compact ? 9.5 : 10.5;
+        const tw = textWidthEstimate(lb.text, fs) + 8;
+        const bx = Math.max(2, Math.min(lineEnd + 4, W - tw - 2));
+        const bh = fs + 5;
+        const by = lb.y - bh / 2;
+        parts.push(`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${tw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="var(--c-fib-bg)"/>`);
+        parts.push(`<text x="${(bx + 4).toFixed(1)}" y="${(lb.y + fs * 0.35).toFixed(1)}" fill="var(--c-fib-ink)" font-size="${fs}" font-weight="700">${escapeHtml(lb.text)}</text>`);
+        continue;
+      }
+      parts.push(`<text x="${(lineEnd + 6).toFixed(1)}" y="${(lb.y + 3.5).toFixed(1)}" fill="${lb.color}" font-size="${baseFs}" font-weight="600">${escapeHtml(lb.text)}</text>`);
+    }
+  }
+
   let clipSeq = 0;
 
   /** 缩放工具条复用共享 ChartZoom.toolbar（横/纵轴按钮与倍率单一来源，手势说明收敛在组件脚注） */
@@ -513,6 +561,7 @@
     };
 
     for (const lv of lvItems) {
+      if (lv.key === 'fib618') continue;
       if (!Number.isFinite(lv.price)) continue;
       const st = styleOf(lv.key);
       if (lv.price < minP || lv.price > maxP) continue; // 超出 y 轴范围的理论量度值只在底部表显示
@@ -523,6 +572,18 @@
         text: compact ? fmtPrice(lv.price, data.currency) : `${st.tag} ${fmtPrice(lv.price, data.currency)}`,
         color: st.color,
         priority: st.prio,
+      });
+    }
+    for (const fib of fibEntries(data.levels)) {
+      if (fib.price < minP || fib.price > maxP) continue;
+      const ly = yOf(fib.price);
+      parts.push(`<line x1="${lineStart.toFixed(1)}" y1="${ly.toFixed(1)}" x2="${lineEnd.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="var(--c-warn)" stroke-opacity="0.78" stroke-width="${fib.key ? 1.5 : 1}" stroke-dasharray="${fib.key ? '4 2' : '3 3'}"/>`);
+      rightLabels.push({
+        rawY: ly,
+        text: `${fib.ratio} ${fmtPrice(fib.price, data.currency)}`,
+        color: 'var(--c-fib-ink)',
+        priority: fib.key ? 1 : 3,
+        chip: true,
       });
     }
 
@@ -562,10 +623,7 @@
     // 右侧标签防重叠绘制（仅显示当前纵轴可见范围内的标签）
     const visibleLabels = rightLabels.filter((lb) => Number.isFinite(lb.rawY) && lb.rawY >= mT - 1 && lb.rawY <= mT + plotH + 1);
     layoutRightLabels(visibleLabels, mT + 8, mT + plotH - 6, 15);
-    for (const lb of visibleLabels) {
-      if (lb.hidden) continue;
-      parts.push(`<text x="${(lineEnd + 6).toFixed(1)}" y="${(lb.y + 3.5).toFixed(1)}" fill="${lb.color}" font-size="${compact ? 10 : 11}" font-weight="600">${escapeHtml(lb.text)}</text>`);
-    }
+    pushRightLabels(parts, visibleLabels, { lineEnd, W, compact });
 
     // 动态时间轴：按可见区间选刻度、当前 K 线边界优先保留、未来区显示 +h 日
     const sharedUnit = unit;
@@ -892,7 +950,7 @@
             <span class="ka-legend-item"><i class="ka-swatch ka-swatch-down"></i>向下情景虚线</span>
             <span class="ka-legend-item"><i class="ka-swatch ka-swatch-pat"></i>形态理论推演虚线</span>
             <span class="ka-legend-item"><i class="ka-swatch ka-swatch-band"></i>P25–P75 置信带</span>
-            <span class="ka-legend-item"><i class="ka-swatch ka-swatch-fib"></i>0.618 黄金关键位</span>
+            <span class="ka-legend-item"><i class="ka-swatch ka-swatch-fib"></i>斐波那契 0.382 / 0.5 / 0.618 / 0.786（扩展 1.272 / 1.618）</span>
           </div>
         </div>
 
@@ -909,7 +967,7 @@
           </div>
         </div>
 
-        <div class="ka-levels-card">${levelsHtml}</div>
+        <div class="ka-levels-card">${levelsHtml}${fibStripHtml(data.levels, data.currency)}</div>
         ${analogsHtml}
 
         <div class="ka-foot-note">
@@ -1105,10 +1163,23 @@
     for (const lv of ((data.levels && data.levels.items) || [])) {
       if (!Number.isFinite(lv.price) || lv.price < minP || lv.price > maxP) continue;
       if (!['fib618', 'resistance', 'support'].includes(lv.key)) continue;
-      const col = lv.key === 'fib618' ? 'var(--c-warn)' : lv.key === 'resistance' ? 'var(--c-up)' : 'var(--c-down)';
+      if (lv.key === 'fib618') continue;
+      const col = lv.key === 'resistance' ? 'var(--c-up)' : 'var(--c-down)';
       const ly = yOf(lv.price);
       parts.push(`<line x1="${mL}" y1="${ly.toFixed(1)}" x2="${lineEnd.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${col}" stroke-opacity="0.6" stroke-dasharray="3 3" stroke-width="1"/>`);
-      rightLabels.push({ rawY: ly, text: `${lv.key === 'fib618' ? '0.618' : lv.label.slice(0, 2)} ¥${lv.price.toFixed(3)}`, color: col, priority: lv.key === 'fib618' ? 2 : 3 });
+      rightLabels.push({ rawY: ly, text: `${lv.label.slice(0, 2)} ¥${lv.price.toFixed(3)}`, color: col, priority: 3 });
+    }
+    for (const fib of fibEntries(data.levels)) {
+      if (fib.price < minP || fib.price > maxP) continue;
+      const ly = yOf(fib.price);
+      parts.push(`<line x1="${mL}" y1="${ly.toFixed(1)}" x2="${lineEnd.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="var(--c-warn)" stroke-opacity="0.7" stroke-width="${fib.key ? 1.2 : 1}" stroke-dasharray="${fib.key ? '4 2' : '3 3'}"/>`);
+      rightLabels.push({
+        rawY: ly,
+        text: `${fib.ratio} ¥${fib.price.toFixed(3)}`,
+        color: 'var(--c-fib-ink)',
+        priority: fib.key ? 2 : 4,
+        chip: true,
+      });
     }
     if (data.premiumOverlay && Number.isFinite(data.premiumOverlay.ceilingPrice)) {
       const cp = data.premiumOverlay.ceilingPrice;
@@ -1135,10 +1206,7 @@
 
     const visibleLabels = rightLabels.filter((lb) => Number.isFinite(lb.rawY) && lb.rawY >= mT - 1 && lb.rawY <= mT + plotH + 1);
     layoutRightLabels(visibleLabels, mT + 8, mT + plotH - 6, 15);
-    for (const lb of visibleLabels) {
-      if (lb.hidden) continue;
-      parts.push(`<text x="${(lineEnd + 6).toFixed(1)}" y="${(lb.y + 3.5).toFixed(1)}" fill="${lb.color}" font-size="${compact ? 10 : 11}" font-weight="600">${escapeHtml(lb.text)}</text>`);
-    }
+    pushRightLabels(parts, visibleLabels, { lineEnd, W, compact });
 
     // 动态时间轴：按可见槽位生成 HH:MM 刻度、轴线与浅竖向网格
     const axisY = mT + plotH;
@@ -1406,7 +1474,7 @@
               <div class="ka-legend-row">
                 <span class="ka-legend-item"><i class="ka-swatch ka-swatch-mid"></i>当前价参考线</span>
                 <span class="ka-legend-item"><i class="ka-swatch ka-swatch-band"></i>剩余时段置信带</span>
-                <span class="ka-legend-item"><i class="ka-swatch ka-swatch-fib"></i>0.618 / V2 收盘区间</span>
+                <span class="ka-legend-item"><i class="ka-swatch ka-swatch-fib"></i>斐波那契全档位 / V2 收盘区间</span>
               </div>
             </div>
             <div class="ka-chart-toolbar">${zoomToolbarHtml()}</div>
@@ -1425,6 +1493,7 @@
                   </div>
                 </div>
               `).join('')}
+              ${fibStripHtml(data.levels, 'CNY')}
             </div>
             ${analogs15mHtml}
             <div class="ka-foot-note">
