@@ -300,15 +300,24 @@
     document.querySelectorAll('.ka-dual-grid').forEach((grid) => {
       const tops = [...grid.querySelectorAll('.ka-pane-top')];
       tops.forEach((t) => { t.style.minHeight = ''; });
-      if (narrow || tops.length < 2) return;
-      const maxH = Math.max(...tops.map((t) => t.getBoundingClientRect().height));
-      if (maxH > 0) tops.forEach((t) => { t.style.minHeight = `${Math.ceil(maxH)}px`; });
+      if (narrow) return;
+      if (tops.length >= 2) {
+        // offsetHeight 为未受页面 zoom 影响的布局像素，与内联 min-height 口径一致
+        const maxH = Math.max(...tops.map((t) => t.offsetHeight || 0));
+        if (maxH > 0) tops.forEach((t) => { t.style.minHeight = `${maxH}px`; });
+      }
+      const hosts = [...grid.querySelectorAll('.ka-dual-daily')].filter((h) => h._kaData && Number.isFinite(h._kaNaturalH));
+      if (hosts.length < 2) return;
+      const targetH = Math.max(...hosts.map((h) => h._kaNaturalH));
+      hosts.forEach((h) => {
+        if (h._kaChartH !== targetH) renderDailySvg(h, h._kaData, { targetH });
+      });
     });
   }
 
   /* ==================== 日 K 渲染（QQQ 与 ETF 共用） ==================== */
 
-  function renderDailySvg(host, data) {
+  function renderDailySvg(host, data, opts = {}) {
     const box = host.querySelector('.ka-chart-box');
     if (!box) return;
     let stage = box.querySelector('.ka-stage');
@@ -321,8 +330,11 @@
     const hasPremSub = !compact && !!(data.premiumSub && Array.isArray(data.premiumSub.history) && data.premiumSub.history.length);
     const subGap = hasPremSub ? 26 : 0;
     const subH = hasPremSub ? 82 : 0;
-    const baseH = compact ? 270 : 320;
-    const H = baseH + subGap + subH;
+    const naturalH = (compact ? 270 : 320) + subGap + subH;
+    const H = Math.max(naturalH, Math.round(Number(opts.targetH) || 0));
+    const baseH = H - subGap - subH;
+    host._kaNaturalH = naturalH;
+    host._kaChartH = H;
     const mL = compact ? 46 : 56;
     const mR = compact ? 74 : 118;
     const mT = 18;
@@ -843,7 +855,7 @@
           const r = svgEl.getBoundingClientRect();
           return Math.max(1, r.width > 0 ? g.plotW * (r.width / g.W) : g.plotW);
         },
-        onChange: () => renderDailySvg(host, data),
+        onChange: () => renderDailySvg(host, data, { targetH: H }),
       });
       CZ.sync(box);
     }
@@ -857,7 +869,7 @@
           minPoints,
           maxZoom,
           baseKey,
-          onChange: () => renderDailySvg(host, data),
+          onChange: () => renderDailySvg(host, data, { targetH: H }),
         });
       }
     }
