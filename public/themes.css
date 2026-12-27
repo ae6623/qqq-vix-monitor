@@ -90,7 +90,7 @@ html[data-theme="editorial"] table { color: #1a1a1a; border-collapse: collapse; 
   background: #fafafa !important;
   border: 1px solid var(--v1-border, #8b92a0) !important;
   border-radius: 0 !important;
-}html[data-theme="editorial"] .chart .grid-line { stroke: #c2c7d0 !important; }html[data-theme="editorial"] .lk, html[data-theme="editorial"] .like { color: #555963; }html[data-theme="editorial"] .cfg-dialog, html[data-theme="editorial"] .chart-tip, html[data-theme="editorial"] .etf-tt {
+}html[data-theme="editorial"] .chart .grid-line { stroke: #c2c7d0 !important; }html[data-theme="editorial"] .lk, html[data-theme="editorial"] .like { color: #555963; }html[data-theme="editorial"] .chart-tip, html[data-theme="editorial"] .etf-tt {
   background: #fff !important;
   color: #1a1a1a !important;
   border: 1px solid var(--v1-border, #8b92a0) !important;
@@ -162,7 +162,7 @@ html[data-theme="terminal"] {
 }html[data-theme="terminal"] td { border-bottom: 1px solid rgba(255,255,255,.06) !important; color: #d8deea !important; }html[data-theme="terminal"] tbody tr:hover td { background: #1c2029 !important; }html[data-theme="terminal"] .chart, html[data-theme="terminal"] .macro-chart, html[data-theme="terminal"] .chart-area {
   background: #0e1014 !important;
   border: 1px solid rgba(255,255,255,.06) !important;
-}html[data-theme="terminal"] .chart .grid-line { stroke: rgba(255,255,255,.07) !important; }html[data-theme="terminal"] .cfg-dialog, html[data-theme="terminal"] .chart-tip, html[data-theme="terminal"] .etf-tt {
+}html[data-theme="terminal"] .chart .grid-line { stroke: rgba(255,255,255,.07) !important; }html[data-theme="terminal"] .chart-tip, html[data-theme="terminal"] .etf-tt {
   background: #111318 !important;
   color: #f3f5f8 !important;
   border: 1px solid rgba(255,255,255,.16) !important;
@@ -238,7 +238,7 @@ html[data-theme="briefing"] {
   background: #faf8f4 !important;
   border: 1px solid #e2ddd2 !important;
   border-radius: 0 !important;
-}html[data-theme="briefing"] .chart .grid-line { stroke: #e2ddd2 !important; }html[data-theme="briefing"] .cfg-dialog, html[data-theme="briefing"] .chart-tip, html[data-theme="briefing"] .etf-tt {
+}html[data-theme="briefing"] .chart .grid-line { stroke: #e2ddd2 !important; }html[data-theme="briefing"] .chart-tip, html[data-theme="briefing"] .etf-tt {
   background: #fff !important;
   color: #14213d !important;
   border: 1px solid #c9c1b2 !important;
@@ -355,7 +355,7 @@ html[data-theme="tqqq"] {
   background: #fdfefb !important;
   border: 1px solid #d5dbd1 !important;
   border-radius: 6px !important;
-}html[data-theme="tqqq"] .chart .grid-line { stroke: #e3e8e0 !important; }html[data-theme="tqqq"] .cfg-dialog, html[data-theme="tqqq"] .chart-tip, html[data-theme="tqqq"] .etf-tt {
+}html[data-theme="tqqq"] .chart .grid-line { stroke: #e3e8e0 !important; }html[data-theme="tqqq"] .chart-tip, html[data-theme="tqqq"] .etf-tt {
   background: #fff !important;
   color: #111510 !important;
   border: 2px solid #111510 !important;
@@ -457,7 +457,7 @@ html[data-theme="cyberhud"] {
   background: rgba(8, 13, 23, 0.6) !important;
   border: 1px solid rgba(148, 163, 184, 0.14) !important;
   border-radius: 8px !important;
-}html[data-theme="cyberhud"] .chart .grid-line { stroke: rgba(148, 163, 184, 0.1) !important; }html[data-theme="cyberhud"] .cfg-dialog, html[data-theme="cyberhud"] .chart-tip, html[data-theme="cyberhud"] .etf-tt {
+}html[data-theme="cyberhud"] .chart .grid-line { stroke: rgba(148, 163, 184, 0.1) !important; }html[data-theme="cyberhud"] .chart-tip, html[data-theme="cyberhud"] .etf-tt {
   background: #0d1526 !important;
   color: #eef3fc !important;
   border: 1px solid rgba(245, 158, 11, 0.45) !important;
@@ -682,26 +682,6 @@ html[data-theme="tqqq"] .comm-ratio-fill {
 html[data-theme="tqqq"] .bb-basis-conclusion-tag {
   background: rgba(17, 21, 16, 0.06) !important;
   border-color: rgba(17, 21, 16, 0.4) !important;
-}
-html[data-theme="tqqq"] :is(.cfg-deploy-note) {
-  background: #f8faf6 !important;
-  border-color: #aab2a7 !important;
-  color: #2e352e !important;
-}
-html[data-theme="tqqq"] .cfg-src.src-unset,
-html[data-theme="tqqq"] .cfg-restart {
-  color: #111510 !important;
-  border-color: rgba(17, 21, 16, 0.32) !important;
-  background: rgba(17, 21, 16, 0.06) !important;
-}
-html[data-theme="tqqq"] .cfg-restart-btn {
-  background: #edf0ea !important;
-  border-color: rgba(17, 21, 16, 0.4) !important;
-  color: #111510 !important;
-}
-html[data-theme="tqqq"] .cfg-restart-btn:hover {
-  background: rgba(17, 21, 16, 0.12) !important;
-  border-color: #111510 !important;
 }
 /* 浅色主题：纳指监控 Mag7 卡片与详情折线图可读性 */
 :is(html[data-theme="editorial"], html[data-theme="briefing"], html[data-theme="tqqq"]) .mag7-card {

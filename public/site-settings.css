@@ -1,8 +1,29 @@
-/* 全站共享设置面板样式（API Key / 运行配置），旧页与五风格主题页共用 */
-/* ---------- 全站设置面板（API Key / 运行配置） ---------- */
+/* 全站共享设置面板样式（API Key / 运行配置 / Tab 与模块排序），旧页与五风格主题页共用。
+ * 组件内颜色全部通过 --cfg-* 映射 public/styles/tokens.css 的规范语义 Token，随主题自动切换浅底深字 / 深底浅字。 */
 body.cfg-open { overflow: hidden; }
 .cfg-btn .cfg-btn-label { white-space: nowrap; }
-.cfg-modal { --text: #f1f5f9; --muted: #94a3b8; --muted-2: #64748b; --line: rgba(148, 163, 184, 0.2); --bg-2: #0b1220; font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; position: fixed; inset: 0; z-index: 1300; display: flex; align-items: center; justify-content: center; padding: 12px; }
+.cfg-modal {
+  --cfg-surface: var(--c-surface);
+  --cfg-bg: var(--c-bg);
+  --cfg-ink: var(--c-text);
+  --cfg-muted: var(--c-muted);
+  --cfg-border: var(--c-border);
+  --cfg-border-strong: var(--c-border-strong);
+  --cfg-accent: var(--c-accent);
+  --cfg-on-accent: var(--c-bg);
+  --cfg-warn: var(--c-warn);
+  --cfg-danger: var(--c-danger);
+  --cfg-ok: var(--c-ok);
+  color: var(--cfg-ink);
+  font-family: "Inter", -apple-system, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
 .cfg-modal[hidden] { display: none; }
 .cfg-mask { position: absolute; inset: 0; background: rgba(2, 6, 23, 0.72); backdrop-filter: blur(3px); }
 .cfg-dialog {
@@ -12,11 +33,10 @@ body.cfg-open { overflow: hidden; }
   display: flex;
   flex-direction: column;
   border-radius: 16px;
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  background:
-    radial-gradient(120% 140% at 100% 0%, rgba(56, 189, 248, 0.08), transparent 55%),
-    #0b1220;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(56, 189, 248, 0.08) inset;
+  border: 1px solid var(--cfg-border-strong);
+  background: var(--cfg-surface);
+  color: var(--cfg-ink);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
   overflow: hidden;
 }
 .cfg-head {
@@ -25,70 +45,87 @@ body.cfg-open { overflow: hidden; }
   justify-content: space-between;
   gap: 14px;
   padding: 18px 22px 14px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  border-bottom: 1px solid var(--cfg-border);
 }
-.cfg-head h2 { margin: 4px 0 0; font-size: 18px; font-weight: 700; color: var(--text, #f1f5f9); }
-.cfg-head h2 span { font-size: 12px; font-weight: 500; color: #7dd3fc; margin-left: 6px; }
-.cfg-sub { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--muted, #94a3b8); }
-.cfg-deploy-note { margin: 7px 0 0; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(245, 185, 66, 0.28); background: rgba(245, 185, 66, 0.08); font-size: 11.5px; line-height: 1.6; color: #cbd5e1; }
-.cfg-deploy-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: #7dd3fc; }
+.cfg-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cfg-muted);
+  text-transform: uppercase;
+}
+.cfg-head h2 { margin: 4px 0 0; font-size: 18px; font-weight: 700; color: var(--cfg-ink); }
+.cfg-head h2 span { font-size: 12px; font-weight: 500; color: var(--cfg-accent); margin-left: 6px; }
+.cfg-sub { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--cfg-muted); }
+.cfg-deploy-note {
+  margin: 7px 0 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--cfg-border-strong);
+  background: var(--cfg-bg);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--cfg-ink);
+}
+.cfg-deploy-note code { font-family: var(--font-mono); font-size: 11px; color: var(--cfg-accent); }
 .cfg-sub code, .cfg-foot-note code, .cfg-hint code {
   font-size: 11px;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(148, 163, 184, 0.14);
-  color: #e2e8f0;
+  background: var(--cfg-bg);
+  color: var(--cfg-ink);
 }
 .cfg-x {
   flex: none;
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  border: 1px solid var(--line, rgba(148, 163, 184, 0.2));
-  background: rgba(148, 163, 184, 0.08);
-  color: var(--muted, #94a3b8);
+  border: 1px solid var(--cfg-border-strong);
+  background: var(--cfg-bg);
+  color: var(--cfg-muted);
   font-size: 13px;
   cursor: pointer;
 }
-.cfg-x:hover { color: var(--text, #f1f5f9); border-color: rgba(56, 189, 248, 0.5); }
+.cfg-x:hover { color: var(--cfg-ink); border-color: var(--cfg-accent); }
 .cfg-body { padding: 16px 22px 22px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
-.cfg-loading { font-size: 13px; color: var(--muted, #94a3b8); padding: 18px 0; text-align: center; }
-.cfg-loading.err { color: #f87171; }
+.cfg-loading { font-size: 13px; color: var(--cfg-muted); padding: 18px 0; text-align: center; }
+.cfg-loading.err { color: var(--cfg-danger); }
 .cfg-group { display: flex; flex-direction: column; gap: 10px; }
 .cfg-group-title {
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.4px;
-  color: #7dd3fc;
+  color: var(--cfg-accent);
   text-transform: none;
 }
 .cfg-row {
-  background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: var(--cfg-bg);
+  border: 1px solid var(--cfg-border);
   border-radius: 11px;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
-.cfg-row.editing { border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.06); }
+.cfg-row.editing { border-color: var(--cfg-accent); }
 .cfg-row-head { display: flex; flex-direction: column; gap: 3px; }
-.cfg-label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text, #f1f5f9); }
+.cfg-label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; font-weight: 600; color: var(--cfg-ink); }
 .cfg-src, .cfg-restart, .cfg-secret-tag {
   font-size: 10.5px;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 5px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  color: var(--muted, #94a3b8);
+  border: 1px solid var(--cfg-border-strong);
+  color: var(--cfg-ink);
+  background: var(--cfg-surface);
 }
-.cfg-src.src-db { color: #34d399; border-color: rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.1); }
-.cfg-src.src-env { color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.1); }
-.cfg-src.src-envfile { color: #a78bfa; border-color: rgba(167, 139, 250, 0.4); background: rgba(167, 139, 250, 0.1); }
-.cfg-src.src-unset { color: #f5b942; border-color: rgba(245, 185, 66, 0.4); background: rgba(245, 185, 66, 0.1); }
-.cfg-restart { color: #f5b942; border-color: rgba(245, 185, 66, 0.4); }
-.cfg-secret-tag { color: #f87171; border-color: rgba(248, 113, 113, 0.35); }
-.cfg-hint { font-size: 11.5px; color: var(--muted-2, #64748b); line-height: 1.5; }
+.cfg-src.src-db { border-color: var(--cfg-ok); }
+.cfg-src.src-env { border-color: var(--cfg-accent); }
+.cfg-src.src-envfile { border-color: var(--cfg-accent); }
+.cfg-src.src-unset { border-color: var(--cfg-warn); }
+.cfg-restart { border-color: var(--cfg-warn); }
+.cfg-secret-tag { border-color: var(--cfg-danger); }
+.cfg-hint { font-size: 11.5px; color: var(--cfg-muted); line-height: 1.5; }
 .cfg-field { display: flex; align-items: center; gap: 8px; }
 .cfg-input {
   flex: 1 1 auto;
@@ -96,15 +133,16 @@ body.cfg-open { overflow: hidden; }
   height: 34px;
   padding: 0 10px;
   border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: rgba(2, 6, 23, 0.6);
-  color: #e2e8f0;
+  border: 1px solid var(--cfg-border-strong);
+  background: var(--cfg-surface);
+  color: var(--cfg-ink);
   font-size: 12.5px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   letter-spacing: 0.2px;
 }
-.cfg-input:focus { outline: none; border-color: rgba(56, 189, 248, 0.7); box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.16); }
-.cfg-input[readonly] { color: var(--muted, #94a3b8); cursor: default; }
+.cfg-input::placeholder { color: var(--cfg-muted); }
+.cfg-input:focus { outline: none; border-color: var(--cfg-accent); box-shadow: 0 0 0 2px var(--cfg-bg); }
+.cfg-input[readonly] { color: var(--cfg-muted); cursor: default; }
 .cfg-textarea {
   height: auto;
   min-height: 92px;
@@ -119,17 +157,17 @@ body.cfg-open { overflow: hidden; }
   height: 34px;
   padding: 0 11px;
   border-radius: 8px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: rgba(148, 163, 184, 0.08);
-  color: #cbd5e1;
+  border: 1px solid var(--cfg-border-strong);
+  background: var(--cfg-bg);
+  color: var(--cfg-ink);
   font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
 }
-.cfg-act:hover { border-color: rgba(56, 189, 248, 0.55); color: #38bdf8; }
+.cfg-act:hover { border-color: var(--cfg-accent); color: var(--cfg-accent); }
 .cfg-act:disabled { opacity: 0.5; cursor: default; }
-.cfg-act.cfg-save { border-color: rgba(56, 189, 248, 0.6); background: rgba(56, 189, 248, 0.18); color: #38bdf8; font-weight: 600; }
-.cfg-act.cfg-save:hover { background: rgba(56, 189, 248, 0.28); }
+.cfg-act.cfg-save { border-color: var(--cfg-accent); background: var(--cfg-accent); color: var(--cfg-on-accent); font-weight: 600; }
+.cfg-act.cfg-save:hover { opacity: 0.88; color: var(--cfg-on-accent); }
 .cfg-foot {
   display: flex;
   align-items: center;
@@ -137,14 +175,14 @@ body.cfg-open { overflow: hidden; }
   gap: 12px;
   flex-wrap: wrap;
   padding: 12px 22px;
-  border-top: 1px solid rgba(148, 163, 184, 0.14);
-  background: rgba(2, 6, 23, 0.4);
+  border-top: 1px solid var(--cfg-border);
+  background: var(--cfg-bg);
   font-size: 11.5px;
-  color: var(--muted-2, #64748b);
+  color: var(--cfg-muted);
 }
 .cfg-toast { font-size: 12px; font-weight: 600; }
-.cfg-toast.ok { color: #34d399; }
-.cfg-toast.err { color: #f87171; }
+.cfg-toast.ok { color: var(--cfg-ok); }
+.cfg-toast.err { color: var(--cfg-danger); }
 @media (max-width: 640px) {
   .cfg-modal { padding: 10px; align-items: flex-end; }
   .cfg-dialog { max-height: 92vh; border-radius: 14px; }
@@ -160,15 +198,15 @@ body.cfg-open { overflow: hidden; }
   height: 30px;
   padding: 0 12px;
   border-radius: 8px;
-  border: 1px solid rgba(245, 185, 66, 0.5);
-  background: rgba(245, 185, 66, 0.12);
-  color: #f5b942;
+  border: 1px solid var(--cfg-warn);
+  background: transparent;
+  color: var(--cfg-warn);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
-.cfg-restart-btn:hover { background: rgba(245, 185, 66, 0.22); border-color: rgba(245, 185, 66, 0.75); }
+.cfg-restart-btn:hover { background: var(--cfg-surface); border-color: var(--cfg-warn); }
 .cfg-restart-btn:disabled { opacity: 0.55; cursor: default; }
 .cfg-foot-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
 .cfg-foot-acts .cfg-restart-btn { margin-left: 0; }
@@ -176,15 +214,15 @@ body.cfg-open { overflow: hidden; }
   height: 30px;
   padding: 0 10px;
   border-radius: 8px;
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  background: rgba(56, 189, 248, 0.1);
-  color: #7dd3fc;
+  border: 1px solid var(--cfg-accent);
+  background: transparent;
+  color: var(--cfg-accent);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
 }
-.cfg-backup-btn:hover { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.7); }
+.cfg-backup-btn:hover { background: var(--cfg-surface); border-color: var(--cfg-accent); }
 .cfg-backup-btn:disabled { opacity: 0.55; cursor: default; }
 @media (max-width: 640px) {
   .cfg-foot-acts { width: 100%; margin-left: 0; }
@@ -196,16 +234,16 @@ body.cfg-open { overflow: hidden; }
 }
 .cfg-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .cfg-group-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.cfg-group-note { font-size: 11px; color: var(--muted-2, #64748b); }
+.cfg-group-note { font-size: 11px; color: var(--cfg-muted); }
 .cfg-group-acts { display: flex; align-items: center; gap: 6px; flex: none; }
-.cfg-block-btn { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid rgba(148, 163, 184, 0.28); background: rgba(148, 163, 184, 0.08); color: #cbd5e1; font-size: 12px; cursor: pointer; white-space: nowrap; }
-.cfg-block-btn:hover { border-color: rgba(56, 189, 248, 0.55); color: #38bdf8; }
+.cfg-block-btn { height: 28px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--cfg-border-strong); background: var(--cfg-bg); color: var(--cfg-ink); font-size: 12px; cursor: pointer; white-space: nowrap; }
+.cfg-block-btn:hover { border-color: var(--cfg-accent); color: var(--cfg-accent); }
 .cfg-block-btn:disabled { opacity: 0.5; cursor: default; }
-.cfg-block-btn.cfg-block-edit { border-color: rgba(56, 189, 248, 0.4); color: #7dd3fc; }
-.cfg-block-btn.cfg-block-save { border-color: rgba(56, 189, 248, 0.6); background: rgba(56, 189, 248, 0.18); color: #38bdf8; font-weight: 600; }
-.cfg-block-btn.cfg-block-save:hover { background: rgba(56, 189, 248, 0.28); }
-.cfg-block-btn.cfg-block-cancel { color: #94a3b8; }
-.cfg-history { flex: 1 1 240px; min-width: 0; font-size: 11px; color: var(--muted-2, #64748b); line-height: 1.5; }
+.cfg-block-btn.cfg-block-edit { border-color: var(--cfg-accent); color: var(--cfg-accent); }
+.cfg-block-btn.cfg-block-save { border-color: var(--cfg-accent); background: var(--cfg-accent); color: var(--cfg-on-accent); font-weight: 600; }
+.cfg-block-btn.cfg-block-save:hover { opacity: 0.88; color: var(--cfg-on-accent); }
+.cfg-block-btn.cfg-block-cancel { color: var(--cfg-muted); }
+.cfg-history { flex: 1 1 240px; min-width: 0; font-size: 11px; color: var(--cfg-muted); line-height: 1.5; }
 @media (max-width: 640px) {
   .cfg-group-head { align-items: flex-start; }
   .cfg-group-acts { width: 100%; }
@@ -213,29 +251,30 @@ body.cfg-open { overflow: hidden; }
   .cfg-history { flex-basis: 100%; }
 }
 
-/* Tab 与模块定义及排序页签（全部使用语义变量，无硬编码色值） */
+/* Tab 与模块定义及排序页签 */
 .cfg-tabs {
   display: inline-flex;
   gap: 6px;
   margin-top: 10px;
   padding: 3px;
   border-radius: 9px;
-  background: var(--c-surface-alt, rgba(148, 163, 184, 0.1));
-  border: 1px solid var(--c-border, rgba(148, 163, 184, 0.22));
+  background: var(--cfg-bg);
+  border: 1px solid var(--cfg-border);
 }
 .cfg-tab-btn {
   border: 0;
   background: transparent;
-  color: var(--c-text-muted, currentColor);
+  color: var(--cfg-muted);
   font-size: 12.5px;
   font-weight: 600;
   padding: 5px 12px;
   border-radius: 7px;
   cursor: pointer;
 }
+.cfg-tab-btn:hover { color: var(--cfg-ink); }
 .cfg-tab-btn.is-active {
-  background: var(--c-accent);
-  color: var(--c-bg);
+  background: var(--cfg-accent);
+  color: var(--cfg-on-accent);
 }
 .cfg-lo-wrap {
   display: flex;
@@ -250,8 +289,8 @@ body.cfg-open { overflow: hidden; }
   gap: 8px 14px;
   padding: 11px 14px;
   border-radius: 10px;
-  background: var(--c-surface-alt, rgba(148, 163, 184, 0.08));
-  border: 1px solid var(--c-border, rgba(148, 163, 184, 0.22));
+  background: var(--cfg-bg);
+  border: 1px solid var(--cfg-border);
 }
 .cfg-lo-bar-info {
   display: flex;
@@ -267,12 +306,12 @@ body.cfg-open { overflow: hidden; }
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  border: 1px solid var(--c-border, rgba(148, 163, 184, 0.3));
-  color: var(--c-text-muted, currentColor);
+  border: 1px solid var(--cfg-border-strong);
+  color: var(--cfg-muted);
 }
 .cfg-lo-status.is-dirty {
-  color: var(--c-warn);
-  border-color: var(--c-warn);
+  color: var(--cfg-warn);
+  border-color: var(--cfg-warn);
 }
 .cfg-lo-bar-acts {
   display: flex;
@@ -292,12 +331,12 @@ body.cfg-open { overflow: hidden; }
   gap: 6px;
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--c-text, currentColor);
+  color: var(--cfg-ink);
 }
 .cfg-lo-hint {
   font-size: 11px;
   font-weight: 500;
-  color: var(--c-text-muted, currentColor);
+  color: var(--cfg-muted);
 }
 .cfg-lo-list {
   display: flex;
@@ -311,18 +350,18 @@ body.cfg-open { overflow: hidden; }
   gap: 8px 12px;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--c-surface, rgba(148, 163, 184, 0.05));
-  border: 1px solid var(--c-border, rgba(148, 163, 184, 0.2));
+  background: var(--cfg-bg);
+  border: 1px solid var(--cfg-border);
 }
 .cfg-lo-row.is-selected {
-  border-color: var(--c-accent);
+  border-color: var(--cfg-accent);
 }
 .cfg-lo-idx {
   flex: none;
   min-width: 28px;
   font-size: 12px;
   font-weight: 700;
-  color: var(--c-accent);
+  color: var(--cfg-accent);
 }
 .cfg-lo-main {
   flex: 1 1 420px;
@@ -343,23 +382,24 @@ body.cfg-open { overflow: hidden; }
   height: 30px;
   padding: 0 10px;
   border-radius: 6px;
-  border: 1px solid var(--c-border, rgba(148, 163, 184, 0.3));
-  background: var(--c-bg);
-  color: var(--c-text, currentColor);
+  border: 1px solid var(--cfg-border-strong);
+  background: var(--cfg-surface);
+  color: var(--cfg-ink);
   font-size: 12.5px;
   font-weight: 600;
 }
+.cfg-lo-input:focus { outline: none; border-color: var(--cfg-accent); }
 .cfg-lo-input-wide {
   width: 340px;
 }
 .cfg-lo-meta {
   font-size: 11px;
-  color: var(--c-text-muted, currentColor);
+  color: var(--cfg-muted);
   word-break: break-all;
 }
 .cfg-lo-ds {
   font-size: 11px;
-  color: var(--c-text-muted, currentColor);
+  color: var(--cfg-muted);
   line-height: 1.4;
 }
 .cfg-lo-acts {
@@ -372,25 +412,25 @@ body.cfg-open { overflow: hidden; }
   height: 28px;
   padding: 0 10px;
   border-radius: 6px;
-  border: 1px solid var(--c-border, rgba(148, 163, 184, 0.3));
+  border: 1px solid var(--cfg-border-strong);
   background: transparent;
-  color: var(--c-text, currentColor);
+  color: var(--cfg-ink);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 .cfg-lo-btn:hover:not(:disabled) {
-  border-color: var(--c-accent);
-  color: var(--c-accent);
+  border-color: var(--cfg-accent);
+  color: var(--cfg-accent);
 }
 .cfg-lo-btn:disabled {
   opacity: 0.4;
   cursor: default;
 }
 .cfg-lo-pick.is-active {
-  background: var(--c-accent);
-  border-color: var(--c-accent);
-  color: var(--c-bg);
+  background: var(--cfg-accent);
+  border-color: var(--cfg-accent);
+  color: var(--cfg-on-accent);
 }
 @media (max-width: 640px) {
   .cfg-lo-acts { width: 100%; }
@@ -398,4 +438,3 @@ body.cfg-open { overflow: hidden; }
   .cfg-lo-input,
   .cfg-lo-input-wide { width: 100%; }
 }
-

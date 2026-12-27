@@ -17,7 +17,7 @@
       <div class="cfg-dialog" role="dialog" aria-modal="true" aria-labelledby="cfgTitle">
         <div class="cfg-head">
           <div>
-            <div class="eyebrow">SYSTEM SETTINGS · API KEYS &amp; RUNTIME</div>
+            <div class="cfg-eyebrow">SYSTEM SETTINGS · API KEYS &amp; RUNTIME</div>
             <h2 id="cfgTitle">系统设置 <span>API Key 与运行配置</span></h2>
             <p class="cfg-sub">按分组整块保存：先自动备份当前配置再写入 SQLite 与本地 <code>.env</code>；需重启项保存后由服务端验证新进程启动，失败自动回滚旧配置。始终保留「上次成功 + 本次成功」2 份历史配置。敏感项默认脱敏；写入型密钥（如热更新部署令牌）保存后仅显示掩码、不可查看明文，只能重新输入覆盖。</p>
             <p class="cfg-deploy-note">重新部署会重建运行时文件（SQLite / <code>.env</code> / 历史快照），已保存配置可能被清空。本浏览器会自动备份当前配置，并在新部署页面加载时恢复缺失的数据源凭据 / 翻译服务项（不自动改端口等需重启项、不覆盖已有值）。跨设备或长期部署请使用「导出备份 / 导入备份」（含明文，勿分享或提交仓库），或把凭据配置到平台环境变量。</p>
