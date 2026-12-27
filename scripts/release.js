@@ -3,7 +3,7 @@
 /* 发布客户端：打包当前代码为 tar.gz，经接口上传并触发热更新部署（自动验活/失败自动回滚）。
  * 零依赖，仅使用 Node 22 内置 fetch / zlib / child_process。
  * 用法：
- *   DEPLOY_TOKEN=xxx node scripts/release.js [--url http://127.0.0.1:8787] [--check] [--force] [--skip-git-check]
+ *   DEPLOY_TOKEN=xxx node scripts/release.js [--url http://127.0.0.1:8787] [--path-token] [--check] [--force] [--skip-git-check]
  *   node scripts/release.js --pack-only --out data/app.tgz [--skip-git-check]
  */
 
@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const { spawnSync } = require('child_process');
 const appPaths = require('../lib/app-paths');
 const spec = require('../lib/deploy/package-spec');
+const pathToken = require('../lib/deploy/path-token');
 const tar = require('../lib/deploy/tar');
 
 const ROOT = appPaths.CODE_ROOT;
@@ -23,6 +24,7 @@ function parseArgs(argv) {
     url: process.env.DEPLOY_URL || 'http://127.0.0.1:8787',
     token: process.env.DEPLOY_TOKEN || '',
     sharecode: process.env.DEPLOY_SHARECODE || '',
+    pathToken: /^(1|true|yes)$/i.test(String(process.env.DEPLOY_PATH_TOKEN || '')),
     check: false,
     force: false,
     skipGitCheck: false,
@@ -36,6 +38,7 @@ function parseArgs(argv) {
     if (a === '--url') out.url = argv[++i] || out.url;
     else if (a === '--token') out.token = argv[++i] || '';
     else if (a === '--sharecode') out.sharecode = argv[++i] || '';
+    else if (a === '--path-token') out.pathToken = true;
     else if (a === '--check') out.check = true;
     else if (a === '--force') out.force = true;
     else if (a === '--skip-git-check') out.skipGitCheck = true;
@@ -58,9 +61,15 @@ function parseArgs(argv) {
 }
 
 function apiUrl(options, pathname) {
-  const u = new URL(pathname, options.url);
+  const route = options.pathToken ? pathToken.rewriteAdminPath(pathname, options.token) : pathname;
+  const u = new URL(route, options.url);
   if (options.sharecode) u.searchParams.set('sharecode', options.sharecode);
   return u.toString();
+}
+
+function authHeaders(options, extra = {}) {
+  if (options.pathToken) return { ...extra };
+  return { Authorization: `Bearer ${options.token}`, ...extra };
 }
 
 function git(args) {
@@ -161,18 +170,48 @@ async function requestJson(url, options = {}) {
   return { status: res.status, json, text };
 }
 
-async function uploadArtifact(options, built) {
-  const headers = {
-    Authorization: `Bearer ${options.token}`,
-    'Content-Type': 'application/gzip',
-    'X-Deploy-Release-Id': built.manifest.releaseId,
-    'X-Release-Id': built.manifest.releaseId,
-    'X-Checksum-Sha256': built.sha256,
+function buildMultipart(built) {
+  const boundary = '----qqqrelease' + crypto.randomBytes(12).toString('hex');
+  const field = (name, value) => Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`
+  );
+  const fileHead = Buffer.from(
+    `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="app-${built.manifest.releaseId}.tgz"\r\n`
+    + 'Content-Type: application/gzip\r\n\r\n'
+  );
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+  return {
+    boundary,
+    body: Buffer.concat([
+      field('releaseId', built.manifest.releaseId),
+      field('sha256', built.sha256),
+      fileHead,
+      built.gz,
+      tail,
+    ]),
   };
+}
+
+async function uploadArtifact(options, built) {
+  let headers;
+  let body;
+  if (options.pathToken) {
+    const mp = buildMultipart(built);
+    headers = authHeaders(options, { 'Content-Type': `multipart/form-data; boundary=${mp.boundary}` });
+    body = mp.body;
+  } else {
+    headers = authHeaders(options, {
+      'Content-Type': 'application/gzip',
+      'X-Deploy-Release-Id': built.manifest.releaseId,
+      'X-Release-Id': built.manifest.releaseId,
+      'X-Checksum-Sha256': built.sha256,
+    });
+    body = built.gz;
+  }
   const res = await requestJson(apiUrl(options, '/api/admin/artifacts'), {
     method: 'POST',
     headers,
-    body: built.gz,
+    body,
   });
   if (res.status !== 201 || !res.json || !res.json.ok) {
     throw new Error(`上传失败 HTTP ${res.status}: ${res.json && res.json.error ? res.json.error : res.text.slice(0, 300)}`);
@@ -188,7 +227,7 @@ async function pollDeploy(options, built, timeoutMs = 120000) {
     await new Promise((r) => setTimeout(r, 1000));
     let st;
     try {
-      st = await requestJson(apiUrl(options, '/api/admin/deploy/status'), { headers: { Authorization: `Bearer ${options.token}` } });
+      st = await requestJson(apiUrl(options, '/api/admin/deploy/status'), { headers: authHeaders(options) });
     } catch (e) {
       if (!lastPhase) lastPhase = 'restarting';
       process.stdout.write('.');
@@ -225,6 +264,7 @@ function printHelp() {
   console.log(`用法: node scripts/release.js [options]
   --url <url>         服务地址，支持页面/带 sharecode 的 URL，默认 DEPLOY_URL 或 http://127.0.0.1:8787
   --token <token>     部署令牌，默认环境变量 DEPLOY_TOKEN
+  --path-token        将令牌放入 /api/admin/t/<token>/... 路径并省略 Authorization（适配剥离请求头的网关）
   --sharecode <code>  待分享网关参数，默认取环境变量 DEPLOY_SHARECODE 或 --url 查询串
   --check             只上传并做预检（不切换、不重启）
   --force             忽略同包/同提交幂等跳过与繁忙门
@@ -279,7 +319,7 @@ async function main() {
   };
   const dep = await requestJson(apiUrl(options, '/api/admin/deploy'), {
     method: 'POST',
-    headers: { Authorization: `Bearer ${options.token}`, 'Content-Type': 'application/json' },
+    headers: authHeaders(options, { 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
   if (dep.status !== 202 && dep.status !== 200) {

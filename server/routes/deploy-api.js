@@ -4,6 +4,7 @@
 
 const { send, readJsonBody } = require('../middleware');
 const auth = require('../../lib/deploy/auth');
+const pathToken = require('../../lib/deploy/path-token');
 const upload = require('../../lib/deploy/upload');
 const manager = require('../../lib/deploy/manager');
 const runtimeInfo = require('../../lib/deploy/runtime-info');
@@ -17,11 +18,13 @@ function createDeployRoutes(ctx) {
       return send(res, 200, JSON.stringify(runtimeInfo.get()), null, { 'Access-Control-Allow-Origin': '*' });
     }
 
-    if (url.pathname.startsWith('/api/admin/')) {
-      const a = auth.auth(req);
+    const parsed = pathToken.parseAdminPath(url.pathname);
+    if (url.pathname.startsWith('/api/admin/') || parsed) {
+      const adminPath = parsed ? parsed.pathname : url.pathname;
+      const a = auth.auth(req, parsed ? parsed.token : '');
       if (!a.ok) return send(res, a.status, JSON.stringify({ ok: false, error: a.error }));
 
-      if (url.pathname === '/api/admin/artifacts') {
+      if (adminPath === '/api/admin/artifacts') {
         if (req.method !== 'POST') return send(res, 405, JSON.stringify({ ok: false, error: 'method not allowed' }));
         try {
           const out = await upload.receiveUpload(req, { incomingDir: manager.INCOMING_DIR });
@@ -35,7 +38,7 @@ function createDeployRoutes(ctx) {
         }
       }
 
-      if (url.pathname === '/api/admin/deploy') {
+      if (adminPath === '/api/admin/deploy') {
         if (req.method !== 'POST') return send(res, 405, JSON.stringify({ ok: false, error: 'method not allowed' }));
         let body;
         try {
@@ -56,12 +59,12 @@ function createDeployRoutes(ctx) {
         return;
       }
 
-      if (url.pathname === '/api/admin/deploy/status') {
+      if (adminPath === '/api/admin/deploy/status') {
         if (req.method !== 'GET') return send(res, 405, JSON.stringify({ ok: false, error: 'method not allowed' }));
         return send(res, 200, JSON.stringify(manager.status({ isBusy, runtimeInfo: runtimeInfo.get() })), null, { 'Access-Control-Allow-Origin': '*' });
       }
 
-      if (url.pathname === '/api/admin/deploy/rollback') {
+      if (adminPath === '/api/admin/deploy/rollback') {
         if (req.method !== 'POST') return send(res, 405, JSON.stringify({ ok: false, error: 'method not allowed' }));
         let body = {};
         try {
