@@ -20,5 +20,5 @@
 - [x] `node scripts/lint-arch.js` 零增量；相关离线单测通过
 - [x] 本地接口冒烟 + 桌面 1440×900 / 手机 390×844 浏览器实测（日 K、未来区、15m、主题页；0 console error/pageerror/失败请求，无横向溢出）
 - [x] 实测数值与 DOM 尺寸写入 REQ；勾选 tasks、proposal 状态改「已实现」
-- [ ] 更新 README/AGENTS 当日行与 `docs/CHANGELOG.md`
-- [ ] 语义化 commit、push，并使用本机部署 Skill 发布线上
+- [x] 更新 README/AGENTS 当日行与 `docs/CHANGELOG.md`
+- [x] 语义化 commit、push，并使用本机部署 Skill 发布线上
