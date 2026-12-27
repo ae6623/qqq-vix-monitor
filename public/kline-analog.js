@@ -318,13 +318,18 @@
     }
     const W = Math.max(300, Math.round(box.clientWidth || 760));
     const compact = W < 560;
-    const H = compact ? 270 : 320;
+    const hasPremSub = !compact && !!(data.premiumSub && Array.isArray(data.premiumSub.history) && data.premiumSub.history.length);
+    const subGap = hasPremSub ? 26 : 0;
+    const subH = hasPremSub ? 82 : 0;
+    const baseH = compact ? 270 : 320;
+    const H = baseH + subGap + subH;
     const mL = compact ? 46 : 56;
     const mR = compact ? 74 : 118;
     const mT = 18;
     const mB = 28;
     const plotW = W - mL - mR;
-    const plotH = H - mT - mB;
+    const plotH = baseH - mT - mB;
+    const subTop = mT + plotH + subGap;
 
     const ctxBars = (data.bars && data.bars.context) || [];
     const actBars = (data.bars && data.bars.active) || [];
@@ -333,7 +338,8 @@
     if (!nHist) return;
 
     const fc = data.forecast || {};
-    const paths = fc.paths || null;
+    const jointPaths = data.premiumJoint && data.premiumJoint.paths;
+    const paths = jointPaths || fc.paths || null;
     const nFut = paths && Array.isArray(paths.h) ? paths.h.length - 1 : 0;
     const futFrac = nFut > 0 ? (compact ? 0.24 : 0.28) : 0;
     const histFrac = 1 - futFrac;
@@ -689,14 +695,91 @@
       parts.push(`<text x="${tx.toFixed(1)}" y="${tickY}" fill="${fill}" font-size="${compact ? 10 : 10.5}"${weight} text-anchor="${anchor}">${escapeHtml(tk.label)}</text>`);
     }
 
+    // 桌面端同步溢价率副图带（与主图共享 X 轴与竖向十字准星，不压缩主图）
+    const premByDate = new Map();
+    if (data.premiumSub && Array.isArray(data.premiumSub.history)) {
+      for (const p of data.premiumSub.history) premByDate.set(p.d, p);
+    }
+    if (hasPremSub) {
+      const pSub = data.premiumSub;
+      const pCor = pSub.corridor || {};
+      const pFut = data.premiumJoint && data.premiumJoint.paths;
+      let pMin = Infinity;
+      let pMax = -Infinity;
+      const extP = (v) => { if (Number.isFinite(v)) { if (v < pMin) pMin = v; if (v > pMax) pMax = v; } };
+      for (const b of allBars) {
+        const pr = premByDate.get(b.date);
+        if (pr) extP(pr.prem);
+      }
+      if (pFut) {
+        for (const v of (pFut.premLow || [])) extP(v);
+        for (const v of (pFut.premHigh || [])) extP(v);
+        for (const v of (pFut.premMid || [])) extP(v);
+      }
+      if (Number.isFinite(pCor.ceiling)) extP(pCor.ceiling);
+      if (Number.isFinite(pCor.median)) extP(pCor.median);
+      if (!Number.isFinite(pMin) || pMin >= pMax) { pMin = 0; pMax = 25; }
+      const pPad = Math.max((pMax - pMin) * 0.14, 1.0);
+      pMin -= pPad;
+      pMax += pPad;
+      const yPrem = (v) => subTop + ((pMax - v) / Math.max(pMax - pMin, 1e-6)) * subH;
+
+      parts.push(`<line x1="${mL}" y1="${subTop - 1}" x2="${(mL + plotW).toFixed(1)}" y2="${subTop - 1}" stroke="var(--c-border)" stroke-opacity="0.55" stroke-width="1"/>`);
+      parts.push(`<text x="${mL + 4}" y="${subTop + 11}" fill="var(--c-muted)" font-size="9.5" font-weight="600">同步溢价率副图（% · 走廊天花板/中枢 + 未来溢价推演）</text>`);
+      for (const v of [pMax - pPad * 0.5, (pMax + pMin) / 2, pMin + pPad * 0.5]) {
+        const py = yPrem(v);
+        parts.push(`<line x1="${mL}" y1="${py.toFixed(1)}" x2="${(mL + plotW).toFixed(1)}" y2="${py.toFixed(1)}" stroke="var(--c-border)" stroke-opacity="0.22" stroke-width="1"/>`);
+        parts.push(`<text x="${(mL - 5).toFixed(1)}" y="${(py + 3).toFixed(1)}" fill="var(--c-muted)" font-size="9" text-anchor="end">${v.toFixed(1)}%</text>`);
+      }
+      if (Number.isFinite(pCor.ceiling) && pCor.ceiling >= pMin && pCor.ceiling <= pMax) {
+        const cy = yPrem(pCor.ceiling);
+        parts.push(`<line x1="${mL}" y1="${cy.toFixed(1)}" x2="${(mL + plotW).toFixed(1)}" y2="${cy.toFixed(1)}" stroke="var(--c-up)" stroke-opacity="0.65" stroke-dasharray="3 3" stroke-width="1"/>`);
+        parts.push(`<text x="${(mL + plotW + 4).toFixed(1)}" y="${(cy + 3).toFixed(1)}" fill="var(--c-up)" font-size="9.5">顶 ${pCor.ceiling}%</text>`);
+      }
+      if (Number.isFinite(pCor.median) && pCor.median >= pMin && pCor.median <= pMax) {
+        const my = yPrem(pCor.median);
+        parts.push(`<line x1="${mL}" y1="${my.toFixed(1)}" x2="${(mL + plotW).toFixed(1)}" y2="${my.toFixed(1)}" stroke="var(--c-down)" stroke-opacity="0.6" stroke-dasharray="3 3" stroke-width="1"/>`);
+        parts.push(`<text x="${(mL + plotW + 4).toFixed(1)}" y="${(my + 3).toFixed(1)}" fill="var(--c-down)" font-size="9.5">枢 ${Number(pCor.median).toFixed(1)}%</text>`);
+      }
+      const histPts = [];
+      const emaPts = [];
+      for (let i = 0; i < nHist; i++) {
+        const pr = premByDate.get(allBars[i].date);
+        if (!pr) continue;
+        const x = xHist(i);
+        if (x < mL - 2 || x > mL + plotW + 2) continue;
+        histPts.push(`${x.toFixed(1)},${yPrem(pr.prem).toFixed(1)}`);
+        if (Number.isFinite(pr.ema3)) emaPts.push(`${x.toFixed(1)},${yPrem(pr.ema3).toFixed(1)}`);
+      }
+      if (histPts.length >= 2) {
+        parts.push(`<polyline points="${histPts.join(' ')}" fill="none" stroke="var(--c-accent)" stroke-width="1.35" stroke-opacity="0.85"/>`);
+      }
+      if (emaPts.length >= 2) {
+        parts.push(`<polyline points="${emaPts.join(' ')}" fill="none" stroke="var(--c-warn)" stroke-width="1.5"/>`);
+      }
+      if (pFut && nFut > 0 && Array.isArray(pFut.premMid)) {
+        const bPts = [];
+        for (let h = 0; h <= nFut; h++) bPts.push(`${xFut(h).toFixed(1)},${yPrem(pFut.premHigh[h]).toFixed(1)}`);
+        for (let h = nFut; h >= 0; h--) bPts.push(`${xFut(h).toFixed(1)},${yPrem(pFut.premLow[h]).toFixed(1)}`);
+        parts.push(`<polygon points="${bPts.join(' ')}" fill="var(--c-warn)" fill-opacity="0.14"/>`);
+        const fPts = pFut.premMid.map((v, h) => `${xFut(h).toFixed(1)},${yPrem(v).toFixed(1)}`).join(' ');
+        parts.push(`<polyline points="${fPts}" fill="none" stroke="var(--c-warn)" stroke-width="1.8" stroke-dasharray="4 3"/>`);
+        const lastP = pFut.premMid[nFut];
+        if (uVisible(1)) {
+          parts.push(`<text x="${(mL + plotW + 4).toFixed(1)}" y="${(yPrem(lastP) + 3).toFixed(1)}" fill="var(--c-warn)" font-size="9.5" font-weight="700">预 ${lastP.toFixed(1)}%</text>`);
+        }
+      }
+    }
+
     // 悬停准星、高亮点与命中热区（与 15m 共用 hoverLayerSvg / bindAnalogHover）
-    parts.push(hoverLayerSvg(mL, mT, plotW, plotH));
+    const totalHoverH = hasPremSub ? (plotH + subGap + subH) : plotH;
+    parts.push(hoverLayerSvg(mL, mT, plotW, totalHoverH));
     parts.push('</svg>');
     stage.innerHTML = parts.join('');
 
-    box._kaGeom = { W, H, mL, mT, plotW, plotH };
+    box._kaGeom = { W, H, mL, mT, plotW, plotH: totalHoverH };
     bindAnalogHover(box, {
-      W, H, mL, mT, plotW, plotH,
+      W, H, mL, mT, plotW, plotH: totalHoverH,
       resolve(px) {
         const u = clampNum(vU0 + ((px - mL) / Math.max(plotW, 1)) * (vU1 - vU0), 0, 1);
         if (u <= uNow || !paths || !nFut) {
@@ -705,11 +788,13 @@
           if (!b) return null;
           const chg = b.open > 0 ? ((b.close / b.open) - 1) * 100 : 0;
           const amp = b.low > 0 ? ((b.high / b.low) - 1) * 100 : null;
+          const pr = premByDate.get(b.date);
           const html = `<div class="ka-tt-title">${escapeHtml(b.date)}</div>`
             + `<div class="ka-tt-row"><span>开/收</span><b>${fmtPrice(b.open, data.currency)} / ${fmtPrice(b.close, data.currency)}</b></div>`
             + `<div class="ka-tt-row"><span>高/低</span><span>${fmtPrice(b.high, data.currency)} / ${fmtPrice(b.low, data.currency)}</span></div>`
             + `<div class="ka-tt-row"><span>日内</span><span class="${toneCls(chg)}">${fmtPct(chg)}</span></div>`
-            + (amp != null ? `<div class="ka-tt-row"><span>振幅</span><span>${amp.toFixed(2)}%</span></div>` : '');
+            + (amp != null ? `<div class="ka-tt-row"><span>振幅</span><span>${amp.toFixed(2)}%</span></div>` : '')
+            + (pr ? `<div class="ka-tt-row"><span>动态溢价</span><b class="ka-warn">${pr.prem.toFixed(2)}%</b></div>` : '');
           return { snapX: xHist(idx), dotY: yOf(b.close), yLabel: fmtPrice(b.close, data.currency), xLabel: b.date.length >= 10 ? b.date.slice(5) : b.date, html };
         }
         const h = Math.max(1, Math.min(nFut, Math.round(((u - histFrac) / Math.max(futFrac, 1e-6)) * nFut)));
@@ -718,12 +803,17 @@
         const dn = paths.down[h];
         const bandLo = Array.isArray(paths.bandLow) ? paths.bandLow[h] : null;
         const bandHi = Array.isArray(paths.bandHigh) ? paths.bandHigh[h] : null;
-        const html = `<div class="ka-tt-title">未来 +${h} ${sharedUnit}推演</div>`
+        const pMid = jointPaths && Array.isArray(jointPaths.premMid) ? jointPaths.premMid[h] : null;
+        const pDiff = (pMid != null && data.premiumJoint) ? (pMid - data.premiumJoint.currentPrem) : null;
+        const html = `<div class="ka-tt-title">未来 +${h} ${sharedUnit}${jointPaths ? '联合推演' : '推演'}</div>`
           + `<div class="ka-tt-row"><span>向上情景</span><b class="ka-up">${fmtPrice(up, data.currency)} (${fmtPct((up / data.spot - 1) * 100)})</b></div>`
           + `<div class="ka-tt-row"><span>中枢 P50</span><b class="ka-accent">${fmtPrice(mid, data.currency)} (${fmtPct((mid / data.spot - 1) * 100)})</b></div>`
           + `<div class="ka-tt-row"><span>向下情景</span><b class="ka-down">${fmtPrice(dn, data.currency)} (${fmtPct((dn / data.spot - 1) * 100)})</b></div>`
           + (bandLo != null && bandHi != null
             ? `<div class="ka-tt-row"><span>P25–P75</span><span>${fmtPrice(bandLo, data.currency)} ~ ${fmtPrice(bandHi, data.currency)}</span></div>`
+            : '')
+          + (pMid != null
+            ? `<div class="ka-tt-row"><span>预测溢价</span><b class="${toneCls(pDiff)}">${pMid.toFixed(2)}% (${pDiff >= 0 ? '+' : ''}${pDiff.toFixed(2)}pp)</b></div>`
             : '');
         return { snapX: xFut(h), dotY: yOf(mid), yLabel: fmtPrice(mid, data.currency), xLabel: `+${h}${sharedUnit}`, html };
       },
@@ -810,6 +900,18 @@
         <span class="ka-seg-lbl">推演</span>
         ${[5, 10, 15, 20].map((h) => `<button type="button" class="ka-btn${state.horizon === h ? ' active' : ''}" data-horizon="${h}">${h}${unit}</button>`).join('')}
       </div>`;
+
+    const premToggleSeg = (isEtf && state.freq === '1d') ? `
+      <div class="ka-seg" data-group="prem">
+        <button type="button" class="ka-btn ka-prem-toggle${state.withPremium ? ' active' : ''}" data-prem-toggle="1" title="方案α正交分解：母标资产趋势 × 溢价回归修正，并显示同步溢价副图">${state.withPremium ? '✓ 叠加溢价' : '+ 叠加溢价'}</button>
+      </div>` : '';
+
+    const pj = data.premiumJoint || null;
+    const jointBarHtml = pj ? `
+      <div class="ka-joint-bar is-${escapeHtml(pj.resonance?.tone || 'neutral')}">
+        <span class="ka-joint-pill is-${escapeHtml(pj.resonance?.tone || 'neutral')}">${escapeHtml(pj.resonance?.label || '溢价叠加')}</span>
+        <span class="ka-joint-formula"><b>${escapeHtml(pj.formulaText)}</b> · 溢价 ${pj.currentPrem}% → 预判 ${pj.predEndPrem}%（${pj.premDeltaPp >= 0 ? '+' : ''}${pj.premDeltaPp}pp）</span>
+      </div>` : '';
 
     const edgeStr = st.edgePp != null ? `${st.edgePp >= 0 ? '+' : ''}${st.edgePp}pp` : '—';
     const notes = [];
@@ -940,9 +1042,11 @@
             <div class="ka-hero-foot">${heroFoot}</div>
           </div>
 
+          ${jointBarHtml}
+
           ${notes.length ? `<div class="ka-alert-bar">${notes.map(escapeHtml).join('；')}</div>` : ''}
 
-          <div class="ka-controls">${codeSeg}${freqSeg}${winSeg}${horSeg}</div>
+          <div class="ka-controls">${codeSeg}${freqSeg}${winSeg}${horSeg}${premToggleSeg}</div>
 
           <div class="ka-legend-row">
             <span class="ka-legend-item"><i class="ka-swatch ka-swatch-up"></i>向上情景虚线</span>
@@ -986,6 +1090,7 @@
         if (btn.dataset.freq) state.freq = btn.dataset.freq;
         if (btn.dataset.window) state.window = Number(btn.dataset.window);
         if (btn.dataset.horizon) state.horizon = Number(btn.dataset.horizon);
+        if (btn.dataset.premToggle) state.withPremium = !state.withPremium;
         onControlChange();
       });
     });
@@ -1525,6 +1630,265 @@
     return load(false);
   }
 
+  /* ==================== 视图 B：独立溢价走势相似 K 线详图（半参数 OU + 相似波段） ==================== */
+
+  function renderPremiumSvg(host, data) {
+    const box = host.querySelector('.ka-chart-box');
+    if (!box) return;
+    let stage = box.querySelector('.ka-stage');
+    if (!stage) {
+      box.innerHTML = '<div class="ka-stage"></div><div class="ka-tooltip" hidden></div>';
+      stage = box.querySelector('.ka-stage');
+    }
+    const W = Math.max(300, Math.round(box.clientWidth || 760));
+    const compact = W < 560;
+    const H = compact ? 240 : 280;
+    const mL = compact ? 44 : 52;
+    const mR = compact ? 68 : 106;
+    const mT = 18;
+    const mB = 26;
+    const plotW = W - mL - mR;
+    const plotH = H - mT - mB;
+
+    const hist = data.history || [];
+    const nHist = hist.length;
+    if (!nHist) return;
+    const paths = data.paths || {};
+    const nFut = Array.isArray(paths.h) ? paths.h.length - 1 : 0;
+    const futFrac = nFut > 0 ? 0.25 : 0;
+    const histW = plotW * (1 - futFrac);
+    const futW = plotW * futFrac;
+    const xHist = (i) => mL + ((i + 0.5) / nHist) * histW;
+    const xNow = mL + histW;
+    const xFut = (h) => (nFut > 0 ? xNow + (h / nFut) * futW : xNow);
+
+    let minV = Infinity; let maxV = -Infinity;
+    const ext = (v) => { if (Number.isFinite(v)) { if (v < minV) minV = v; if (v > maxV) maxV = v; } };
+    for (const r of hist) { ext(r.prem); ext(r.ema3); }
+    for (const arr of [paths.up, paths.mid, paths.down, paths.bandLow, paths.bandHigh]) {
+      for (const v of (arr || [])) ext(v);
+    }
+    const cor = data.corridor || {};
+    if (Number.isFinite(cor.ceiling)) ext(cor.ceiling);
+    if (Number.isFinite(cor.median)) ext(cor.median);
+    if (!Number.isFinite(minV) || minV >= maxV) { minV = 0; maxV = 25; }
+    const pad = Math.max((maxV - minV) * 0.1, 1.0);
+    minV -= pad; maxV += pad;
+    const yOf = (v) => mT + ((maxV - v) / Math.max(maxV - minV, 1e-6)) * plotH;
+
+    const parts = [`<svg class="ka-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(data.code)} 溢价走势相似推演">`];
+    for (let g = 0; g <= 4; g++) {
+      const gy = mT + (plotH * g) / 4;
+      const gv = maxV - ((maxV - minV) * g) / 4;
+      parts.push(`<line x1="${mL}" y1="${gy.toFixed(1)}" x2="${(mL + plotW).toFixed(1)}" y2="${gy.toFixed(1)}" stroke="var(--c-border)" stroke-opacity="0.32" stroke-width="1"/>`);
+      parts.push(`<text x="${(mL - 5).toFixed(1)}" y="${(gy + 3.5).toFixed(1)}" fill="var(--c-muted)" font-size="10" text-anchor="end">${gv.toFixed(1)}%</text>`);
+    }
+    // 走廊色带（warnLine ~ ceiling 警示带）
+    if (Number.isFinite(cor.warnLine) && Number.isFinite(cor.ceiling)) {
+      const yTop = yOf(Math.min(maxV, cor.ceiling));
+      const yBot = yOf(Math.max(minV, cor.warnLine));
+      if (yBot > yTop) {
+        parts.push(`<rect x="${mL}" y="${yTop.toFixed(1)}" width="${plotW.toFixed(1)}" height="${(yBot - yTop).toFixed(1)}" fill="var(--c-up)" fill-opacity="0.06"/>`);
+      }
+    }
+    // 未来区底纹 + 顶部红绿预判角标
+    if (nFut > 0) {
+      const vd = data.verdict || {};
+      const col = vd.tone === 'up' ? 'var(--c-up)' : 'var(--c-down)';
+      parts.push(`<rect x="${xNow.toFixed(1)}" y="${mT}" width="${futW.toFixed(1)}" height="${plotH}" fill="${col}" fill-opacity="0.05"/>`);
+      parts.push(`<line x1="${xNow.toFixed(1)}" y1="${mT}" x2="${xNow.toFixed(1)}" y2="${(mT + plotH).toFixed(1)}" stroke="var(--c-muted)" stroke-dasharray="3 3" stroke-width="1"/>`);
+      const vTxt = `${vd.shortBadge || ''} ${vd.deltaMidPp >= 0 ? '+' : ''}${vd.deltaMidPp}pp`;
+      parts.push(`<text x="${(xNow + futW / 2).toFixed(1)}" y="${(mT + 13).toFixed(1)}" fill="${col}" font-size="10.5" font-weight="700" text-anchor="middle">${escapeHtml(vTxt)}</text>`);
+    }
+    // 水平参考线（天花板 / 0.618 / 中枢）
+    const rightLabels = [];
+    const addHLine = (val, text, color, dash, prio) => {
+      if (!Number.isFinite(val) || val < minV || val > maxV) return;
+      const ly = yOf(val);
+      parts.push(`<line x1="${mL}" y1="${ly.toFixed(1)}" x2="${(mL + plotW).toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${color}" stroke-opacity="0.7" stroke-dasharray="${dash}" stroke-width="1.2"/>`);
+      rightLabels.push({ rawY: ly, text: `${text} ${val.toFixed(1)}%`, color, priority: prio });
+    };
+    addHLine(cor.ceiling, '天花板', 'var(--c-up)', '4 3', 1);
+    addHLine(data.levels && data.levels.fib618, '0.618', 'var(--c-warn)', '4 2', 2);
+    addHLine(cor.median, '中枢', 'var(--c-down)', '3 3', 3);
+
+    // 历史收盘溢价折线 + 3日平滑趋势线
+    const rawPts = hist.map((r, i) => `${xHist(i).toFixed(1)},${yOf(r.prem).toFixed(1)}`).join(' ');
+    const emaPts = hist.map((r, i) => `${xHist(i).toFixed(1)},${yOf(r.ema3).toFixed(1)}`).join(' ');
+    parts.push(`<polyline points="${rawPts}" fill="none" stroke="var(--c-accent)" stroke-width="1.6"/>`);
+    parts.push(`<polyline points="${emaPts}" fill="none" stroke="var(--c-warn)" stroke-width="2"/>`);
+
+    // 未来虚线走势（P25-P75 置信扇形带 + 上/中/下 + OU 基准）
+    if (nFut > 0) {
+      const bPts = [];
+      for (let h = 0; h <= nFut; h++) bPts.push(`${xFut(h).toFixed(1)},${yOf(paths.bandHigh[h]).toFixed(1)}`);
+      for (let h = nFut; h >= 0; h--) bPts.push(`${xFut(h).toFixed(1)},${yOf(paths.bandLow[h]).toFixed(1)}`);
+      parts.push(`<polygon points="${bPts.join(' ')}" fill="var(--c-accent)" fill-opacity="0.14"/>`);
+      const mkP = (arr) => arr.map((v, h) => `${xFut(h).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
+      parts.push(`<polyline points="${mkP(paths.up)}" fill="none" stroke="var(--c-up)" stroke-width="1.5" stroke-dasharray="5 4"/>`);
+      parts.push(`<polyline points="${mkP(paths.mid)}" fill="none" stroke="var(--c-accent)" stroke-width="2" stroke-dasharray="3 3"/>`);
+      parts.push(`<polyline points="${mkP(paths.down)}" fill="none" stroke="var(--c-down)" stroke-width="1.5" stroke-dasharray="5 4"/>`);
+      rightLabels.push({ rawY: yOf(paths.mid[nFut]), text: `中枢 ${paths.mid[nFut].toFixed(1)}%`, color: 'var(--c-accent)', priority: 0 });
+    }
+    const lineEnd = mL + plotW;
+    layoutRightLabels(rightLabels, mT + 8, mT + plotH - 6, 15);
+    pushRightLabels(parts, rightLabels, { lineEnd, W, compact });
+
+    // X 轴首尾与当前日期
+    const axisY = mT + plotH;
+    parts.push(`<line x1="${mL}" y1="${axisY}" x2="${lineEnd.toFixed(1)}" y2="${axisY}" stroke="var(--c-border)" stroke-width="1"/>`);
+    parts.push(`<text x="${mL}" y="${axisY + 16}" fill="var(--c-muted)" font-size="10">${escapeHtml(hist[0].d.slice(5))}</text>`);
+    parts.push(`<text x="${xNow.toFixed(1)}" y="${axisY + 16}" fill="var(--c-text)" font-size="10" font-weight="600" text-anchor="middle">${escapeHtml(hist[nHist - 1].d.slice(5))}</text>`);
+    if (nFut > 0) parts.push(`<text x="${lineEnd.toFixed(1)}" y="${axisY + 16}" fill="var(--c-accent)" font-size="10" text-anchor="end">+${nFut}日(虚线)</text>`);
+    parts.push(hoverLayerSvg(mL, mT, plotW, plotH));
+    parts.push('</svg>');
+    stage.innerHTML = parts.join('');
+
+    bindAnalogHover(box, {
+      W, H, mL, mT, plotW, plotH,
+      resolve(px) {
+        if (px <= xNow || !nFut) {
+          const idx = Math.max(0, Math.min(nHist - 1, Math.floor(((px - mL) / Math.max(histW, 1)) * nHist)));
+          const r = hist[idx];
+          const html = `<div class="ka-tt-title">${escapeHtml(r.d)}</div>`
+            + `<div class="ka-tt-row"><span>收盘溢价</span><b>${r.prem.toFixed(2)}%</b></div>`
+            + `<div class="ka-tt-row"><span>3日平滑</span><span class="ka-warn">${r.ema3.toFixed(2)}%</span></div>`;
+          return { snapX: xHist(idx), dotY: yOf(r.prem), yLabel: `${r.prem.toFixed(1)}%`, xLabel: r.d.slice(5), html };
+        }
+        const h = Math.max(1, Math.min(nFut, Math.round(((px - xNow) / Math.max(futW, 1)) * nFut)));
+        const mid = paths.mid[h];
+        const diff = mid - data.currentPrem;
+        const imp = (diff / (100 + data.currentPrem)) * 100;
+        const html = `<div class="ka-tt-title">未来 +${h} 日溢价推演</div>`
+          + `<div class="ka-tt-row"><span>中枢溢价</span><b class="${toneCls(diff)}">${mid.toFixed(2)}% (${diff >= 0 ? '+' : ''}${diff.toFixed(2)}pp)</b></div>`
+          + `<div class="ka-tt-row"><span>P25–P75</span><span>${paths.bandLow[h].toFixed(2)}% ~ ${paths.bandHigh[h].toFixed(2)}%</span></div>`
+          + `<div class="ka-tt-row"><span>纯溢价价格冲击</span><b class="${toneCls(imp)}">${fmtPct(imp)}</b></div>`;
+        return { snapX: xFut(h), dotY: yOf(mid), yLabel: `${mid.toFixed(1)}%`, xLabel: `+${h}日`, html };
+      },
+    });
+  }
+
+  async function renderPremium(container, opts = {}) {
+    if (!container) return;
+    const state = {
+      code: opts.code || '513300',
+      window: Number(opts.window || 10),
+      horizon: Number(opts.horizon || 5),
+    };
+    const load = async (force = false) => {
+      container.innerHTML = '<div class="ka-loading">正在计算纳指 ETF 溢价走势相似波段与 OU 回归…</div>';
+      try {
+        const data = await fetchJson(`/api/etf/premium-analog?code=${encodeURIComponent(state.code)}&window=${state.window}&horizon=${state.horizon}${force ? '&refresh=1' : ''}`);
+        if (!data || !data.ok) throw new Error(data?.error || '溢价数据暂不可用');
+        const vd = data.verdict || {};
+        const k5 = data.kill5dCross || null;
+        const tone = vd.tone === 'up' ? 'up' : 'down';
+        const lvHtml = ((data.levels && data.levels.items) || []).map((lv) => `
+          <div class="ka-level-row">
+            <div class="ka-level-left">
+              <span class="ka-level-name${lv.key === 'fib618' ? ' ka-warn' : ''}">${escapeHtml(lv.label)}</span>
+              <span class="ka-level-src">${escapeHtml(lv.source || '')}</span>
+            </div>
+            <div class="ka-level-right">
+              <span class="ka-level-pct ${toneCls(lv.diffPp)}">${lv.diffPp >= 0 ? '+' : ''}${lv.diffPp}pp（价${fmtPct(lv.priceImpactPct)}）</span>
+              <span class="ka-level-price">${lv.value.toFixed(2)}%</span>
+            </div>
+          </div>`).join('');
+        const analogs = data.analogs || [];
+        const tblHtml = analogs.length ? `
+          <details class="ka-analogs-fold" open>
+            <summary>▾ Top-${analogs.length} 独立历史同区间溢价波段（样本池 ${data.samplePoolSize} 日 · 独立波段 ${data.independentEpisodes} 段 · ESS ${data.ess}${data.usedPeerPool ? ' · 含同指数互补' : ''}）</summary>
+            <div class="ka-table-wrap">
+              <table class="ka-table">
+                <thead><tr><th>#</th><th>历史区间</th><th>起点溢价</th><th>综合分</th><th>来源</th><th>后3日Δ</th><th>后5日Δ</th><th>后${data.horizon}日Δ</th><th>最大回落</th></tr></thead>
+                <tbody>
+                  ${analogs.map((a) => `
+                    <tr>
+                      <td>${a.rank}</td>
+                      <td>${escapeHtml(a.start)} ~ ${escapeHtml(a.end)}</td>
+                      <td>${a.endPrem.toFixed(2)}%</td>
+                      <td>${a.score}</td>
+                      <td>${a.peer ? escapeHtml(a.peer) : '本标的'}</td>
+                      <td class="${toneCls(a.delta3Pp)}">${a.delta3Pp != null ? `${a.delta3Pp >= 0 ? '+' : ''}${a.delta3Pp}pp` : '—'}</td>
+                      <td class="${toneCls(a.delta5Pp)}">${a.delta5Pp != null ? `${a.delta5Pp >= 0 ? '+' : ''}${a.delta5Pp}pp` : '—'}</td>
+                      <td class="${toneCls(a.deltaHPp)}"><b>${a.deltaHPp >= 0 ? '+' : ''}${a.deltaHPp}pp</b></td>
+                      <td class="ka-down">${a.maxDropPp}pp</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </details>` : '';
+
+        container.innerHTML = `
+          <div class="ka-root">
+            <div class="ka-hero is-${tone}">
+              <div class="ka-hero-head">
+                <div class="ka-hero-head-main">
+                  <div class="ka-hero-title">${escapeHtml(data.name)} · 溢价走势相似推演（半参数 OU ${Math.round(data.blendWeights.ou * 100)}% + 相似波段 ${Math.round(data.blendWeights.analog * 100)}%）</div>
+                  <div class="ka-hero-sub"><span>当前动态溢价 <b>${data.currentPrem.toFixed(2)}%</b> · 3日平滑 ${data.currentEma3.toFixed(2)}% · ${escapeHtml(data.regimeLabel)} · OU半衰期 ${data.ou.halfLifeDays}日</span></div>
+                </div>
+                <span class="ka-hero-badge is-${tone}">${escapeHtml(vd.horizonLabel)} ${escapeHtml(vd.badge)}</span>
+              </div>
+              <div class="ka-hero-rows">
+                <div class="ka-kv">
+                  <span class="ka-kv-label">红绿概率（A股口径：溢价扩张红 / 杀溢价绿）</span>
+                  <span class="ka-kv-right">
+                    <em class="ka-up">扩张 ${vd.expandProbPct}%</em>
+                    <span class="ka-rg-meter"><i class="ka-rg-red" style="width:${Math.max(4, Math.min(96, vd.expandProbPct))}%"></i><i class="ka-rg-green" style="width:${Math.max(4, Math.min(96, vd.killProbPct))}%"></i></span>
+                    <em class="ka-down">杀溢价 ${vd.killProbPct}%</em>
+                  </span>
+                </div>
+                <div class="ka-kv">
+                  <span class="ka-kv-label">${data.horizon}日中枢预判 · 隐含纯溢价价格冲击</span>
+                  <span class="ka-kv-right">
+                    <b class="${toneCls(vd.deltaMidPp)}">${vd.endMidPrem.toFixed(2)}%（${vd.deltaMidPp >= 0 ? '+' : ''}${vd.deltaMidPp}pp）</b>
+                    <em class="${toneCls(vd.impliedPriceImpactPct)}">场内价冲击 ${fmtPct(vd.impliedPriceImpactPct)}</em>
+                  </span>
+                </div>
+                <div class="ka-kv">
+                  <span class="ka-kv-label">期间触及回落 ≥2pp · kill5d 交叉验证</span>
+                  <span class="ka-kv-right">
+                    <b class="ka-down">${vd.touchDrop2ppProbPct}%</b>
+                    ${k5 && k5.hitRate2pp != null ? `<em class="ka-muted">kill5d ${k5.hitRate2pp}%（${k5.sampleDays}天）${k5.divergenceAlert ? ` · <span class="ka-pill-warn">分歧 ${k5.divergencePp}pp</span>` : ''}</em>` : ''}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="ka-controls">
+              <div class="ka-seg">
+                <span class="ka-seg-lbl">标的</span>
+                ${[['513300', '513300 华夏'], ['513100', '513100 国泰'], ['159509', '159509 纳科']].map(([c, lb]) => `<button type="button" class="ka-btn${state.code === c ? ' active' : ''}" data-prem-code="${c}">${lb}</button>`).join('')}
+              </div>
+              <div class="ka-seg">
+                <span class="ka-seg-lbl">窗口</span>
+                ${[5, 10, 15].map((w) => `<button type="button" class="ka-btn${state.window === w ? ' active' : ''}" data-prem-win="${w}">${w}日</button>`).join('')}
+              </div>
+              <div class="ka-seg">
+                <span class="ka-seg-lbl">推演</span>
+                ${[3, 5, 10].map((h) => `<button type="button" class="ka-btn${state.horizon === h ? ' active' : ''}" data-prem-hor="${h}">${h}日</button>`).join('')}
+              </div>
+            </div>
+            <div class="ka-chart-box"><div class="ka-stage"></div><div class="ka-tooltip" hidden></div></div>
+            <div class="ka-levels-card">${lvHtml}</div>
+            ${tblHtml}
+            <div class="ka-foot-note">
+              <span>ⓘ 基于 3 日 EMA 平滑消除单日时区对齐噪音；收盘溢价折线 + 走廊色带，避免日频公允价值构造假影线。</span>
+              <span>数据截止 ${escapeHtml(data.asOf || '--')}</span>
+            </div>
+          </div>`;
+        renderPremiumSvg(container, data);
+        container._kaPremData = data;
+        container.querySelectorAll('[data-prem-code]').forEach((b) => b.addEventListener('click', () => { state.code = b.dataset.premCode; load(false); }));
+        container.querySelectorAll('[data-prem-win]').forEach((b) => b.addEventListener('click', () => { state.window = Number(b.dataset.premWin); load(false); }));
+        container.querySelectorAll('[data-prem-hor]').forEach((b) => b.addEventListener('click', () => { state.horizon = Number(b.dataset.premHor); load(false); }));
+      } catch (e) {
+        container.innerHTML = `<div class="ka-error">溢价走势相似分析加载失败：${escapeHtml(e.message || e)}</div>`;
+      }
+    };
+    container._kaPremReload = load;
+    return load(false);
+  }
+
   /* ==================== 主挂载入口（/m5、/etf 与 5 套主题页） ==================== */
 
   function mount(host, opts = {}) {
@@ -1536,6 +1900,7 @@
       freq: opts.freq || '1d',
       window: Number(opts.window || 30),
       horizon: Number(opts.horizon || 15),
+      withPremium: opts.kind === 'etf' ? (opts.withPremium !== false) : false,
     };
     const bodyEl = host.querySelector('.ka-mount-body') || host;
     let reqSeq = 0;
@@ -1548,8 +1913,9 @@
         bodyEl.innerHTML = '<div class="ka-loading">正在计算历史相似 K 线形态与关键点位…</div>';
       }
       try {
+        const wpQ = (state.kind === 'etf' && state.freq === '1d' && state.withPremium) ? '&withPremium=1' : '';
         const url = state.kind === 'etf'
-          ? `/api/etf/analog?code=${encodeURIComponent(state.code)}&mode=daily&freq=${encodeURIComponent(state.freq)}&window=${state.window}&horizon=${state.horizon}${force ? '&refresh=1' : ''}`
+          ? `/api/etf/analog?code=${encodeURIComponent(state.code)}&mode=daily&freq=${encodeURIComponent(state.freq)}&window=${state.window}&horizon=${state.horizon}${wpQ}${force ? '&refresh=1' : ''}`
           : `/api/kline-analog?symbol=${encodeURIComponent(state.symbol)}&freq=${encodeURIComponent(state.freq)}&window=${state.window}&horizon=${state.horizon}${force ? '&refresh=1' : ''}`;
         const data = await fetchJson(url);
         if (seq !== reqSeq) return;
@@ -1569,14 +1935,14 @@
     return run(!!opts.force);
   }
 
-  /** 纳指 ETF 页左右双栏容器（同一组件复用：左=纳指 ETF 默认华夏 513300；右=美股母标 QQQ；移动端平铺） */
+  /** 纳指 ETF 页左右双栏容器（同一组件复用：左=纳指 ETF 默认华夏 513300 + 溢价正交叠加；右=美股母标 QQQ；下方可折叠独立溢价详图） */
   function renderDualEtf(container, opts = {}) {
     if (!container) return;
     const code = opts.code || '513300';
     container.innerHTML = `
       <div class="ka-dual-grid">
         <div class="ka-dual-pane">
-          <div class="ka-pane-kicker">LEFT · 纳指 ETF 相似 K 线与未来推演（默认华夏 513300 · 多周期可选）</div>
+          <div class="ka-pane-kicker">LEFT · 纳指 ETF 相似 K 线与未来推演（默认华夏 513300 · 支持正交叠加溢价）</div>
           <div class="ka-dual-daily ka-dual-left"></div>
         </div>
         <div class="ka-dual-pane">
@@ -1584,11 +1950,29 @@
           <div class="ka-dual-daily ka-dual-right"></div>
         </div>
       </div>
+      <details class="ka-prem-fold">
+        <summary class="ka-prem-fold-sum">▾ 展开独立溢价走势相似 K 线与区间回归详情（默认华夏 513300 · 溢价走廊 + 半参数 OU/相似匹配）</summary>
+        <div class="ka-prem-fold-body"></div>
+      </details>
     `;
     const leftEl = container.querySelector('.ka-dual-left');
     const rightEl = container.querySelector('.ka-dual-right');
-    mount(leftEl, { kind: 'etf', code, freq: '1d' });
+    const premDet = container.querySelector('.ka-prem-fold');
+    const premBody = container.querySelector('.ka-prem-fold-body');
+    mount(leftEl, { kind: 'etf', code, freq: '1d', withPremium: true });
     mount(rightEl, { kind: 'qqq', symbol: 'QQQ', freq: '1d' });
+    if (premDet && premBody) {
+      let loaded = false;
+      premDet.addEventListener('toggle', () => {
+        if (premDet.open && !loaded) {
+          loaded = true;
+          const activeCode = (leftEl._kaState && leftEl._kaState.code) || code;
+          renderPremium(premBody, { code: activeCode, window: 10, horizon: 5 });
+        } else if (premDet.open && premBody._kaPremData) {
+          requestAnimationFrame(() => renderPremiumSvg(premBody, premBody._kaPremData));
+        }
+      });
+    }
   }
 
   function mountTheme() {
@@ -1599,6 +1983,7 @@
     mount,
     mountTheme,
     render15m,
+    renderPremium,
     renderDualEtf,
     refresh: (force) => {
       for (const id of ['m5KlineAnalog', 'etfAnalogBox']) {

@@ -15,6 +15,7 @@ const { getEtf } = require('../../lib/etf');
 const { getEtfMidterm } = require('../../lib/etf-midterm');
 const { getQqqTop3Strategy } = require('../../lib/qqq-top3-strategy');
 const { getKlineAnalog, getEtfAnalog } = require('../../lib/kline-analog');
+const { getPremiumAnalog } = require('../../lib/premium-analog');
 const { getLihuo } = require('../../lib/lihuo');
 const { send } = require('../middleware');
 
@@ -193,6 +194,19 @@ function createMarketRoutes() {
       }
     }
 
+    if (url.pathname === '/api/etf/premium-analog') {
+      try {
+        const code = url.searchParams.get('code') || '513300';
+        const window = Number(url.searchParams.get('window') || 10);
+        const horizon = Number(url.searchParams.get('horizon') || 5);
+        const force = url.searchParams.get('refresh') === '1';
+        const out = await getPremiumAnalog({ code, window, horizon, force });
+        return send(res, 200, JSON.stringify(out));
+      } catch (e) {
+        return send(res, 500, JSON.stringify({ ok: false, error: String(e.message || e) }));
+      }
+    }
+
     if (url.pathname === '/api/etf/analog') {
       try {
         const code = url.searchParams.get('code') || '513300';
@@ -200,8 +214,9 @@ function createMarketRoutes() {
         const freq = url.searchParams.get('freq') || '1d';
         const window = Number(url.searchParams.get('window') || 30);
         const horizon = Number(url.searchParams.get('horizon') || 15);
+        const withPremium = url.searchParams.get('withPremium') === '1';
         const force = url.searchParams.get('refresh') === '1';
-        const out = await getEtfAnalog({ code, mode, freq, window, horizon, force });
+        const out = await getEtfAnalog({ code, mode, freq, window, horizon, withPremium, force });
         return send(res, 200, JSON.stringify(out));
       } catch (e) {
         return send(res, 500, JSON.stringify({ ok: false, error: String(e.message || e) }));
