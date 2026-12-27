@@ -253,6 +253,46 @@ test('华夏 513300 日 K 保证 Top-10 且支持头肩底等经典技术形态'
   assert.strictEqual(out.ok, true);
   assert.strictEqual(out.forecast.hits, 10, `expected 10 hits for 513300, got ${out.forecast.hits}`);
   assert.strictEqual(out.forecast.analogs.length, 10);
+  assert.strictEqual(out.pattern.scannedTypes, 19);
+});
+
+// 12. TradingView 扩展形态：上升楔形（看跌）与杯柄形态（看涨）合成验证
+test('TradingView 扩展形态：上升楔形（rising_wedge）与杯柄形态（cup_and_handle）', () => {
+  // 上升楔形：上沿斜率 0.3，下沿斜率 0.7（向上收敛），上下各触碰 3 次
+  const wedge = [];
+  for (let i = 0; i < 20; i++) {
+    const c = 100 + (i % 2 ? 0.8 : -0.8);
+    wedge.push({ date: makeDate(i), open: c, high: c + 0.9, low: c - 0.9, close: c, volume: 1000 });
+  }
+  const wave = [-1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0];
+  for (let k = 0; k < 20; k++) {
+    const u = 112 + 0.30 * k;
+    const l = 100 + 0.70 * k;
+    const mid = (u + l) / 2;
+    const w = wave[k];
+    const c = w === 1 ? u - 0.2 : w === -1 ? l + 0.2 : mid;
+    const h = w === 1 ? u + 0.05 : Math.min(u - 0.3, c + 0.5);
+    const lo = w === -1 ? l - 0.05 : Math.max(l + 0.3, c - 0.5);
+    wedge.push({ date: makeDate(20 + k), open: mid, high: h, low: lo, close: c, volume: 1000 });
+  }
+  const fW = core.precomputeDailyFeatures(wedge);
+  const pW = core.detectPattern(wedge, fW.atrArr, 22, { freq: '1d', decimals: 2 });
+  assert.strictEqual(pW.type, 'rising_wedge', `expected rising_wedge, got ${pW.type}`);
+  assert.strictEqual(pW.bias, 'bearish');
+
+  // 杯柄形态：100→120(左沿)→92(杯底)→119(右沿)→111(柄底)→121(突破)
+  const cupPts = [
+    100, 104, 108, 112, 116, 120,
+    115, 110, 105, 100, 96, 93, 92, 93, 96, 100, 105, 110, 115, 119,
+    116, 113, 111, 114, 118, 121,
+  ];
+  const cup = cupPts.map((c, i) => ({
+    date: makeDate(i), open: c - 0.5, high: c + 0.8, low: c - 0.8, close: c, volume: 1000,
+  }));
+  const fC = core.precomputeDailyFeatures(cup);
+  const pC = core.detectPattern(cup, fC.atrArr, 20, { freq: '1d', decimals: 2 });
+  assert.strictEqual(pC.type, 'cup_and_handle', `expected cup_and_handle, got ${pC.type}`);
+  assert.strictEqual(pC.status, 'breakout_up');
 });
 
 console.log(`\nResult: ${passed} tests passed.`);

@@ -647,7 +647,7 @@
           <div><b>形态图解（${escapeHtml(pat.label || '区间震荡')}）：</b>${escapeHtml(pat.what || '已扫描 10 类经典技术形态。')}</div>
           ${pat.how ? `<div><b>本次判定依据：</b>${escapeHtml(pat.how)}</div>` : ''}
           <div class="ka-cand-row">
-            <span>已扫描 ${pat.scannedTypes || 10} 类形态（头肩底/顶·双底/顶·牛/熊旗·三角·通道·箱体）</span>
+            <span>已扫描 TV ${pat.scannedTypes || 19} 类形态（头肩底/顶·双/三重顶底·杯柄/倒杯柄·升降楔形·牛/熊旗·三角旗·三类三角·扩散喇叭·通道·矩形）</span>
             ${(pat.candidates || []).map((c) => `<span class="ka-cand-chip">${escapeHtml(c.label)} · ${escapeHtml(c.statusLabel)}</span>`).join('')}
           </div>
         </div>
