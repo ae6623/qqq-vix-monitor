@@ -7,7 +7,9 @@
 
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
 const { Readable } = require('stream');
 
 const { buildWorldState, diffFacts } = require('../lib/data/fact-snapshot');
@@ -137,6 +139,46 @@ function callRoute(route, method, urlPath, body) {
     assert.ok(keys.has('plan:coreSignals.vol_regime.vix:>=:25'), '应检测 Plan 动态阈值');
     assert.ok(keys.has('ops:stale:cta'), '应检测核心缓存陈旧');
     assert.ok(keys.has('ops:source:yahoo:ES=F'), '应检测数据源连续失败');
+  });
+
+  await test('已恢复数据源与缓存告警自动归档，仍降级数据源事件保持开启', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qqq-ai-reconcile-'));
+    try {
+      const code = `
+        const db = require('./lib/db');
+        const ap = require('./lib/ai/autopilot');
+        const srcId = db.aiEventSave({ kind: 'ops', dedupKey: 'ops:source:yahoo:PL=F', title: '源告警', payload: { source: 'yahoo:PL=F' } });
+        const staleId = db.aiEventSave({ kind: 'ops', dedupKey: 'ops:stale:cta', title: '缓存告警', payload: { moduleKey: 'cta' } });
+        const activeId = db.aiEventSave({ kind: 'ops', dedupKey: 'ops:source:yahoo:PA=F', title: '仍降级', payload: { source: 'yahoo:PA=F' } });
+        const healed = ap.reconcileRecoveredOpsEvents({
+          opsHealth: {
+            staleCoreModules: [],
+            degradedSources: [{ source: 'yahoo:PA=F', failStreak: 2, lastError: 'HTTP 429' }],
+          },
+        });
+        const byId = Object.fromEntries(db.aiEventList({ limit: 50 }).map((x) => [x.id, x]));
+        console.log(JSON.stringify({
+          healed,
+          src: byId[srcId]?.status,
+          stale: byId[staleId]?.status,
+          active: byId[activeId]?.status,
+        }));
+      `;
+      const out = spawnSync(process.execPath, ['-e', code], {
+        cwd: ROOT,
+        env: { ...process.env, APP_DATA_DIR: tmp, APP_CONFIG_DIR: tmp },
+        encoding: 'utf8',
+      });
+      assert.equal(out.status, 0, out.stderr || out.stdout);
+      const line = out.stdout.trim().split(/\r?\n/).pop();
+      const parsed = JSON.parse(line);
+      assert.equal(parsed.src, 'self_healed');
+      assert.equal(parsed.stale, 'self_healed');
+      assert.equal(parsed.active, 'open');
+      assert.equal(parsed.healed.length, 2);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   await test('Webhook 推送器：自动识别飞书 / 企业微信 / 钉钉 / Telegram 并构造合法载荷', () => {
@@ -480,7 +522,7 @@ function callRoute(route, method, urlPath, body) {
     const fac = buildFactoryState();
     assert.equal(fac.ok, true);
     assert.equal(fac.stages.length, 8);
-    assert.equal(fac.summary.totalStrategies, 26, '工厂汇总策略数应为 26 套');
+    assert.equal(fac.summary.totalStrategies, 27, '工厂汇总策略数应为 27 套');
     assert.deepEqual(
       fac.stages.map((s) => s.id),
       ['sources', 'warehouse', 'strategies', 'etf_line', 'world_state', 'sentinel', 'brain', 'output']
