@@ -23,5 +23,5 @@
 ## 文档与发布
 - [x] 更新 `openspec/specs/components/spec.md` 设置面板/主题适配约束
 - [x] 更新 `openspec/specs/visual-design/spec.md` 浮层对比度/主题 Token 约束
-- [ ] 更新 `README.md` / `AGENTS.md` 2026-12-27 精简行与 `docs/CHANGELOG.md`
-- [ ] 语义化 commit、push main、部署线上并验证线上页面
+- [x] 更新 `README.md` / `AGENTS.md` 2026-12-27 精简行与 `docs/CHANGELOG.md`
+- [x] 语义化 commit、push main、部署线上并验证线上页面
