@@ -287,8 +287,8 @@ async function verifyOne(browser, route, kind, vp, shotsDir) {
       const controlGaps = controlRects.slice(1).map((r, i) => Math.round((r.left - controlRects[i].right) * 10) / 10);
       const actionControlGapSpread = controlGaps.length > 1 ? Math.round((Math.max(...controlGaps) - Math.min(...controlGaps)) * 10) / 10 : 0;
       const actionHeights = actionRects.map((r) => Math.round(r.height));
-      const topTitleEl = document.querySelector('.site-header h1');
-      const topTitle = topTitleEl ? (topTitleEl.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      const topTitleEl = document.querySelector('.site-header .brand-logo');
+      const topTitle = topTitleEl ? (topTitleEl.getAttribute('alt') || '').replace(/\s+/g, ' ').trim() : '';
       const actionKinds = {
         live: !!(actionBar && actionBar.querySelector('.live-pill')),
         qqq: !!(actionBar && actionBar.querySelector('.qqq-toggle')),

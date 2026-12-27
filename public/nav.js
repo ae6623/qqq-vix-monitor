@@ -69,8 +69,6 @@
     header.classList.add('site-header');
     header.innerHTML = window.SiteHeader.topbarHtml({
       title: curTab.title,
-      titleSub: curTab.titleSub,
-      sub: curTab.sub,
       themeSelected: curTheme.id,
       showLive,
       hasQqq: !!curTab.hasQqq,

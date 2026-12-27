@@ -44,8 +44,6 @@
   const topbarInner = window.SiteHeader
     ? window.SiteHeader.topbarHtml({
       title: ETF_TAB.title || '纳指 ETF',
-      titleSub: ETF_TAB.titleSub || '',
-      sub: ETF_TAB.sub || '',
       themeSelected: pack.theme,
       showLive: true,
       hasQqq: true,

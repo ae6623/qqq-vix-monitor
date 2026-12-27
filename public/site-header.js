@@ -87,8 +87,6 @@
   function topbarHtml(opts) {
     const o = opts || {};
     const title = o.title == null ? '' : String(o.title);
-    const titleSub = o.titleSub == null ? '' : String(o.titleSub);
-    const sub = o.sub == null ? '' : String(o.sub);
     const selected = o.themeSelected || 'default';
     const livePillId = o.livePillId || 'livePill';
     const liveTextId = o.liveTextId || 'liveText';
@@ -97,9 +95,12 @@
     const settingsId = o.settingsId || 'cfgBtn';
     const actions = [];
 
+    const corner = [];
+    if (o.showLive) corner.push(`<div class="asof" id="${esc(asofId)}">--</div>`);
+    corner.push(versionBadgeHtml());
+
     if (o.showLive) {
-      actions.push(`<div class="live-pill" id="${esc(livePillId)}"><span class="dot"></span><span class="live-text" id="${esc(liveTextId)}">连接中</span></div>
-        <div class="asof" id="${esc(asofId)}">--</div>`);
+      actions.push(`<div class="live-pill" id="${esc(livePillId)}"><span class="dot"></span><span class="live-text" id="${esc(liveTextId)}">连接中</span></div>`);
     }
     if (o.hasQqq) {
       actions.push(`<button class="qqq-toggle" id="${esc(qqqId)}" type="button" aria-pressed="true" title="在展开图中叠加 QQQ 累计涨跌（右轴）">
@@ -136,15 +137,11 @@
           </select>
         </label>`);
     }
-    actions.push(versionBadgeHtml());
-
-    const tail = titleSub ? ` <span>${esc(titleSub)}</span>` : '';
     return `<div class="brand">
-        <img class="brand-mark brand-logo" src="/logo.png" alt="落雨" width="46" height="46">
-        <div>
-          <h1><span class="brand-site">落雨</span><span class="brand-dot"></span>${esc(title)}${tail}</h1>
-          <p class="brand-sub">${esc(sub)}</p>
-        </div>
+        <img class="brand-mark brand-logo" src="/logo.png" alt="落雨${title ? ` · ${esc(title)}` : ''}" title="${esc(title || '落雨')}" width="46" height="46">
+      </div>
+      <div class="site-header-corner">
+        ${corner.join('\n        ')}
       </div>
       <div class="top-actions">
         ${actions.join('\n        ')}

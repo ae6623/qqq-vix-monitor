@@ -19,14 +19,18 @@ html.site-ready body {
   min-height: 0;
   margin: 0 auto;
   padding: 26px 28px 14px;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "brand corner" "actions actions";
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
+  justify-content: initial;
+  column-gap: 16px;
+  row-gap: 8px;
   flex-wrap: wrap;
 }
-.site-header .top-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; flex: 1 1 auto; min-width: 0; }
-.site-header .brand { display: flex; align-items: center; gap: 14px; }
+.site-header .top-actions { grid-area: actions; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; width: 100%; min-width: 0; }
+.site-header .brand { grid-area: brand; justify-self: start; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.site-header .site-header-corner { grid-area: corner; justify-self: end; display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
 .site-header .brand-mark {
   width: 46px;
   height: 46px;
@@ -46,24 +50,6 @@ html.site-ready body {
   border: none;
   box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.6);
 }
-.site-header .brand-site { color: #e2e8f0; font-weight: 700; }
-.site-header .brand-dot {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #f5b942;
-  vertical-align: 0.22em;
-  margin: 0 6px;
-}
-.site-header h1 {
-  margin: 0;
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-}
-.site-header h1 span { color: var(--muted); font-weight: 500; }
-.site-header .brand-sub { margin: 2px 0 0; color: var(--muted-2); font-size: 12px; }
 .site-header .top-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: rgba(15, 23, 40, 0.6); }
 .site-header .top-nav a { padding: 6px 12px; border-radius: 7px; color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 650; }
 .site-header .top-nav a.active { color: #e2e8f0; background: rgba(56, 189, 248, 0.14); }
@@ -96,7 +82,7 @@ html.site-ready body {
 @media (prefers-reduced-motion: reduce) {
 .site-header .live-pill .dot { animation: none; }
 }
-.site-header .asof { color: var(--muted-2); font-size: 12px; }
+.site-header .asof { color: var(--muted-2); font-size: 11px; white-space: nowrap; }
 
 /* 运行时版本徽标：由 SiteHeader 统一渲染并拉取 /api/version 更新 */
 .site-header .ver-badge {
@@ -219,13 +205,9 @@ html.site-ready body {
 .site-header .ver-badge .ver-commit:not(.ver-legacy) { display: none; }
 .site-header .cfg-btn { width: 32px; height: 32px; padding: 0; justify-content: center; }
 .topbar.site-header { padding: 10px 14px 6px; gap: 6px; row-gap: 8px; align-items: center; }
-.site-header .brand { gap: 9px; min-width: 0; flex: 1 1 auto; }
-.site-header .brand > div { min-width: 0; }
+.site-header .brand { gap: 9px; min-width: 0; }
 .site-header .brand-mark { width: 32px; height: 32px; border-radius: 9px; flex: none; }
 .site-header .brand-mark svg { width: 19px; height: 19px; }
-.site-header h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.site-header .brand-dot { vertical-align: 0.18em; }
-.site-header .brand-sub { display: none; }
 .site-header .qqq-toggle > span:not(.qqq-toggle-track) { display: none; }
 .site-header .theme-select-wrap { flex-shrink: 0; }
 .site-header .theme-select { min-width: 72px; max-width: 92px; }
@@ -328,11 +310,6 @@ html[data-theme="editorial"] .topbar.site-header {
   padding-top: 16px;
   padding-bottom: 12px;
 }
-html[data-theme="editorial"] .site-header .brand-site { color: #1a1a1a; }
-html[data-theme="editorial"] .site-header .brand-dot { background: #cf1322; }
-html[data-theme="editorial"] .site-header h1 { font-weight: 800; letter-spacing: -0.02em; font-size: 22px; }
-html[data-theme="editorial"] .site-header h1 span { color: #555963; font-weight: 500; }
-html[data-theme="editorial"] .site-header .brand-sub { color: #6b7280; }
 html[data-theme="editorial"] .site-header .brand-logo { border-radius: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 html[data-theme="editorial"] .ticker.site-header {
   border-bottom: 2px solid var(--v1-border);
@@ -377,10 +354,7 @@ html[data-theme="terminal"] .topbar.site-header {
   padding-top: 12px;
   padding-bottom: 10px;
 }
-html[data-theme="terminal"] .site-header h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
 html[data-theme="terminal"] .site-header .brand-mark, html[data-theme="terminal"] .site-header .brand-logo { width: 30px; height: 30px; border-radius: 6px; box-shadow: none; border: 1px solid rgba(255,255,255,.12); background: #171a21; padding: 2px; }
-html[data-theme="terminal"] .site-header .brand-sub { color: #717a8c; font-size: 11px; }
-html[data-theme="terminal"] .site-header .brand-site { color: #f3f5f8; }
 html[data-theme="terminal"] .ticker.site-header {
   border-bottom: 1px solid rgba(255,255,255,.08);
   background: #0e1014;
@@ -426,17 +400,6 @@ html[data-theme="briefing"] .topbar.site-header {
   padding-top: 16px;
   padding-bottom: 12px;
 }
-html[data-theme="briefing"] .site-header h1 {
-  font-family: Georgia, "Songti SC", "Noto Serif SC", serif;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  font-size: 23px;
-  color: #14213d;
-}
-html[data-theme="briefing"] .site-header .brand-site { color: #14213d; font-weight: 800; }
-html[data-theme="briefing"] .site-header .brand-dot { background: #b83b28; }
-html[data-theme="briefing"] .site-header h1 span { color: #475467; font-weight: 500; }
-html[data-theme="briefing"] .site-header .brand-sub { color: #6c7789; font-style: italic; }
 html[data-theme="briefing"] .site-header .brand-logo { border-radius: 2px; box-shadow: none; border: 1px solid #c9c1b2; }
 html[data-theme="briefing"] .ticker.site-header {
   border-bottom: 1px solid #c9c1b2;
@@ -475,11 +438,6 @@ html[data-theme="tqqq"] .topbar.site-header {
   padding-top: 12px;
   padding-bottom: 10px;
 }
-html[data-theme="tqqq"] .site-header h1 { font-weight: 900; letter-spacing: -0.02em; font-size: 20px; }
-html[data-theme="tqqq"] .site-header .brand-site { color: #111510; }
-html[data-theme="tqqq"] .site-header .brand-dot { background: #b4232b; }
-html[data-theme="tqqq"] .site-header h1 span { color: #2e352e; font-weight: 700; }
-html[data-theme="tqqq"] .site-header .brand-sub { color: #687168; font-weight: 600; }
 html[data-theme="tqqq"] .site-header .brand-logo { border-radius: 6px; border: 2px solid #111510; box-shadow: 3px 3px 0 #111510; background: #111510; }
 html[data-theme="tqqq"] .ticker.site-header {
   background: #f7f8f3;
@@ -529,11 +487,6 @@ html[data-theme="cyberhud"] .site-header .brand-logo {
   height: 30px;
   padding: 2px;
 }
-html[data-theme="cyberhud"] .site-header h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
-html[data-theme="cyberhud"] .site-header h1 span { color: #94a3b8; font-weight: 500; }
-html[data-theme="cyberhud"] .site-header .brand-site { color: #fbbf24; }
-html[data-theme="cyberhud"] .site-header .brand-dot { background: #f59e0b; box-shadow: 0 0 10px #f59e0b; }
-html[data-theme="cyberhud"] .site-header .brand-sub { color: #94a3b8; font-size: 11.5px; }
 html[data-theme="cyberhud"] .ticker.site-header {
   border-bottom: 1px solid rgba(148, 163, 184, 0.16);
   background: rgba(11, 18, 33, 0.92);
@@ -566,8 +519,6 @@ html[data-theme] .site-header .ver-badge.is-legacy,
 /* ===== 共享头部排版复位：隔离交付包全局 body/.brand/h1 字体与行高，确保与旧页逐像素一致 ===== */
 .topbar.site-header, .ticker.site-header { color: var(--text); line-height: 1.5; }
 .site-header .brand { font-family: inherit; font-size: inherit; font-weight: 400; line-height: inherit; color: inherit; letter-spacing: normal; }
-.site-header h1 { line-height: 1.5; }
-.site-header .brand-sub { font-weight: 400; line-height: 1.5; }
 .site-header .top-nav a { line-height: 1.5; }
 .site-header .brand-logo { color: var(--sky); }
 
@@ -638,13 +589,10 @@ html[data-theme] .site-header .top-actions .live-pill .dot,
 .site-header .top-actions .live-text { max-width: none; }
 }
 
-/* 更新时间：桌面固定右上角，无边框/底色，文案带日期（统一走 SiteHeader.formatAsof） */
+/* 顶栏右上角更新时间：无边框/底色，手机端隐藏 */
 @media (min-width: 721px) {
 html[data-theme] .site-header .asof,
 .site-header .asof {
-  position: absolute;
-  top: 3px;
-  right: var(--shell-right, 16px);
   display: block;
   padding: 0;
   margin: 0;
@@ -659,6 +607,5 @@ html[data-theme] .site-header .asof,
   line-height: 1.1;
   letter-spacing: 0;
   white-space: nowrap;
-  z-index: 2;
 }
 }
