@@ -927,7 +927,7 @@
           <span class="sfc-hist-range">默认华夏 513300 & QQQ · 日K / 15 / 30 / 60 分可选 · 压力 / 0.618 / 支撑 / 虚线推演</span>
           <span class="sfc-hist-count"><span class="sfc-hist-when-closed">点击展开</span><span class="sfc-hist-when-open">点击收起</span></span>
         </summary>
-        <div class="sfc-v2-15m-host" style="padding:10px 6px 4px"></div>
+        <div class="sfc-v2-15m-host"></div>
       </details>` : '';
     const node = panelEl._sfcNode && window.EtfNode ? panelEl._sfcNode : null;
     let html;

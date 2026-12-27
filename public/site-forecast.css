@@ -1504,3 +1504,16 @@ html[data-pack="v5"] .sfc-module {
   color: var(--c-text, var(--sfc-text));
   font-weight: 600;
 }
+
+/* V2 相似 K 线双栏宿主：基础内边距，移动端向外借用节点内边距给图表腾出宽度 */
+.sfc-v2-15m-host {
+  padding: 10px 6px 4px;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .sfc-v2-15m-host {
+    padding: 10px 0 4px;
+    margin-left: -11px;
+    margin-right: -11px;
+  }
+}

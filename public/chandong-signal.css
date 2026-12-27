@@ -1421,6 +1421,7 @@ html[data-pack="v5"] .cd-root {
 
 @media (max-width: 760px) {
   .cd-card { padding: 11px; }
+  .cd-kline-analog { --ka-bleed-x: 20px; }
   .cd-top-grid { gap: 10px; }
   .cd-deep-grid > .cd-card { margin-bottom: 10px; }
   .cd-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -343,6 +343,8 @@
     }
   }
 
+  const controlsOwners = new WeakMap();
+
   function bind(host, opts) {
     if (!host) return null;
     opts = opts || {};
@@ -360,11 +362,19 @@
     const alive = () => host.isConnected || host === document.body;
     const current = () => host._czOpts || {};
     const clickRoot = opts.controls || host;
+    controlsOwners.set(clickRoot, host);
 
     clickRoot.addEventListener('click', (ev) => {
       if (!alive()) return;
       const btn = ev.target && ev.target.closest ? ev.target.closest('[data-cz-x], [data-cz-y]') : null;
       if (!btn || !clickRoot.contains(btn)) return;
+      // 容器内嵌套了独立图表时，内层缩放按钮只归内层控件所有，避免冒泡触发外层容器重绘
+      let nestedRoot = btn.parentElement;
+      while (nestedRoot && nestedRoot !== clickRoot) {
+        const owner = controlsOwners.get(nestedRoot);
+        if (owner && owner !== host) return;
+        nestedRoot = nestedRoot.parentElement;
+      }
       if (btn.disabled) return;
       ev.preventDefault();
       const ax = btn.getAttribute('data-cz-x');
