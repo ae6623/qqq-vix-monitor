@@ -221,8 +221,8 @@
     ],
     '/m5': [
       ['市场脉搏', '#pulse', 'pulse'],
-      ['撤退雷达', '#m5RetreatRadar', 'check'],
       ['量化买卖点', '#m5ChandongSignal', 'bolt'],
+      ['撤退雷达', '#m5RetreatRadar', 'check'],
       ['策略回测', '#m5StrategyLab', 'scales'],
       ['波动率告警', '#m5VolAlerts', 'bell'],
       ['上涨动能', '#m5RallyDriver', 'trend'],

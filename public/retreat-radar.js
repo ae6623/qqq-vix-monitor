@@ -1,5 +1,5 @@
 /* 共享业务组件：本次反弹撤退雷达（SiteRetreatRadar）
- * 挂载于策略与风控模块 ②（#m5RetreatRadarBody），支持个人两融维保/杠杆本地配置与全维度诚实缺数展示。
+ * 挂载于策略与风控模块 ③（#m5RetreatRadarBody），支持个人两融维保/杠杆本地配置与全维度诚实缺数展示。
  */
 (function () {
   'use strict';

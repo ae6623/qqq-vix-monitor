@@ -219,8 +219,8 @@ function callRoute(route, urlPath) {
     const html = htmlShell.renderPage('index.html', rawHtml);
     assert.ok(html.includes('retreat-radar.css'), 'index.html 未注入 retreat-radar.css');
     assert.ok(html.includes('retreat-radar.js'), 'index.html 未注入 retreat-radar.js');
-    assert.ok(html.indexOf('id="m5RetreatRadar"') > html.indexOf('id="pulse"'), '模块2应位于 #pulse 之后');
-    assert.ok(html.indexOf('id="m5RetreatRadar"') < html.indexOf('id="m5ChandongSignal"'), '模块2应位于 #m5ChandongSignal 之前');
+    assert.ok(html.indexOf('id="m5RetreatRadar"') > html.indexOf('id="m5ChandongSignal"'), '模块3应位于 #m5ChandongSignal 之后');
+    assert.ok(html.indexOf('id="m5RetreatRadar"') < html.indexOf('id="m5StrategyLab"'), '模块3应位于 #m5StrategyLab 之前');
 
     const css = fs.readFileSync(path.join(ROOT, 'public', 'retreat-radar.css'), 'utf8');
     const js = fs.readFileSync(path.join(ROOT, 'public', 'retreat-radar.js'), 'utf8');

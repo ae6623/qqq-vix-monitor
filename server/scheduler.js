@@ -245,7 +245,7 @@ function startScheduler({ DATA_DIR, warmFromDisk, getState, refreshNow }) {
   setTimeout(refreshLihuo, lihuoWarmed ? 13000 : 2000);
   setInterval(refreshLihuo, LIHUO_REFRESH_MS);
 
-  // 14. 上涨驱动力拆解（/m5 模块 3）：启动即读 SQLite 预热，后台刷新，之后每 30 分钟一次
+  // 14. 上涨驱动力拆解（/m5 模块 6）：启动即读 SQLite 预热，后台刷新，之后每 30 分钟一次
   const RALLY_REFRESH_MS = 30 * 60 * 1000;
   function refreshRallyDriver() {
     return getRallyDriver({ force: true }).catch((e) => console.warn('[rally-driver] 刷新失败:', e.message));
@@ -255,7 +255,7 @@ function startScheduler({ DATA_DIR, warmFromDisk, getState, refreshNow }) {
   setTimeout(refreshRallyDriver, rallyWarmed ? 14000 : 17000);
   setInterval(refreshRallyDriver, RALLY_REFRESH_MS);
 
-  // 15. 多策略回测与实盘加减仓引擎（/m5 模块 2）：启动即读 SQLite 预热，后台刷新，之后每 30 分钟一次
+  // 15. 多策略回测与实盘加减仓引擎（/m5 模块 4）：启动即读 SQLite 预热，后台刷新，之后每 30 分钟一次
   const STRATEGY_LAB_REFRESH_MS = 30 * 60 * 1000;
   function refreshStrategyLab() {
     return getStrategyLab({ force: true }).catch((e) => console.warn('[strategy-lab] 刷新失败:', e.message));
