@@ -221,6 +221,10 @@ function callRoute(route, urlPath) {
     assert.ok(html.includes('retreat-radar.js'), 'index.html 未注入 retreat-radar.js');
     assert.ok(html.indexOf('id="m5RetreatRadar"') > html.indexOf('id="m5ChandongSignal"'), '模块3应位于 #m5ChandongSignal 之后');
     assert.ok(html.indexOf('id="m5RetreatRadar"') < html.indexOf('id="m5StrategyLab"'), '模块3应位于 #m5StrategyLab 之前');
+    const layoutReg = fs.readFileSync(path.join(ROOT, 'lib', 'layout-registry.js'), 'utf8');
+    const m5Start = layoutReg.indexOf("tabCode: 'm5'");
+    const m5Block = layoutReg.slice(m5Start, layoutReg.indexOf("tabCode: 'ashare'", m5Start));
+    assert.ok(m5Start >= 0 && m5Block.indexOf("'m5ChandongSignal'") >= 0 && m5Block.indexOf("'m5ChandongSignal'") < m5Block.indexOf("'m5RetreatRadar'"), '布局注册表默认 m5 顺序须为 ② m5ChandongSignal → ③ m5RetreatRadar');
 
     const css = fs.readFileSync(path.join(ROOT, 'public', 'retreat-radar.css'), 'utf8');
     const js = fs.readFileSync(path.join(ROOT, 'public', 'retreat-radar.js'), 'utf8');

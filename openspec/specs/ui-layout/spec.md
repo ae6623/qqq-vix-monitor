@@ -64,7 +64,7 @@
 
 禁止调整 1–3 的相对顺序，除非同时更新本规范。
 
-策略与风控页（`/m5`）自上而下固定为（由 `site-module-fold.js` 自动编号，新增模块须顺延序号并同步 `SITE_CONFIG.RAILS['/m5']`）：
+策略与风控页（`/m5`）自上而下固定为（由 `site-module-fold.js` 自动编号，新增模块须顺延序号并同步 `SITE_CONFIG.RAILS['/m5']`、`public/index.html` 与 `lib/layout-registry.js` 默认 `m5` 模块顺序；三处顺序必须一致，否则布局注册表重排会覆盖页面 DOM）：
 
 | # | 区块 | 说明 |
 |---|---|---|
