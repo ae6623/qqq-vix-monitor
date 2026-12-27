@@ -6,4 +6,4 @@
 - [x] `openspec/specs/visual-design/spec.md` 沉淀约束
 - [x] 实测默认页、五主题页与移动端悬停 stroke/fill 正常
 - [x] 更新 README/AGENTS 当日行与 `docs/CHANGELOG.md`
-- [ ] 语义化 commit 并 push
+- [x] 语义化 commit 并 push
