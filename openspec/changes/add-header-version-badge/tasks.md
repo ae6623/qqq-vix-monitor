@@ -22,5 +22,5 @@
 
 ## 文档与发布
 - [x] 更新 `openspec/specs/components/spec.md` 顶部组件版本徽标契约
-- [ ] 更新 `README.md` / `AGENTS.md` 2026-12-27 精简行与 `docs/CHANGELOG.md`
-- [ ] 语义化 commit、push main、部署线上并复核部署日志与线上版本
+- [x] 更新 `README.md` / `AGENTS.md` 2026-12-27 精简行与 `docs/CHANGELOG.md`
+- [x] 语义化 commit、push main、部署线上并复核部署日志与线上版本
