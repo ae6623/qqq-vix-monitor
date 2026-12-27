@@ -170,6 +170,7 @@ function createOpsRoutes(ctx) {
         if (revealKey) {
           const item = config.revealConfig(revealKey);
           if (!item) return send(res, 404, JSON.stringify({ error: '未知配置项' }));
+          if (item.writeOnly) return send(res, 403, JSON.stringify({ error: '该密钥保存后不可查看明文，仅支持重新输入覆盖' }));
           return send(res, 200, JSON.stringify(item));
         }
         return send(res, 200, JSON.stringify({ items: config.listConfig(), envFile: '.env', status: config.configStatus() }));

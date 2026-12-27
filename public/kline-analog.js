@@ -144,7 +144,7 @@
       parts.push(`<line x1="${xNow.toFixed(1)}" y1="${mT}" x2="${xNow.toFixed(1)}" y2="${(mT + plotH).toFixed(1)}" stroke="var(--c-text-muted)" stroke-opacity="0.45" stroke-dasharray="3 3" stroke-width="1"/>`);
     }
 
-    // 形态阴影多边形 + 几何趋势线 + 空心圆拐点
+    // 形态阴影多边形 + 几何趋势线 OR 经典反转形态轮廓折线 + 虚线颈线
     const pat = data.pattern;
     const dateIdxMap = new Map(allBars.map((b, i) => [b.date, i]));
     if (pat && pat.type !== 'none' && Array.isArray(pat.upper) && Array.isArray(pat.lower)) {
@@ -162,6 +162,24 @@
         parts.push(`<polygon points="${poly}" fill="var(--c-text)" fill-opacity="0.08"/>`);
         parts.push(`<line x1="${xHist(u0).toFixed(1)}" y1="${yOf(pat.upper[0].price).toFixed(1)}" x2="${xHist(u1).toFixed(1)}" y2="${yOf(pat.upper[1].price).toFixed(1)}" stroke="var(--c-text)" stroke-width="1.8"/>`);
         parts.push(`<line x1="${xHist(l0).toFixed(1)}" y1="${yOf(pat.lower[0].price).toFixed(1)}" x2="${xHist(l1).toFixed(1)}" y2="${yOf(pat.lower[1].price).toFixed(1)}" stroke="var(--c-text)" stroke-width="1.8"/>`);
+      }
+    }
+    if (pat && pat.type !== 'none' && Array.isArray(pat.neckline) && pat.neckline.length === 2) {
+      const n0 = dateIdxMap.get(pat.neckline[0].date);
+      const n1 = dateIdxMap.get(pat.neckline[1].date);
+      if (n0 != null && n1 != null) {
+        parts.push(`<line x1="${xHist(n0).toFixed(1)}" y1="${yOf(pat.neckline[0].price).toFixed(1)}" x2="${xHist(n1).toFixed(1)}" y2="${yOf(pat.neckline[1].price).toFixed(1)}" stroke="var(--c-text-muted)" stroke-width="1.4" stroke-dasharray="4 3"/>`);
+      }
+    }
+    if (pat && pat.type !== 'none' && Array.isArray(pat.contour) && pat.contour.length >= 3) {
+      const cPts = pat.contour
+        .map((pt) => {
+          const idx = dateIdxMap.get(pt.date);
+          return idx != null ? `${xHist(idx).toFixed(1)},${yOf(pt.price).toFixed(1)}` : null;
+        })
+        .filter(Boolean);
+      if (cPts.length >= 3) {
+        parts.push(`<polyline points="${cPts.join(' ')}" fill="none" stroke="var(--c-text)" stroke-width="2" stroke-linejoin="round"/>`);
       }
     }
 
@@ -219,11 +237,12 @@
     const lineStart = Math.max(mL, xNow - histW * 0.22);
     const lineEnd = mL + plotW;
     const styleOf = (key) => {
+      if (key === 'neckline') return { color: 'var(--c-text)', dash: '4 3', prio: 1, tag: '颈线' };
       if (key === 'fib618') return { color: 'var(--c-warn)', dash: '4 2', prio: 1, tag: '0.618' };
       if (key === 'resistance') return { color: 'var(--c-up)', dash: '4 4', prio: 2, tag: '压力' };
       if (key === 'support') return { color: 'var(--c-down)', dash: '4 4', prio: 2, tag: '支撑' };
-      if (key === 'invalidation') return { color: 'var(--c-warn)', dash: '2 3', prio: 6, tag: '失效' };
-      return { color: 'var(--c-text-muted)', dash: '3 4', prio: 7, tag: '目标' };
+      if (key === 'invalidation') return { color: 'var(--c-warn)', dash: '2 3', prio: 5, tag: '失效' };
+      return { color: 'var(--c-text-muted)', dash: '3 4', prio: 6, tag: '目标' };
     };
 
     for (const lv of lvItems) {

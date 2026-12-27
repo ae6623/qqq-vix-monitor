@@ -133,10 +133,12 @@ deploy/
   - 退出码：0 成功/跳过/预检；1 预检/上传/请求失败；2 已受理但回滚或失败；
   - 参数：`--url`（支持直接传页面/带 `sharecode` 的 URL，取 origin 并保留查询串中的 `sharecode`）、`--token`、`--sharecode`（默认 `DEPLOY_SHARECODE` 或 URL 查询串）、`--check`、`--force`、`--skip-git-check`、`--pack-only --out <file>`、`--actor`；所有 `/api/admin/*` 与 `/api/version` 请求自动附带 `sharecode` 以适配分享网关。
 - 安全强制：
-  - `DEPLOY_TOKEN` 在 `lib/config.js` 中 `secret:true, noDb:true`，仅保存/读取本机 `.env` 与进程环境变量，禁止写入 SQLite 与 `/api/config/backup`；
+  - `DEPLOY_TOKEN` 在 `lib/config.js` 中 `secret:true, noDb:true, writeOnly:true`，仅保存/读取本机 `.env` 与进程环境变量，禁止写入 SQLite、`/api/config/backup`、配置快照、发布归档、日志与审计记录；
+  - `writeOnly` 只写语义：`GET /api/config` 列表对已配置项永久返回 `value/masked='••••••••'` 且 `writeOnly:true`，不返回前 3 后 2 掩码；`GET /api/config?reveal=DEPLOY_TOKEN` 返回 `403`；`config.revealConfig` 不返回明文；设置面板可写入/覆盖保存，但只渲染 password 输入框、无「显示」按钮、编辑时输入框留空（留空保持原值，输入新值覆盖），并展示「仅写」标签；丢失令牌只能重新输入覆盖，无法查看或找回；
   - 部署与备份接口必须带令牌；未配置令牌时关闭接口返回 503；校验收敛为 SHA-256 + `timingSafeEqual`；
   - 不新增任何任意 URL 拉取/外写工具，归档只来自本机上传且路径严格白名单 + 解压路径包含校验；
-  - 运行时产物 `data/deploy/`、`data/backup-*/` 等均被 `.gitignore` 覆盖，禁止提交。
+  - 运行时产物 `data/deploy/`、`data/backup-*/` 等均被 `.gitignore` 覆盖，禁止提交；
+  - 使用文档固定存放在 `docs/热更新部署与数据库备份指南.md`（原理、设置面板保存 `DEPLOY_TOKEN`、只写脱敏行为、`scripts/release.js` 用法、回滚/状态接口、数据库快照与故障排查），全部示例使用占位符，禁止出现真实令牌；`README.md` 链接该指南，`release.js` CLI 令牌从进程环境变量或 `--token` 读取，不读写仓库文件。
 
 ## 6. 验证清单
 

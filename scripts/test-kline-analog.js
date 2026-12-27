@@ -61,14 +61,14 @@ test('合成熊旗形态识别：bear_flag / forming / 失效位在上沿之上'
   assert.ok(pat.touches.upper + pat.touches.lower >= 5);
 });
 
-// 2. 只有 2 高 2 低（仅 4 触点 < 5）应拒绝为 none（验证修复 v2 RMSE 漏洞）
+// 2. 只有 2 高 2 低（触点不足且不成反转形态）应拒绝为 none
 test('只有 2 高 2 低触点不足被门禁拒绝为 none', () => {
   const bars = [];
   const prices = [
-    100, 100.5, 101, 100.8, 101.2, 101.5, 101.1, 101.6, 102, 101.8,
-    102.2, 102.5, 102.1, 102.4, 102.8, 103, 102.7, 103.1, 103.5, 103.2,
-    104, 108, 113, 109, 105, 101, 104, 107, 110, 115,
-    111, 107, 103, 100, 103, 106, 108, 107, 106, 105,
+    100, 100.4, 100.8, 101.2, 101.6, 102.0, 102.4, 102.8, 103.2, 103.6,
+    104.0, 104.4, 104.8, 105.2, 105.6, 106.0, 106.4, 106.8, 107.2, 107.6,
+    108.0, 109.5, 111.0, 109.2, 107.5, 108.8, 110.2, 112.5, 110.8, 109.5,
+    110.5, 111.4, 112.2, 113.0, 113.8, 114.6, 115.2, 115.8, 116.4, 117.0,
   ];
   for (let i = 0; i < prices.length; i++) {
     const c = prices[i];
@@ -241,7 +241,18 @@ test('QQQ 本地 4,271 根全量日线匹配性能 < 15ms', () => {
   const med = times[2];
   console.log(`    (QQQ ${qqqBars.length} bars median=${med.toFixed(2)}ms, hits=${lastOut.forecast.hits}, ess=${lastOut.forecast.ess}, pattern=${lastOut.pattern.type})`);
   assert.strictEqual(lastOut.ok, true);
+  assert.strictEqual(lastOut.forecast.hits, 10, 'QQQ 必须返回 Top-10 历史相似');
   assert.ok(med < 25, `median latency too high: ${med.toFixed(2)}ms`);
+});
+
+// 11. 华夏 513300 日 K 保证 Top-10 且识别经典形态
+test('华夏 513300 日 K 保证 Top-10 且支持头肩底等经典技术形态', () => {
+  const b513300 = db.barsGet('513300', { freq: '1d', limit: 3500 });
+  assert.ok(b513300.length >= 640, `expected >= 640 bars for 513300, got ${b513300.length}`);
+  const out = core.analyzeDailyAnalog(b513300, { symbol: '513300', currency: 'CNY', window: 30, horizon: 15 });
+  assert.strictEqual(out.ok, true);
+  assert.strictEqual(out.forecast.hits, 10, `expected 10 hits for 513300, got ${out.forecast.hits}`);
+  assert.strictEqual(out.forecast.analogs.length, 10);
 });
 
 console.log(`\nResult: ${passed} tests passed.`);

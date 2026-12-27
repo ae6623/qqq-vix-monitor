@@ -19,7 +19,7 @@
           <div>
             <div class="eyebrow">SYSTEM SETTINGS · API KEYS &amp; RUNTIME</div>
             <h2 id="cfgTitle">系统设置 <span>API Key 与运行配置</span></h2>
-            <p class="cfg-sub">按分组整块保存：先自动备份当前配置再写入 SQLite 与本地 <code>.env</code>；需重启项保存后由服务端验证新进程启动，失败自动回滚旧配置。始终保留「上次成功 + 本次成功」2 份历史配置。敏感项默认脱敏，点「编辑本组」可查看并修改完整内容。</p>
+            <p class="cfg-sub">按分组整块保存：先自动备份当前配置再写入 SQLite 与本地 <code>.env</code>；需重启项保存后由服务端验证新进程启动，失败自动回滚旧配置。始终保留「上次成功 + 本次成功」2 份历史配置。敏感项默认脱敏；写入型密钥（如热更新部署令牌）保存后仅显示掩码、不可查看明文，只能重新输入覆盖。</p>
             <p class="cfg-deploy-note">重新部署会重建运行时文件（SQLite / <code>.env</code> / 历史快照），已保存配置可能被清空。本浏览器会自动备份当前配置，并在新部署页面加载时恢复缺失的数据源凭据 / 翻译服务项（不自动改端口等需重启项、不覆盖已有值）。跨设备或长期部署请使用「导出备份 / 导入备份」（含明文，勿分享或提交仓库），或把凭据配置到平台环境变量。</p>
           </div>
           <button class="cfg-x" type="button" data-close="1" aria-label="关闭">✕</button>
@@ -220,7 +220,10 @@
     };
     if (restartBtn) restartBtn.addEventListener('click', () => waitRestartAndReload({ autoStarted: false }));
 
-    const displayValue = (it) => (it.secret ? (revealed[it.key] || it.value || it.masked || '') : (it.value || ''));
+    const displayValue = (it) => {
+      if (it.writeOnly) return it.masked || '••••••••';
+      return it.secret ? (revealed[it.key] || it.value || it.masked || '') : (it.value || '');
+    };
 
     const groupItems = (list) => {
       const groups = [];
@@ -234,13 +237,16 @@
     };
 
     const rowHtml = (it, isEditing) => {
-      const isRevealed = Object.prototype.hasOwnProperty.call(revealed, it.key);
+      const isWriteOnly = !!it.writeOnly;
+      const isRevealed = !isWriteOnly && Object.prototype.hasOwnProperty.call(revealed, it.key);
       const srcCls = 'src-' + String(it.source || 'unset').replace(/[^a-z]/gi, '');
-      const inputType = (it.secret && !isRevealed && !isEditing) ? 'password' : 'text';
+      const inputType = (isWriteOnly || (it.secret && !isRevealed && !isEditing)) ? 'password' : 'text';
       const val = isEditing
-        ? (Object.prototype.hasOwnProperty.call(revealed, it.key) ? revealed[it.key] : (it.value || ''))
+        ? (isWriteOnly ? '' : (Object.prototype.hasOwnProperty.call(revealed, it.key) ? revealed[it.key] : (it.value || '')))
         : displayValue(it);
-      const placeholder = it.hasValue ? '' : (it.key === 'HTTPS_PROXY' ? '留空 = 全部直连' : '未配置');
+      const placeholder = isWriteOnly && it.hasValue
+        ? '已保存（不可查看），留空保持不变；输入新值覆盖'
+        : (it.hasValue ? '' : (it.key === 'HTTPS_PROXY' ? '留空 = 全部直连' : '未配置'));
       const ro = isEditing ? '' : 'readonly';
       const field = it.multiline
         ? `<textarea class="cfg-input cfg-textarea" rows="4" autocomplete="off" spellcheck="false" placeholder="${esc(placeholder)}" ${ro}>${esc(val)}</textarea>`
@@ -253,12 +259,13 @@
               <span class="cfg-src ${srcCls}">${esc(SRC_LABEL[it.source] || it.source || '未配置')}</span>
               ${it.restart ? '<span class="cfg-restart">需重启</span>' : ''}
               ${it.secret ? '<span class="cfg-secret-tag">敏感</span>' : ''}
+              ${isWriteOnly ? '<span class="cfg-secret-tag" title="保存后不可查看明文">仅写</span>' : ''}
             </div>
             <div class="cfg-hint">${esc(it.hint || '')} · <code>${esc(it.key)}</code></div>
           </div>
           <div class="cfg-field">
             ${field}
-            ${(isEditing || it.multiline) ? '' : `<button class="cfg-act cfg-show" type="button">${isRevealed ? '隐藏' : '显示'}</button>`}
+            ${(isEditing || it.multiline || isWriteOnly) ? '' : `<button class="cfg-act cfg-show" type="button">${isRevealed ? '隐藏' : '显示'}</button>`}
           </div>
         </div>`;
     };
@@ -330,6 +337,8 @@
 
       if (row && e.target.closest('.cfg-show')) {
         const key = row.dataset.key;
+        const item = items.find((it) => it.key === key);
+        if (item && item.writeOnly) return;
         if (Object.prototype.hasOwnProperty.call(revealed, key)) {
           delete revealed[key];
           render();
@@ -350,7 +359,7 @@
       const groupList = items.filter((it) => (it.group || '其他') === group);
 
       if (e.target.closest('.cfg-block-edit')) {
-        const secretKeys = groupList.filter((it) => it.secret && !Object.prototype.hasOwnProperty.call(revealed, it.key)).map((it) => it.key);
+        const secretKeys = groupList.filter((it) => it.secret && !it.writeOnly && !Object.prototype.hasOwnProperty.call(revealed, it.key)).map((it) => it.key);
         Promise.all(secretKeys.map((k) => fetch('/api/config?reveal=' + encodeURIComponent(k), { cache: 'no-store' })
           .then((r) => r.json().then((d) => ({ ok: r.ok, d, k })))))
           .then((arr) => {
@@ -381,7 +390,11 @@
         const updates = {};
         for (const it of groupList) {
           const input = groupEl.querySelector('.cfg-row[data-key="' + CSS.escape(it.key) + '"] .cfg-input');
-          if (input) updates[it.key] = input.value.trim();
+          if (!input) continue;
+          const val = input.value.trim();
+          // 只写型密钥保存后不可回显，留空表示保持当前值，输入新值才覆盖
+          if (it.writeOnly && !val) continue;
+          updates[it.key] = val;
         }
         if (!Object.keys(updates).length) return;
         let targetBase = location.origin;
