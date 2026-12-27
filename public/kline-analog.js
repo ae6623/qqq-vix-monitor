@@ -37,19 +37,22 @@
     return Math.max(lo, Math.min(hi, v));
   }
 
-  /** 悬停准星图层（日 K 与 15m 预测 K 图共用单一来源） */
+  /** 悬停准星图层（日 K 与 15m 预测 K 图共用单一来源：横竖双虚线 + 交点空心圆 + 纵横坐标浮标） */
   function hoverLayerSvg(mL, mT, plotW, plotH) {
     const x2 = (mL + plotW).toFixed(1);
     const y2 = (mT + plotH).toFixed(1);
+    const yLblW = Math.max(40, mL - 4);
     return [
-      `<line class="ka-cross-x" x1="0" y1="${mT}" x2="0" y2="${y2}" stroke="var(--c-text-muted)" stroke-opacity="0.7" stroke-dasharray="3 3" pointer-events="none" style="display:none"/>`,
-      `<line class="ka-cross-y" x1="${mL}" y1="0" x2="${x2}" y2="0" stroke="var(--c-text-muted)" stroke-opacity="0.55" stroke-dasharray="3 3" pointer-events="none" style="display:none"/>`,
-      `<circle class="ka-hover-dot" cx="0" cy="0" r="3.4" fill="var(--c-text)" stroke="var(--c-bg)" stroke-width="1.6" pointer-events="none" style="display:none"/>`,
+      `<line class="ka-cross-x" x1="0" y1="${mT}" x2="0" y2="${y2}" stroke="var(--c-text-muted)" stroke-opacity="0.78" stroke-dasharray="3 3" pointer-events="none" style="display:none"/>`,
+      `<line class="ka-cross-y" x1="${mL}" y1="0" x2="${x2}" y2="0" stroke="var(--c-text-muted)" stroke-opacity="0.72" stroke-dasharray="3 3" pointer-events="none" style="display:none"/>`,
+      `<circle class="ka-hover-dot" cx="0" cy="0" r="4.2" fill="var(--c-bg)" stroke="var(--c-text)" stroke-width="2" pointer-events="none" style="display:none"/>`,
+      `<g class="ka-cross-ylbl" pointer-events="none" style="display:none"><rect x="1" y="-9" width="${yLblW}" height="18" rx="3" fill="var(--c-accent)"/><text x="${(yLblW / 2 + 1).toFixed(1)}" y="3.5" fill="var(--c-bg)" font-size="9.5" font-weight="700" text-anchor="middle"></text></g>`,
+      `<g class="ka-cross-xlbl" pointer-events="none" style="display:none"><rect x="-34" y="0" width="68" height="17" rx="3" fill="var(--c-accent)"/><text x="0" y="12" fill="var(--c-bg)" font-size="9.5" font-weight="700" text-anchor="middle"></text></g>`,
       `<rect class="ka-hit" x="${mL}" y="${mT}" width="${plotW}" height="${plotH}" fill="transparent" pointer-events="all" style="cursor:crosshair"/>`,
     ].join('');
   }
 
-  /** 日 K / 15m 共用悬停控制器：rAF 节流、鼠标 + 触摸、浮层四边翻转钳制 */
+  /** 日 K / 15m 共用悬停控制器：rAF 节流、鼠标 + 触摸、纵横坐标浮标与浮层四边翻转钳制 */
   function bindAnalogHover(box, opts) {
     const { W, H, mL, mT, plotW, plotH, resolve } = opts;
     const svg = box.querySelector('svg');
@@ -57,6 +60,8 @@
     const crossX = svg && svg.querySelector('.ka-cross-x');
     const crossY = svg && svg.querySelector('.ka-cross-y');
     const dot = svg && svg.querySelector('.ka-hover-dot');
+    const yLbl = svg && svg.querySelector('.ka-cross-ylbl');
+    const xLbl = svg && svg.querySelector('.ka-cross-xlbl');
     const tt = box.querySelector('.ka-tooltip');
     if (!svg || !hit || !crossX || !crossY || !dot || !tt) return;
 
@@ -78,6 +83,8 @@
       crossX.style.display = 'none';
       crossY.style.display = 'none';
       dot.style.display = 'none';
+      if (yLbl) yLbl.style.display = 'none';
+      if (xLbl) xLbl.style.display = 'none';
       tt.hidden = true;
     };
 
@@ -88,11 +95,12 @@
       const py = clampNum(((lastPt.y - rect.top) / rect.height) * H, mT, mT + plotH);
       const res = resolve(px, py);
       if (!res) { hide(); return; }
+      const snapY = (res.dotY != null && Number.isFinite(res.dotY)) ? res.dotY : py;
       crossX.setAttribute('x1', res.snapX.toFixed(1));
       crossX.setAttribute('x2', res.snapX.toFixed(1));
       crossX.style.display = '';
-      crossY.setAttribute('y1', py.toFixed(1));
-      crossY.setAttribute('y2', py.toFixed(1));
+      crossY.setAttribute('y1', snapY.toFixed(1));
+      crossY.setAttribute('y2', snapY.toFixed(1));
       crossY.style.display = '';
       if (res.dotY != null && Number.isFinite(res.dotY)) {
         dot.setAttribute('cx', res.snapX.toFixed(1));
@@ -100,6 +108,21 @@
         dot.style.display = '';
       } else {
         dot.style.display = 'none';
+      }
+      if (yLbl && res.yLabel) {
+        yLbl.setAttribute('transform', `translate(0, ${clampNum(snapY, mT + 9, mT + plotH - 9).toFixed(1)})`);
+        yLbl.querySelector('text').textContent = res.yLabel;
+        yLbl.style.display = '';
+      } else if (yLbl) {
+        yLbl.style.display = 'none';
+      }
+      if (xLbl && res.xLabel) {
+        const cx = clampNum(res.snapX, mL + 34, mL + plotW - 34);
+        xLbl.setAttribute('transform', `translate(${cx.toFixed(1)}, ${(mT + plotH + 3).toFixed(1)})`);
+        xLbl.querySelector('text').textContent = res.xLabel;
+        xLbl.style.display = '';
+      } else if (xLbl) {
+        xLbl.style.display = 'none';
       }
       tt.innerHTML = res.html;
       tt.hidden = false;
@@ -207,7 +230,7 @@
     const W = Math.max(300, Math.round(box.clientWidth || 760));
     const compact = W < 560;
     const H = compact ? 270 : 320;
-    const mL = 14;
+    const mL = compact ? 46 : 56;
     const mR = compact ? 74 : 118;
     const mT = 18;
     const mB = 28;
@@ -263,10 +286,12 @@
     const parts = [];
     parts.push(`<svg class="ka-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(data.symbol)} 相似K线形态与未来推演">`);
 
-    // 背景网格（4 档）
+    // 背景网格（5 档）+ 左侧横向价格刻度
     for (let g = 0; g <= 4; g++) {
       const gy = mT + (plotH * g) / 4;
+      const gp = maxP - ((maxP - minP) * g) / 4;
       parts.push(`<line x1="${mL}" y1="${gy.toFixed(1)}" x2="${(mL + plotW).toFixed(1)}" y2="${gy.toFixed(1)}" stroke="var(--c-border)" stroke-opacity="0.35" stroke-width="1"/>`);
+      parts.push(`<text x="${(mL - 5).toFixed(1)}" y="${(gy + 3.5).toFixed(1)}" fill="var(--c-text-muted)" font-size="${compact ? 9.5 : 10.5}" text-anchor="end">${escapeHtml(fmtPrice(gp, data.currency))}</text>`);
     }
 
     // 未来区底纹与分界竖虚线
@@ -332,16 +357,23 @@
       parts.push(`<rect x="${(cx - candleW / 2).toFixed(1)}" y="${bodyTop.toFixed(1)}" width="${candleW.toFixed(1)}" height="${bodyH.toFixed(1)}" rx="1" fill="${col}" fill-opacity="${op}"/>`);
     }
 
-    // 形态拐点空心圆
+    // 形态拐点空心圆 + 拐点角色与价格标注（如 左肩 $647.05 / 头部 $606.23 / 右肩 $626.34）
     if (pat && pat.type !== 'none' && Array.isArray(pat.pivots)) {
       for (const pv of pat.pivots) {
         const idx = dateIdxMap.get(pv.date);
         if (idx == null) continue;
-        parts.push(`<circle cx="${xHist(idx).toFixed(1)}" cy="${yOf(pv.price).toFixed(1)}" r="4" fill="var(--c-bg)" stroke="var(--c-text)" stroke-width="2"/>`);
+        const px = xHist(idx);
+        const py = yOf(pv.price);
+        parts.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="var(--c-bg)" stroke="var(--c-text)" stroke-width="2"/>`);
+        if (pv.tag) {
+          const dy = pv.kind === 'L' ? 14 : -9;
+          const lbl = `${pv.tag} ${fmtPrice(pv.price, data.currency)}`;
+          parts.push(`<text x="${px.toFixed(1)}" y="${(py + dy).toFixed(1)}" fill="var(--c-text)" font-size="${compact ? 9.5 : 10.5}" font-weight="600" text-anchor="middle">${escapeHtml(lbl)}</text>`);
+        }
       }
     }
 
-    // 未来虚线走势（P25-P75 置信扇形带 + 向上/中枢/向下三虚线，降级时仅略降透明度仍保持红蓝绿可辨）
+    // 未来虚线走势（P25-P75 置信扇形带 + 向上/中枢/向下三虚线 + 形态理论走势虚线）
     const rightLabels = [];
     if (paths && nFut > 0) {
       const deg = !!fc.degraded;
@@ -355,6 +387,19 @@
       parts.push(`<polyline points="${mkPoly(paths.up)}" fill="none" stroke="var(--c-up)" stroke-opacity="${lineOp}" stroke-width="1.8" stroke-dasharray="5 4"/>`);
       parts.push(`<polyline points="${mkPoly(paths.mid)}" fill="none" stroke="var(--c-accent)" stroke-opacity="${lineOp}" stroke-width="2" stroke-dasharray="3 3"/>`);
       parts.push(`<polyline points="${mkPoly(paths.down)}" fill="none" stroke="var(--c-down)" stroke-opacity="${lineOp}" stroke-width="1.8" stroke-dasharray="5 4"/>`);
+
+      // 形态理论走势虚线（如头肩底突破后的理论延伸虚线）
+      if (pat && pat.type !== 'none' && Number.isFinite(pat.projectionTarget)) {
+        const tgt = Math.max(minP, Math.min(maxP, pat.projectionTarget));
+        const midX = xFut(Math.max(1, Math.round(nFut * 0.4)));
+        const midP = pat.status === 'forming' && Number.isFinite(pat.necklineNow)
+          ? Math.max(minP, Math.min(maxP, pat.necklineNow))
+          : (data.spot + tgt) / 2;
+        const patPts = `${xNow.toFixed(1)},${yOf(data.spot).toFixed(1)} ${midX.toFixed(1)},${yOf(midP).toFixed(1)} ${xFut(nFut).toFixed(1)},${yOf(tgt).toFixed(1)}`;
+        parts.push(`<polyline points="${patPts}" fill="none" stroke="var(--c-warn)" stroke-width="2.1" stroke-dasharray="6 4"/>`);
+        parts.push(`<circle cx="${xFut(nFut).toFixed(1)}" cy="${yOf(tgt).toFixed(1)}" r="3.2" fill="var(--c-warn)"/>`);
+        rightLabels.push({ rawY: yOf(tgt), text: `形态目标 ${fmtPrice(pat.projectionTarget, data.currency)}`, color: 'var(--c-warn)', priority: 3 });
+      }
 
       const endUp = paths.up[nFut];
       const endMid = paths.mid[nFut];
@@ -453,7 +498,7 @@
             + `<div class="ka-tt-row"><span>高/低</span><span>${fmtPrice(b.high, data.currency)} / ${fmtPrice(b.low, data.currency)}</span></div>`
             + `<div class="ka-tt-row"><span>日内</span><span class="${toneCls(chg)}">${fmtPct(chg)}</span></div>`
             + (amp != null ? `<div class="ka-tt-row"><span>振幅</span><span>${amp.toFixed(2)}%</span></div>` : '');
-          return { snapX: xHist(idx), dotY: yOf(b.close), html };
+          return { snapX: xHist(idx), dotY: yOf(b.close), yLabel: fmtPrice(b.close, data.currency), xLabel: b.date.length >= 10 ? b.date.slice(5) : b.date, html };
         }
         const h = Math.max(1, Math.min(nFut, Math.round(((px - xNow) / Math.max(futW, 1)) * nFut)));
         const up = paths.up[h];
@@ -461,14 +506,14 @@
         const dn = paths.down[h];
         const bandLo = Array.isArray(paths.bandLow) ? paths.bandLow[h] : null;
         const bandHi = Array.isArray(paths.bandHigh) ? paths.bandHigh[h] : null;
-        const html = `<div class="ka-tt-title">未来 +${h} 交易日推演</div>`
+        const html = `<div class="ka-tt-title">未来 +${h} ${unit}推演</div>`
           + `<div class="ka-tt-row"><span>向上情景</span><b class="ka-up">${fmtPrice(up, data.currency)} (${fmtPct((up / data.spot - 1) * 100)})</b></div>`
           + `<div class="ka-tt-row"><span>中枢 P50</span><b class="ka-accent">${fmtPrice(mid, data.currency)} (${fmtPct((mid / data.spot - 1) * 100)})</b></div>`
           + `<div class="ka-tt-row"><span>向下情景</span><b class="ka-down">${fmtPrice(dn, data.currency)} (${fmtPct((dn / data.spot - 1) * 100)})</b></div>`
           + (bandLo != null && bandHi != null
             ? `<div class="ka-tt-row"><span>P25–P75</span><span>${fmtPrice(bandLo, data.currency)} ~ ${fmtPrice(bandHi, data.currency)}</span></div>`
             : '');
-        return { snapX: xFut(h), dotY: yOf(mid), html };
+        return { snapX: xFut(h), dotY: yOf(mid), yLabel: fmtPrice(mid, data.currency), xLabel: `+${h}${unit}`, html };
       },
     });
   }
@@ -590,12 +635,23 @@
             <span class="ka-legend-item"><i class="ka-swatch ka-swatch-up"></i>向上情景虚线</span>
             <span class="ka-legend-item"><i class="ka-swatch ka-swatch-mid"></i>中枢 P50 虚线</span>
             <span class="ka-legend-item"><i class="ka-swatch ka-swatch-down"></i>向下情景虚线</span>
+            <span class="ka-legend-item"><i class="ka-swatch ka-swatch-pat"></i>形态理论推演虚线</span>
             <span class="ka-legend-item"><i class="ka-swatch ka-swatch-band"></i>P25–P75 置信带</span>
             <span class="ka-legend-item"><i class="ka-swatch ka-swatch-fib"></i>0.618 黄金关键位</span>
           </div>
         </div>
 
         <div class="ka-chart-box"></div>
+
+        <div class="ka-pattern-explain">
+          <div><b>形态图解（${escapeHtml(pat.label || '区间震荡')}）：</b>${escapeHtml(pat.what || '已扫描 10 类经典技术形态。')}</div>
+          ${pat.how ? `<div><b>本次判定依据：</b>${escapeHtml(pat.how)}</div>` : ''}
+          <div class="ka-cand-row">
+            <span>已扫描 ${pat.scannedTypes || 10} 类形态（头肩底/顶·双底/顶·牛/熊旗·三角·通道·箱体）</span>
+            ${(pat.candidates || []).map((c) => `<span class="ka-cand-chip">${escapeHtml(c.label)} · ${escapeHtml(c.statusLabel)}</span>`).join('')}
+          </div>
+        </div>
+
         <div class="ka-levels-card">${levelsHtml}</div>
         ${analogsHtml}
 

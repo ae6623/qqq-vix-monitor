@@ -396,7 +396,45 @@
 .ka-swatch-mid { border-top: 2px dashed var(--c-accent); height: 0; }
 .ka-swatch-down { border-top: 2px dashed var(--c-down); height: 0; }
 .ka-swatch-fib { border-top: 2px solid var(--c-warn); height: 0; }
+.ka-swatch-pat { border-top: 2px dashed var(--c-warn); height: 0; }
 .ka-swatch-band { height: 8px; background: var(--c-accent); opacity: 0.22; }
+
+.ka-pattern-explain {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  background: var(--c-surface-alt, rgba(148, 163, 184, 0.06));
+  border: 1px solid var(--c-border, rgba(148, 163, 184, 0.2));
+  color: var(--c-text-muted, rgba(148, 163, 184, 0.9));
+}
+
+.ka-pattern-explain b {
+  color: var(--c-text);
+}
+
+.ka-cand-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.ka-cand-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--c-surface, rgba(148, 163, 184, 0.1));
+  border: 1px solid var(--c-border, rgba(148, 163, 184, 0.25));
+  color: var(--c-text);
+}
 
 .ka-dual-grid {
   display: grid;
