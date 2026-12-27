@@ -98,6 +98,28 @@ html.site-ready body {
 }
 .site-header .asof { color: var(--muted-2); font-size: 12px; }
 
+/* 运行时版本徽标：由 SiteHeader 统一渲染并拉取 /api/version 更新 */
+.site-header .ver-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong, rgba(148, 163, 184, 0.24));
+  background: rgba(15, 23, 40, 0.6);
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  box-sizing: border-box;
+}
+.site-header .ver-badge .ver-num { font-weight: 700; }
+.site-header .ver-badge .ver-commit { font-weight: 500; color: inherit; }
+
 /* QQQ 叠加开关（顶部操作栏共享控件，旧页与主题页同源；配色跟随同主题最右侧主题选择按钮） */
 .site-header .qqq-toggle {
   display: inline-flex;
@@ -193,6 +215,8 @@ html.site-ready body {
 .site-header .top-actions > * { flex-shrink: 0; }
 .site-header .top-actions > .live-pill { flex-shrink: 1; min-width: 0; overflow: hidden; }
 .site-header .refresh-btn { height: 32px; padding: 0 7px; font-size: 12px; gap: 5px; }
+.site-header .ver-badge { height: 32px; padding: 0 6px; font-size: 10px; letter-spacing: 0; }
+.site-header .ver-badge .ver-commit:not(.ver-legacy) { display: none; }
 .site-header .cfg-btn { width: 32px; height: 32px; padding: 0; justify-content: center; }
 .topbar.site-header { padding: 10px 14px 6px; gap: 6px; row-gap: 8px; align-items: center; }
 .site-header .brand { gap: 9px; min-width: 0; flex: 1 1 auto; }
@@ -336,7 +360,7 @@ html[data-theme="editorial"] .site-header .live-pill, html[data-theme="editorial
   color: #1a1a1a;
 }
 html[data-theme="editorial"] .site-header .live-pill .dot { background: #389e0d; box-shadow: none; }
-html[data-theme="editorial"] .site-header .refresh-btn, html[data-theme="editorial"] .site-header .theme-select-wrap, html[data-theme="editorial"] .site-header .qqq-toggle {
+html[data-theme="editorial"] .site-header .refresh-btn, html[data-theme="editorial"] .site-header .theme-select-wrap, html[data-theme="editorial"] .site-header .qqq-toggle, html[data-theme="editorial"] .site-header .ver-badge {
   background: #fff;
   border-color: #d4d7de;
   color: #1a1a1a;
@@ -385,7 +409,7 @@ html[data-theme="terminal"] .site-header .live-pill, html[data-theme="terminal"]
   font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
   font-size: 11.5px;
 }
-html[data-theme="terminal"] .site-header .refresh-btn, html[data-theme="terminal"] .site-header .theme-select-wrap, html[data-theme="terminal"] .site-header .qqq-toggle {
+html[data-theme="terminal"] .site-header .refresh-btn, html[data-theme="terminal"] .site-header .theme-select-wrap, html[data-theme="terminal"] .site-header .qqq-toggle, html[data-theme="terminal"] .site-header .ver-badge {
   background: #111318;
   border-color: rgba(255,255,255,.14);
   color: #f3f5f8;
@@ -436,7 +460,7 @@ html[data-theme="briefing"] .site-header .live-pill, html[data-theme="briefing"]
   border: 1px solid #e2ddd2;
   color: #14213d;
 }
-html[data-theme="briefing"] .site-header .refresh-btn, html[data-theme="briefing"] .site-header .theme-select-wrap, html[data-theme="briefing"] .site-header .qqq-toggle {
+html[data-theme="briefing"] .site-header .refresh-btn, html[data-theme="briefing"] .site-header .theme-select-wrap, html[data-theme="briefing"] .site-header .qqq-toggle, html[data-theme="briefing"] .site-header .ver-badge {
   background: #fff;
   border-color: #c9c1b2;
   color: #14213d;
@@ -475,7 +499,7 @@ html[data-theme="tqqq"] .site-header .live-pill, html[data-theme="tqqq"] .site-h
   font-weight: 800;
 }
 html[data-theme="tqqq"] .site-header .live-pill .dot { background: #36d598; box-shadow: none; }
-html[data-theme="tqqq"] .site-header .refresh-btn, html[data-theme="tqqq"] .site-header .theme-select-wrap, html[data-theme="tqqq"] .site-header .qqq-toggle {
+html[data-theme="tqqq"] .site-header .refresh-btn, html[data-theme="tqqq"] .site-header .theme-select-wrap, html[data-theme="tqqq"] .site-header .qqq-toggle, html[data-theme="tqqq"] .site-header .ver-badge {
   background: #fff;
   border: 2px solid #111510;
   border-radius: 6px;
@@ -527,7 +551,7 @@ html[data-theme="cyberhud"] .site-header .live-pill, html[data-theme="cyberhud"]
   border-radius: 8px;
 }
 html[data-theme="cyberhud"] .site-header .live-pill .dot { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
-html[data-theme="cyberhud"] .site-header .refresh-btn, html[data-theme="cyberhud"] .site-header .theme-select-wrap, html[data-theme="cyberhud"] .site-header .qqq-toggle {
+html[data-theme="cyberhud"] .site-header .refresh-btn, html[data-theme="cyberhud"] .site-header .theme-select-wrap, html[data-theme="cyberhud"] .site-header .qqq-toggle, html[data-theme="cyberhud"] .site-header .ver-badge {
   background: rgba(245, 158, 11, 0.12);
   border-color: rgba(245, 158, 11, 0.45);
   color: #fbbf24;
@@ -536,6 +560,8 @@ html[data-theme="cyberhud"] .site-header .refresh-btn, html[data-theme="cyberhud
 html[data-theme="cyberhud"] .site-header .refresh-btn:hover, html[data-theme="cyberhud"] .site-header .theme-select-wrap:hover, html[data-theme="cyberhud"] .site-header .qqq-toggle:hover { background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.65); }
 html[data-theme="cyberhud"] .site-header .theme-select { color: #fbbf24; }
 html[data-theme="cyberhud"] .site-header .theme-select option { background: #0d1526; color: #eef3fc; }
+html[data-theme] .site-header .ver-badge.is-legacy,
+.site-header .ver-badge.is-legacy { border-color: var(--amber); color: var(--amber); }
 
 /* ===== 共享头部排版复位：隔离交付包全局 body/.brand/h1 字体与行高，确保与旧页逐像素一致 ===== */
 .topbar.site-header, .ticker.site-header { color: var(--text); line-height: 1.5; }
