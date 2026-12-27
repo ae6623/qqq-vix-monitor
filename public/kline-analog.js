@@ -192,26 +192,27 @@
       }
     }
 
-    // 未来虚线走势（P25-P75 置信扇形带 + 向上/中枢/向下三虚线）
+    // 未来虚线走势（P25-P75 置信扇形带 + 向上/中枢/向下三虚线，降级时仅略降透明度仍保持红蓝绿可辨）
     const rightLabels = [];
     if (paths && nFut > 0) {
       const deg = !!fc.degraded;
+      const lineOp = deg ? '0.72' : '1';
       const bandPts = [];
       for (let h = 0; h <= nFut; h++) bandPts.push(`${xFut(h).toFixed(1)},${yOf(paths.bandHigh[h]).toFixed(1)}`);
       for (let h = nFut; h >= 0; h--) bandPts.push(`${xFut(h).toFixed(1)},${yOf(paths.bandLow[h]).toFixed(1)}`);
-      parts.push(`<polygon points="${bandPts.join(' ')}" fill="${deg ? 'var(--c-text-muted)' : 'var(--c-accent)'}" fill-opacity="0.14"/>`);
+      parts.push(`<polygon points="${bandPts.join(' ')}" fill="var(--c-accent)" fill-opacity="${deg ? '0.10' : '0.15'}"/>`);
 
       const mkPoly = (arr) => arr.map((v, h) => `${xFut(h).toFixed(1)},${yOf(v).toFixed(1)}`).join(' ');
-      parts.push(`<polyline points="${mkPoly(paths.up)}" fill="none" stroke="${deg ? 'var(--c-text-muted)' : 'var(--c-up)'}" stroke-width="1.8" stroke-dasharray="5 4"/>`);
-      parts.push(`<polyline points="${mkPoly(paths.mid)}" fill="none" stroke="${deg ? 'var(--c-text-muted)' : 'var(--c-accent)'}" stroke-width="2" stroke-dasharray="3 3"/>`);
-      parts.push(`<polyline points="${mkPoly(paths.down)}" fill="none" stroke="${deg ? 'var(--c-text-muted)' : 'var(--c-down)'}" stroke-width="1.8" stroke-dasharray="5 4"/>`);
+      parts.push(`<polyline points="${mkPoly(paths.up)}" fill="none" stroke="var(--c-up)" stroke-opacity="${lineOp}" stroke-width="1.8" stroke-dasharray="5 4"/>`);
+      parts.push(`<polyline points="${mkPoly(paths.mid)}" fill="none" stroke="var(--c-accent)" stroke-opacity="${lineOp}" stroke-width="2" stroke-dasharray="3 3"/>`);
+      parts.push(`<polyline points="${mkPoly(paths.down)}" fill="none" stroke="var(--c-down)" stroke-opacity="${lineOp}" stroke-width="1.8" stroke-dasharray="5 4"/>`);
 
       const endUp = paths.up[nFut];
       const endMid = paths.mid[nFut];
       const endDn = paths.down[nFut];
-      rightLabels.push({ rawY: yOf(endUp), text: `上 ${fmtPrice(endUp, data.currency)}`, color: deg ? 'var(--c-text-muted)' : 'var(--c-up)', priority: 4 });
-      rightLabels.push({ rawY: yOf(endMid), text: `中 ${fmtPrice(endMid, data.currency)}`, color: deg ? 'var(--c-text-muted)' : 'var(--c-accent)', priority: 5 });
-      rightLabels.push({ rawY: yOf(endDn), text: `下 ${fmtPrice(endDn, data.currency)}`, color: deg ? 'var(--c-text-muted)' : 'var(--c-down)', priority: 4 });
+      rightLabels.push({ rawY: yOf(endUp), text: `上 ${fmtPrice(endUp, data.currency)}`, color: 'var(--c-up)', priority: 4 });
+      rightLabels.push({ rawY: yOf(endMid), text: `中 ${fmtPrice(endMid, data.currency)}`, color: 'var(--c-accent)', priority: 5 });
+      rightLabels.push({ rawY: yOf(endDn), text: `下 ${fmtPrice(endDn, data.currency)}`, color: 'var(--c-down)', priority: 4 });
     }
 
     // 关键水平参考虚线（压力 / 0.618 / 支撑 / 失效 / 溢价天花板）
@@ -868,45 +869,57 @@
       horizon: Number(opts.horizon || 15),
     };
     const bodyEl = host.querySelector('.ka-mount-body') || host;
+    let reqSeq = 0;
     const run = async (force = false) => {
-      bodyEl.innerHTML = '<div class="ka-loading">正在计算历史相似 K 线形态与关键点位…</div>';
+      const seq = ++reqSeq;
+      const existingRoot = bodyEl.querySelector('.ka-root');
+      if (existingRoot) {
+        existingRoot.classList.add('is-loading');
+      } else {
+        bodyEl.innerHTML = '<div class="ka-loading">正在计算历史相似 K 线形态与关键点位…</div>';
+      }
       try {
         const url = state.kind === 'etf'
           ? `/api/etf/analog?code=${encodeURIComponent(state.code)}&mode=daily&freq=${encodeURIComponent(state.freq)}&window=${state.window}&horizon=${state.horizon}${force ? '&refresh=1' : ''}`
           : `/api/kline-analog?symbol=${encodeURIComponent(state.symbol)}&freq=${encodeURIComponent(state.freq)}&window=${state.window}&horizon=${state.horizon}${force ? '&refresh=1' : ''}`;
         const data = await fetchJson(url);
+        if (seq !== reqSeq) return;
         if (!data || !data.ok) throw new Error(data?.error || '数据暂不可用');
         host._kaData = data;
         host._kaState = state;
         renderDailyCard(bodyEl, data, state, () => run(false));
+        const newRoot = bodyEl.querySelector('.ka-root');
+        if (newRoot && existingRoot) newRoot.classList.add('ka-fade-in');
       } catch (e) {
-        bodyEl.innerHTML = `<div class="ka-error">相似 K 线模块加载失败：${escapeHtml(e.message || e)}</div>`;
+        if (seq !== reqSeq) return;
+        if (existingRoot) existingRoot.classList.remove('is-loading');
+        else bodyEl.innerHTML = `<div class="ka-error">相似 K 线模块加载失败：${escapeHtml(e.message || e)}</div>`;
       }
     };
     host._kaRun = run;
     return run(false);
   }
 
-  /** 纳指 ETF 左右双栏容器（左：V2 每 15 分钟预测 K 图；右：ETF 多周期相似 K 线匹配；默认华夏 513300；移动端平铺） */
+  /** 纳指 ETF 页左右双栏容器（同一组件复用：左=纳指 ETF 默认华夏 513300；右=美股母标 QQQ；移动端平铺） */
   function renderDualEtf(container, opts = {}) {
     if (!container) return;
     const code = opts.code || '513300';
     container.innerHTML = `
       <div class="ka-dual-grid">
         <div class="ka-dual-pane">
-          <div class="ka-pane-kicker">LEFT · V2 每 15 分钟预测 K 图（实盘 + 剩余虚线蜡烛）</div>
-          <div class="ka-dual-15m"></div>
+          <div class="ka-pane-kicker">LEFT · 纳指 ETF 相似 K 线与未来推演（默认华夏 513300 · 多周期可选）</div>
+          <div class="ka-dual-daily ka-dual-left"></div>
         </div>
         <div class="ka-dual-pane">
-          <div class="ka-pane-kicker">RIGHT · 纳指 ETF 相似 K 线匹配（默认日K · 可选 15/30/60 分）</div>
-          <div class="ka-dual-daily"></div>
+          <div class="ka-pane-kicker">RIGHT · QQQ 美股母标相似 K 线与未来推演（多周期可选）</div>
+          <div class="ka-dual-daily ka-dual-right"></div>
         </div>
       </div>
     `;
-    const leftEl = container.querySelector('.ka-dual-15m');
-    const rightEl = container.querySelector('.ka-dual-daily');
-    render15m(leftEl, { code });
-    mount(rightEl, { kind: 'etf', code, freq: '1d' });
+    const leftEl = container.querySelector('.ka-dual-left');
+    const rightEl = container.querySelector('.ka-dual-right');
+    mount(leftEl, { kind: 'etf', code, freq: '1d' });
+    mount(rightEl, { kind: 'qqq', symbol: 'QQQ', freq: '1d' });
   }
 
   function mountTheme() {

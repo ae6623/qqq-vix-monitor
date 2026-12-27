@@ -7,6 +7,21 @@
   gap: 12px;
   color: var(--c-text, currentColor);
   min-width: 0;
+  transition: opacity 180ms ease;
+}
+
+.ka-root.is-loading {
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+@keyframes kaFadeIn {
+  from { opacity: 0.5; }
+  to { opacity: 1; }
+}
+
+.ka-root.ka-fade-in {
+  animation: kaFadeIn 220ms ease;
 }
 
 .ka-head {
