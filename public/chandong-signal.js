@@ -217,10 +217,39 @@
       brushCtrl: null,
       brushHost: null,
       brushKey: null,
+      analogHost: null,
+      analogSymbol: '',
     };
     STATES.set(container, st);
     bindEvents(container, st);
     return st;
+  }
+
+  function ensureAnalogHost(st) {
+    if (st.analogHost) return st.analogHost;
+    const sec = document.createElement('section');
+    sec.className = 'cd-card cd-kline-analog';
+    sec.setAttribute('data-cd-kline-analog', '');
+    sec.innerHTML = '<div class="ka-mount-body"><div class="ka-loading">正在计算历史相似 K 线形态与关键点位…</div></div>';
+    st.analogHost = sec;
+    return sec;
+  }
+
+  function syncAnalog(st, sym, force) {
+    if (!global.SiteKlineAnalog || typeof global.SiteKlineAnalog.mount !== 'function') return;
+    const target = String(sym || st.lastSymbol || 'QQQ').trim().toUpperCase() || 'QQQ';
+    const host = ensureAnalogHost(st);
+    if (!force && st.analogSymbol === target && host._kaData) return;
+    st.analogSymbol = target;
+    const prev = host._kaState || {};
+    global.SiteKlineAnalog.mount(host, {
+      kind: 'qqq',
+      symbol: target,
+      freq: prev.freq || '1d',
+      window: prev.window || 30,
+      horizon: prev.horizon || 15,
+      force: !!force,
+    });
   }
 
   function bindEvents(container, st) {
@@ -367,6 +396,7 @@
     st.hoverFullIdx = null;
     st.pending = true;
     paintPendingUI(container, st);
+    syncAnalog(st, sym, !!force);
     const p = (async () => {
       try {
         if (st.options && typeof st.options.onSymbol === 'function') {
@@ -2012,9 +2042,14 @@
       if (!PERIOD_LABEL[st.period]) st.period = 'daily';
     }
     const inner = available ? analysisLayoutHtml(st) : emptyHtml(st);
-    container.innerHTML = `<div class="cd-root${st.pending ? ' is-loading' : ''}">${topHtml(st, available)}${breadthStripHtml(data && data.marketBreadth)}${inner}</div>`;
+    container.innerHTML = `<div class="cd-root${st.pending ? ' is-loading' : ''}">${topHtml(st, available)}<div data-cd-analog-slot></div>${breadthStripHtml(data && data.marketBreadth)}${inner}</div>`;
     const root = container.querySelector('.cd-root');
     if (!root) return;
+    const analogSlot = root.querySelector('[data-cd-analog-slot]');
+    if (analogSlot) {
+      analogSlot.replaceWith(ensureAnalogHost(st));
+      syncAnalog(st, st.lastSymbol || currentInputSymbol(st), false);
+    }
     if (available) {
       st.hoverVisIdx = null;
       st.hoverFullIdx = null;

@@ -23,7 +23,6 @@
     '/m5': [
       { id: 'm5DecisionSection', title: 'M5+ 决策总控台', defaultOpen: true, lazy: false, api: '/api/state' },
       { id: 'rallyDriverBox', title: '上涨驱动力拆解', defaultOpen: true, lazy: false, api: '/api/rally-driver' },
-      { id: 'm5KlineAnalog', title: 'QQQ 相似 K 线形态匹配与关键点位推演', defaultOpen: true, lazy: false, api: '/api/kline-analog' },
       { id: 'chandongSignalBox', title: '量化 · 美股买卖点分析系统', defaultOpen: true, lazy: false, api: '/api/chandong/signal' },
       { id: 'strategyLabBox', title: '多策略回测与实盘加减仓引擎', defaultOpen: false, lazy: true, api: '/api/strategy-lab' },
     ],

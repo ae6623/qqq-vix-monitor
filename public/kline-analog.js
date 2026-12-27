@@ -1169,7 +1169,7 @@
       }
     };
     host._kaRun = run;
-    return run(false);
+    return run(!!opts.force);
   }
 
   /** 纳指 ETF 页左右双栏容器（同一组件复用：左=纳指 ETF 默认华夏 513300；右=美股母标 QQQ；移动端平铺） */
@@ -1208,7 +1208,7 @@
         const el = document.getElementById(id);
         if (el && typeof el._kaRun === 'function') el._kaRun(!!force);
       }
-      document.querySelectorAll('.ka-dual-daily').forEach((el) => {
+      document.querySelectorAll('.ka-dual-daily, .cd-kline-analog').forEach((el) => {
         if (typeof el._kaRun === 'function') el._kaRun(!!force);
       });
       document.querySelectorAll('.ka-dual-15m').forEach((el) => {
@@ -1234,7 +1234,7 @@
         const el = document.getElementById(id);
         if (el && el._kaData) renderDailySvg(el, el._kaData);
       }
-      document.querySelectorAll('.ka-dual-daily').forEach((el) => {
+      document.querySelectorAll('.ka-dual-daily, .cd-kline-analog').forEach((el) => {
         if (el._kaData) renderDailySvg(el, el._kaData);
       });
       document.querySelectorAll('.ka-dual-15m, .sfc-v2-15m-host').forEach((el) => {
