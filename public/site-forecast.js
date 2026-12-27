@@ -936,17 +936,17 @@
       if (node.staticOpen) {
         html = `<div class="etp-fold etp-node-fold etp-node-static sfc-node-static" data-sfc-node="${ver}">
           <div class="etp-node-head">${window.EtfNode.headHtml(node.idx, nt.title, { titleClass: 'sfc-ver-title', pillHtml: nt.pillHtml, subHtml: nt.subHtml })}</div>
-          <div class="etp-fold-body sfc-node-body">${tableHtml}${factorsHtml}${v2Analog15mHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
+          <div class="etp-fold-body sfc-node-body">${tableHtml}${historyHtml}${v2Analog15mHtml}${factorsHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
         </div>`;
       } else {
         const isOpen = panelEl._sfcOpen === true;
         html = `<details class="etp-fold etp-node-fold sfc-node-fold" data-sfc-node="${ver}"${isOpen ? ' open' : ''}>
           <summary class="etp-fold-summary">${window.EtfNode.summaryHtml(node.idx, nt.title, { titleClass: 'sfc-ver-title', pillHtml: nt.pillHtml, subHtml: nt.subHtml })}</summary>
-          <div class="etp-fold-body sfc-node-body">${tableHtml}${factorsHtml}${v2Analog15mHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
+          <div class="etp-fold-body sfc-node-body">${tableHtml}${historyHtml}${v2Analog15mHtml}${factorsHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
         </details>`;
       }
     } else {
-      html = `${headHtml}${tableHtml}${factorsHtml}${v2Analog15mHtml}${historyHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
+      html = `${headHtml}${tableHtml}${historyHtml}${v2Analog15mHtml}${factorsHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
     }
     const sig = `${width}|${html}`;
     if (panelEl.dataset.sfcSig !== sig) {
@@ -955,7 +955,7 @@
       if (bindChart) bindChart(panelEl);
       if (isV2 && window.SiteKlineAnalog && typeof window.SiteKlineAnalog.render15m === 'function') {
         const host15m = panelEl.querySelector('.sfc-v2-15m-host');
-        if (host15m) (window.SiteKlineAnalog.renderDualEtf ? window.SiteKlineAnalog.renderDualEtf(host15m, { code: '513100' }) : window.SiteKlineAnalog.render15m(host15m, { code: '513100' }));
+        if (host15m) (window.SiteKlineAnalog.renderDualEtf ? window.SiteKlineAnalog.renderDualEtf(host15m, { code: '513300' }) : window.SiteKlineAnalog.render15m(host15m, { code: '513300' }));
       }
       const facDet = panelEl.querySelector('details.sfc-factors');
       if (facDet) {

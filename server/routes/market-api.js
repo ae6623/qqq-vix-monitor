@@ -182,10 +182,11 @@ function createMarketRoutes() {
     if (url.pathname === '/api/kline-analog') {
       try {
         const symbol = url.searchParams.get('symbol') || 'QQQ';
+        const freq = url.searchParams.get('freq') || '1d';
         const window = Number(url.searchParams.get('window') || 30);
         const horizon = Number(url.searchParams.get('horizon') || 15);
         const force = url.searchParams.get('refresh') === '1';
-        const out = await getKlineAnalog({ symbol, window, horizon, force });
+        const out = await getKlineAnalog({ symbol, freq, window, horizon, force });
         return send(res, 200, JSON.stringify(out));
       } catch (e) {
         return send(res, 500, JSON.stringify({ ok: false, error: String(e.message || e) }));
@@ -194,12 +195,13 @@ function createMarketRoutes() {
 
     if (url.pathname === '/api/etf/analog') {
       try {
-        const code = url.searchParams.get('code') || '513100';
+        const code = url.searchParams.get('code') || '513300';
         const mode = url.searchParams.get('mode') || 'daily';
+        const freq = url.searchParams.get('freq') || '1d';
         const window = Number(url.searchParams.get('window') || 30);
         const horizon = Number(url.searchParams.get('horizon') || 15);
         const force = url.searchParams.get('refresh') === '1';
-        const out = await getEtfAnalog({ code, mode, window, horizon, force });
+        const out = await getEtfAnalog({ code, mode, freq, window, horizon, force });
         return send(res, 200, JSON.stringify(out));
       } catch (e) {
         return send(res, 500, JSON.stringify({ ok: false, error: String(e.message || e) }));

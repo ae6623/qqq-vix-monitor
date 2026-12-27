@@ -57,6 +57,17 @@
     return items;
   }
 
+  function syncDualTopHeights() {
+    const narrow = window.innerWidth <= 1100;
+    document.querySelectorAll('.ka-dual-grid').forEach((grid) => {
+      const tops = [...grid.querySelectorAll('.ka-pane-top')];
+      tops.forEach((t) => { t.style.minHeight = ''; });
+      if (narrow || tops.length < 2) return;
+      const maxH = Math.max(...tops.map((t) => t.getBoundingClientRect().height));
+      if (maxH > 0) tops.forEach((t) => { t.style.minHeight = `${Math.ceil(maxH)}px`; });
+    });
+  }
+
   /* ==================== 日 K 渲染（QQQ 与 ETF 共用） ==================== */
 
   function renderDailySvg(host, data) {
@@ -64,7 +75,7 @@
     if (!box) return;
     const W = Math.max(300, Math.round(box.clientWidth || 760));
     const compact = W < 560;
-    const H = compact ? 290 : 350;
+    const H = compact ? 270 : 320;
     const mL = 14;
     const mR = compact ? 74 : 118;
     const mT = 18;
@@ -263,12 +274,13 @@
 
     // X 轴关键日期标注
     const tickY = mT + plotH + 17;
+    const unit = data.freq && data.freq !== '1d' ? '根' : '日';
     const dStart = actBars[0]?.date?.slice(5) || '';
     const dEnd = actBars[actBars.length - 1]?.date?.slice(5) || '';
     parts.push(`<text x="${xHist(ctxBars.length).toFixed(1)}" y="${tickY}" fill="var(--c-text-muted)" font-size="11" text-anchor="middle">${escapeHtml(dStart)}</text>`);
     parts.push(`<text x="${xNow.toFixed(1)}" y="${tickY}" fill="var(--c-text)" font-size="11" font-weight="600" text-anchor="middle">${escapeHtml(dEnd)}</text>`);
     if (nFut > 0) {
-      parts.push(`<text x="${(mL + plotW - 2).toFixed(1)}" y="${tickY}" fill="var(--c-accent)" font-size="11" text-anchor="end">+${nFut}日(虚线)</text>`);
+      parts.push(`<text x="${(mL + plotW - 2).toFixed(1)}" y="${tickY}" fill="var(--c-accent)" font-size="11" text-anchor="end">+${nFut}${unit}(虚线)</text>`);
     }
 
     // 悬停十字准星占位
@@ -328,26 +340,36 @@
     const st = fc.stats || {};
     const cal = data.calibration || null;
     const isEtf = state.kind === 'etf';
+    const unit = state.freq && state.freq !== '1d' ? '根' : '日';
+    const freqLabels = { '1d': '日K', '15m': '15分', '30m': '30分', '60m': '1小时' };
     const badgeCls = pat.status === 'breakout_up' ? 'is-up' : pat.status === 'breakout_down' ? 'is-down' : pat.status === 'apex_near' ? 'is-warn' : '';
 
     const codeSeg = isEtf ? `
       <div class="ka-seg" data-group="code">
         <span class="ka-seg-lbl">标的</span>
-        ${[['513100', '513100 国泰'], ['513300', '513300 华夏'], ['159509', '159509 纳科']].map(([c, lb]) => (
+        ${[['513300', '513300 华夏'], ['513100', '513100 国泰'], ['159509', '159509 纳科']].map(([c, lb]) => (
           `<button type="button" class="ka-btn${state.code === c ? ' active' : ''}" data-code="${c}">${lb}</button>`
         )).join('')}
       </div>` : '';
 
+    const freqSeg = `
+      <div class="ka-seg" data-group="freq">
+        <span class="ka-seg-lbl">周期</span>
+        ${[['1d', '日K'], ['15m', '15分'], ['30m', '30分'], ['60m', '1小时']].map(([f, lb]) => (
+          `<button type="button" class="ka-btn${state.freq === f ? ' active' : ''}" data-freq="${f}">${lb}</button>`
+        )).join('')}
+      </div>`;
+
     const winSeg = `
       <div class="ka-seg" data-group="window">
         <span class="ka-seg-lbl">窗口</span>
-        ${[20, 30, 45].map((w) => `<button type="button" class="ka-btn${state.window === w ? ' active' : ''}" data-window="${w}">${w}日</button>`).join('')}
+        ${[20, 30, 45].map((w) => `<button type="button" class="ka-btn${state.window === w ? ' active' : ''}" data-window="${w}">${w}${unit}</button>`).join('')}
       </div>`;
 
     const horSeg = `
       <div class="ka-seg" data-group="horizon">
         <span class="ka-seg-lbl">推演</span>
-        ${[5, 10, 15, 20].map((h) => `<button type="button" class="ka-btn${state.horizon === h ? ' active' : ''}" data-horizon="${h}">${h}日</button>`).join('')}
+        ${[5, 10, 15, 20].map((h) => `<button type="button" class="ka-btn${state.horizon === h ? ' active' : ''}" data-horizon="${h}">${h}${unit}</button>`).join('')}
       </div>`;
 
     const edgeStr = st.edgePp != null ? `${st.edgePp >= 0 ? '+' : ''}${st.edgePp}pp` : '—';
@@ -375,11 +397,11 @@
     const analogs = fc.analogs || [];
     const analogsHtml = analogs.length ? `
       <details class="ka-analogs-fold" open>
-        <summary>▾ Top-${analogs.length} 历史最相似片段对照（样本池 ${data.samplePoolSize} 日 · 涨 ${st.upCount ?? 0} / 跌 ${st.downCount ?? 0}）</summary>
+        <summary>▾ Top-${analogs.length} 历史最相似片段对照（${freqLabels[state.freq] || '日K'}样本池 ${data.samplePoolSize} ${unit} · 涨 ${st.upCount ?? 0} / 跌 ${st.downCount ?? 0}）</summary>
         <div class="ka-table-wrap">
           <table class="ka-table">
             <thead>
-              <tr><th>#</th><th>历史区间</th><th>综合分</th><th>去趋势r</th><th>同体制</th><th>后5日</th><th>后10日</th><th>后${data.horizon}日</th><th>最大回撤</th></tr>
+              <tr><th>#</th><th>历史区间</th><th>综合分</th><th>去趋势r</th><th>同体制</th><th>后5${unit}</th><th>后10${unit}</th><th>后${data.horizon}${unit}</th><th>最大回撤</th></tr>
             </thead>
             <tbody>
               ${analogs.map((a) => `
@@ -403,33 +425,35 @@
 
     host.innerHTML = `
       <div class="ka-root">
-        <div class="ka-head">
-          <div class="ka-head-left">
-            <div class="ka-title-row">
-              <span class="ka-status-badge ${badgeCls}">${escapeHtml(pat.statusLabel || '观察中')}</span>
-              <span class="ka-pattern-name">${escapeHtml(data.name || data.symbol)} · ${escapeHtml(pat.label || '区间震荡')}</span>
-              <span class="ka-date-range">${escapeHtml(pat.startDate || '')} – ${escapeHtml(pat.endDate || data.asOf || '')}</span>
+        <div class="ka-pane-top">
+          <div class="ka-head">
+            <div class="ka-head-left">
+              <div class="ka-title-row">
+                <span class="ka-status-badge ${badgeCls}">${escapeHtml(pat.statusLabel || '观察中')}</span>
+                <span class="ka-pattern-name">${escapeHtml(data.name || data.symbol)} · ${escapeHtml(freqLabels[state.freq] || '日K')} · ${escapeHtml(pat.label || '区间震荡')}</span>
+                <span class="ka-date-range">${escapeHtml(pat.startDate || '')} – ${escapeHtml(pat.endDate || data.asOf || '')}</span>
+              </div>
+              <div class="ka-date-range">当前价 <b>${fmtPrice(data.spot, data.currency)}</b> · ${escapeHtml(fc.regimeLabel || '')}${data.adjust ? ` · 口径 ${escapeHtml(data.adjust)}` : ''}${data.premiumOverlay ? ` · 实时溢价 ${data.premiumOverlay.premiumPct ?? '--'}%（天花板 ${data.premiumOverlay.ceiling}%）` : ''}</div>
             </div>
-            <div class="ka-date-range">现价 <b>${fmtPrice(data.spot, data.currency)}</b> · ${escapeHtml(fc.regimeLabel || '')}${data.adjust ? ` · 复权口径 ${escapeHtml(data.adjust)}` : ''}${data.premiumOverlay ? ` · 实时溢价 ${data.premiumOverlay.premiumPct ?? '--'}%（天花板 ${data.premiumOverlay.ceiling}%）` : ''}</div>
+            <div class="ka-controls">${codeSeg}${freqSeg}${winSeg}${horSeg}</div>
           </div>
-          <div class="ka-controls">${codeSeg}${winSeg}${horSeg}</div>
-        </div>
 
-        <div class="ka-meta-strip">
-          <span class="ka-meta-item">相似样本 <b>${fc.hits ?? 0}</b>（ESS <b>${fc.ess ?? 0}</b>）</span>
-          <span class="ka-meta-item">${data.horizon}日上涨(贝叶斯收缩) <b class="${toneCls(st.edgePp)}">${st.upProbPct ?? '--'}%</b> vs 基准 <b>${st.baseRate ?? '--'}%</b>（超额 <b class="${toneCls(st.edgePp)}">${edgeStr}</b>）</span>
-          <span class="ka-meta-item">中枢 <b>${fmtPct(st.p50Pct)}</b> · 区间 <b>${fmtPct(st.p25Pct)} ~ ${fmtPct(st.p75Pct)}</b></span>
-          ${calHtml}
-        </div>
+          <div class="ka-meta-strip">
+            <span class="ka-meta-item">相似样本 <b>${fc.hits ?? 0}</b>（ESS <b>${fc.ess ?? 0}</b>）</span>
+            <span class="ka-meta-item">${data.horizon}${unit}上涨(贝叶斯收缩) <b class="${toneCls(st.edgePp)}">${st.upProbPct ?? '--'}%</b> vs 基准 <b>${st.baseRate ?? '--'}%</b>（超额 <b class="${toneCls(st.edgePp)}">${edgeStr}</b>）</span>
+            <span class="ka-meta-item">中枢 <b>${fmtPct(st.p50Pct)}</b> · 区间 <b>${fmtPct(st.p25Pct)} ~ ${fmtPct(st.p75Pct)}</b></span>
+            ${calHtml}
+          </div>
 
-        ${notes.length ? `<div class="ka-alert-bar">${notes.map(escapeHtml).join('；')}</div>` : ''}
+          ${notes.length ? `<div class="ka-alert-bar">${notes.map(escapeHtml).join('；')}</div>` : ''}
 
-        <div class="ka-legend-row">
-          <span class="ka-legend-item"><i class="ka-swatch ka-swatch-up"></i>向上情景虚线</span>
-          <span class="ka-legend-item"><i class="ka-swatch ka-swatch-mid"></i>中枢 P50 虚线</span>
-          <span class="ka-legend-item"><i class="ka-swatch ka-swatch-down"></i>向下情景虚线</span>
-          <span class="ka-legend-item"><i class="ka-swatch ka-swatch-band"></i>P25–P75 置信带</span>
-          <span class="ka-legend-item"><i class="ka-swatch ka-swatch-fib"></i>0.618 黄金关键位</span>
+          <div class="ka-legend-row">
+            <span class="ka-legend-item"><i class="ka-swatch ka-swatch-up"></i>向上情景虚线</span>
+            <span class="ka-legend-item"><i class="ka-swatch ka-swatch-mid"></i>中枢 P50 虚线</span>
+            <span class="ka-legend-item"><i class="ka-swatch ka-swatch-down"></i>向下情景虚线</span>
+            <span class="ka-legend-item"><i class="ka-swatch ka-swatch-band"></i>P25–P75 置信带</span>
+            <span class="ka-legend-item"><i class="ka-swatch ka-swatch-fib"></i>0.618 黄金关键位</span>
+          </div>
         </div>
 
         <div class="ka-chart-box"></div>
@@ -444,10 +468,12 @@
     `;
 
     renderDailySvg(host, data);
+    requestAnimationFrame(syncDualTopHeights);
 
     host.querySelectorAll('.ka-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (btn.dataset.code) state.code = btn.dataset.code;
+        if (btn.dataset.freq) state.freq = btn.dataset.freq;
         if (btn.dataset.window) state.window = Number(btn.dataset.window);
         if (btn.dataset.horizon) state.horizon = Number(btn.dataset.horizon);
         onControlChange();
@@ -692,7 +718,7 @@
   async function render15m(container, opts = {}) {
     if (!container) return;
     const state = {
-      code: opts.code || '513100',
+      code: opts.code || '513300',
       anchored: opts.anchored !== false,
     };
     const load = async (force = false) => {
@@ -757,26 +783,33 @@
 
         container.innerHTML = `
           <div class="ka-root">
-            <div class="ka-head">
-              <div class="ka-head-left">
-                <div class="ka-title-row">${badges.join('')}<span class="ka-date-range">${escapeHtml(data.tradeDate || '')} · 当前价 <b>${fmtPrice(data.spot, 'CNY')}</b></span></div>
-              </div>
-              <div class="ka-controls">
-                <div class="ka-seg">
-                  ${[['513100', '513100 国泰'], ['513300', '513300 华夏'], ['159509', '159509 纳科']].map(([c, lb]) => (
-                    `<button type="button" class="ka-btn${state.code === c ? ' active' : ''}" data-15m-code="${c}">${lb}</button>`
-                  )).join('')}
+            <div class="ka-pane-top">
+              <div class="ka-head">
+                <div class="ka-head-left">
+                  <div class="ka-title-row">${badges.join('')}<span class="ka-date-range">${escapeHtml(data.tradeDate || '')} · 当前价 <b>${fmtPrice(data.spot, 'CNY')}</b></span></div>
                 </div>
-                ${anchorCtrlHtml}
+                <div class="ka-controls">
+                  <div class="ka-seg">
+                    ${[['513300', '513300 华夏'], ['513100', '513100 国泰'], ['159509', '159509 纳科']].map(([c, lb]) => (
+                      `<button type="button" class="ka-btn${state.code === c ? ' active' : ''}" data-15m-code="${c}">${lb}</button>`
+                    )).join('')}
+                  </div>
+                  ${anchorCtrlHtml}
+                </div>
+              </div>
+              <div class="ka-meta-strip">
+                <span class="ka-meta-item">相似历史日 <b>${fc.hits ?? 0}</b> / ${fc.historyDays ?? 0}（ESS <b>${fc.ess ?? 0}</b>）</span>
+                ${fc.upProbPct != null ? `<span class="ka-meta-item">剩余时段收涨概率 <b>${fc.upProbPct}%</b></span>` : ''}
+                ${fc.pooledPeers && fc.pooledPeers.length ? `<span class="ka-pill-warn">已启用同指数互补池: ${escapeHtml(fc.pooledPeers.join(','))}</span>` : ''}
+                ${shadowHtml}
+              </div>
+              ${fc.degraded && fc.degradedReason ? `<div class="ka-alert-bar">${escapeHtml(fc.degradedReason)}</div>` : ''}
+              <div class="ka-legend-row">
+                <span class="ka-legend-item"><i class="ka-swatch ka-swatch-mid"></i>当前价参考线</span>
+                <span class="ka-legend-item"><i class="ka-swatch ka-swatch-band"></i>剩余时段置信带</span>
+                <span class="ka-legend-item"><i class="ka-swatch ka-swatch-fib"></i>0.618 / V2 收盘区间</span>
               </div>
             </div>
-            <div class="ka-meta-strip">
-              <span class="ka-meta-item">相似历史日 <b>${fc.hits ?? 0}</b> / ${fc.historyDays ?? 0}（ESS <b>${fc.ess ?? 0}</b>）</span>
-              ${fc.upProbPct != null ? `<span class="ka-meta-item">剩余时段收涨概率 <b>${fc.upProbPct}%</b></span>` : ''}
-              ${fc.pooledPeers && fc.pooledPeers.length ? `<span class="ka-pill-warn">已启用同指数互补池: ${escapeHtml(fc.pooledPeers.join(','))}</span>` : ''}
-              ${shadowHtml}
-            </div>
-            ${fc.degraded && fc.degradedReason ? `<div class="ka-alert-bar">${escapeHtml(fc.degradedReason)}</div>` : ''}
             <div class="ka-chart-box"></div>
             <div class="ka-levels-card">
               ${((data.levels && data.levels.items) || []).slice(0, 4).map((lv) => `
@@ -800,6 +833,7 @@
           </div>
         `;
         render15mSvg(container, data, useAnchored);
+        requestAnimationFrame(syncDualTopHeights);
         container._ka15mData = data;
         container._ka15mState = state;
 
@@ -828,7 +862,8 @@
     const state = {
       kind: opts.kind === 'etf' ? 'etf' : 'qqq',
       symbol: opts.symbol || 'QQQ',
-      code: opts.code || '513100',
+      code: opts.code || '513300',
+      freq: opts.freq || '1d',
       window: Number(opts.window || 30),
       horizon: Number(opts.horizon || 15),
     };
@@ -837,8 +872,8 @@
       bodyEl.innerHTML = '<div class="ka-loading">正在计算历史相似 K 线形态与关键点位…</div>';
       try {
         const url = state.kind === 'etf'
-          ? `/api/etf/analog?code=${encodeURIComponent(state.code)}&mode=daily&window=${state.window}&horizon=${state.horizon}${force ? '&refresh=1' : ''}`
-          : `/api/kline-analog?symbol=${encodeURIComponent(state.symbol)}&window=${state.window}&horizon=${state.horizon}${force ? '&refresh=1' : ''}`;
+          ? `/api/etf/analog?code=${encodeURIComponent(state.code)}&mode=daily&freq=${encodeURIComponent(state.freq)}&window=${state.window}&horizon=${state.horizon}${force ? '&refresh=1' : ''}`
+          : `/api/kline-analog?symbol=${encodeURIComponent(state.symbol)}&freq=${encodeURIComponent(state.freq)}&window=${state.window}&horizon=${state.horizon}${force ? '&refresh=1' : ''}`;
         const data = await fetchJson(url);
         if (!data || !data.ok) throw new Error(data?.error || '数据暂不可用');
         host._kaData = data;
@@ -852,10 +887,10 @@
     return run(false);
   }
 
-  /** 纳指 ETF 左右双栏容器（左：V2 每 15 分钟预测 K 图；右：ETF 日 K 相似形态匹配；移动端平铺） */
+  /** 纳指 ETF 左右双栏容器（左：V2 每 15 分钟预测 K 图；右：ETF 多周期相似 K 线匹配；默认华夏 513300；移动端平铺） */
   function renderDualEtf(container, opts = {}) {
     if (!container) return;
-    const code = opts.code || '513100';
+    const code = opts.code || '513300';
     container.innerHTML = `
       <div class="ka-dual-grid">
         <div class="ka-dual-pane">
@@ -863,7 +898,7 @@
           <div class="ka-dual-15m"></div>
         </div>
         <div class="ka-dual-pane">
-          <div class="ka-pane-kicker">RIGHT · 纳指 ETF 日 K 相似形态匹配与关键点位</div>
+          <div class="ka-pane-kicker">RIGHT · 纳指 ETF 相似 K 线匹配（默认日K · 可选 15/30/60 分）</div>
           <div class="ka-dual-daily"></div>
         </div>
       </div>
@@ -871,7 +906,7 @@
     const leftEl = container.querySelector('.ka-dual-15m');
     const rightEl = container.querySelector('.ka-dual-daily');
     render15m(leftEl, { code });
-    mount(rightEl, { kind: 'etf', code });
+    mount(rightEl, { kind: 'etf', code, freq: '1d' });
   }
 
   function mountTheme() {
@@ -920,6 +955,7 @@
       document.querySelectorAll('.ka-dual-15m, .sfc-v2-15m-host').forEach((el) => {
         if (el._ka15mData) render15mSvg(el, el._ka15mData, el._ka15mState ? el._ka15mState.anchored : true);
       });
+      syncDualTopHeights();
     };
     document.addEventListener('site:moduleexpand', () => requestAnimationFrame(repaintAll));
     window.addEventListener('resize', () => {

@@ -376,12 +376,14 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-  align-items: start;
+  align-items: stretch;
   width: 100%;
   min-width: 0;
 }
 
 .ka-dual-pane {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -393,8 +395,26 @@
 
 .ka-dual-15m,
 .ka-dual-daily {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   max-width: 100%;
+}
+
+.ka-dual-pane .ka-root {
+  flex: 1;
+}
+
+.ka-pane-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ka-dual-grid .ka-pane-top {
+  min-height: 156px;
+  justify-content: space-between;
 }
 
 .ka-pane-kicker {
@@ -409,6 +429,9 @@
   .ka-dual-grid {
     grid-template-columns: 1fr;
     gap: 12px;
+  }
+  .ka-dual-grid .ka-pane-top {
+    min-height: 0;
   }
 }
 
