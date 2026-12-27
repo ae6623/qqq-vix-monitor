@@ -33,6 +33,51 @@
     return Number(v) > 0 ? 'ka-up' : Number(v) < 0 ? 'ka-down' : 'ka-muted';
   }
 
+  const DIR_UP_ARROW = '⬆️';
+  const DIR_DOWN_ARROW = '⬇️';
+  const ANALOG_UP_WORDS = new Set(['看涨', '看多', '多头', '做多', '突破', '站上', '上破', '主升浪']);
+  const EXPLAIN_TOKEN_RE = /([$¥]\d+(?:\.\d+)?)|(空转多|多转空|向上突破|向下破位|向上|向下|看涨|看多|多头|做多|看跌|看空|空头|做空|突破|跌破|破位|站上|站回|下行|上破|下破|主升浪)/g;
+
+  function withDirectionArrow(text) {
+    const s = String(text || '');
+    if (s.startsWith('向上')) return `${s} ${DIR_UP_ARROW}`;
+    if (s.startsWith('向下')) return `${s} ${DIR_DOWN_ARROW}`;
+    return s;
+  }
+
+  function biasToneClass(bias, statusLabel) {
+    const s = String(statusLabel || '');
+    if (s.startsWith('向上')) return 'ka-txt-up';
+    if (s.startsWith('向下')) return 'ka-txt-down';
+    if (bias === 'bullish') return 'ka-txt-up';
+    if (bias === 'bearish') return 'ka-txt-down';
+    return '';
+  }
+
+  function explainWordHtml(word) {
+    if (word === '空转多') return '<span class="ka-txt-down">空</span>转<span class="ka-txt-up">多</span>';
+    if (word === '多转空') return '<span class="ka-txt-up">多</span>转<span class="ka-txt-down">空</span>';
+    const up = word.startsWith('向上') || ANALOG_UP_WORDS.has(word);
+    const arrow = word.startsWith('向上') ? ` ${DIR_UP_ARROW}` : word.startsWith('向下') ? ` ${DIR_DOWN_ARROW}` : '';
+    return `<span class="${up ? 'ka-txt-up' : 'ka-txt-down'}">${escapeHtml(word)}${arrow}</span>`;
+  }
+
+  function explainTextHtml(text) {
+    const raw = String(text || '');
+    if (!raw) return '';
+    let out = '';
+    let last = 0;
+    raw.replace(EXPLAIN_TOKEN_RE, (match, price, word, offset) => {
+      if (offset > last) out += escapeHtml(raw.slice(last, offset));
+      if (price) out += `<span class="ka-txt-price">${escapeHtml(price)}</span>`;
+      else if (word) out += explainWordHtml(word);
+      last = offset + match.length;
+      return match;
+    });
+    if (last < raw.length) out += escapeHtml(raw.slice(last));
+    return out;
+  }
+
   function clampNum(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
   }
@@ -573,8 +618,8 @@
     const styleOf = (key) => {
       if (key === 'neckline') return { color: 'var(--c-text)', dash: '4 3', prio: 1, tag: '颈线' };
       if (key === 'fib618') return { color: 'var(--c-warn)', dash: '4 2', prio: 1, tag: '0.618' };
-      if (key === 'resistance') return { color: 'var(--c-up)', dash: '4 4', prio: 2, tag: '压力' };
-      if (key === 'support') return { color: 'var(--c-down)', dash: '4 4', prio: 2, tag: '支撑' };
+      if (key === 'resistance') return { color: 'var(--c-down)', dash: '4 4', prio: 2, tag: '压力' };
+      if (key === 'support') return { color: 'var(--c-up)', dash: '4 4', prio: 2, tag: '支撑' };
       if (key === 'invalidation') return { color: 'var(--c-warn)', dash: '2 3', prio: 5, tag: '失效' };
       return { color: 'var(--c-muted)', dash: '3 4', prio: 6, tag: '目标' };
     };
@@ -885,6 +930,8 @@
     const unit = state.freq && state.freq !== '1d' ? '根' : '日';
     const freqLabels = { '1d': '日K', '15m': '15分', '30m': '30分', '60m': '1小时' };
     const badgeCls = pat.status === 'breakout_up' ? 'is-up' : pat.status === 'breakout_down' ? 'is-down' : pat.status === 'apex_near' ? 'is-warn' : '';
+    const statusLabel = pat.statusLabel || '观察中';
+    const patTone = biasToneClass(pat.bias);
 
     const codeSeg = isEtf ? `
       <div class="ka-seg" data-group="code">
@@ -1044,7 +1091,7 @@
               <div class="ka-hero-head-main">
                 <div class="ka-hero-title">${escapeHtml(data.name || data.symbol)} · ${escapeHtml(freqLabels[state.freq] || '日K')} · ${escapeHtml(pat.label || '区间震荡')}</div>
                 <div class="ka-hero-sub">
-                  <b class="ka-hero-status ${badgeCls}">${escapeHtml(pat.statusLabel || '观察中')}</b>
+                  <b class="ka-hero-status ${badgeCls}">${escapeHtml(withDirectionArrow(statusLabel))}</b>
                   <span>${escapeHtml(pat.startDate || '')} – ${escapeHtml(pat.endDate || data.asOf || '')}</span>
                 </div>
               </div>
@@ -1076,11 +1123,14 @@
         <div class="ka-timeline"></div>
 
         <div class="ka-pattern-explain">
-          <div><b>形态图解（${escapeHtml(pat.label || '区间震荡')}）：</b>${escapeHtml(pat.what || '已扫描 10 类经典技术形态。')}</div>
-          ${pat.how ? `<div><b>本次判定依据：</b>${escapeHtml(pat.how)}</div>` : ''}
+          <div><b>形态图解（${patTone ? `<span class="${patTone}">${escapeHtml(pat.label || '区间震荡')}</span>` : escapeHtml(pat.label || '区间震荡')}）：</b>${explainTextHtml(pat.what || '已扫描 10 类经典技术形态。')}</div>
+          ${pat.how ? `<div><b>本次判定依据：</b>${explainTextHtml(pat.how)}</div>` : ''}
           <div class="ka-cand-row">
             <span>已扫描 TV ${pat.scannedTypes || 19} 类形态（头肩底/顶·双/三重顶底·杯柄/倒杯柄·升降楔形·牛/熊旗·三角旗·三类三角·扩散喇叭·通道·矩形）</span>
-            ${(pat.candidates || []).map((c) => `<span class="ka-cand-chip">${escapeHtml(c.label)} · ${escapeHtml(c.statusLabel)}</span>`).join('')}
+            ${(pat.candidates || []).map((c) => {
+              const chipTone = biasToneClass(c.bias, c.statusLabel);
+              return `<span class="ka-cand-chip${chipTone ? ` ${chipTone}` : ''}">${escapeHtml(c.label)} · ${escapeHtml(withDirectionArrow(c.statusLabel))}</span>`;
+            }).join('')}
           </div>
         </div>
 
@@ -1282,7 +1332,7 @@
       if (!Number.isFinite(lv.price) || lv.price < minP || lv.price > maxP) continue;
       if (!['fib618', 'resistance', 'support'].includes(lv.key)) continue;
       if (lv.key === 'fib618') continue;
-      const col = lv.key === 'resistance' ? 'var(--c-up)' : 'var(--c-down)';
+      const col = lv.key === 'resistance' ? 'var(--c-down)' : 'var(--c-up)';
       const ly = yOf(lv.price);
       parts.push(`<line x1="${mL}" y1="${ly.toFixed(1)}" x2="${lineEnd.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${col}" stroke-opacity="0.6" stroke-dasharray="3 3" stroke-width="1"/>`);
       rightLabels.push({ rawY: ly, text: `${lv.label.slice(0, 2)} ¥${lv.price.toFixed(3)}`, color: col, priority: 3 });

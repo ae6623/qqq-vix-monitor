@@ -120,6 +120,25 @@ function callRoute(route, method, urlPath, body) {
     assert.ok(!/runCalibration\('QQQ', 30, 15\)/.test(sched), '定时校准不得写死 15 日');
   });
 
+  await test('相似 K 线解释语义着色、判定价格高亮与压力/支撑线配色', () => {
+    const ka = fs.readFileSync(path.join(ROOT, 'public', 'kline-analog.js'), 'utf8');
+    assert.ok(ka.includes("const DIR_UP_ARROW = '⬆️';") && ka.includes("const DIR_DOWN_ARROW = '⬇️';"), '缺少方向箭头常量');
+    assert.ok(ka.includes('([$¥]\\d+(?:\\.\\d+)?)'), '缺少价格高亮匹配正则');
+    assert.ok(ka.includes('class="ka-txt-price"'), '价格必须渲染为 .ka-txt-price 高亮');
+    assert.ok(ka.includes('ka-txt-up') && ka.includes('ka-txt-down'), '缺少多空/方向语义类');
+    assert.ok(ka.includes("if (word === '空转多')") && ka.includes("if (word === '多转空')"), '空转多/多转空需分别着色');
+    assert.ok(ka.includes("if (key === 'resistance') return { color: 'var(--c-down)'"), '日 K 压力线必须为绿色 --c-down');
+    assert.ok(ka.includes("if (key === 'support') return { color: 'var(--c-up)'"), '日 K 支撑线必须为红色 --c-up');
+    assert.ok(ka.includes("const col = lv.key === 'resistance' ? 'var(--c-down)' : 'var(--c-up)';"), '15m 压力线必须为绿色、支撑线为红色');
+    assert.ok(ka.includes('explainTextHtml(pat.what') && ka.includes('explainTextHtml(pat.how)'), '解释说明与判定依据必须经富文本渲染');
+    assert.ok(ka.includes('biasToneClass(c.bias, c.statusLabel)'), '候选形态芯片必须按方向/多空着色');
+    assert.ok(ka.includes('withDirectionArrow(statusLabel)'), '顶部状态必须追加方向箭头');
+    const css = fs.readFileSync(path.join(ROOT, 'public', 'kline-analog.css'), 'utf8');
+    assert.ok(css.includes('.ka-txt-up') && css.includes('.ka-txt-down'), '缺少语义着色样式');
+    assert.ok(css.includes('.ka-txt-price') && css.includes('background: var(--c-fib-bg);') && css.includes('color: var(--c-fib-ink);'), '价格高亮必须复用斐波那契高对比语义 token');
+    assert.ok(css.includes('.ka-cand-chip.ka-txt-up') && css.includes('.ka-cand-chip.ka-txt-down'), '候选芯片边框需跟随方向语义色');
+  });
+
   await test('组件截图文件存在且注册路径合法', () => {
     const data = library.buildComponentLibrary();
     const withImages = data.components.filter((c) => c.image);

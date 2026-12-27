@@ -588,6 +588,27 @@
   color: var(--c-text);
 }
 
+.ka-txt-up {
+  color: var(--c-up);
+  font-weight: 700;
+}
+
+.ka-txt-down {
+  color: var(--c-down);
+  font-weight: 700;
+}
+
+.ka-txt-price {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--c-fib-bg);
+  color: var(--c-fib-ink);
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
 .ka-cand-row {
   display: flex;
   flex-wrap: wrap;
@@ -606,6 +627,16 @@
   background: var(--c-surface, rgba(148, 163, 184, 0.1));
   border: 1px solid var(--c-border, rgba(148, 163, 184, 0.25));
   color: var(--c-text);
+}
+
+.ka-cand-chip.ka-txt-up {
+  color: var(--c-up);
+  border-color: var(--c-up);
+}
+
+.ka-cand-chip.ka-txt-down {
+  color: var(--c-down);
+  border-color: var(--c-down);
 }
 
 /* 整块双栏统一外框（描边用不占位的 box-shadow，保持画布宽度与栅格不变） */
