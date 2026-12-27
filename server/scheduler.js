@@ -28,6 +28,7 @@ const { getChandong, getChandongScan, warmupChandong } = require('../lib/chandon
 const { warmLocalHistories } = require('../lib/local-history');
 const { renormalizeAll } = require('../lib/kv-cache');
 const db = require('../lib/db');
+const dbBackup = require('../lib/db-backup');
 const dataBus = require('../lib/data/data-bus');
 const aiAutopilot = require('../lib/ai/autopilot');
 const { getVolState, getFearGreed, getOverlay, stats: cacheStats, warmup: cacheWarmup } = apiCache;
@@ -324,6 +325,24 @@ function startScheduler({ DATA_DIR, warmFromDisk, getState, refreshNow }) {
   setInterval(() => {
     try { runCalibration('QQQ', 30, 15); } catch {}
   }, 24 * 3600 * 1000);
+
+  // 20. 每日 23:50 后（北京时间）自动生成 1 份数据库持久快照，独立于 7 天清理的临时备份目录
+  const DB_SNAPSHOT_CHECK_MS = 5 * 60 * 1000;
+  function maybeDailyDbSnapshot() {
+    try {
+      const bjt = new Date(Date.now() + 8 * 3600 * 1000);
+      const hhmm = bjt.getUTCHours() * 60 + bjt.getUTCMinutes();
+      if (hhmm < 23 * 60 + 50) return;
+      const dayKey = bjt.toISOString().slice(0, 10);
+      if (dbBackup.hasAutoSnapshotForDay(dayKey)) return;
+      const snap = dbBackup.createSnapshot('scheduled');
+      console.log(`[db-backup] 每日自动快照完成 name=${snap.name} size=${snap.size}`);
+    } catch (e) {
+      console.warn('[db-backup] 每日自动快照失败:', e && e.message ? e.message : e);
+    }
+  }
+  setTimeout(maybeDailyDbSnapshot, 90000);
+  setInterval(maybeDailyDbSnapshot, DB_SNAPSHOT_CHECK_MS);
 }
 
 module.exports = { startScheduler };

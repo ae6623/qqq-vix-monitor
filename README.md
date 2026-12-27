@@ -60,6 +60,15 @@ node server.js
 | `AI_BASE_URL` / `AI_MODEL` | DeepSeek 预设 | 可选覆盖渠道与模型（支持 `deepseek-chat` / `deepseek-reasoner` / OpenAI 兼容 / 本机 Ollama） |
 | `AI_DAILY_TOKEN_CAP` | `120000` | 启用 LLM 后的每日 Token 硬顶，达上限自动切回规则模式 |
 | `FRED_API_KEY` / `BAIDU_TRANSLATE_*` / `HTTPS_PROXY` | 可选 | FRED 数据源、新闻中文翻译、上游代理（留空直连） |
+| `DEPLOY_TOKEN` | 空（关闭） | 热更新部署接口 Bearer 令牌（仅存本机 `.env`/环境变量，绝不入库与配置备份） |
+| `DB_BACKUP_TOKEN` | 空（沿用现有备份鉴权） | 数据库快照列表/下载/手动触发令牌 |
+
+### 热更新部署与数据库备份
+
+- 发布（需先提交干净工作区并配好本机 `DEPLOY_TOKEN`）：`node scripts/release.js --url https://<host> --token <DEPLOY_TOKEN>`，脚本自动打包当前 commit、上传制品、触发部署并轮询 `/api/version` 验证新版本存活；失败自动回滚到上一版本，也可 `POST /api/admin/deploy/rollback` 手动回滚；`--check` 仅预演校验，`--pack-only` 仅生成归档。
+- 接口：`POST /api/admin/artifacts` · `POST /api/admin/deploy` · `GET /api/admin/deploy/status` · `POST /api/admin/deploy/rollback` · `GET /api/version`。
+- 数据库持久快照存于 `data/backup-db/snapshots/`（含 sha256 与完整性校验元数据）：部署前自动快照、每日 23:50 自动快照；`GET /api/db/backups` 列表、`POST /api/db/backups` 立即生成、`GET /api/db/backups/<name>` 下载。保留策略：自动快照最多 7 份 / 14 天，手动与部署前快照 30 天，总上限 24 份。
+- 版本目录与共享数据目录分离：设置 `APP_DATA_DIR` / `APP_CONFIG_DIR` 可让多个版本复用同一份数据与配置；详见 [openspec/specs/deploy-backup/spec.md](./openspec/specs/deploy-backup/spec.md)。
 
 ---
 
@@ -134,7 +143,8 @@ flowchart LR
 
 | 接口分组 | 主要路径 |
 |---|---|
-| 运维与配置 | `/api/health` · `/api/cache/stats` · `/api/config` · `/api/config/backup` · `/api/restart` |
+| 运维与配置 | `/api/health` · `/api/cache/stats` · `/api/config` · `/api/config/backup` · `/api/restart` · `/api/version` · `/api/db/backup` · `/api/db/backups` · `/api/db/backups/<name>` |
+| 热更新部署 | `POST /api/admin/artifacts` · `POST /api/admin/deploy` · `GET /api/admin/deploy/status` · `POST /api/admin/deploy/rollback` |
 | 市场与策略 | `/api/etf` · `/api/qqq-top3-strategy` · `/api/state` · `/api/retreat-radar` · `/api/chandong/signal` · `/api/strategy-lab` · `/api/vol/state` · `/api/leading` · `/api/cta` · `/api/cftc-speculative` · `/api/liquidity` · `/api/fed` · `/api/buybacks` · `/api/commodities` · `/api/lihuo` |
 | 契约与组件库 | `GET /api/strategies` · `POST /api/strategies/evaluate` · `GET /api/components` · `GET /assets/bundle/:name` |
 | AI 哨兵与大脑 | `GET /api/ai/overview` · `GET /api/ai/factory` · `GET /api/ai/brain/overview` · `GET /api/ai/brain/report` · `POST /api/ai/brain/report/push` · `POST /api/ai/run` · `POST /api/ai/ask` · `POST /api/ai/events/dismiss` · `GET/POST /api/ai/config` · `POST /api/ai/notify/test` · `POST /api/ai/llm/test` |
@@ -172,7 +182,7 @@ flowchart LR
 
 | 日期 | 核心迭代变化 |
 |---|---|
-| 2026-12-27 | 策略与风控与纳指 ETF（含五主题页）新增共享「相似 K 线形态匹配与关键点位推演」模块（压力/0.618/支撑/量度/失效、去趋势四维匹配、MA200 体制加权与经验贝叶斯收缩、Walk-Forward 自检）；纳指 ETF V2 新增每 15 分钟预测 K 图（兼容 10:30 停牌模板、线性终点锚定/纯形态切换与 Shadow 因子，V1 零改动）；策略增至 27 套、共享组件增至 38 个 |
+| 2026-12-27 | 策略与风控与纳指 ETF（含五主题页）新增共享「相似 K 线形态匹配与关键点位推演」模块（压力/0.618/支撑/量度/失效、去趋势四维匹配、MA200 体制加权与经验贝叶斯收缩、Walk-Forward 自检）；纳指 ETF V2 新增每 15 分钟预测 K 图（兼容 10:30 停牌模板、线性终点锚定/纯形态切换与 Shadow 因子，V1 零改动）；策略增至 27 套、共享组件增至 38 个；新增接口推送式热更新部署与自动回滚（上传校验→不可变版本目录→健康/版本握手→失败自动回滚与手动回滚、发布脚本），以及数据库持久快照（部署前自动备份、每日定时快照、列表/下载/手动触发）；细节优化 |
 | 2026-12-26 | QQQ 三大稳健策略升级为四档阶梯波段「高抛低吸」引擎；完成架构现代组件化 P0–P3（Brotli/Gzip、零构建资产包、统一壳层与 App 运行时、架构门禁）；策略补齐至 26 套 / 14 分组；落地 AI-Native 智能盯盘闭环、L0–L4 物理数据底仓与尾 Tab `/factory` Three.js 3D 生产工厂、全站动态数据血缘图、AI 指标活体导航地图、华尔街 CIO 跨市场联动决策台（四象限政体/5 暗线/统一配仓/双杀压测/6 项量化微结构补盲雷达）、指标预警与技术全自动拉新自愈双模块拆分及报表大脑，并完成 AI 大脑前后端模块化重构；全站六大 Tab 反哺华尔街微结构指标、去 Yahoo 单点拦截兜底与 P0 漏读/MA20 空值修复；策略与风控模块 2 新增「本次反弹撤退雷达」（含境内东财股吧情绪源与诚实缺数标注）；新增全站可配置信息提示弹框；修复腾讯行情兜底未解析 IOPV；修复核心缓存长期陈旧与休市误报；细节优化 |
 | 2026-12-25 | 资金流新增 CFTC 全球资产投机持仓；纳指 ETF V2 支持美股休市日境内定价；策略与风控新增量化美股买卖点分析系统；QQQ 三大稳健策略组件上线并统一全站模块编号折叠；共享组件库与 `/api` 组件库页发布；细节优化 |
 | 2026-12-24 | 新增多策略回测与实盘加减仓引擎；策略库新增仅做多 Tab；顶部导航新增 A 股监控；修复 sharecode 透传回归；细节优化 |

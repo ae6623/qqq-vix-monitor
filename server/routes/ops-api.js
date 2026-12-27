@@ -73,6 +73,51 @@ function createOpsRoutes(ctx) {
       return;
     }
 
+    if (url.pathname === '/api/db/backups' || url.pathname.startsWith('/api/db/backups/')) {
+      const a = dbBackup.auth(req, url, '');
+      if (!a.ok) return send(res, a.status, JSON.stringify({ error: a.error }));
+      if (url.pathname === '/api/db/backups') {
+        if (req.method === 'GET') {
+          return send(res, 200, JSON.stringify({ ok: true, snapshots: dbBackup.listSnapshots() }), null, { 'Cache-Control': 'no-store' });
+        }
+        if (req.method === 'POST') {
+          try {
+            const snap = dbBackup.createSnapshot('manual');
+            const { cleanup, ...meta } = snap;
+            return send(res, 201, JSON.stringify({ ok: true, snapshot: meta }), null, { 'Cache-Control': 'no-store' });
+          } catch (e) {
+            return send(res, 500, JSON.stringify({ ok: false, error: '创建数据库快照失败：' + (e && e.message ? e.message : e) }));
+          }
+        }
+        return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+      }
+      if (req.method !== 'GET') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+      let name = '';
+      try { name = decodeURIComponent(url.pathname.slice('/api/db/backups/'.length)); } catch { name = ''; }
+      const file = dbBackup.resolveSnapshot(name);
+      if (!file) return send(res, 404, JSON.stringify({ error: '快照不存在' }));
+      let st;
+      try { st = fs.statSync(file); } catch {
+        return send(res, 404, JSON.stringify({ error: '快照不存在' }));
+      }
+      const meta = dbBackup.listSnapshots().find((s) => s.name === name) || {};
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.sqlite3',
+        'Content-Length': String(st.size),
+        'Content-Disposition': `attachment; filename="${name}"`,
+        'Cache-Control': 'no-store',
+        'X-DB-Backup-Sha256': meta.sha256 || '',
+        'X-DB-Backup-Integrity': meta.integrity || '',
+      });
+      const stream = fs.createReadStream(file);
+      stream.on('error', (e) => {
+        console.error('[db-backup] 快照读取失败:', e && (e.message || e));
+        try { res.destroy(); } catch { /* ignore */ }
+      });
+      stream.pipe(res);
+      return;
+    }
+
     if (url.pathname === '/api/db/backup' || url.pathname.startsWith('/api/db/backup/')) {
       if (req.method !== 'GET') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
       let pathToken = '';
