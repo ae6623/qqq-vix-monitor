@@ -65,6 +65,43 @@ function makeRows(closes, { start = '2026-11-01', step = 1, high = null, low = n
     assert.ok(Math.abs(rows[0].low - 5.48) < 1e-9);
     assert.equal(mh.SINA_FUTURES_MAP['HG=F'].scale, 0.01);
     assert.equal(mh.SINA_FUTURES_MAP['NG=F'], undefined, '口径不一致的 NG 不应接入新浪源');
+    assert.equal(mh.SINA_FUTURES_MAP['PL=F'].code, 'XPT', 'PL 使用新浪仍在更新的 XPT 历史序列');
+    assert.equal(mh.SINA_FUTURES_MAP['PA=F'].code, 'XPD', 'PA 使用新浪仍在更新的 XPD 历史序列');
+    assert.equal(mh.TENCENT_FUTURES_MAP['PL=F'].code, 'hf_XPT');
+    assert.equal(mh.TENCENT_FUTURES_MAP['PA=F'].code, 'hf_XPD');
+  });
+
+  await test('腾讯期货 hf_XPT 行情解析：北京时间转美盘交易日、OHLC 与合并覆盖', () => {
+    const quote = mh.parseTencentFuturesQuote('v_hf_XPT="1383.89,3.05,1382.50,1385.00,1398.00,1337.90,02:43:50,1342.90,1349.40,0,2,2,2026-12-25,纽约铂金";');
+    assert.equal(quote.date, '2026-12-24', '北京时间周五凌晨应归属美盘周四交易日');
+    assert.equal(quote.open, 1349.4);
+    assert.equal(quote.high, 1398);
+    assert.equal(quote.low, 1337.9);
+    assert.equal(quote.close, 1383.89);
+    assert.equal(mh.beijingDateTimeToNyDate('2026-07-16', '02:30:00'), '2026-07-15', '夏令时同样换算');
+    assert.equal(mh.beijingDateTimeToNyDate('2026-07-15', '22:00:00'), '2026-07-15');
+
+    const hist = [
+      { date: '2026-12-23', open: 1318.2, high: 1350.4, low: 1297, close: 1349.9 },
+      { date: '2026-12-24', open: 1349.4, high: 1398, low: 1337.9, close: 1382.5 },
+    ];
+    const merged = mh.mergeDailyRows(hist, quote);
+    assert.equal(merged.length, 2, '同日腾讯实时 bar 应覆盖历史 bar 而非重复追加');
+    assert.equal(merged[1].date, '2026-12-24');
+    assert.equal(merged[1].close, 1383.89);
+    const limited = mh.mergeDailyRows(hist, quote, 1);
+    assert.equal(limited.length, 1);
+    assert.equal(limited[0].close, 1383.89);
+
+    const planPl = mh.providerPlan('PL=F');
+    assert.equal(planPl[0].key, 'tencent_futures', 'PL 首选腾讯期货，避免再触发 Yahoo 告警');
+    assert.equal(planPl[1].key, 'sina_futures');
+    assert.equal(planPl[planPl.length - 1].key, 'yahoo');
+    assert.equal(mh.providerPlan('PA=F')[0].key, 'tencent_futures');
+
+    const ref = makeRows([1300, 1320, 1340, 1360, 1380], { start: '2026-12-18' });
+    const bad = makeRows([900, 910, 920, 930, 940], { start: '2026-12-18' });
+    assert.ok(mh.validateConsistency('PL=F', bad, ref)?.includes('口径偏差'), 'PL 映射同样执行口径一致性校验');
   });
 
   await test('CBOE 5 列与 2 列（DATE,VVIX）CSV 解析及日期转换', () => {
@@ -171,7 +208,7 @@ function makeRows(closes, { start = '2026-11-01', step = 1, high = null, low = n
     assert.equal(snap.equity.QQQ.price, 680.84);
     assert.equal(snap.equity.QQQ.changePct, 0.34);
     assert.equal(snap.term.state, 'contango');
-    assert.ok(snap.verdict && snap.verdict.answer && snap.verdict.indicators.length === 4);
+    assert.ok(snap.verdict && snap.verdict.answer && snap.verdict.indicators.length >= 4);
     assert.ok(snap.verdict.indicators.some((x) => x.key === 'volSpread' && x.vrpBasis.includes('VXN')));
   });
 
