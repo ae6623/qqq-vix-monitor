@@ -386,6 +386,9 @@ test('ETF 日线期望交易日按北京时间 15:05 收盘切换，并正确推
   assert.strictEqual(ka.deriveEtfAdjust(qfqBars), 'qfq');
   assert.strictEqual(ka.deriveEtfAdjust(qfqBars.concat([{ date: '2026-12-28', source: 'sina-raw' }])), 'qfq', 'qfq 历史追加单根新浪兜底不应误标为 raw');
   assert.strictEqual(ka.deriveEtfAdjust([
+    { date: '2026-12-24', source: '' }, { date: '2026-12-25', source: 'tencent-qfq' }, { date: '2026-12-28', source: 'sina-raw' },
+  ]), 'qfq', '旧库空 source 历史应按 qfq 口径处理');
+  assert.strictEqual(ka.deriveEtfAdjust([
     { date: '2026-12-24', source: 'sina-raw' },
     { date: '2026-12-25', source: 'tencent-qfq' },
   ]), 'raw', '以新浪历史为主时保持 raw');
@@ -395,8 +398,10 @@ test('ETF 日线期望交易日按北京时间 15:05 收盘切换，并正确推
     { date: '2026-12-25', close: 2.765 },
     { date: '2026-12-28', close: 2.723 },
   ];
-  const merged = ka.selectEtfFallbackRows(qfqBars, fallback);
-  assert.deepStrictEqual(merged.map((b) => b.date), ['2026-12-28'], 'qfq 历史下新浪兜底只能追加新交易日，不得覆盖历史');
+  const sixty = Array.from({ length: 60 }, (_, i) => ({ date: `2026-09-${String((i % 28) + 1).padStart(2, '0')}`, source: 'tencent-qfq' }))
+    .concat([{ date: '2026-12-25', source: 'tencent-qfq' }]);
+  const merged = ka.selectEtfFallbackRows(sixty, fallback);
+  assert.deepStrictEqual(merged.map((b) => b.date), ['2026-12-28'], '本地已有历史时新浪兜底只能追加新交易日，不得覆盖历史');
   assert.strictEqual(ka.selectEtfFallbackRows([], fallback).length, 3, '空库时新浪兜底应全量写入');
 });
 
