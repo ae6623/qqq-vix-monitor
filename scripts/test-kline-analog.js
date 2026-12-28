@@ -370,4 +370,34 @@ test('默认推演周期为未来 5 日', () => {
   assert.ok(ev.reasons.some((r) => r.includes('5日胜率')), `策略适配器默认应输出 5 日胜率：${ev.reasons.join(' | ')}`);
 });
 
+// 15. ETF 日线期望交易日与复权口径推导
+test('ETF 日线期望交易日按北京时间 15:05 收盘切换，并正确推导复权口径', () => {
+  const ka = require('../lib/kline-analog');
+  assert.strictEqual(ka.expectedLatestCnDailyDate(Date.UTC(2026, 11, 28, 7, 0)), '2026-12-25', '15:00 前应期望上一交易日');
+  assert.strictEqual(ka.expectedLatestCnDailyDate(Date.UTC(2026, 11, 28, 7, 5)), '2026-12-28', '15:05 后应期望当日收盘');
+  assert.strictEqual(ka.expectedLatestCnDailyDate(Date.UTC(2026, 11, 26, 10, 0)), '2026-12-25', '周六应期望周五');
+  assert.strictEqual(ka.expectedLatestCnDailyDate(Date.UTC(2026, 11, 27, 10, 0)), '2026-12-25', '周日应期望周五');
+  assert.strictEqual(ka.expectedLatestCnDailyDate(Date.UTC(2026, 11, 28, 15, 25)), '2026-12-28', '23:25 北京时间应期望当日');
+
+  const qfqBars = [
+    { date: '2026-12-24', source: 'tencent-qfq' },
+    { date: '2026-12-25', source: 'tencent-qfq' },
+  ];
+  assert.strictEqual(ka.deriveEtfAdjust(qfqBars), 'qfq');
+  assert.strictEqual(ka.deriveEtfAdjust(qfqBars.concat([{ date: '2026-12-28', source: 'sina-raw' }])), 'qfq', 'qfq 历史追加单根新浪兜底不应误标为 raw');
+  assert.strictEqual(ka.deriveEtfAdjust([
+    { date: '2026-12-24', source: 'sina-raw' },
+    { date: '2026-12-25', source: 'tencent-qfq' },
+  ]), 'raw', '以新浪历史为主时保持 raw');
+
+  const fallback = [
+    { date: '2026-12-24', close: 2.768 },
+    { date: '2026-12-25', close: 2.765 },
+    { date: '2026-12-28', close: 2.723 },
+  ];
+  const merged = ka.selectEtfFallbackRows(qfqBars, fallback);
+  assert.deepStrictEqual(merged.map((b) => b.date), ['2026-12-28'], 'qfq 历史下新浪兜底只能追加新交易日，不得覆盖历史');
+  assert.strictEqual(ka.selectEtfFallbackRows([], fallback).length, 3, '空库时新浪兜底应全量写入');
+});
+
 console.log(`\nResult: ${passed} tests passed.`);
