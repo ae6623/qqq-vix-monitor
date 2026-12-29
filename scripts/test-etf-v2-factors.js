@@ -1006,11 +1006,16 @@ test('走廊因子：beta 贡献闭合（基础因子 = β_eff·D_pre，高溢�
   const hb = highBetaEntry(entries);
   near(baseSum + hb.contributionPct, it.effectiveBeta * 1.0, 0.011, '基础 + 钝化 Beta = β_eff·D_pre');
   near(sumContrib(entries), it.adjEstPct, 0.011, 'open 合计闭合');
-  assert.ok(highBetaEntry(it.factorBreakdown.open) && corridorEntry(it.factorBreakdown.open) && peerEntry(it.factorBreakdown.open));
+  assert.ok(highBetaEntry(it.factorBreakdown.open) && corridorEntry(it.factorBreakdown.open));
+  assert.equal(cfgMod.FACTORS.find((f) => f.id === 'peer_spread_100_300').enabled, false, '静态价差默认关闭防同指数割裂');
 });
 
-test('价差因子：国泰-华夏价差 <1.5pp 偏多国泰/偏空华夏，>3.5pp 反向，159509 置 0', () => {
-  const low = engine.computeForecastV2Model(corridorInput({ p513100: 11.5, p513300: 10.5 }));
+test('价差因子：默认关闭防同指数割裂；显式启用时国泰-华夏价差 <1.5pp 偏多国泰/偏空华夏，>3.5pp 反向，159509 置 0', () => {
+  const peerEnabledCfg = {
+    ...cfgMod,
+    FACTORS: cfgMod.FACTORS.map((f) => (f.id === 'peer_spread_100_300' ? { ...f, enabled: true } : f)),
+  };
+  const low = engine.computeForecastV2Model(corridorInput({ p513100: 11.5, p513300: 10.5, factorConfig: peerEnabledCfg }));
   const e100 = peerEntry(low.items.find((x) => x.code === '513100').factorBreakdown.open);
   const e300 = peerEntry(low.items.find((x) => x.code === '513300').factorBreakdown.open);
   const e159 = peerEntry(low.items.find((x) => x.code === '159509').factorBreakdown.open);
@@ -1020,7 +1025,7 @@ test('价差因子：国泰-华夏价差 <1.5pp 偏多国泰/偏空华夏，>3.5
   assert.equal(e159.signalPct, 0);
   assert.equal(e159.meta.excluded, true);
 
-  const high = engine.computeForecastV2Model(corridorInput({ p513100: 17.0, p513300: 12.0 }));
+  const high = engine.computeForecastV2Model(corridorInput({ p513100: 17.0, p513300: 12.0, factorConfig: peerEnabledCfg }));
   const h100 = peerEntry(high.items.find((x) => x.code === '513100').factorBreakdown.open);
   const h300 = peerEntry(high.items.find((x) => x.code === '513300').factorBreakdown.open);
   near(h100.signalPct, -0.22, 1e-4, '高价差上限 -0.22');
@@ -1479,7 +1484,8 @@ test('美股连休：effQqqDate < prevCnTradeDate → qqq_regular_base 已定价
     assert.equal(extOpen.weightBase, 0);
     assert.equal(extOpen.contributionPct, 0);
     assert.equal(it.factorBreakdown.open.find((x) => x.id === 'premium_corridor_reversion').weightBase, 1);
-    assert.equal(it.factorBreakdown.open.find((x) => x.id === 'peer_spread_100_300').weightBase, 1);
+    const peerOpen = it.factorBreakdown.open.find((x) => x.id === 'peer_spread_100_300');
+    if (peerOpen) assert.equal(peerOpen.weightBase, 1);
     const volOpen = it.factorBreakdown.open.find((x) => x.id === 'volume_turnover_regime');
     if (volOpen) assert.equal(volOpen.weightBase, 0.75);
     const lofOpen = it.factorBreakdown.open.find((x) => x.id === 'lof_161130_anchor');
