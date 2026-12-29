@@ -65,15 +65,9 @@
       hasQqq: true, tickerId: 'leadingTicker',
     },
     {
-      href: '/flows', label: '资金流与仓位', aliases: ['/cta.html', '/institutional.html'],
-      title: '资金流与仓位', titleSub: 'Positioning & Flows',
-      sub: 'CTA 趋势与系统性仓位 · 跨资产/品种动量 · CFTC 机构持仓与全球资产投机资金持仓',
-      hasQqq: true, tickerId: 'ctaTicker',
-    },
-    {
-      href: '/liquidity', label: '美元流动性与利率', aliases: ['/liquidity.html', '/fed.html', '/buybacks.html'],
-      title: '美元流动性', titleSub: '与利率',
-      sub: '美联储路径与双重使命 · 净流动性 / SOFR / TGA / RRP · 收益率曲线 · 信贷 · 日元套息 · 美债回购',
+      href: '/liquidity', label: '流动性与资金流', aliases: ['/liquidity.html', '/fed.html', '/buybacks.html', '/cta.html', '/institutional.html', '/flows.html'],
+      title: '流动性与资金流', titleSub: 'Liquidity & Flows',
+      sub: '美联储 · 净流动性 / SOFR / TGA / RRP · 收益率曲线 · 美债回购 · CTA 动量与仓位 · CFTC 机构与投机持仓',
       hasQqq: true, tickerId: 'liqTicker',
     },
     {

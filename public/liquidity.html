@@ -448,6 +448,90 @@
   </section>
   </section>
 
+  
+  <!-- 原「资金流与仓位」Tab 全量并入（CTA 动量 + CFTC 机构与全球资产投机持仓） -->
+  <section id="ctaVerdict" class="card liq-card cta-verdict-card">
+    <div class="cta-verdict-head">
+      <div>
+        <div class="eyebrow">CTA LONG / SHORT VERDICT · 四维指标综合判定</div>
+        <h2>CTA 当前做多 / 做空趋势判断</h2>
+      </div>
+      <div class="cta-verdict-badge-wrap">
+        <div class="cta-verdict-badge" id="ctaVerdictBadge">--</div>
+        <div class="cta-verdict-score" id="ctaVerdictScore">方向票 --</div>
+      </div>
+    </div>
+    <div class="cta-verdict-grid" id="ctaVerdictGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+    <div class="cta-verdict-summary" id="ctaVerdictSummary">加载中…</div>
+  </section>
+
+  <section id="ctaRegime" class="card liq-card cta-regime-card">
+    <div class="cta-regime-head">
+      <div>
+        <div class="eyebrow">CTA TREND TEMPERATURE · 股指 / 利率 / 商品 / 外汇</div>
+        <h2>跨资产趋势温度</h2>
+        <p class="cta-regime-note" id="ctaRegimeNote">加载中…</p>
+      </div>
+      <div class="cta-regime-badge" id="ctaRegimeBadge">--</div>
+    </div>
+    <div class="cta-flow-banner" id="ctaFlowBanner">加载中…</div>
+    <div class="cta-regime-grid" id="ctaRegimeGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+  </section>
+
+  <section id="ctaSignals" class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">CROSS-ASSET MOMENTUM · 趋势分 / 突破 / 波动权重</div>
+        <h2>CTA 品种信号</h2>
+      </div>
+    </div>
+    <div class="liq-table-wrap">
+      <table class="liq-table cta-table">
+        <thead>
+          <tr><th>品种</th><th>最新</th><th>5日</th><th>趋势分 · 倾向</th><th>有效仓位 · 流向</th><th>波动 / 权重</th><th>20日突破</th></tr>
+        </thead>
+        <tbody id="ctaTable">
+          <tr><td colspan="7" class="liq-loading">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="liq-split">趋势分 = 收盘价相对 20 / 60 / 120 日均线各 ±1 汇总（−3 ~ +3）；有效仓位 = 趋势分 ÷ 3 × 波动权重（−1.5 ~ +1.5），5 日流向 = 当前有效仓位 − 5 个交易日前，&gt; 0 为净买入、&lt; 0 为净卖出；波动权重 = clip(12% ÷ 20 日年化波动率, 0.2, 1.5)；20 日突破 = 收盘价是否创 20 日新高 / 新低。点击任一品种展开价格、均线、触发位与 QQQ 联动。</div>
+  </section>
+
+
+  <!-- 4. CFTC 机构持仓（迁自原机构页：中期聪明钱拥挤度） -->
+  <section id="cftc" class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">CFTC TRADERS IN FINANCIAL FUTURES · 周度官方期货持仓报告</div>
+        <h2>CFTC 华尔街机构真实持仓（资管 vs 对冲基金）</h2>
+      </div>
+      <div class="inst-asof-chip" id="cotAsOfChip">报告截至 --</div>
+    </div>
+    <div class="liq-table-wrap">
+      <table class="liq-table inst-cot-table">
+        <thead>
+          <tr><th>期货合约</th><th>资管净头寸（周变 / 1Y分位）</th><th>对冲基金净头寸（周变 / 1Y分位）</th><th>总持仓量 (OI)</th><th>分析含义</th></tr>
+        </thead>
+        <tbody id="instCotTable">
+          <tr><td colspan="5" class="liq-loading">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="liq-split">Asset Managers（养老金/共同基金/长线资管）与 Leveraged Funds（对冲基金/CTA）每周二截面、周五发布。点击任意合约展开近 52 周对冲基金净头寸（千手）与 QQQ 叠加对比。</div>
+  </section>
+
+  <!-- 5. CFTC 全球资产投机资金持仓（TFF · Leveraged Funds + Disaggregated · Managed Money） -->
+  <section id="cftcSpeculative" class="card liq-card" data-fold-title="CFTC | 全球资产投机资金持仓" data-fold-sub="金融资产 TFF · Leveraged Funds（纳斯达克100 / 标普500 / BTC / 10年期美债） + 大宗商品 Disaggregated · Managed Money（WTI原油 / 天然气 / 钯金 / 玉米） · 5年分位与最近52周净头寸">
+    <div id="cftcSpecRoot">
+      <div class="liq-loading">加载中…</div>
+    </div>
+  </section>
+
   <footer class="foot">
     <div class="foot-grid">
       <div>

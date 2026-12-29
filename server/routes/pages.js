@@ -101,7 +101,7 @@ function createPagesRoutes(ctx) {
     }
 
     if (url.pathname === '/flows' || url.pathname === '/flows/') {
-      return serveShellPage(req, res, 'flows.html');
+      return sendClientRedirect(res, '/liquidity', '#ctaVerdict');
     }
 
     // 旧 Tab 路由兼容：客户端跳转保留 query，并落到新 Tab 对应折叠节点
