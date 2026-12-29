@@ -9,16 +9,24 @@
 
   const GROUPS = [
     {
-      id: 'm5GroupQuant',
-      eyebrow: '01 · QUANT',
-      title: '量化信号与策略执行',
-      sub: '三周期买卖点 · 24 套策略 · 触发价 · 回补路径 · 五档仓位',
-      ids: ['m5ChandongSignal', 'm5StrategyLab', 'm5Levels', 'm5Paths', 'm5Tiers'],
+      id: 'm5GroupChandong',
+      eyebrow: '01 · BUY / SELL',
+      title: '量化 · 美股买卖点分析系统',
+      sub: '周/日/30F 三周期共振 · 相似 K 线形态推演 · 主力红线',
+      ids: ['m5ChandongSignal'],
       defaultOpen: true,
     },
     {
+      id: 'm5GroupStrategyLab',
+      eyebrow: '02 · STRATEGY LAB',
+      title: '多策略回测与实盘加减仓引擎',
+      sub: '26 套量化策略 · 精准触发价 · 实盘加减仓',
+      ids: ['m5StrategyLab'],
+      defaultOpen: false,
+    },
+    {
       id: 'm5GroupStructure',
-      eyebrow: '02 · INTERNALS',
+      eyebrow: '03 · INTERNALS',
       title: '市场结构与领先板块',
       sub: 'SOXX/SOXL · Mag7+MU · 广度 · 风格因子',
       ids: ['leadSemi', 'leadMag7', 'leadBreadth', 'leadStyle'],
@@ -26,15 +34,15 @@
     },
     {
       id: 'm5GroupVerdict',
-      eyebrow: '03 · VERDICT',
-      title: '总控结论与信号灯',
-      sub: '结论 · 仓位 · 五维灯 · 盘前告警',
-      ids: ['m5Hero', 'm5VolAlerts'],
+      eyebrow: '04 · VERDICT & EXEC',
+      title: '总控结论 · 信号灯与仓位执行',
+      sub: '结论 · 五维灯 · 触发价与安全池 · 回补路径 · 五档仓位 · 盘前告警',
+      ids: ['m5Hero', 'm5Levels', 'm5Paths', 'm5Tiers', 'm5VolAlerts'],
       defaultOpen: false,
     },
     {
       id: 'm5GroupVol',
-      eyebrow: '04 · VOLATILITY',
+      eyebrow: '05 · VOLATILITY',
       title: '波动率与情绪全景',
       sub: 'CNN 恐惧贪婪 · 实时波动率 · 风控状态 · VIX 叠加 · 期限结构 · 告警规则',
       ids: ['fngHero', 'pulse', 'volVerdictCard', 'volOverlay', 'volCards', 'volTerm', 'volIntraday', 'volAlerts', 'volRules'],
@@ -42,18 +50,10 @@
     },
     {
       id: 'm5GroupLeading',
-      eyebrow: '05 · LEADING',
-      title: '纳指先行与风险环境',
-      sub: '四维先行 · 撤退雷达 · 驱动力拆解',
-      ids: ['leadVerdict', 'm5RetreatRadar', 'm5RallyDriver'],
-      defaultOpen: false,
-    },
-    {
-      id: 'm5GroupMacro',
-      eyebrow: '06 · MACRO & NEWS',
-      title: '均线宏观与动态归因',
-      sub: 'MA200 · 波动率 · 宏观三灯 · 金融 AI 动态 · 口径说明',
-      ids: ['m5Charts', 'm5Macro', 'volNews', 'globalGlossary'],
+      eyebrow: '06 · LEADING & MACRO',
+      title: '纳指先行 · 撤退雷达与宏观动态',
+      sub: '四维先行 · 撤退雷达 · 驱动力拆解 · MA200 · 宏观三灯 · 金融 AI 动态',
+      ids: ['leadVerdict', 'm5RetreatRadar', 'm5RallyDriver', 'm5Charts', 'm5Macro', 'volNews', 'globalGlossary'],
       defaultOpen: false,
     },
   ];
@@ -141,9 +141,16 @@
         node.querySelectorAll('.site-fold-head-empty').forEach((el) => el.classList.remove('site-fold-head-empty'));
         node.querySelectorAll('.site-fold-head-keep').forEach((el) => el.classList.remove('site-fold-head-keep'));
 
-        const subNum = `${String(masonry.children.length + 1).padStart(2, '0')}-${idx + 1}`;
         const h = node.querySelector('h2, h3');
         const modTitle = node.getAttribute('data-fold-title') || (h ? h.textContent.trim() : (node.id || `子模块 ${idx + 1}`));
+        if (nodes.length === 1) {
+          // 单模块直接提升至一级瀑布流卡，零多余子嵌套
+          if (h && (h.textContent.trim() === g.title || h.textContent.trim() === modTitle)) h.classList.add('m5-dup-h2');
+          inner.appendChild(node);
+          idToTile.set(node.id, tile);
+          return;
+        }
+        const subNum = `${String(masonry.children.length + 1).padStart(2, '0')}-${idx + 1}`;
         if (h && h.textContent.trim() === modTitle) h.classList.add('m5-dup-h2');
         const det = document.createElement('details');
         det.className = 'm5-submod';

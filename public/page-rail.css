@@ -272,6 +272,6 @@ html[data-pack="v1"] .main-wrap > .sfc-module {
 }
 @media (max-width: 720px) {
   :root {
-    --shell-pad-x: 12px;
+    --shell-pad-x: 6px;
   }
 }
