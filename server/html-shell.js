@@ -23,10 +23,10 @@ const BASE_JS = ['core/app-runtime.js', 'core/dom-utils.js', 'core/api-client.js
 const PAGE_SHELL = {
   'etf.html': {
     etfPeers: true,
-    css: ['vol.css', 'liquidity.css', 'etf.css', 'site-forecast.css', 'site-hero-bs.css'],
+    css: ['vol.css', 'liquidity.css', 'etf.css', 'site-forecast.css', 'site-hero-bs.css', 'm5-masonry.css'],
     postThemeCss: ['etf-diff.css', 'etf-review.css', 'qqq-top3-strategy.css', 'kline-analog.css', 'etf-midterm.css'],
     preJs: ['etf-pack-cache.js'],
-    js: ['site-hero-bs.js', 'etf-diff.js', 'kline-analog.js', 'site-forecast.js', 'etf-review.js', 'modules/etf/etf-format.js', 'modules/etf/etf-render.js', 'modules/etf/etf-forecast.js', 'modules/etf/etf-kill5d.js', 'modules/etf/etf-charts.js', 'etf.js', 'modules/etf-peers/peers-utils.js', 'etf-peers.js', 'qqq-top3-strategy.js', 'etf-midterm.js'],
+    js: ['site-hero-bs.js', 'site-masonry.js', 'etf-diff.js', 'kline-analog.js', 'site-forecast.js', 'etf-review.js', 'modules/etf/etf-format.js', 'modules/etf/etf-render.js', 'modules/etf/etf-forecast.js', 'modules/etf/etf-kill5d.js', 'modules/etf/etf-charts.js', 'etf.js', 'modules/etf-peers/peers-utils.js', 'etf-peers.js', 'qqq-top3-strategy.js', 'etf-midterm.js'],
   },
   'index.html': {
     css: ['vol.css', 'liquidity.css', 'leading.css', 'retreat-radar.css', 'rally-driver.css', 'strategy-lab.css', 'chandong-signal.css', 'kline-analog.css', 'market-panels.css', 'site-hero-bs.css', 'm5-masonry.css'],
@@ -49,24 +49,25 @@ const PAGE_SHELL = {
     js: ['market-panels.js', 'cta.js', 'cftc-speculative.js', 'flows.js'],
   },
   'liquidity.html': {
-    css: ['vol.css', 'liquidity.css', 'fed.css', 'buybacks.css', 'cta.css', 'market-panels.css', 'cftc-speculative.css', 'commodities.css'],
-    js: ['liquidity.js', 'fed.js', 'buybacks.js', 'market-panels.js', 'cta.js', 'cftc-speculative.js', 'flows.js', 'commodities.js'],
+    css: ['vol.css', 'liquidity.css', 'fed.css', 'buybacks.css', 'cta.css', 'market-panels.css', 'cftc-speculative.css', 'commodities.css', 'm5-masonry.css'],
+    js: ['site-masonry.js', 'liquidity.js', 'fed.js', 'buybacks.js', 'market-panels.js', 'cta.js', 'cftc-speculative.js', 'flows.js', 'commodities.js'],
   },
   'commodities.html': {
     css: ['vol.css', 'liquidity.css', 'commodities.css'],
     js: ['commodities.js'],
   },
   'lihuo.html': {
-    css: ['vol.css', 'liquidity.css', 'lihuo.css'],
-    js: ['lihuo.js'],
+    css: ['vol.css', 'liquidity.css', 'lihuo.css', 'm5-masonry.css'],
+    js: ['site-masonry.js', 'lihuo.js'],
   },
   'ashare.html': {
-    css: ['vol.css', 'ashare.css'],
-    js: ['ashare.js'],
+    css: ['vol.css', 'ashare.css', 'm5-masonry.css'],
+    js: ['site-masonry.js', 'ashare.js'],
   },
   'factory.html': {
-    css: ['vol.css', 'liquidity.css', 'indicator-brain.css', 'data-lineage-graph.css', 'factory.css'],
+    css: ['vol.css', 'liquidity.css', 'indicator-brain.css', 'data-lineage-graph.css', 'factory.css', 'm5-masonry.css'],
     js: [
+      'site-masonry.js',
       'modules/brain/brain-shared.js',
       'modules/brain/brain-chains.js',
       'modules/brain/brain-cio.js',

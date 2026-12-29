@@ -266,58 +266,50 @@
   max-width: 520px;
 }
 
-.rr-stem-top {
-  height: 22px;
-  display: flex;
-  justify-content: center;
-  align-items: stretch;
-}
-
-.rr-stem-top::before {
-  content: "";
-  width: 1.5px;
-  background: var(--c-border-strong);
-}
-
-.rr-row-mid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 268px minmax(0, 1fr);
-  align-items: center;
-  gap: 0;
-}
-
-.rr-mid-left,
-.rr-mid-right {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.rr-mid-left .rr-dim-card,
-.rr-mid-right .rr-dim-card {
-  width: 100%;
-}
-
+/* 紧凑仪表盘布局：替换原十字星状连线雷达 */
+.rr-stem-top,
+.rr-stem-bottom,
 .rr-mid-left::after,
 .rr-mid-right::before {
-  content: "";
-  flex: 0 0 22px;
-  height: 1.5px;
-  background: var(--c-border-strong);
+  display: none !important;
 }
-
+.rr-row-mid {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  margin-top: 10px;
+}
 .rr-hub {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  position: relative;
+  order: -1;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--c-border);
+  background: rgba(15, 23, 42, 0.45);
 }
-
 .rr-gauge-wrap {
-  position: relative;
-  width: 218px;
-  height: 218px;
+  width: 156px;
+  height: 156px;
+}
+.rr-row-top {
+  margin-bottom: 10px;
+}
+.rr-row-top .rr-dim-card {
+  width: 100%;
+  max-width: none;
+}
+.rr-row-bot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+@media (max-width: 960px) {
+  .rr-row-mid,
+  .rr-row-bot {
+    grid-template-columns: 1fr;
+  }
+}
   display: flex;
   align-items: center;
   justify-content: center;
