@@ -1,0 +1,249 @@
+/* 全站共享首屏「模块 0」极简 B/S 信号大屏（全语义 Token，适配默认与五主题页，零硬编码 Hex） */
+
+.shbs-root {
+  width: 100%;
+  margin: 0 0 18px;
+  box-sizing: border-box;
+}
+
+.shbs-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 128px);
+  border-radius: 16px;
+  border: 1px solid var(--c-border);
+  background: var(--c-surface);
+  padding: 16px 20px 18px;
+  box-sizing: border-box;
+  gap: 14px;
+}
+
+.shbs-shell.is-buy {
+  border-color: var(--c-up);
+}
+
+.shbs-shell.is-sell {
+  border-color: var(--c-down);
+}
+
+.shbs-shell.is-collapsed {
+  min-height: 0;
+  padding: 10px 16px;
+}
+
+.shbs-shell.is-collapsed .shbs-body {
+  display: none;
+}
+
+.shbs-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.shbs-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--c-muted);
+}
+
+.shbs-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shbs-mini-pill {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.shbs-mini-pill.is-buy {
+  background: var(--c-up-bg);
+  color: var(--c-up);
+  border: 1px solid var(--c-up);
+}
+
+.shbs-mini-pill.is-sell {
+  background: var(--c-down-bg);
+  color: var(--c-down);
+  border: 1px solid var(--c-down);
+}
+
+.shbs-toggle {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--c-border);
+  background: transparent;
+  color: var(--c-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.shbs-toggle:hover {
+  color: var(--c-accent);
+  border-color: var(--c-accent);
+}
+
+.shbs-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+/* 1 放上面：超大主信号 B/S 大块 */
+.shbs-hero {
+  flex: 1.4 1 auto;
+  min-height: 240px;
+  border-radius: 14px;
+  border: 2px solid var(--c-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 16px;
+  gap: 8px;
+}
+
+.shbs-hero.is-buy {
+  background: var(--c-up-bg);
+  border-color: var(--c-up);
+  color: var(--c-up);
+}
+
+.shbs-hero.is-sell {
+  background: var(--c-down-bg);
+  border-color: var(--c-down);
+  color: var(--c-down);
+}
+
+.shbs-hero-letter {
+  font-size: clamp(92px, 16vw, 172px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.shbs-hero-tag {
+  font-size: clamp(16px, 2.2vw, 22px);
+  font-weight: 700;
+  color: var(--c-text);
+}
+
+.shbs-hero-sub {
+  font-size: 13px;
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2 放下面：横向三栏分项 B/S 卡片 */
+.shbs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.shbs-card {
+  border-radius: 12px;
+  border: 1.5px solid var(--c-border);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.shbs-card.is-buy {
+  background: var(--c-up-bg);
+  border-color: var(--c-up);
+  color: var(--c-up);
+}
+
+.shbs-card.is-sell {
+  background: var(--c-down-bg);
+  border-color: var(--c-down);
+  color: var(--c-down);
+}
+
+.shbs-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.shbs-card-title {
+  font-weight: 700;
+  color: var(--c-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shbs-card-tag {
+  font-size: 11px;
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+
+.shbs-card-letter {
+  font-size: clamp(46px, 6vw, 72px);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.shbs-card-sub {
+  font-size: 12px;
+  color: var(--c-muted);
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.shbs-scroll-btn {
+  align-self: center;
+  padding: 7px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--c-border);
+  background: transparent;
+  color: var(--c-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.shbs-scroll-btn:hover {
+  color: var(--c-accent);
+  border-color: var(--c-accent);
+}
+
+@media (max-width: 760px) {
+  .shbs-shell {
+    min-height: calc(100vh - 110px);
+    padding: 12px 12px 14px;
+    gap: 10px;
+  }
+  .shbs-hero {
+    min-height: 180px;
+    padding: 18px 12px;
+  }
+  .shbs-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .shbs-card {
+    padding: 10px 12px;
+  }
+}
