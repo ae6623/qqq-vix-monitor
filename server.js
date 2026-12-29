@@ -282,6 +282,11 @@ async function restartDeploy(deploy) {
 
 async function restartSelf({ reason = 'manual', savedKeys = [], deploy = null } = {}) {
   if (restart.inProgress) return;
+  // 平台托管实例禁止非部署类进程重启：旧进程 exit 会被平台回收容器，新进程无法接管，应用层整体超时。
+  if (!deploy && runtimeInfo.isPlatformManaged()) {
+    console.warn('[restart] 平台托管实例不支持进程内重启，已忽略（请通过平台重新部署）');
+    return;
+  }
   restart.inProgress = true;
   if (deploy && (deploy.kind === 'deploy' || deploy.kind === 'rollback')) {
     return restartDeploy(deploy);
@@ -356,6 +361,7 @@ function dispatch(req, res) {
     PUBLIC_DIR,
     restart,
     scheduleRestart,
+    platformManaged: runtimeInfo.isPlatformManaged(),
     getMemoryInfo,
     cacheStats,
     getState,

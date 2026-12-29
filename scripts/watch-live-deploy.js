@@ -77,7 +77,19 @@ async function fetchLiveVersion(baseUrl, sharecode) {
 let lastFailAt = 0;
 let lastHealAt = 0;
 
+function isPlatformHost(baseUrl) {
+  try {
+    return new URL(baseUrl).hostname.toLowerCase().endsWith('.app.workbuddy.host');
+  } catch {
+    return false;
+  }
+}
+
 async function checkOnce(opts) {
+  if (isPlatformHost(opts.baseUrl)) {
+    console.log(`[watch-deploy ${nowTag()}] 目标为平台托管实例（${opts.baseUrl}），平台不支持进程替换式热更新重启，跳过自动补推`);
+    return { ok: true, action: 'skip_platform' };
+  }
   const git = getLocalGitInfo();
   if (!git.ok) {
     console.error(`[watch-deploy ${nowTag()}] 读取本地 git 失败: ${git.error}`);

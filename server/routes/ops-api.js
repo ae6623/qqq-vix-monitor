@@ -56,6 +56,9 @@ function createOpsRoutes(ctx) {
 
     if (url.pathname === '/api/restart') {
       if (req.method !== 'POST') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+      if (ctx.platformManaged) {
+        return send(res, 409, JSON.stringify({ ok: false, error: '平台托管实例不支持进程内重启（父进程退出会被平台回收导致应用层卡死），请通过平台重新部署' }));
+      }
       if (ctx.restart.inProgress || ctx.restart.scheduled) return send(res, 409, JSON.stringify({ error: '服务正在重启，请稍候' }));
       const now = Date.now();
       const cooldownMs = 30000;
@@ -189,19 +192,22 @@ function createOpsRoutes(ctx) {
           if (!updates) return send(res, 400, JSON.stringify({ error: '缺少 key/value 或 updates' }));
           const group = body && typeof body.group === 'string' ? body.group : null;
           const result = config.saveConfigBatch(updates, { group, reason: 'config-save' });
+          const blockedRestart = !!result.needsRestart && !!ctx.platformManaged;
           const payload = {
             ok: true,
             saved: result.saved,
             unchanged: !!result.unchanged,
             needsRestart: !!result.needsRestart,
-            restarting: !!result.needsRestart,
-            autoRestart: !!result.needsRestart,
+            restarting: !!result.needsRestart && !blockedRestart,
+            autoRestart: !!result.needsRestart && !blockedRestart,
+            restartSkipped: blockedRestart ? 'platform-managed' : undefined,
+            restartNote: blockedRestart ? '平台托管实例不支持进程内重启，配置已保存，请通过平台重新部署使其生效' : undefined,
             pid: process.pid,
             items: config.listConfig(),
             envFile: '.env',
             status: config.configStatus(),
           };
-          if (result.needsRestart) {
+          if (result.needsRestart && !blockedRestart) {
             send(res, 200, JSON.stringify(payload));
             res.on('finish', () => ctx.scheduleRestart({ reason: 'config-save', savedKeys: result.saved }));
             return;

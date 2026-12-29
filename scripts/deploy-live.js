@@ -51,6 +51,14 @@ function parseArgs(argv) {
   return out;
 }
 
+function isPlatformHost(origin) {
+  try {
+    return new URL(origin).hostname.toLowerCase().endsWith('.app.workbuddy.host');
+  } catch {
+    return false;
+  }
+}
+
 function parseTarget(raw, shareOverride) {
   let u;
   try { u = new URL(String(raw || '')); } catch { u = new URL('http://' + String(raw || '')); }
@@ -95,6 +103,9 @@ async function main() {
   const releaseScript = path.join(ROOT, 'scripts', 'release.js');
   const token = readToken();
   const target = parseTarget(args.url, args.sharecode);
+  if (isPlatformHost(target.origin)) {
+    throw new Error('平台托管实例（*.app.workbuddy.host）不支持热更新重启：旧进程退出会被平台回收容器，新进程无法接管，应用层会整体卡死。请使用平台重新部署发布。');
+  }
   await preflight(target, token);
 
   const childArgs = [releaseScript, '--url', args.url, '--path-token', ...args.forward];
