@@ -45,14 +45,101 @@
     } catch {}
   }
 
-  function buildEtfModel(etfJson) {
+  function buildMiniKlineSvg(bars, opts) {
+    const arr = (Array.isArray(bars) ? bars : []).filter((b) => b && Number.isFinite(Number(b.close ?? b.v))).slice(-22);
+    if (arr.length < 3) return '';
+    const W = (opts && opts.w) || 260;
+    const H = (opts && opts.h) || 110;
+    const padL = 6;
+    const padR = 42;
+    const padT = 10;
+    const padB = 18;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const norm = arr.map((b, i) => {
+      const close = Number(b.close ?? b.v);
+      const prevC = i > 0 ? Number(arr[i - 1].close ?? arr[i - 1].v) : close;
+      const open = Number.isFinite(Number(b.open)) ? Number(b.open) : prevC;
+      const high = Number.isFinite(Number(b.high)) ? Number(b.high) : Math.max(open, close);
+      const low = Number.isFinite(Number(b.low)) ? Number(b.low) : Math.min(open, close);
+      const date = String(b.date || b.d || '').slice(5, 10);
+      return { open, high, low, close, date };
+    });
+    let minP = Infinity;
+    let maxP = -Infinity;
+    for (const b of norm) {
+      if (b.low < minP) minP = b.low;
+      if (b.high > maxP) maxP = b.high;
+    }
+    const span = Math.max(1e-6, maxP - minP);
+    const lo = minP - span * 0.08;
+    const hi = maxP + span * 0.08;
+    const yOf = (p) => padT + ((hi - p) / (hi - lo)) * plotH;
+    const step = plotW / norm.length;
+    const bodyW = Math.max(3, Math.min(9, step * 0.62));
+    const dec = (opts && opts.dec != null) ? opts.dec : (maxP < 20 ? 3 : 2);
+    const last = norm[norm.length - 1];
+    const first = norm[0];
+    const ret1m = first.close > 0 ? ((last.close / first.close) - 1) * 100 : null;
+
+    // 蜡烛 + MA5 折线
+    const candles = norm.map((b, i) => {
+      const cx = padL + (i + 0.5) * step;
+      const up = b.close >= b.open;
+      const cls = up ? 'is-up' : 'is-down';
+      const yH = yOf(b.high);
+      const yL = yOf(b.low);
+      const yO = yOf(b.open);
+      const yC = yOf(b.close);
+      const rectY = Math.min(yO, yC);
+      const rectH = Math.max(1.8, Math.abs(yC - yO));
+      return `<line class="shbs-k-wick ${cls}" x1="${cx.toFixed(1)}" y1="${yH.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${yL.toFixed(1)}"/>`
+        + `<rect class="shbs-k-body ${cls}" x="${(cx - bodyW / 2).toFixed(1)}" y="${rectY.toFixed(1)}" width="${bodyW.toFixed(1)}" height="${rectH.toFixed(1)}" rx="1"/>`;
+    }).join('');
+
+    const maPts = [];
+    for (let i = 0; i < norm.length; i++) {
+      const w = Math.min(5, i + 1);
+      let s = 0;
+      for (let k = i - w + 1; k <= i; k++) s += norm[k].close;
+      const cx = padL + (i + 0.5) * step;
+      maPts.push(`${cx.toFixed(1)},${yOf(s / w).toFixed(1)}`);
+    }
+    const lastY = yOf(last.close);
+    const retCls = ret1m != null && ret1m < 0 ? 'is-down' : 'is-up';
+    const retTxt = ret1m != null ? `近1月 ${ret1m >= 0 ? '+' : ''}${ret1m.toFixed(1)}%` : '近1月日K';
+
+    return `<div class="shbs-kline-wrap">
+      <div class="shbs-kline-head">
+        <span class="shbs-kline-lbl">近 1 月日 K</span>
+        <span class="shbs-kline-ret ${retCls}">${esc(retTxt)}</span>
+      </div>
+      <svg class="shbs-kline-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="近一个月日K线图">
+        <line class="shbs-k-grid" x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}"/>
+        <line class="shbs-k-grid" x1="${padL}" y1="${(padT + plotH / 2).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH / 2).toFixed(1)}"/>
+        <line class="shbs-k-grid" x1="${padL}" y1="${(padT + plotH).toFixed(1)}" x2="${W - padR}" y2="${(padT + plotH).toFixed(1)}"/>
+        <line class="shbs-k-last" x1="${padL}" y1="${lastY.toFixed(1)}" x2="${W - padR}" y2="${lastY.toFixed(1)}"/>
+        ${candles}
+        <polyline class="shbs-k-ma5" fill="none" points="${maPts.join(' ')}"/>
+        <text class="shbs-k-axis" x="${W - padR + 4}" y="${padT + 4}">${maxP.toFixed(dec)}</text>
+        <text class="shbs-k-axis is-spot" x="${W - padR + 4}" y="${Math.min(padT + plotH - 2, Math.max(padT + 10, lastY + 3)).toFixed(1)}">${last.close.toFixed(dec)}</text>
+        <text class="shbs-k-axis" x="${W - padR + 4}" y="${padT + plotH}">${minP.toFixed(dec)}</text>
+        <text class="shbs-k-date" x="${padL}" y="${H - 3}">${esc(first.date)}</text>
+        <text class="shbs-k-date" x="${W - padR}" y="${H - 3}" text-anchor="end">${esc(last.date)}</text>
+      </svg>
+    </div>`;
+  }
+
+  function buildEtfModel(etfJson, qqqAnalog) {
     const v2 = etfJson && etfJson.forecastV2;
+    const etfs = (etfJson && Array.isArray(etfJson.etfs)) ? etfJson.etfs : [];
     const items = (v2 && Array.isArray(v2.items)) ? v2.items : [];
     const liveItems = (v2 && v2.live && Array.isArray(v2.live.items)) ? v2.live.items : [];
     const codes = ['513100', '513300', '159509'];
     const fallbackNames = { '513100': '国泰纳指', '513300': '华夏纳指', '159509': '纳指科技' };
 
     const cards = codes.map((code) => {
+      const rawEtf = etfs.find((x) => x && x.code === code) || {};
       const it = items.find((x) => x && x.code === code) || {};
       const li = liveItems.find((x) => x && x.code === code) || {};
       const pct = Number.isFinite(li.adjLivePct)
@@ -72,6 +159,8 @@
         sig,
         tag,
         sub,
+        bars: Array.isArray(rawEtf.hist) ? rawEtf.hist : [],
+        dec: 3,
       };
     });
 
@@ -84,10 +173,13 @@
       ? (avgLive != null && avgLive > 0.15 ? '纳指 ETF 综合 · 偏多看涨' : '纳指 ETF 综合 · 震荡归 B')
       : '纳指 ETF 综合 · 偏空防守';
     const overallSub = `三标的 B:${bCount} / S:${sCount} · V2 实时均值 ${fmtPct(avgLive)}`;
+    const heroBars = (qqqAnalog && qqqAnalog.bars && Array.isArray(qqqAnalog.bars.active) && qqqAnalog.bars.active.length)
+      ? qqqAnalog.bars.active
+      : (etfJson && Array.isArray(etfJson.qqqHist) ? etfJson.qqqHist : []);
 
     return {
       kicker: '模块 0 · 纳指 ETF 极简信号大屏',
-      overall: { sig: overallSig, tag: overallTag, sub: overallSub },
+      overall: { sig: overallSig, tag: overallTag, sub: overallSub, bars: heroBars, dec: 2 },
       cards,
     };
   }
@@ -136,9 +228,10 @@
       : 'QQQ 策略综合 · 偏空防守';
     const overallSub = `三维度 B:${bCount} / S:${sCount}${Number.isFinite(qqqSpot) ? ` · QQQ $${qqqSpot.toFixed(2)}` : ''}`;
 
+    const heroBars = (analog && analog.bars && Array.isArray(analog.bars.active)) ? analog.bars.active : [];
     return {
       kicker: '模块 0 · QQQ 策略极简信号大屏',
-      overall: { sig: overallSig, tag: overallTag, sub: overallSub },
+      overall: { sig: overallSig, tag: overallTag, sub: overallSub, bars: heroBars, dec: 2 },
       cards,
     };
   }
@@ -147,15 +240,22 @@
     const ov = model.overall;
     const ovTone = ov.sig === 'B' ? 'is-buy' : 'is-sell';
     const ovCn = ov.sig === 'B' ? '买' : '卖';
+    const heroKlineHtml = buildMiniKlineSvg(ov.bars, { w: 460, h: 175, dec: ov.dec });
     const cardsHtml = model.cards.map((c) => {
       const tone = c.sig === 'B' ? 'is-buy' : 'is-sell';
       const cn = c.sig === 'B' ? '买' : '卖';
-      return `<div class="shbs-card ${tone}">
+      const klineHtml = buildMiniKlineSvg(c.bars, { w: 230, h: 108, dec: c.dec });
+      return `<div class="shbs-card ${tone}${klineHtml ? ' has-kline' : ''}">
         <div class="shbs-card-top">
           <span class="shbs-card-title">${esc(c.title)}</span>
           <span class="shbs-card-tag">${esc(c.tag)}</span>
         </div>
-        <div class="shbs-card-letter">${esc(c.sig)}<span class="shbs-letter-cn">${cn}</span></div>
+        ${klineHtml ? `<div class="shbs-card-split">
+          <div class="shbs-card-left">${klineHtml}</div>
+          <div class="shbs-card-right">
+            <div class="shbs-card-letter">${esc(c.sig)}<span class="shbs-letter-cn">${cn}</span></div>
+          </div>
+        </div>` : `<div class="shbs-card-letter">${esc(c.sig)}<span class="shbs-letter-cn">${cn}</span></div>`}
         <div class="shbs-card-sub">${esc(c.sub)}</div>
       </div>`;
     }).join('');
@@ -169,10 +269,13 @@
         </div>
       </div>
       <div class="shbs-body">
-        <div class="shbs-hero ${ovTone}">
-          <div class="shbs-hero-letter">${esc(ov.sig)}<span class="shbs-letter-cn">${ovCn}</span></div>
-          <div class="shbs-hero-tag">${esc(ov.tag)}</div>
-          <div class="shbs-hero-sub">${esc(ov.sub)}</div>
+        <div class="shbs-hero ${ovTone}${heroKlineHtml ? ' has-kline' : ''}">
+          ${heroKlineHtml ? `<div class="shbs-hero-left">${heroKlineHtml}</div>` : ''}
+          <div class="shbs-hero-right">
+            <div class="shbs-hero-letter">${esc(ov.sig)}<span class="shbs-letter-cn">${ovCn}</span></div>
+            <div class="shbs-hero-tag">${esc(ov.tag)}</div>
+            <div class="shbs-hero-sub">${esc(ov.sub)}</div>
+          </div>
         </div>
         <div class="shbs-grid">${cardsHtml}</div>
         <button type="button" class="shbs-scroll-btn" data-shbs-scroll>↓ 下滑查看下方全部详细模块</button>
@@ -184,8 +287,11 @@
     const collapsed = isCollapsed(mode);
     let model;
     if (mode === 'etf') {
-      const etfJson = await getJson('/api/etf');
-      model = buildEtfModel(etfJson);
+      const [etfJson, qqqAnalog] = await Promise.all([
+        getJson('/api/etf'),
+        getJson('/api/kline-analog?symbol=QQQ&window=30&horizon=5'),
+      ]);
+      model = buildEtfModel(etfJson, qqqAnalog);
     } else {
       const [chandong, radar, state, analog] = await Promise.all([
         getJson('/api/chandong?symbol=QQQ'),
