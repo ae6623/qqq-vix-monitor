@@ -8,6 +8,8 @@ PL/PA 期货改用腾讯数据源与旧源告警自动归档（`lib/data/market-
 
 # 更新说明（详细记录）
 
+部署令牌随发布目录持久化（本机部署 Skill `deploy.sh` + 发布目录 `.env` + specs/REQ/OpenSpec）：平台重部署会用发布目录 `.env` 覆盖容器配置，原发布目录 `.env` 缺 `DEPLOY_TOKEN`，导致每次重部署后 `deploy-live.js` 返回 503。现发布目录 `.env` 写入令牌（未跟踪、不入 git），`deploy.sh prepare` 增加 `sync_deploy_token()` 自动从本机 `.env` 同步，脚本输出/日志/文档均不含令牌明文；并通过线上 `POST /api/config` 为当前容器补写令牌，部署状态接口已恢复 200。详见 `docs/REQ-2026-12-29-部署令牌随发布目录持久化.md`。
+
 修复右上角版本徽标把平台部署误标为“旧版”（`lib/deploy/runtime-info.js` + `public/site-header.js` + 部署 Skill `deploy.sh` + specs/REQ/OpenSpec）：平台上传部署没有 `RELEASE.json`，`/api/version` 恒为 `legacy:true, commit:null`，前端把 `legacy` 渲染为 `v1.2.0 · 旧版`，且 `v1.2.0` 为长期不变的应用版本号，导致最新部署被误判为回退。现部署准备阶段写入发布目录 `BUILD_INFO.json`（commit/branch/builtAt），运行时在无 `RELEASE.json` 时回退读取并校验 commit 后输出到 `/api/version`；徽标有 commit 显示 `v1.2.0 · <commit7>`、无 commit 仅显示版本号，彻底移除“旧版”文案与警示色，标题注明“版本号为应用版本/平台托管部署”；`deploy.sh verify` 增加线上 commit 与 HEAD 对齐校验。验收：`node --check`、`node --check lib/deploy/runtime-info.js` 通过，临时 BUILD_INFO 下 `/api/version` 返回 commit，重部署后线上 commit=HEAD。详见 `docs/REQ-2026-12-29-右上角版本徽标误报旧版修复.md`。
 
 修复线上版本自愈巡检脚本 legacy 误判（`scripts/watch-live-deploy.js` + specs/REQ/OpenSpec）：原脚本把平台上传部署必然产生的 `legacy:true, commit:null` 当成版本漂移，本机常驻守护每 300s 触发一次 `deploy-live.js` 热更新；热更新“旧进程退出、子进程接管”在平台沙箱中会导致应用层全部超时（平台 `/healthz` 仍 200），且线上未启用 `DEPLOY_TOKEN` 时预检必然 503 循环失败。现 `live.legacy` 默认 `skip_legacy` 跳过（仅显式 `--heal-legacy` 才补推），非 legacy 但无 `commit` 时 `skip_unknown`，新增 10 分钟成功冷却，探测超时/异常不再补推并提示需平台重部署。验收：`node --check` 通过、`--dry-run --once` 对 legacy 站点输出跳过、线上重新部署后五页 200。详见 `docs/REQ-2026-12-29-修复线上版本自愈巡检脚本.md`。
