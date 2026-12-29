@@ -191,7 +191,13 @@
         const h = node.querySelector('h2, h3');
         const modTitle = node.getAttribute('data-fold-title') || node.getAttribute('data-node-title') || (h ? h.textContent.trim() : (node.id || `子模块 ${idx + 1}`));
 
-        if (node.tagName === 'DETAILS' && node.classList.contains('etf-page-node')) {
+        if (unique.length === 1 && !(node.tagName === 'DETAILS' && node.classList.contains('etf-page-node'))) {
+          // 单模块瀑布流卡不再套一层子折叠栏，同时隐藏重复的内层 h2 标题
+          if (h && (h.textContent.trim() === g.title || h.textContent.trim() === modTitle)) {
+            h.classList.add('m5-dup-h2');
+          }
+          inner.appendChild(node);
+        } else if (node.tagName === 'DETAILS' && node.classList.contains('etf-page-node')) {
           node.open = true;
           const sum = node.querySelector(':scope > summary');
           if (sum && !sum.querySelector('.m5-submod-num')) {
@@ -205,6 +211,7 @@
           // 空锚点（如 #fed / #buybacks）直接保留在内部，不生成多余折叠栏
           inner.appendChild(node);
         } else {
+          if (h && h.textContent.trim() === modTitle) h.classList.add('m5-dup-h2');
           const det = document.createElement('details');
           det.className = 'm5-submod';
           det.open = true;

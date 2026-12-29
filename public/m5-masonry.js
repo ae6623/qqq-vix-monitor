@@ -9,43 +9,43 @@
 
   const GROUPS = [
     {
-      id: 'm5GroupVerdict',
-      eyebrow: '01 · VERDICT',
-      title: '总控结论与信号灯',
-      sub: '结论 · 仓位 · 五维灯 · 情绪波动率 · 告警',
-      ids: ['m5Hero', 'pulse', 'm5VolAlerts'],
+      id: 'm5GroupQuant',
+      eyebrow: '01 · QUANT',
+      title: '量化信号与策略执行',
+      sub: '三周期买卖点 · 24 套策略 · 触发价 · 回补路径 · 五档仓位',
+      ids: ['m5ChandongSignal', 'm5StrategyLab', 'm5Levels', 'm5Paths', 'm5Tiers'],
       defaultOpen: true,
     },
     {
+      id: 'm5GroupStructure',
+      eyebrow: '02 · INTERNALS',
+      title: '市场结构与领先板块',
+      sub: 'SOXX/SOXL · Mag7+MU · 广度 · 风格因子',
+      ids: ['leadSemi', 'leadMag7', 'leadBreadth', 'leadStyle'],
+      defaultOpen: false,
+    },
+    {
+      id: 'm5GroupVerdict',
+      eyebrow: '03 · VERDICT',
+      title: '总控结论与信号灯',
+      sub: '结论 · 仓位 · 五维灯 · 盘前告警',
+      ids: ['m5Hero', 'm5VolAlerts'],
+      defaultOpen: false,
+    },
+    {
       id: 'm5GroupVol',
-      eyebrow: '02 · VOLATILITY',
+      eyebrow: '04 · VOLATILITY',
       title: '波动率与情绪全景',
-      sub: '风控状态 · 恐惧贪婪 · VIX 叠加 · 期限结构 · 日内波动 · 告警规则',
-      ids: ['volVerdictCard', 'fngHero', 'volOverlay', 'volCards', 'volTerm', 'volIntraday', 'volAlerts', 'volRules'],
+      sub: 'CNN 恐惧贪婪 · 实时波动率 · 风控状态 · VIX 叠加 · 期限结构 · 告警规则',
+      ids: ['fngHero', 'pulse', 'volVerdictCard', 'volOverlay', 'volCards', 'volTerm', 'volIntraday', 'volAlerts', 'volRules'],
       defaultOpen: false,
     },
     {
       id: 'm5GroupLeading',
-      eyebrow: '03 · LEADING',
+      eyebrow: '05 · LEADING',
       title: '纳指先行与风险环境',
       sub: '四维先行 · 撤退雷达 · 驱动力拆解',
       ids: ['leadVerdict', 'm5RetreatRadar', 'm5RallyDriver'],
-      defaultOpen: false,
-    },
-    {
-      id: 'm5GroupQuant',
-      eyebrow: '04 · QUANT',
-      title: '量化信号与策略执行',
-      sub: '三周期买卖点 · 24 套策略 · 触发价 · 回补路径 · 五档仓位',
-      ids: ['m5ChandongSignal', 'm5StrategyLab', 'm5Levels', 'm5Paths', 'm5Tiers'],
-      defaultOpen: false,
-    },
-    {
-      id: 'm5GroupStructure',
-      eyebrow: '05 · INTERNALS',
-      title: '市场结构与领先板块',
-      sub: 'SOXX/SOXL · Mag7+MU · 广度 · 风格因子',
-      ids: ['leadSemi', 'leadMag7', 'leadBreadth', 'leadStyle'],
       defaultOpen: false,
     },
     {
@@ -144,6 +144,7 @@
         const subNum = `${String(masonry.children.length + 1).padStart(2, '0')}-${idx + 1}`;
         const h = node.querySelector('h2, h3');
         const modTitle = node.getAttribute('data-fold-title') || (h ? h.textContent.trim() : (node.id || `子模块 ${idx + 1}`));
+        if (h && h.textContent.trim() === modTitle) h.classList.add('m5-dup-h2');
         const det = document.createElement('details');
         det.className = 'm5-submod';
         det.open = true;

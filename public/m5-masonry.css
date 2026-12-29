@@ -380,3 +380,11 @@
 .m5-submod-body > .card {
   margin: 0;
 }
+
+.m5-dup-h2 {
+  display: none;
+}
+
+#pulse.pulse {
+  grid-template-columns: 1fr;
+}

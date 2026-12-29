@@ -85,7 +85,9 @@
         `<a href="${esc(it.href)}"${i === 0 ? ' class="is-active"' : ''}>${esc(it.label)}</a>`
       ).join('');
       const main = document.querySelector('main.wrap') || document.querySelector('main');
-      if (main) main.insertBefore(subNav, main.firstChild);
+      const heroBs = main && main.querySelector(':scope > .site-hero-bs, :scope > #siteHeroBS, :scope > #etfHeroBS');
+      if (heroBs) heroBs.insertAdjacentElement('afterend', subNav);
+      else if (main) main.insertBefore(subNav, main.firstChild);
       else document.body.appendChild(subNav);
     }
 
