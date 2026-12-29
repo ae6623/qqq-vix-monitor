@@ -4,6 +4,10 @@
  * 业务逻辑已按层拆至 lib/m5-state.js、server/{middleware,scheduler}.js、server/routes/*。
  */
 
+// 平台托管实例：当前进程作为常驻监管进程（watchdog），真正的应用由 supervisor 拉起子进程；
+// 子进程退出由父进程原地重拉，避免父进程退出被平台回收容器导致应用层整体超时。
+if (require('./lib/deploy/supervisor').maybeSupervise()) return;
+
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -178,6 +182,15 @@ function expectedOfPointer(pointer) {
 
 async function restartDeploy(deploy) {
   const oldPid = process.pid;
+  // 监管模式：切换 active 指针已由 deployManager 完成，本进程只通知父进程重拉新版本并退出。
+  if (runtimeInfo.isSupervised() && typeof process.send === 'function') {
+    console.log(`[deploy] 监管模式：通知父进程重拉 releaseId=${deploy.releaseId || '(legacy)'} pid=${oldPid}`);
+    try { deployManager.markPhase('switching'); } catch { /* ignore */ }
+    stopListening();
+    try { process.send({ type: 'restart-intent', kind: deploy.kind === 'rollback' ? 'rollback' : 'deploy', deploy }); } catch { /* ignore */ }
+    setTimeout(() => process.exit(0), 200);
+    return;
+  }
   const isRollback = deploy.kind === 'rollback';
   const restorePointer = isRollback ? deploy.from : deploy.previous;
   let failReason = '';
@@ -282,9 +295,9 @@ async function restartDeploy(deploy) {
 
 async function restartSelf({ reason = 'manual', savedKeys = [], deploy = null } = {}) {
   if (restart.inProgress) return;
-  // 平台托管实例禁止非部署类进程重启：旧进程 exit 会被平台回收容器，新进程无法接管，应用层整体超时。
-  if (!deploy && runtimeInfo.isPlatformManaged()) {
-    console.warn('[restart] 平台托管实例不支持进程内重启，已忽略（请通过平台重新部署）');
+  // 平台托管且无监管进程时禁止非部署类进程重启：旧进程 exit 会被平台回收容器，新进程无法接管，应用层整体超时。
+  if (!deploy && runtimeInfo.isPlatformRestartBlocked()) {
+    console.warn('[restart] 平台托管实例无监管进程，不支持进程内重启，已忽略（请通过平台重新部署）');
     return;
   }
   restart.inProgress = true;
@@ -298,6 +311,14 @@ async function restartSelf({ reason = 'manual', savedKeys = [], deploy = null } 
       ? pending.savedKeys
       : savedKeys;
     config.markRestartStarting({ oldPid, savedKeys: keys, reason });
+    // 监管模式：提交重启意图后退出本进程，由常驻父进程重新拉起并验证配置，避免父进程退出导致容器被回收。
+    if (runtimeInfo.isSupervised() && typeof process.send === 'function') {
+      console.log(`[restart] 监管模式：通知父进程重启 pid=${oldPid} reason=${reason}`);
+      stopListening();
+      try { process.send({ type: 'restart-intent', kind: 'config', reason, savedKeys: keys, oldPid }); } catch { /* ignore */ }
+      setTimeout(() => process.exit(0), 200);
+      return;
+    }
     console.log(`[restart] 开始重启 pid=${oldPid} reason=${reason}，先停止监听再拉起新进程验证…`);
     stopListening();
     await new Promise((r) => setTimeout(r, 80));
@@ -362,6 +383,8 @@ function dispatch(req, res) {
     restart,
     scheduleRestart,
     platformManaged: runtimeInfo.isPlatformManaged(),
+    platformRestartBlocked: runtimeInfo.isPlatformRestartBlocked(),
+    supervised: runtimeInfo.isSupervised(),
     getMemoryInfo,
     cacheStats,
     getState,
@@ -446,6 +469,7 @@ function onListening() {
         type: 'ready',
         pid: process.pid,
         port: PORT,
+        host: HOST,
         releaseId: info.releaseId || null,
         commit: info.commit || null,
         version: info.version || null,

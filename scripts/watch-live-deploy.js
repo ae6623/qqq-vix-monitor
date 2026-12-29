@@ -86,10 +86,7 @@ function isPlatformHost(baseUrl) {
 }
 
 async function checkOnce(opts) {
-  if (isPlatformHost(opts.baseUrl)) {
-    console.log(`[watch-deploy ${nowTag()}] 目标为平台托管实例（${opts.baseUrl}），平台不支持进程替换式热更新重启，跳过自动补推`);
-    return { ok: true, action: 'skip_platform' };
-  }
+  const platformHost = isPlatformHost(opts.baseUrl);
   const git = getLocalGitInfo();
   if (!git.ok) {
     console.error(`[watch-deploy ${nowTag()}] 读取本地 git 失败: ${git.error}`);
@@ -116,9 +113,16 @@ async function checkOnce(opts) {
     return { ok: false, action: 'probe_invalid' };
   }
 
+  // 平台托管实例只有带监管进程（supervised）时才能安全热更新：子进程退出由常驻 watchdog 重拉，
+  // 平台主进程不退出、容器不被回收。没有监管进程的平台实例一律跳过，避免把站点打死。
+  if (platformHost && !live.supervised) {
+    console.log(`[watch-deploy ${nowTag()}] 目标为平台托管实例且未启用监管进程（${opts.baseUrl}），跳过自动补推`);
+    return { ok: true, action: 'skip_platform', live };
+  }
+
   // 平台直接上传部署的站点没有 RELEASE.json，legacy=true 是正常形态，不是版本漂移。
-  // 对其触发热更新会重启进程，在平台沙箱里会导致应用层整体不可用，默认直接跳过。
-  if (live.legacy) {
+  // 无监管进程时对其触发热更新会重启进程导致应用层整体不可用，默认直接跳过。
+  if (live.legacy && !live.supervised) {
     if (!opts.healLegacy) {
       console.log(`[watch-deploy ${nowTag()}] 线上为平台部署形态（legacy，startedAt=${live.startedAt || '--'}），非版本漂移，跳过自动补推`);
       return { ok: true, action: 'skip_legacy', live };

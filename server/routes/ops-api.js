@@ -56,7 +56,7 @@ function createOpsRoutes(ctx) {
 
     if (url.pathname === '/api/restart') {
       if (req.method !== 'POST') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
-      if (ctx.platformManaged) {
+      if (ctx.platformRestartBlocked) {
         return send(res, 409, JSON.stringify({ ok: false, error: '平台托管实例不支持进程内重启（父进程退出会被平台回收导致应用层卡死），请通过平台重新部署' }));
       }
       if (ctx.restart.inProgress || ctx.restart.scheduled) return send(res, 409, JSON.stringify({ error: '服务正在重启，请稍候' }));
@@ -192,7 +192,7 @@ function createOpsRoutes(ctx) {
           if (!updates) return send(res, 400, JSON.stringify({ error: '缺少 key/value 或 updates' }));
           const group = body && typeof body.group === 'string' ? body.group : null;
           const result = config.saveConfigBatch(updates, { group, reason: 'config-save' });
-          const blockedRestart = !!result.needsRestart && !!ctx.platformManaged;
+          const blockedRestart = !!result.needsRestart && !!ctx.platformRestartBlocked;
           const payload = {
             ok: true,
             saved: result.saved,

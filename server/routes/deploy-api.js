@@ -40,7 +40,7 @@ function createDeployRoutes(ctx) {
 
       if (adminPath === '/api/admin/deploy') {
         if (req.method !== 'POST') return send(res, 405, JSON.stringify({ ok: false, error: 'method not allowed' }));
-        if (ctx.platformManaged) {
+        if (ctx.platformRestartBlocked) {
           return send(res, 409, JSON.stringify({ ok: false, phase: 'rejected', error: '平台托管实例不支持热更新进程重启（父进程退出会被平台回收导致应用层卡死），请通过平台重新部署' }));
         }
         let body;
@@ -69,7 +69,7 @@ function createDeployRoutes(ctx) {
 
       if (adminPath === '/api/admin/deploy/rollback') {
         if (req.method !== 'POST') return send(res, 405, JSON.stringify({ ok: false, error: 'method not allowed' }));
-        if (ctx.platformManaged) {
+        if (ctx.platformRestartBlocked) {
           return send(res, 409, JSON.stringify({ ok: false, phase: 'rejected', error: '平台托管实例不支持热更新进程重启（父进程退出会被平台回收导致应用层卡死），请通过平台重新部署' }));
         }
         let body = {};

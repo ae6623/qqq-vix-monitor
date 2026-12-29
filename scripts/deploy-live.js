@@ -94,7 +94,8 @@ async function preflight(target, token) {
   if (res.status === 401) throw new Error('线上拒绝了本机部署令牌（401）：本机配置的令牌与线上不一致，请在线上覆盖保存为同一个值');
   if (res.status === 403) throw new Error('线上网关拒绝（403）：目标地址缺少或错误 sharecode');
   if (res.status !== 200) throw new Error(`线上部署状态接口异常 HTTP ${res.status}${body && body.error ? '：' + body.error : ''}`);
-  console.log(`[deploy] 路径令牌线上鉴权通过（当前 phase=${body && body.phase ? body.phase : 'unknown'}）`);
+  console.log(`[deploy] 路径令牌线上鉴权通过（当前 phase=${body && body.phase ? body.phase : 'unknown'} supervised=${body && body.supervised ? 'true' : 'false'}）`);
+  return body || {};
 }
 
 async function main() {
@@ -103,10 +104,10 @@ async function main() {
   const releaseScript = path.join(ROOT, 'scripts', 'release.js');
   const token = readToken();
   const target = parseTarget(args.url, args.sharecode);
-  if (isPlatformHost(target.origin)) {
-    throw new Error('平台托管实例（*.app.workbuddy.host）不支持热更新重启：旧进程退出会被平台回收容器，新进程无法接管，应用层会整体卡死。请使用平台重新部署发布。');
+  const pre = await preflight(target, token);
+  if (isPlatformHost(target.origin) && !(pre && pre.supervised)) {
+    throw new Error('平台托管实例（*.app.workbuddy.host）未启用监管进程（watchdog），不支持热更新重启：旧进程退出会被平台回收容器，应用层会整体卡死。请先用平台重新部署带 watchdog 的版本，或继续使用平台重新部署发布。');
   }
-  await preflight(target, token);
 
   const childArgs = [releaseScript, '--url', args.url, '--path-token', ...args.forward];
   const r = spawnSync(process.execPath, childArgs, {
