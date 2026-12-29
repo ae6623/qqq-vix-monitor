@@ -29,7 +29,8 @@ html.site-ready body {
   flex-wrap: wrap;
 }
 .site-header .top-actions { grid-area: actions; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; width: 100%; min-width: 0; }
-.site-header .brand { grid-area: brand; justify-self: start; display: flex; align-items: center; gap: 14px; min-width: 0; }
+.site-header .brand { grid-area: brand; justify-self: start; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.site-header .brand-name { font-size: 22px; font-weight: 800; letter-spacing: 0.04em; line-height: 1; color: var(--c-text); white-space: nowrap; }
 .site-header .site-header-corner { grid-area: corner; justify-self: end; display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
 .site-header .brand-mark {
   width: 46px;

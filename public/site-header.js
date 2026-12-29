@@ -141,6 +141,7 @@
     }
     return `<div class="brand">
         <img class="brand-mark brand-logo" src="/logo.png" alt="落雨${title ? ` · ${esc(title)}` : ''}" title="${esc(title || '落雨')}" width="46" height="46">
+        <span class="brand-name">落雨</span>
       </div>
       <div class="site-header-corner">
         ${corner.join('\n        ')}
