@@ -4,18 +4,65 @@
   width: 100%;
   margin: 0 0 18px;
   box-sizing: border-box;
+  scroll-margin-top: 6px;
 }
 
 .shbs-shell {
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 128px);
+  min-height: 100vh;
+  min-height: 100dvh;
   border-radius: 16px;
   border: 1px solid var(--c-border);
   background: var(--c-surface);
   padding: 16px 20px 18px;
   box-sizing: border-box;
   gap: 14px;
+}
+
+.shbs-shell.is-entering {
+  animation: shbsFullEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.shbs-shell.is-entering .shbs-hero-letter {
+  animation: shbsLetterPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+}
+
+.shbs-shell.is-entering .shbs-card {
+  animation: shbsCardRise 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+@keyframes shbsFullEnter {
+  from {
+    opacity: 0.25;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes shbsLetterPop {
+  from {
+    opacity: 0.2;
+    transform: scale(0.84);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes shbsCardRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .shbs-shell.is-buy {
@@ -267,26 +314,34 @@
 
 @media (max-width: 760px) {
   .shbs-shell {
-    min-height: calc(100vh - 110px);
-    padding: 12px 12px 14px;
-    gap: 10px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 10px 10px 12px;
+    gap: 8px;
+  }
+  .shbs-body {
+    gap: 8px;
   }
   .shbs-hero {
-    min-height: 200px;
-    padding: 18px 12px;
+    flex: 1.2 1 auto;
+    min-height: 185px;
+    padding: 14px 10px;
+    gap: 6px;
   }
   .shbs-hero-letter {
-    font-size: clamp(120px, 28vw, 180px);
+    font-size: clamp(118px, 28vw, 172px);
   }
   .shbs-grid {
+    flex: 1 1 auto;
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 8px;
   }
   .shbs-card {
     min-height: 0;
-    padding: 12px 14px;
+    padding: 8px 12px;
+    gap: 3px;
   }
   .shbs-card-letter {
-    font-size: 68px;
+    font-size: 58px;
   }
 }

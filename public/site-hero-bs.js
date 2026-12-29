@@ -160,11 +160,11 @@
       </div>`;
     }).join('');
 
-    return `<div class="shbs-shell ${ovTone}${collapsed ? ' is-collapsed' : ''}">
+    return `<div class="shbs-shell ${ovTone}${collapsed ? ' is-collapsed' : ' is-entering'}">
       <div class="shbs-bar">
         <span class="shbs-kicker">${esc(model.kicker)}</span>
         <div class="shbs-bar-actions">
-          ${collapsed ? `<span class="shbs-mini-pill ${ovTone}">${esc(ov.sig)}${ovCn} · ${esc(ov.tag)}</span>` : ''}
+          ${collapsed ? `<span class="shbs-mini-pill ${ovTone}">${esc(ov.sig)}${ovCn} · ${esc(ov.tag)}</span>` : '<button type="button" class="shbs-toggle" data-shbs-top>↑ 顶栏导航</button>'}
           <button type="button" class="shbs-toggle" data-shbs-toggle>${collapsed ? '展开模块 0' : '收起模块 0'}</button>
         </div>
       </div>
@@ -197,9 +197,24 @@
     }
     host.innerHTML = renderHtml(model, collapsed);
     bindEvents(host, mode, model);
+    if (!collapsed && !location.hash && !host._shbsAutoFocused) {
+      host._shbsAutoFocused = true;
+      setTimeout(() => {
+        if (window.scrollY < 40 && !isCollapsed(mode)) {
+          host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 220);
+    }
   }
 
   function bindEvents(host, mode, model) {
+    const topBtn = host.querySelector('[data-shbs-top]');
+    if (topBtn && !topBtn._shbsBound) {
+      topBtn._shbsBound = true;
+      topBtn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    }
     const toggleBtn = host.querySelector('[data-shbs-toggle]');
     if (toggleBtn && !toggleBtn._shbsBound) {
       toggleBtn._shbsBound = true;
