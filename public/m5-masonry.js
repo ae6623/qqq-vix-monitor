@@ -159,10 +159,10 @@
       });
     });
 
-    // 清理 site-module-fold.js 提前生成的空折叠壳（避免出现空的「模块 1..13」）
-    Array.from(main.querySelectorAll(':scope > details.etp-fold.etp-node-fold')).forEach((det) => {
+    // 严格只清理 site-module-fold.js 生成的空折叠壳（避免出现空的「模块 1..N」）
+    Array.from(main.querySelectorAll(':scope > details.site-fold-node')).forEach((det) => {
       const body = det.querySelector(':scope > .site-fold-body');
-      if (!body || !body.querySelector('section, .card, table, svg, canvas')) {
+      if (body && body.children.length === 0) {
         det.remove();
       }
     });

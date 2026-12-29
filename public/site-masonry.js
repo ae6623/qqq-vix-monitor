@@ -1,31 +1,32 @@
 'use strict';
 
 /* 全站瀑布流分组控制器（复用 m5-masonry.css 样式）
- * - /etf：保留模块 0（极简信号大屏）与模块 1（今日预判）在顶部原样显示，其余模块归组为瀑布流卡片
- * - 其他非 /m5 Tab（/liquidity、/ashare、/lihuo、/factory）：将 main.wrap 下的模块按页面归组为瀑布流卡片
- * - 自动清理 site-module-fold.js 留下的空折叠壳，避免出现空的「模块 1..N」
+ * - /etf：保留模块 0（极简信号大屏）与模块 1（今日预判）在顶部原样显示，其余全部模块 100% 无损归组为瀑布流卡片
+ * - /liquidity、/ashare、/lihuo、/factory：全部模块 100% 无损归组为瀑布流卡片
+ * - 零丢失保障：只移除 site-module-fold.js 生成的空壳（.site-fold-node 且 .site-fold-body 为空），绝不删除任何原生内容或未列出的模块
  */
 (function () {
   if (typeof window === 'undefined') return;
 
   const PAGE_GROUPS = {
     '/etf': {
-      skipIds: ['siteHeroBS', 'etfHeroBS', 'etfForecastModule', 'etfForecast'],
+      skipIds: ['siteHeroBS', 'etfHeroBS', 'etfForecastModule', 'etfForecast', 'errBanner', 'etfAlgoDoc', 'etfQualityBanner'],
       groups: [
-        { id: 'etfGrpCore', eyebrow: '01 · VERDICT', title: '综合判定与三标的溢价', sub: '评级 · 溢价率 · 申赎 · 核心标的', ids: ['etfVerdictCard', 'etfCardsGrid'], defaultOpen: true },
-        { id: 'etfGrpStrat', eyebrow: '02 · STRATEGY', title: 'QQQ 三策略与全市场对比', sub: '三策略归因 · 全市场纳指 ETF 对比', ids: ['qqqTop3StrategyBox', 'etfPeersModule'], defaultOpen: false },
-        { id: 'etfGrpRisk', eyebrow: '03 · RISK', title: '杀溢价与公允价值', sub: '5 日杀溢价 · 公允价值 · 研究回测', ids: ['etfKillCard', 'etfAnalyticsCard', 'etfResearchCard'], defaultOpen: false },
-        { id: 'etfGrpCharts', eyebrow: '04 · CHARTS', title: '历史曲线与对比走势', sub: '溢价与净值 · QQQ 叠加', ids: ['etfCompareSection'], defaultOpen: false },
+        { id: 'etfGrpCore', eyebrow: '01 · VERDICT', title: '综合判定与三标的实时行情', sub: '综合评级 · 实时行情 · K 线', ids: ['etfVerdictCard', 'etfCardsCard'], defaultOpen: true },
+        { id: 'etfGrpStrat', eyebrow: '02 · STRATEGY', title: 'QQQ 三策略 · 中期选举 · 全市场对比', sub: '三策略归因 · 2026 vs 2018 · 全市场对比', ids: ['qqqTop3StrategyBox', 'etfMidtermBox', 'etfPeersModule'], defaultOpen: false },
+        { id: 'etfGrpRisk', eyebrow: '03 · RISK & VALUE', title: '杀溢价 · 公允价值 · 研究回测', sub: '5 日杀溢价 · 动态公允价值 · 历史条件统计', ids: ['etfKillCard', 'etfAnalyticsCard', 'etfResearchCard'], defaultOpen: false },
+        { id: 'etfGrpCharts', eyebrow: '04 · CHARTS & FLOW', title: '历史走势 · 溢价 · 资金流与拥挤度', sub: '归一化走势 · 净值溢价 · 净申赎 · 成交拥挤度', ids: ['etfCompareSection', 'etfPremCard', 'etfFlowCard', 'etfVolumeCard'], defaultOpen: false },
       ],
     },
     '/liquidity': {
+      skipIds: ['errBanner'],
       groups: [
         { id: 'liqGrpCore', eyebrow: '01 · LIQUIDITY', title: '放水收水与美元流动性', sub: '净流动性 · SOFR · TGA · RRP', ids: ['liqLens', 'liqGlobal'], defaultOpen: true },
         { id: 'liqGrpRates', eyebrow: '02 · RATES & CREDIT', title: '收益率曲线与信贷周期', sub: '曲线倒挂 · 利差 · 财政期限', ids: ['liqCurve', 'liqCredit', 'liqFiscal'], defaultOpen: false },
         { id: 'liqGrpFx', eyebrow: '03 · FX & CROSS', title: '日元套利与跨境流动性', sub: '套息平仓 · 跨境资金', ids: ['liqJpy', 'liqCross'], defaultOpen: false },
-        { id: 'liqGrpFed', eyebrow: '04 · FED & BUYBACK', title: '美联储路径与美债回购', sub: '降息预期 · 回购规模', ids: ['fed', 'buybacks'], defaultOpen: false },
-        { id: 'liqGrpFlows', eyebrow: '05 · FLOWS', title: 'CTA 动量与 CFTC 持仓', sub: '趋势判断 · 投机持仓', ids: ['ctaVerdict', 'ctaRegime', 'ctaSignals', 'cftc', 'cftcSpeculative'], defaultOpen: false },
-        { id: 'liqGrpComm', eyebrow: '06 · COMMODITIES', title: '宏观大宗定价', sub: '金铜油 · 价差裂解 · 品种监控', ids: ['commVerdict', 'commOverlay', 'commSpread', 'commTable'], defaultOpen: false },
+        { id: 'liqGrpFed', eyebrow: '04 · FED & BUYBACK', title: '美联储路径与美债回购', sub: '降息预期 · 使命双轨 · 回购规模与明细', ids: ['fed', 'fedVerdict', 'fedPricing', 'fedMission', 'buybacks', 'bbBrief', 'bbVerdict', 'bbBasisSection', 'bbCum', 'bbBuckets', 'bbRecent'], defaultOpen: false },
+        { id: 'liqGrpFlows', eyebrow: '05 · FLOWS', title: 'CTA 动量与 CFTC 持仓', sub: '趋势判断 · 跨资产温度 · 投机持仓', ids: ['ctaVerdict', 'ctaRegime', 'ctaSignals', 'cftc', 'cftcSpeculative'], defaultOpen: false },
+        { id: 'liqGrpComm', eyebrow: '06 · COMMODITIES', title: '宏观大宗定价', sub: '金铜油 · 走势对比 · 价差裂解 · 品种监控', ids: ['commVerdict', 'commOverlay', 'commSpread', 'commTable'], defaultOpen: false },
       ],
     },
   };
@@ -48,7 +49,11 @@
     tile.classList.toggle('is-open', open);
     const btn = tile.querySelector('.m5-tile-head');
     if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) window.setTimeout(() => window.dispatchEvent(new Event('resize')), 220);
+    if (open) {
+      // 确保内部原生 details 处于展开态，避免二次点击
+      tile.querySelectorAll('details.etf-page-node').forEach((d) => { d.open = true; });
+      window.setTimeout(() => window.dispatchEvent(new Event('resize')), 220);
+    }
   }
 
   function cleanFoldClasses(node) {
@@ -57,24 +62,58 @@
     node.querySelectorAll('.site-fold-head-keep').forEach((el) => el.classList.remove('site-fold-head-keep'));
   }
 
-  function removeEmptyFoldShells(main) {
-    Array.from(main.querySelectorAll(':scope > details.etp-fold.etp-node-fold')).forEach((det) => {
+  function resolveModuleNode(id) {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    if (el.tagName === 'SECTION' || el.tagName === 'DETAILS') return el;
+    // 如果 id 在表格/子元素上（例如 #commTable），取其所在顶层 section
+    const sec = el.closest('section');
+    return sec || el;
+  }
+
+  function removeOnlyEmptySiteFoldShells(main) {
+    // 严格只清理 site-module-fold.js 动态包裹且内容已被全部移走的空壳，绝不碰原生 details
+    Array.from(main.querySelectorAll(':scope > details.site-fold-node')).forEach((det) => {
       const body = det.querySelector(':scope > .site-fold-body');
-      if (!body || !body.querySelector('section, .card, table, svg, canvas')) {
+      if (body && body.children.length === 0) {
         det.remove();
       }
     });
   }
 
+  function collectDirectModules(main, skip) {
+    const out = [];
+    Array.from(main.children).forEach((el) => {
+      if (el.tagName === 'FOOTER' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
+      if (el.classList.contains('m5-masonry') || el.classList.contains('err-banner') || el.classList.contains('global-glossary')) return;
+      if (el.id && skip.has(el.id)) return;
+      if (el.tagName === 'DETAILS' && el.classList.contains('site-fold-node')) {
+        const body = el.querySelector(':scope > .site-fold-body');
+        if (body) {
+          Array.from(body.children).forEach((child) => {
+            if (child.id && skip.has(child.id)) return;
+            out.push(child);
+          });
+        }
+        return;
+      }
+      if (el.tagName === 'SECTION' || (el.tagName === 'DETAILS' && el.classList.contains('etp-fold'))) {
+        if (el.hasAttribute('data-no-fold') && !el.classList.contains('etf-page-node')) return;
+        out.push(el);
+      }
+    });
+    return out;
+  }
+
   function init() {
     const path = location.pathname.replace(/\/+$/, '') || '/';
-    if (path === '/m5' || path === '/index.html') return; // /m5 由 m5-masonry.js 负责
+    if (path === '/m5' || path === '/index.html') return;
 
     const main = document.querySelector('main.wrap');
     if (!main || main.querySelector('.m5-masonry')) return;
 
     const cfg = PAGE_GROUPS[path];
-    const skip = new Set((cfg && cfg.skipIds) || []);
+    const skip = new Set((cfg && cfg.skipIds) || ['errBanner']);
     const foot = main.querySelector('footer.foot');
     const masonry = document.createElement('div');
     masonry.className = 'm5-masonry';
@@ -82,10 +121,18 @@
 
     const idToTile = new Map();
     const targetHash = (location.hash || '').replace(/^#/, '');
-    const used = new Set();
+    const placed = new Set();
 
     function makeTile(g, nodes) {
-      if (!nodes.length) return;
+      const unique = [];
+      nodes.forEach((n) => {
+        if (!n || placed.has(n)) return;
+        if (n.id && skip.has(n.id)) return;
+        placed.add(n);
+        unique.push(n);
+      });
+      if (!unique.length) return;
+
       const tile = document.createElement('section');
       tile.className = 'm5-tile';
       tile.id = g.id;
@@ -99,14 +146,14 @@
         `<div class="m5-tile-meta">` +
         `<span class="m5-tile-eyebrow">${g.eyebrow}</span>` +
         `<h2 class="m5-tile-title">${g.title}</h2>` +
-        `<span class="m5-tile-sub">${g.sub || ''}</span>` +
+        (g.sub ? `<span class="m5-tile-sub">${g.sub}</span>` : '') +
         `</div>`;
 
       const right = document.createElement('div');
       right.className = 'm5-tile-right';
       const count = document.createElement('span');
       count.className = 'm5-tile-count';
-      count.textContent = `${nodes.length} 模块`;
+      count.textContent = `${unique.length} 模块`;
       const chev = document.createElement('span');
       chev.className = 'm5-tile-chevron';
       chev.appendChild(createChevron());
@@ -119,11 +166,16 @@
       const inner = document.createElement('div');
       inner.className = 'm5-tile-inner';
 
-      nodes.forEach((node) => {
-        used.add(node);
+      unique.forEach((node) => {
         cleanFoldClasses(node);
+        if (node.tagName === 'DETAILS' && node.classList.contains('etf-page-node')) {
+          node.open = true;
+        }
         inner.appendChild(node);
         if (node.id) idToTile.set(node.id, tile);
+        node.querySelectorAll('[id]').forEach((child) => {
+          if (!idToTile.has(child.id)) idToTile.set(child.id, tile);
+        });
       });
       idToTile.set(g.id, tile);
 
@@ -132,28 +184,39 @@
       tile.appendChild(panel);
       masonry.appendChild(tile);
 
-      const openInitially = g.defaultOpen || (targetHash && (targetHash === g.id || nodes.some((n) => n.id === targetHash)));
+      const openInitially = g.defaultOpen || (targetHash && idToTile.get(targetHash) === tile);
       if (openInitially) setTileOpen(tile, true);
       head.addEventListener('click', () => setTileOpen(tile, !tile.classList.contains('is-open')));
     }
 
+    // 先快照当前页面全部内容模块，确保 100% 无损
+    const allModules = collectDirectModules(main, skip);
+
     if (cfg && cfg.groups) {
       cfg.groups.forEach((g) => {
-        const nodes = g.ids.map((id) => document.getElementById(id)).filter((el) => el && !skip.has(el.id));
+        const nodes = g.ids.map(resolveModuleNode).filter(Boolean);
         makeTile(g, nodes);
       });
-    } else {
-      // 通用页面（/ashare、/lihuo、/factory 等）：按顶层 section 生成瀑布流卡片
-      const sections = Array.from(main.querySelectorAll('section[id]')).filter((el) => {
-        if (skip.has(el.id) || el.hasAttribute('data-no-fold')) return false;
-        return !el.closest('.m5-masonry');
-      });
-      sections.forEach((sec, i) => {
+      // 兜底：把任何未在配置里列出的剩余模块也归入瀑布流，保证 0 丢失
+      const leftovers = allModules.filter((n) => !placed.has(n));
+      leftovers.forEach((sec, idx) => {
         const h2 = sec.querySelector('h2');
-        const title = sec.getAttribute('data-fold-title') || (h2 ? h2.textContent.trim() : sec.id);
+        const title = sec.getAttribute('data-fold-title') || sec.getAttribute('data-node-title') || (h2 ? h2.textContent.trim() : (sec.id || `更多模块 ${idx + 1}`));
+        makeTile({
+          id: `siteExtra_${sec.id || idx}`,
+          eyebrow: String(cfg.groups.length + idx + 1).padStart(2, '0'),
+          title,
+          sub: sec.getAttribute('data-fold-sub') || '',
+          defaultOpen: false,
+        }, [sec]);
+      });
+    } else {
+      allModules.forEach((sec, i) => {
+        const h2 = sec.querySelector('h2');
+        const title = sec.getAttribute('data-fold-title') || sec.getAttribute('data-node-title') || (h2 ? h2.textContent.trim() : (sec.id || `模块 ${i + 1}`));
         const sub = sec.getAttribute('data-fold-sub') || '';
         makeTile({
-          id: `siteTile_${sec.id}`,
+          id: `siteTile_${sec.id || i}`,
           eyebrow: String(i + 1).padStart(2, '0'),
           title,
           sub,
@@ -163,7 +226,7 @@
     }
 
     if (!masonry.children.length) return;
-    removeEmptyFoldShells(main);
+    removeOnlyEmptySiteFoldShells(main);
     if (foot) main.insertBefore(masonry, foot);
     else main.appendChild(masonry);
 
