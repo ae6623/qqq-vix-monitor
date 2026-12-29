@@ -100,8 +100,8 @@
 
 /* 1 放上面：超大主信号 B/S 大块 */
 .shbs-hero {
-  flex: 1.4 1 auto;
-  min-height: 240px;
+  flex: 1.45 1 auto;
+  min-height: 300px;
   border-radius: 14px;
   border: 2px solid var(--c-border);
   display: flex;
@@ -109,8 +109,8 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 24px 16px;
-  gap: 8px;
+  padding: 20px 16px;
+  gap: 12px;
 }
 
 .shbs-hero.is-buy {
@@ -126,22 +126,24 @@
 }
 
 .shbs-hero-letter {
-  font-size: clamp(92px, 16vw, 172px);
+  font-size: clamp(180px, 34vh, 360px);
   font-weight: 900;
-  line-height: 0.95;
+  line-height: 0.88;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
 }
 
 .shbs-hero-tag {
-  font-size: clamp(16px, 2.2vw, 22px);
-  font-weight: 700;
-  color: var(--c-text);
+  font-size: clamp(22px, 2.8vw, 34px);
+  font-weight: 800;
+  color: currentColor;
+  letter-spacing: 0.02em;
 }
 
 .shbs-hero-sub {
-  font-size: 13px;
-  color: var(--c-muted);
+  font-size: clamp(14px, 1.3vw, 18px);
+  font-weight: 600;
+  color: var(--c-text);
   font-variant-numeric: tabular-nums;
 }
 
@@ -149,19 +151,20 @@
 .shbs-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .shbs-card {
   border-radius: 12px;
   border: 1.5px solid var(--c-border);
-  padding: 14px 16px;
+  padding: 16px 18px 18px;
+  min-height: 200px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   text-align: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -182,33 +185,51 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 13px;
 }
 
 .shbs-card-title {
-  font-weight: 700;
-  color: var(--c-text);
+  font-size: clamp(15px, 1.35vw, 20px);
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--c-accent);
+  background: var(--c-accent-bg);
+  color: var(--c-accent);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.shbs-card:nth-child(2) .shbs-card-title {
+  border-color: var(--c-warn);
+  background: var(--c-warn-bg);
+  color: var(--c-warn);
+}
+
+.shbs-card:nth-child(3) .shbs-card-title {
+  border-color: var(--c-up);
+  background: var(--c-up-bg);
+  color: var(--c-up);
+}
+
 .shbs-card-tag {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
   flex: 0 0 auto;
 }
 
 .shbs-card-letter {
-  font-size: clamp(46px, 6vw, 72px);
+  font-size: clamp(84px, 12vh, 148px);
   font-weight: 900;
-  line-height: 1;
+  line-height: 0.92;
 }
 
 .shbs-card-sub {
-  font-size: 12px;
-  color: var(--c-muted);
+  font-size: clamp(13px, 1.1vw, 15px);
+  font-weight: 600;
+  color: var(--c-text);
   font-variant-numeric: tabular-nums;
   word-break: break-word;
 }
@@ -236,14 +257,21 @@
     gap: 10px;
   }
   .shbs-hero {
-    min-height: 180px;
+    min-height: 200px;
     padding: 18px 12px;
+  }
+  .shbs-hero-letter {
+    font-size: clamp(120px, 28vw, 180px);
   }
   .shbs-grid {
     grid-template-columns: 1fr;
     gap: 10px;
   }
   .shbs-card {
-    padding: 10px 12px;
+    min-height: 0;
+    padding: 12px 14px;
+  }
+  .shbs-card-letter {
+    font-size: 68px;
   }
 }
