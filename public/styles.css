@@ -348,7 +348,7 @@
   margin-top: 12px;
   padding: 9px 12px;
   border-radius: 8px;
-  border-left: 3px solid rgba(56, 189, 248, 0.55);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
   background: rgba(56, 189, 248, 0.06);
   font-size: 12px;
   line-height: 1.6;

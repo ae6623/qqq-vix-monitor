@@ -676,7 +676,7 @@
 
 .ai-ans-lead {
   padding: 7px 10px;
-  border-left: 3px solid var(--tc-accent, var(--c-accent));
+  border: 1.5px solid var(--tc-accent, var(--c-accent));
   background: var(--tc-panel, var(--c-surface));
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
   font-size: 13px;

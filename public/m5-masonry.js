@@ -136,11 +136,32 @@
       const inner = document.createElement('div');
       inner.className = 'm5-tile-inner';
 
-      nodes.forEach((node) => {
+      nodes.forEach((node, idx) => {
         node.querySelectorAll('.site-fold-dup').forEach((el) => el.classList.remove('site-fold-dup'));
         node.querySelectorAll('.site-fold-head-empty').forEach((el) => el.classList.remove('site-fold-head-empty'));
         node.querySelectorAll('.site-fold-head-keep').forEach((el) => el.classList.remove('site-fold-head-keep'));
-        inner.appendChild(node);
+
+        const subNum = `${String(masonry.children.length + 1).padStart(2, '0')}-${idx + 1}`;
+        const h = node.querySelector('h2, h3');
+        const modTitle = node.getAttribute('data-fold-title') || (h ? h.textContent.trim() : (node.id || `子模块 ${idx + 1}`));
+        const det = document.createElement('details');
+        det.className = 'm5-submod';
+        det.open = true;
+        det.setAttribute('data-no-fold', '1');
+        const sum = document.createElement('summary');
+        sum.className = 'm5-submod-head';
+        sum.innerHTML =
+          `<span class="m5-submod-left"><span class="m5-submod-num">${subNum}</span><span class="m5-submod-title">${modTitle}</span></span>` +
+          `<span class="m5-submod-toggle"></span>`;
+        const body = document.createElement('div');
+        body.className = 'm5-submod-body';
+        body.appendChild(node);
+        det.appendChild(sum);
+        det.appendChild(body);
+        det.addEventListener('toggle', () => {
+          if (det.open) window.setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
+        });
+        inner.appendChild(det);
         idToTile.set(node.id, tile);
       });
       idToTile.set(g.id, tile);

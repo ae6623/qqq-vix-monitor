@@ -335,15 +335,15 @@
 }
 
 .ib-ev-step.is-hit {
-  border-left: 3px solid var(--c-danger);
+  border: 1.5px solid var(--c-danger);
 }
 
 .ib-ev-step.is-warn {
-  border-left: 3px solid var(--c-warn);
+  border: 1.5px solid var(--c-warn);
 }
 
 .ib-ev-step.is-ok {
-  border-left: 3px solid var(--c-ok);
+  border: 1.5px solid var(--c-ok);
 }
 
 .ib-ev-top {
@@ -646,11 +646,11 @@
 }
 
 .ib-cio-pivot.is-bull {
-  border-left: 3px solid var(--c-up);
+  border: 1.5px solid var(--c-up);
 }
 
 .ib-cio-pivot.is-bear {
-  border-left: 3px solid var(--c-down);
+  border: 1.5px solid var(--c-down);
 }
 
 .ib-mono {

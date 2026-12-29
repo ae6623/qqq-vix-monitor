@@ -702,7 +702,7 @@
 
 .fac-trace-step {
   border: 1px solid var(--c-border);
-  border-left: 3px solid var(--c-accent);
+  border: 1.5px solid var(--c-accent);
   border-radius: var(--r-sm);
   background: var(--c-surface);
   padding: 10px 12px;

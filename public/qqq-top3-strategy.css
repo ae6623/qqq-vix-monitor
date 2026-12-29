@@ -492,7 +492,7 @@ html[data-pack="v4"] .q3s-tab.active {
 .q3s-tip-signals {
   margin-bottom: 4px;
   padding: 4px 6px;
-  border-left: 2px solid var(--q3s-amber);
+  border: 1.5px solid var(--q3s-amber);
   border-radius: 5px;
   background: var(--q3s-note-bg);
   color: var(--q3s-tip-text);
@@ -649,7 +649,7 @@ html[data-pack="v4"] .q3s-tab.active {
 .q3s-plan-ma200 b { color: var(--q3s-gray); }
 .q3s-plan-formula {
   padding: 5px 7px;
-  border-left: 2px solid var(--q3s-accent);
+  border: 1.5px solid var(--q3s-accent);
   border-radius: 6px;
   background: var(--q3s-bg-2);
   font-size: 11px;
@@ -691,7 +691,7 @@ html[data-pack="v4"] .q3s-tab.active {
 .q3s-consensus b { color: var(--q3s-text); font-variant-numeric: tabular-nums; }
 .q3s-disclaimer {
   padding: 7px 9px;
-  border-left: 3px solid var(--q3s-amber);
+  border: 1.5px solid var(--q3s-amber);
   border-radius: 4px;
   background: var(--q3s-note-bg);
   font-size: 11px;

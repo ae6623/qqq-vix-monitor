@@ -251,7 +251,7 @@
   padding: 12px 14px;
   border-radius: 10px;
   border: 1px solid rgba(167, 139, 250, 0.35);
-  border-left: 4px solid #a78bfa;
+  border: 1.5px solid #a78bfa;
   background: linear-gradient(90deg, rgba(167, 139, 250, 0.14), rgba(56, 189, 248, 0.06));
   color: #f1f5f9;
   font-size: 13px;

@@ -185,12 +185,46 @@
       const inner = document.createElement('div');
       inner.className = 'm5-tile-inner';
 
-      unique.forEach((node) => {
+      unique.forEach((node, idx) => {
         cleanFoldClasses(node);
+        const subNum = `${String(masonry.children.length + 1).padStart(2, '0')}-${idx + 1}`;
+        const h = node.querySelector('h2, h3');
+        const modTitle = node.getAttribute('data-fold-title') || node.getAttribute('data-node-title') || (h ? h.textContent.trim() : (node.id || `子模块 ${idx + 1}`));
+
         if (node.tagName === 'DETAILS' && node.classList.contains('etf-page-node')) {
           node.open = true;
+          const sum = node.querySelector(':scope > summary');
+          if (sum && !sum.querySelector('.m5-submod-num')) {
+            const badge = document.createElement('span');
+            badge.className = 'm5-submod-num';
+            badge.textContent = subNum;
+            sum.insertBefore(badge, sum.firstChild);
+          }
+          inner.appendChild(node);
+        } else if (node.children.length === 0 && !node.textContent.trim()) {
+          // 空锚点（如 #fed / #buybacks）直接保留在内部，不生成多余折叠栏
+          inner.appendChild(node);
+        } else {
+          const det = document.createElement('details');
+          det.className = 'm5-submod';
+          det.open = true;
+          det.setAttribute('data-no-fold', '1');
+          const sum = document.createElement('summary');
+          sum.className = 'm5-submod-head';
+          sum.innerHTML =
+            `<span class="m5-submod-left"><span class="m5-submod-num">${subNum}</span><span class="m5-submod-title">${modTitle}</span></span>` +
+            `<span class="m5-submod-toggle"></span>`;
+          const body = document.createElement('div');
+          body.className = 'm5-submod-body';
+          body.appendChild(node);
+          det.appendChild(sum);
+          det.appendChild(body);
+          det.addEventListener('toggle', () => {
+            if (det.open) window.setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
+          });
+          inner.appendChild(det);
         }
-        inner.appendChild(node);
+
         if (node.id) idToTile.set(node.id, tile);
         node.querySelectorAll('[id]').forEach((child) => {
           if (!idToTile.has(child.id)) idToTile.set(child.id, tile);

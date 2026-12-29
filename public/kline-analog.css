@@ -34,11 +34,11 @@
   border-radius: var(--r-md, 12px);
   background: var(--c-surface-2, rgba(148, 163, 184, 0.06));
   border: 1px solid var(--c-border, rgba(148, 163, 184, 0.22));
-  border-left: 3px solid var(--c-up);
+  border: 1.5px solid var(--c-up);
 }
 
 .ka-hero.is-down {
-  border-left-color: var(--c-down);
+  border-color: var(--c-down);
 }
 
 .ka-hero-head {
@@ -845,9 +845,9 @@
   border-left-width: 3px;
 }
 
-.ka-joint-bar.is-up { border-left-color: var(--c-up); }
-.ka-joint-bar.is-down { border-left-color: var(--c-down); }
-.ka-joint-bar.is-warn { border-left-color: var(--c-warn); }
+.ka-joint-bar.is-up { border-color: var(--c-up); }
+.ka-joint-bar.is-down { border-color: var(--c-down); }
+.ka-joint-bar.is-warn { border-color: var(--c-warn); }
 
 .ka-joint-pill {
   display: inline-flex;

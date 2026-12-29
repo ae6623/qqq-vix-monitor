@@ -256,7 +256,7 @@
   margin-top: 12px;
   padding: 9px 12px;
   border-radius: 8px;
-  border-left: 3px solid rgba(148, 163, 184, 0.45);
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
   background: rgba(148, 163, 184, 0.06);
   font-size: 12.5px;
   line-height: 1.65;
@@ -268,7 +268,7 @@
 .lead-verdict-summary.up,
 .comm-verdict-summary.up,
 .fed-verdict-summary.up {
-  border-left-color: #f87171;
+  border-color: #f87171;
   background: rgba(248, 113, 113, 0.07);
 }
 .ui-verdict-summary.down,
@@ -277,7 +277,7 @@
 .lead-verdict-summary.down,
 .comm-verdict-summary.down,
 .fed-verdict-summary.down {
-  border-left-color: #34d399;
+  border-color: #34d399;
   background: rgba(52, 211, 153, 0.07);
 }
 .ui-verdict-summary.warn,
@@ -286,7 +286,7 @@
 .lead-verdict-summary.warn,
 .comm-verdict-summary.warn,
 .fed-verdict-summary.warn {
-  border-left-color: #f5b942;
+  border-color: #f5b942;
   background: rgba(245, 185, 66, 0.07);
 }
 

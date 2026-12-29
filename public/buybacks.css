@@ -296,7 +296,7 @@
   padding: 9px 12px;
   border-radius: 9px;
   background: rgba(15, 23, 42, 0.5);
-  border-left: 3px solid #f5b942;
+  border: 1.5px solid #f5b942;
 }
 .bb-basis-conclusion {
   margin-top: 12px;

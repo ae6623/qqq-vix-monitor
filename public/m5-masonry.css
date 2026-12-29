@@ -290,3 +290,93 @@
 .m5-masonry details.etf-page-node > summary {
   padding: 10px 14px;
 }
+
+/* ==================== 瀑布流内子模块独立折叠 + 显式序号 ==================== */
+.m5-submod {
+  border-radius: 12px;
+  border: 1px solid var(--c-border, rgba(148, 163, 184, 0.16));
+  background: rgba(15, 23, 42, 0.36);
+  overflow: hidden;
+}
+
+.m5-submod-head {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  cursor: pointer;
+  user-select: none;
+  background: rgba(56, 189, 248, 0.04);
+  border-bottom: 1px solid transparent;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.m5-submod[open] > .m5-submod-head {
+  border-bottom-color: var(--c-border, rgba(148, 163, 184, 0.14));
+}
+
+.m5-submod-head::-webkit-details-marker {
+  display: none;
+}
+
+.m5-submod-head:hover {
+  background: rgba(56, 189, 248, 0.09);
+}
+
+.m5-submod-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.m5-submod-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-mono, monospace);
+  background: rgba(56, 189, 248, 0.14);
+  color: var(--c-accent, #38bdf8);
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  flex-shrink: 0;
+}
+
+.m5-submod-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--c-text, #f1f5f9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m5-submod-toggle {
+  font-size: 11px;
+  color: var(--c-muted, #94a3b8);
+  flex-shrink: 0;
+}
+
+.m5-submod[open] > .m5-submod-head .m5-submod-toggle::before {
+  content: "收起 ▴";
+}
+
+.m5-submod:not([open]) > .m5-submod-head .m5-submod-toggle::before {
+  content: "展开 ▾";
+}
+
+.m5-submod-body {
+  padding: 10px 12px 12px;
+}
+
+.m5-submod-body > section,
+.m5-submod-body > .card {
+  margin: 0;
+}

@@ -190,17 +190,17 @@
 }
 .cta-trigger {
   background: rgba(245, 185, 66, 0.06);
-  border-left: 2px solid rgba(245, 185, 66, 0.5);
+  border: 1.5px solid rgba(245, 185, 66, 0.5);
   color: var(--muted);
 }
 .cta-linkage {
   background: rgba(56, 189, 248, 0.06);
-  border-left: 2px solid rgba(56, 189, 248, 0.5);
+  border: 1.5px solid rgba(56, 189, 248, 0.5);
   color: #cbd5e1;
 }
-.cta-linkage.up { border-left-color: rgba(248, 113, 113, 0.65); }
-.cta-linkage.down { border-left-color: rgba(52, 211, 153, 0.65); }
-.cta-linkage.warn { border-left-color: rgba(245, 185, 66, 0.65); }
+.cta-linkage.up { border-color: rgba(248, 113, 113, 0.65); }
+.cta-linkage.down { border-color: rgba(52, 211, 153, 0.65); }
+.cta-linkage.warn { border-color: rgba(245, 185, 66, 0.65); }
 
 @media (max-width: 980px) {
   .cta-regime-grid { grid-template-columns: repeat(2, 1fr); }
