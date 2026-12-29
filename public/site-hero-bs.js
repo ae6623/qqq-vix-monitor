@@ -240,18 +240,16 @@
     const ov = model.overall;
     const ovTone = ov.sig === 'B' ? 'is-buy' : 'is-sell';
     const ovCn = ov.sig === 'B' ? '买' : '卖';
-    const heroKlineHtml = buildMiniKlineSvg(ov.bars, { w: 560, h: 138, dec: ov.dec });
+    const heroKlineHtml = buildMiniKlineSvg(ov.bars, { w: 620, h: 195, dec: ov.dec });
     const cardsHtml = model.cards.map((c) => {
       const tone = c.sig === 'B' ? 'is-buy' : 'is-sell';
       const cn = c.sig === 'B' ? '买' : '卖';
-      const klineHtml = buildMiniKlineSvg(c.bars, { w: 280, h: 92, dec: c.dec });
-      return `<div class="shbs-card ${tone}${klineHtml ? ' has-kline' : ''}">
+      return `<div class="shbs-card ${tone}">
         <div class="shbs-card-top">
           <span class="shbs-card-title">${esc(c.title)}</span>
           <span class="shbs-card-tag">${esc(c.tag)}</span>
         </div>
         <div class="shbs-card-letter">${esc(c.sig)}<span class="shbs-letter-cn">${cn}</span></div>
-        ${klineHtml ? `<div class="shbs-card-kline">${klineHtml}</div>` : ''}
         <div class="shbs-card-sub">${esc(c.sub)}</div>
       </div>`;
     }).join('');
