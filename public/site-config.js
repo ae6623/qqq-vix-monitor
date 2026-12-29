@@ -59,15 +59,9 @@
       hasQqq: false, tickerId: 'ashareTicker', tickerClass: 'ticker-items',
     },
     {
-      href: '/vol', label: '波动率与情绪', aliases: ['/vol.html'],
-      title: '波动率', titleSub: '与情绪',
-      sub: 'CNN 市场情绪 · VIX / VVIX / VXN · 期限结构 · QQQ 日内 · 金融与 AI 动态',
-      hasQqq: false, tickerId: 'volTicker',
-    },
-    {
-      href: '/leading', label: '纳指先行与结构', aliases: ['/leading.html'],
+      href: '/leading', label: '纳指先行与结构', aliases: ['/leading.html', '/vol.html'],
       title: '纳指先行', titleSub: '与结构',
-      sub: '半导体先行 · Mag7 站位 · 市场广度 · 风格因子轮动 · 信用利差',
+      sub: '半导体先行 · Mag7 站位 · 市场广度 · 风格因子轮动 · CNN 情绪 · VIX/期限结构 · 金融与 AI 动态',
       hasQqq: true, tickerId: 'leadingTicker',
     },
     {

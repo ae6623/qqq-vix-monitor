@@ -85,7 +85,7 @@ function createPagesRoutes(ctx) {
     }
 
     if (url.pathname === '/vol' || url.pathname === '/vol/') {
-      return serveShellPage(req, res, 'vol.html');
+      return sendClientRedirect(res, '/leading', '#volVerdictCard');
     }
 
     if (url.pathname === '/api' || url.pathname === '/api/') {

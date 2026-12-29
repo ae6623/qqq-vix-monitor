@@ -149,6 +149,167 @@
     <div class="liq-split">点击任意因子展开可滑动历史走势与 QQQ 累计涨跌叠加对比。</div>
   </section>
 
+  
+  <!-- 6–14. 原「波动率与情绪」Tab 全量并入 -->
+  <section class="card vol-verdict-card" id="volVerdictCard">
+    <div class="vol-verdict-head">
+      <div>
+        <div class="eyebrow">VOLATILITY RISK VERDICT · 四维风控判定</div>
+        <h2>当前波动率风险状态</h2>
+      </div>
+      <div class="vol-verdict-badge" id="volVerdictBadge">--</div>
+    </div>
+    <div class="vol-verdict-grid" id="volVerdictGrid">
+      <div class="vol-verdict-loading">加载中…</div>
+    </div>
+    <div class="vol-verdict-summary" id="volVerdictSummary">加载中…</div>
+  </section>
+
+  <section class="fng-hero card" id="fngHero" data-fold-title="CNN 恐惧与贪婪指数">
+    <div class="fng-left">
+      <div class="eyebrow">CNN FEAR &amp; GREED · 市场情绪</div>
+      <div class="fng-gauge-wrap">
+        <svg id="fngGauge" viewBox="0 0 320 190" aria-hidden="true"></svg>
+        <div class="fng-center">
+          <div class="fng-score" id="fngScore">--</div>
+          <div class="fng-rating" id="fngRating">加载中</div>
+        </div>
+      </div>
+      <div class="fng-updated" id="fngUpdated">--</div>
+    </div>
+    <div class="fng-right">
+      <div class="fng-trend" id="fngTrend">近 120 天情绪走势</div>
+      <div class="chart fng-chart" id="fngChart"></div>
+      <div class="fng-compare" id="fngCompare">
+        <div class="fng-cell"><span>前一日</span><b id="fngPrev">--</b></div>
+        <div class="fng-cell"><span>一周前</span><b id="fngWeek">--</b></div>
+        <div class="fng-cell"><span>一个月前</span><b id="fngMonth">--</b></div>
+        <div class="fng-cell"><span>一年前</span><b id="fngYear">--</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="volOverlay" class="card chart-card overlay-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">VIX × QQQ · 双轴</div>
+        <h2>波动率与纳指 100 叠加</h2>
+      </div>
+      <div class="range-tabs" id="overlayRange">
+        <button type="button" data-days="63">3M</button>
+        <button type="button" data-days="126" class="active">6M</button>
+        <button type="button" data-days="252">1Y</button>
+      </div>
+    </div>
+    <div class="chart overlay-chart" id="overlayChart"></div>
+    <div class="chart-note" id="overlayNote">左轴 VIX · 右轴 QQQ · 日收盘；VIX 抬升通常对应 QQQ 回落</div>
+  </section>
+
+  <section class="vol-cards" id="volCards" data-fold-title="波动率核心指标">
+    <div class="sk-card"></div>
+    <div class="sk-card"></div>
+    <div class="sk-card"></div>
+    <div class="sk-card"></div>
+    <div class="sk-card"></div>
+    <div class="sk-card"></div>
+  </section>
+
+  <section id="volTerm" class="vol-grid" data-fold-title="VIX 日内走势与期限结构">
+    <div class="card chart-card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">VIX · 1 分钟</div>
+          <h2>VIX 日内走势</h2>
+        </div>
+        <div class="chart-legend">
+          <span class="lg"><i style="background:#f59e0b"></i>VIX</span>
+          <span class="lg"><i class="dash" style="background:#ef4444"></i>25 警戒</span>
+          <span class="lg"><i class="dash" style="background:#dc2626"></i>30 恐慌</span>
+        </div>
+      </div>
+      <div class="chart big-chart" id="vixChart"></div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">期限结构 · TERM STRUCTURE</div>
+          <h2>VIX9D → VIX → 3M → 6M</h2>
+        </div>
+        <div class="hint" id="termState">--</div>
+      </div>
+      <div class="chart term-chart" id="termChart"></div>
+      <div class="term-legend">
+        <span>现货升水近月 = 倒挂（避险）</span>
+        <span>VIX / VIX3M <b id="ratio3m">--</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="volIntraday" class="vol-grid" data-fold-title="QQQ 与 SPY 日内走势">
+    <div class="card chart-card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">QQQ · 1 分钟 + 成交量</div>
+          <h2>价格与分钟成交量</h2>
+        </div>
+        <div class="hint" id="qqqRv">--</div>
+      </div>
+      <div class="chart big-chart" id="qqqChart"></div>
+    </div>
+
+    <div class="card chart-card">
+      <div class="card-head">
+        <div>
+          <div class="eyebrow">SPY · 1 分钟</div>
+          <h2>SPY 日内价格</h2>
+        </div>
+        <div class="hint" id="spyRv">--</div>
+      </div>
+      <div class="chart big-chart" id="spyChart"></div>
+    </div>
+  </section>
+
+  <section id="volAlerts" class="card alerts-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">告警 · ALERTS</div>
+        <h2>当前触发与最近记录</h2>
+      </div>
+      <div class="hint">每分钟检查 · 同类告警有冷却时间 · 写入 data/vol/alerts.jsonl</div>
+    </div>
+    <div class="alert-now" id="alertNow"></div>
+    <div class="alert-history" id="alertHistory"></div>
+  </section>
+
+  <section id="volRules" class="card rules-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">触发规则 · RULES</div>
+        <h2>什么情况会告警</h2>
+      </div>
+    </div>
+    <div class="rules" id="rules"></div>
+  </section>
+
+  <!-- 金融与 AI 动态（迁自原机构页：情绪与波动率异动归因） -->
+  <section id="volNews" class="card liq-card">
+    <div class="card-head inst-news-head">
+      <div>
+        <div class="eyebrow">LIVE FINANCE &amp; AI BRIEFING · 多源聚合 36 条</div>
+        <h2>最新金融与 AI 动态（36 条）</h2>
+      </div>
+      <div class="inst-news-tabs" id="instNewsTabs">
+        <button type="button" data-cat="all" class="on">全部</button>
+        <button type="button" data-cat="金融">金融</button>
+        <button type="button" data-cat="AI">AI</button>
+      </div>
+    </div>
+    <div class="inst-news-list" id="instNewsList">
+      <div class="liq-loading">加载中…</div>
+    </div>
+  </section>
+
   <footer class="foot">
     <div class="foot-grid">
       <div>

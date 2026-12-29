@@ -42,7 +42,7 @@ const PAGE_SHELL = {
   },
   'leading.html': {
     css: ['vol.css', 'liquidity.css', 'leading.css', 'market-panels.css'],
-    js: ['market-panels.js', 'leading.js'],
+    js: ['market-panels.js', 'leading.js', 'vol.js'],
   },
   'flows.html': {
     css: ['vol.css', 'liquidity.css', 'cta.css', 'market-panels.css', 'cftc-speculative.css'],
