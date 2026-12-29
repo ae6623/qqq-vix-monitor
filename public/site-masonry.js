@@ -13,11 +13,12 @@
       skipIds: ['siteHeroBS', 'etfHeroBS', 'etfForecastModule', 'etfForecast', 'errBanner', 'etfQualityBanner'],
       groups: [
         { id: 'etfGrpCore', eyebrow: '01 · VERDICT', title: '综合判定与三标的实时行情', sub: '综合评级 · 实时行情 · K 线', ids: ['etfVerdictCard', 'etfCardsCard'], defaultOpen: true },
-        { id: 'etfGrpStrat', eyebrow: '02 · STRATEGY', title: 'QQQ 三策略与全市场对比', sub: '三策略归因 · 全市场纳指 ETF 对比', ids: ['qqqTop3StrategyBox', 'etfPeersModule'], defaultOpen: false },
-        { id: 'etfGrpMidterm', eyebrow: '03 · CYCLE', title: '中期选举走势对比 2026 vs 2018', sub: '历史周期叠加 · 阶段对比', ids: ['etfMidtermBox'], defaultOpen: false },
-        { id: 'etfGrpRisk', eyebrow: '04 · RISK & VALUE', title: '杀溢价 · 公允价值 · 研究回测', sub: '5 日杀溢价 · 动态公允价值 · 历史条件统计', ids: ['etfKillCard', 'etfAnalyticsCard', 'etfResearchCard'], defaultOpen: false },
-        { id: 'etfGrpCharts', eyebrow: '05 · CHARTS & FLOW', title: '历史走势 · 溢价 · 资金流与拥挤度', sub: '归一化走势 · 净值溢价 · 净申赎 · 成交拥挤度', ids: ['etfCompareSection', 'etfPremCard', 'etfFlowCard', 'etfVolumeCard'], defaultOpen: false },
-        { id: 'etfGrpDocs', eyebrow: '06 · DOCS', title: '算法说明与指标口径', sub: 'V1 / V2 实时预判算法 · 指标口径与分析说明', ids: ['etfAlgoDoc', 'globalGlossary'], defaultOpen: false },
+        { id: 'etfGrpTop3', eyebrow: '02 · QQQ TOP3', title: 'QQQ 三大稳健策略', sub: '超级趋势 · 50-20 均线 · 海龟策略', ids: ['qqqTop3StrategyBox'], defaultOpen: false },
+        { id: 'etfGrpPeers', eyebrow: '03 · PEERS', title: 'A 股纳指 ETF 全市场对比', sub: '全市场 QDII 溢价 · 成交额 · 限购', ids: ['etfPeersModule'], defaultOpen: false },
+        { id: 'etfGrpMidterm', eyebrow: '04 · CYCLE', title: '中期选举走势对比 2026 vs 2018', sub: '历史周期叠加 · 阶段对比', ids: ['etfMidtermBox'], defaultOpen: false },
+        { id: 'etfGrpRisk', eyebrow: '05 · RISK & VALUE', title: '杀溢价 · 公允价值 · 研究回测', sub: '5 日杀溢价 · 动态公允价值 · 历史条件统计', ids: ['etfKillCard', 'etfAnalyticsCard', 'etfResearchCard'], defaultOpen: false },
+        { id: 'etfGrpCharts', eyebrow: '06 · CHARTS & FLOW', title: '历史走势 · 溢价 · 资金流与拥挤度', sub: '归一化走势 · 净值溢价 · 净申赎 · 成交拥挤度', ids: ['etfCompareSection', 'etfPremCard', 'etfFlowCard', 'etfVolumeCard'], defaultOpen: false },
+        { id: 'etfGrpDocs', eyebrow: '07 · DOCS', title: '算法说明与指标口径', sub: 'V1 / V2 实时预判算法 · 指标口径与分析说明', ids: ['etfAlgoDoc', 'globalGlossary'], defaultOpen: false },
       ],
     },
     '/liquidity': {
@@ -26,9 +27,10 @@
         { id: 'liqGrpCore', eyebrow: '01 · LIQUIDITY', title: '放水收水与美元流动性', sub: '净流动性 · SOFR · TGA · RRP', ids: ['liqLens', 'liqGlobal'], defaultOpen: true },
         { id: 'liqGrpRates', eyebrow: '02 · RATES & CREDIT', title: '收益率曲线与信贷周期', sub: '曲线倒挂 · 利差 · 财政期限', ids: ['liqCurve', 'liqCredit', 'liqFiscal'], defaultOpen: false },
         { id: 'liqGrpFx', eyebrow: '03 · FX & CROSS', title: '日元套利与跨境流动性', sub: '套息平仓 · 跨境资金', ids: ['liqJpy', 'liqCross'], defaultOpen: false },
-        { id: 'liqGrpFed', eyebrow: '04 · FED & BUYBACK', title: '美联储路径与美债回购', sub: '降息预期 · 使命双轨 · 回购规模与明细', ids: ['fed', 'fedVerdict', 'fedPricing', 'fedMission', 'buybacks', 'bbBrief', 'bbVerdict', 'bbBasisSection', 'bbCum', 'bbBuckets', 'bbRecent'], defaultOpen: false },
-        { id: 'liqGrpFlows', eyebrow: '05 · FLOWS', title: 'CTA 动量与 CFTC 持仓', sub: '趋势判断 · 跨资产温度 · 投机持仓', ids: ['ctaVerdict', 'ctaRegime', 'ctaSignals', 'cftc', 'cftcSpeculative'], defaultOpen: false },
-        { id: 'liqGrpComm', eyebrow: '06 · COMMODITIES', title: '宏观大宗定价', sub: '金铜油 · 走势对比 · 价差裂解 · 品种监控', ids: ['commVerdict', 'commOverlay', 'commSpread', 'commTable'], defaultOpen: false },
+        { id: 'liqGrpFed', eyebrow: '04 · FED', title: '美联储路径与双重使命', sub: '降息预期 · 通胀与就业双轨', ids: ['fed', 'fedVerdict', 'fedPricing', 'fedMission'], defaultOpen: false },
+        { id: 'liqGrpBuyback', eyebrow: '05 · BUYBACK', title: '美债回购与长端托底', sub: '回购规模 · 基差 · 期限分布与明细', ids: ['buybacks', 'bbBrief', 'bbVerdict', 'bbBasisSection', 'bbCum', 'bbBuckets', 'bbRecent'], defaultOpen: false },
+        { id: 'liqGrpFlows', eyebrow: '06 · FLOWS', title: 'CTA 动量与 CFTC 持仓', sub: '趋势判断 · 跨资产温度 · 投机持仓', ids: ['ctaVerdict', 'ctaRegime', 'ctaSignals', 'cftc', 'cftcSpeculative'], defaultOpen: false },
+        { id: 'liqGrpComm', eyebrow: '07 · COMMODITIES', title: '宏观大宗定价', sub: '金铜油 · 走势对比 · 价差裂解 · 品种监控', ids: ['commVerdict', 'commOverlay', 'commSpread', 'commTable'], defaultOpen: false },
       ],
     },
     '/lihuo': {
@@ -41,10 +43,11 @@
     '/factory': {
       skipIds: ['errBanner'],
       groups: [
-        { id: 'facGrp3d', eyebrow: '01 · 3D BRAIN', title: '3D 工厂全景与指标大脑', sub: '3D 决策链路 · 全链路地图', ids: ['fac3dSection', 'facBrainMapSection'], defaultOpen: true },
-        { id: 'facGrpOps', eyebrow: '02 · ALERTS & OPS', title: '预警归因与运维自愈', sub: '大盘预警 · 技术运维', ids: ['facAlertsSection', 'facOpsSection'], defaultOpen: false },
-        { id: 'facGrpLineage', eyebrow: '03 · LINEAGE', title: '数据血缘与工作流', sub: '数据底仓流转 · 加工链路', ids: ['facLineageSection', 'facWorkflowSection'], defaultOpen: false },
-        { id: 'facGrpTools', eyebrow: '04 · SIM & LOGS', title: '检查器 · 推演模拟与时间轴', sub: '节点检查 · 模拟推演 · 决策日志', ids: ['facInspectorSection', 'facSimSection', 'facTimelineSection'], defaultOpen: false },
+        { id: 'facGrp3d', eyebrow: '01 · 3D FACTORY', title: '3D 生产工厂全景链路', sub: 'Three.js 实时链路拓扑与节点健康度', ids: ['fac3dSection'], defaultOpen: true },
+        { id: 'facGrpBrain', eyebrow: '02 · CIO BRAIN', title: '华尔街 CIO 跨市场联动地图', sub: '四象限政体 · 暗线 · 微结构雷达', ids: ['facBrainMapSection'], defaultOpen: false },
+        { id: 'facGrpOps', eyebrow: '03 · ALERTS & OPS', title: '预警归因与运维自愈', sub: '大盘指标预警 · 技术链路全自动拉新', ids: ['facAlertsSection', 'facOpsSection'], defaultOpen: false },
+        { id: 'facGrpLineage', eyebrow: '04 · LINEAGE', title: '数据血缘与工作流', sub: '数据底仓流转 · 加工链路', ids: ['facLineageSection', 'facWorkflowSection'], defaultOpen: false },
+        { id: 'facGrpTools', eyebrow: '05 · SIM & LOGS', title: '检查器 · 推演模拟与时间轴', sub: '节点检查 · 模拟推演 · 决策日志', ids: ['facInspectorSection', 'facSimSection', 'facTimelineSection'], defaultOpen: false },
       ],
     },
   };

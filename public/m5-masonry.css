@@ -424,6 +424,14 @@
   .m5-submod-body > section.card {
     padding: 6px 2px;
   }
+  .m5-masonry details.etf-page-node {
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+  }
+  .m5-masonry details.etf-page-node > .etp-fold-body {
+    padding: 6px 2px;
+  }
 }
 
 .m5-dup-h2 {
