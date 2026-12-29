@@ -969,12 +969,12 @@ html[data-pack="v5"] .cd-root {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  border-left: 3px solid var(--cd-border);
+  border: 1.5px solid var(--cd-border);
 }
-.cd-plan-item.kind-entry { border-left-color: var(--cd-up); }
-.cd-plan-item.kind-add { border-left-color: var(--cd-accent); }
-.cd-plan-item.kind-profit { border-left-color: var(--cd-warn); }
-.cd-plan-item.kind-stop { border-left-color: var(--cd-down); }
+.cd-plan-item.kind-entry { border-color: var(--cd-up); }
+.cd-plan-item.kind-add { border-color: var(--cd-accent); }
+.cd-plan-item.kind-profit { border-color: var(--cd-warn); }
+.cd-plan-item.kind-stop { border-color: var(--cd-down); }
 .cd-plan-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .cd-plan-stage { font-size: 11.5px; font-weight: 750; }
 .cd-plan-weight { font-size: 10px; font-weight: 700; color: var(--cd-muted); white-space: nowrap; }

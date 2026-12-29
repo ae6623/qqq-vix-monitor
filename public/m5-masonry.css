@@ -144,3 +144,84 @@
 .m5-tile.is-open .m5-tile-inner {
   padding: 4px 14px 16px;
 }
+
+/* 图2/图3：紧凑化今日结论与五维信号灯（去除多余留白，改为紧凑网格） */
+#m5Masonry #m5Hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+#m5Masonry #m5Hero .verdict,
+#m5Masonry #m5Hero .lights-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+#m5Masonry #m5Hero .verdict-foot {
+  margin-top: 8px;
+}
+#m5Masonry #m5Hero .verdict-reason {
+  margin-top: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+#m5Masonry #m5Hero .light-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+#m5Masonry #m5Hero .light-item {
+  padding: 8px 10px;
+  border-radius: 10px;
+  gap: 8px;
+}
+#m5Masonry #m5Hero .light-item:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+#m5Masonry #m5Hero .light-val {
+  font-size: 16px;
+}
+#m5Masonry #m5Hero .light-sub {
+  font-size: 11px;
+  line-height: 1.3;
+}
+@media (max-width: 960px) {
+  #m5Masonry #m5Hero {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 图4：撤退雷达改为规整紧凑的 2 列卡片网格，避免十字星状排版留白过多 */
+#m5Masonry #m5RetreatRadar .rr-constellation,
+#m5Masonry #m5RetreatRadar .rr-stage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-height: 0;
+  padding: 8px 0;
+}
+#m5Masonry #m5RetreatRadar .rr-node {
+  position: static;
+  transform: none;
+  width: 100%;
+  max-width: none;
+}
+#m5Masonry #m5RetreatRadar .rr-center-wrap {
+  grid-column: 1 / -1;
+  position: static;
+  transform: none;
+  justify-self: center;
+  margin: 4px 0;
+}
+#m5Masonry #m5RetreatRadar .rr-lines {
+  display: none;
+}
+@media (max-width: 960px) {
+  #m5Masonry #m5RetreatRadar .rr-constellation,
+  #m5Masonry #m5RetreatRadar .rr-stage {
+    grid-template-columns: 1fr;
+  }
+}
