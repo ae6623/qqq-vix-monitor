@@ -174,9 +174,13 @@
     const liveVals = liveItems.map((x) => x && x.adjLivePct).filter(Number.isFinite);
     const avgLive = liveVals.length ? liveVals.reduce((a, b) => a + b, 0) / liveVals.length : null;
     const overallTag = overallSig === 'B'
-      ? (avgLive != null && avgLive > 0.15 ? '纳指 ETF 综合 · 偏多看涨' : '纳指 ETF 综合 · 震荡归 B')
-      : '纳指 ETF 综合 · 偏空防守';
-    const overallSub = `三标的 B:${bCount} / S:${sCount} · V2 实时均值 ${fmtPct(avgLive)}`;
+      ? (avgLive != null && avgLive > 0.15 ? '上涨' : '震荡')
+      : '下跌';
+    const livePhase = String((v2 && v2.live && v2.live.phase) || '').toLowerCase();
+    const isClosedZero = avgLive != null && Math.abs(avgLive) < 0.005 && (livePhase === 'post' || livePhase === 'closed' || livePhase === 'after');
+    const overallSub = isClosedZero
+      ? '已收市，等待明天10点揭榜'
+      : `V2 实时均值 ${fmtPct(avgLive)}`;
     const heroBars = (qqqAnalog && qqqAnalog.bars && Array.isArray(qqqAnalog.bars.active) && qqqAnalog.bars.active.length)
       ? qqqAnalog.bars.active
       : (etfJson && Array.isArray(etfJson.qqqHist) ? etfJson.qqqHist : []);
