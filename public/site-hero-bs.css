@@ -126,11 +126,22 @@
 }
 
 .shbs-hero-letter {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.1em;
   font-size: clamp(180px, 34vh, 360px);
   font-weight: 900;
   line-height: 0.88;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
+}
+
+.shbs-letter-cn {
+  font-size: 0.42em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
 }
 
 .shbs-hero-tag {
@@ -221,6 +232,10 @@
 }
 
 .shbs-card-letter {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.1em;
   font-size: clamp(84px, 12vh, 148px);
   font-weight: 900;
   line-height: 0.92;

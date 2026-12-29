@@ -146,14 +146,16 @@
   function renderHtml(model, collapsed) {
     const ov = model.overall;
     const ovTone = ov.sig === 'B' ? 'is-buy' : 'is-sell';
+    const ovCn = ov.sig === 'B' ? '买' : '卖';
     const cardsHtml = model.cards.map((c) => {
       const tone = c.sig === 'B' ? 'is-buy' : 'is-sell';
+      const cn = c.sig === 'B' ? '买' : '卖';
       return `<div class="shbs-card ${tone}">
         <div class="shbs-card-top">
           <span class="shbs-card-title">${esc(c.title)}</span>
           <span class="shbs-card-tag">${esc(c.tag)}</span>
         </div>
-        <div class="shbs-card-letter">${esc(c.sig)}</div>
+        <div class="shbs-card-letter">${esc(c.sig)}<span class="shbs-letter-cn">${cn}</span></div>
         <div class="shbs-card-sub">${esc(c.sub)}</div>
       </div>`;
     }).join('');
@@ -162,13 +164,13 @@
       <div class="shbs-bar">
         <span class="shbs-kicker">${esc(model.kicker)}</span>
         <div class="shbs-bar-actions">
-          ${collapsed ? `<span class="shbs-mini-pill ${ovTone}">${esc(ov.sig)} · ${esc(ov.tag)}</span>` : ''}
+          ${collapsed ? `<span class="shbs-mini-pill ${ovTone}">${esc(ov.sig)}${ovCn} · ${esc(ov.tag)}</span>` : ''}
           <button type="button" class="shbs-toggle" data-shbs-toggle>${collapsed ? '展开模块 0' : '收起模块 0'}</button>
         </div>
       </div>
       <div class="shbs-body">
         <div class="shbs-hero ${ovTone}">
-          <div class="shbs-hero-letter">${esc(ov.sig)}</div>
+          <div class="shbs-hero-letter">${esc(ov.sig)}<span class="shbs-letter-cn">${ovCn}</span></div>
           <div class="shbs-hero-tag">${esc(ov.tag)}</div>
           <div class="shbs-hero-sub">${esc(ov.sub)}</div>
         </div>
