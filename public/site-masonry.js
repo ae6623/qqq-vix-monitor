@@ -10,12 +10,14 @@
 
   const PAGE_GROUPS = {
     '/etf': {
-      skipIds: ['siteHeroBS', 'etfHeroBS', 'etfForecastModule', 'etfForecast', 'errBanner', 'etfAlgoDoc', 'etfQualityBanner'],
+      skipIds: ['siteHeroBS', 'etfHeroBS', 'etfForecastModule', 'etfForecast', 'errBanner', 'etfQualityBanner'],
       groups: [
         { id: 'etfGrpCore', eyebrow: '01 · VERDICT', title: '综合判定与三标的实时行情', sub: '综合评级 · 实时行情 · K 线', ids: ['etfVerdictCard', 'etfCardsCard'], defaultOpen: true },
-        { id: 'etfGrpStrat', eyebrow: '02 · STRATEGY', title: 'QQQ 三策略 · 中期选举 · 全市场对比', sub: '三策略归因 · 2026 vs 2018 · 全市场对比', ids: ['qqqTop3StrategyBox', 'etfMidtermBox', 'etfPeersModule'], defaultOpen: false },
-        { id: 'etfGrpRisk', eyebrow: '03 · RISK & VALUE', title: '杀溢价 · 公允价值 · 研究回测', sub: '5 日杀溢价 · 动态公允价值 · 历史条件统计', ids: ['etfKillCard', 'etfAnalyticsCard', 'etfResearchCard'], defaultOpen: false },
-        { id: 'etfGrpCharts', eyebrow: '04 · CHARTS & FLOW', title: '历史走势 · 溢价 · 资金流与拥挤度', sub: '归一化走势 · 净值溢价 · 净申赎 · 成交拥挤度', ids: ['etfCompareSection', 'etfPremCard', 'etfFlowCard', 'etfVolumeCard'], defaultOpen: false },
+        { id: 'etfGrpStrat', eyebrow: '02 · STRATEGY', title: 'QQQ 三策略与全市场对比', sub: '三策略归因 · 全市场纳指 ETF 对比', ids: ['qqqTop3StrategyBox', 'etfPeersModule'], defaultOpen: false },
+        { id: 'etfGrpMidterm', eyebrow: '03 · CYCLE', title: '中期选举走势对比 2026 vs 2018', sub: '历史周期叠加 · 阶段对比', ids: ['etfMidtermBox'], defaultOpen: false },
+        { id: 'etfGrpRisk', eyebrow: '04 · RISK & VALUE', title: '杀溢价 · 公允价值 · 研究回测', sub: '5 日杀溢价 · 动态公允价值 · 历史条件统计', ids: ['etfKillCard', 'etfAnalyticsCard', 'etfResearchCard'], defaultOpen: false },
+        { id: 'etfGrpCharts', eyebrow: '05 · CHARTS & FLOW', title: '历史走势 · 溢价 · 资金流与拥挤度', sub: '归一化走势 · 净值溢价 · 净申赎 · 成交拥挤度', ids: ['etfCompareSection', 'etfPremCard', 'etfFlowCard', 'etfVolumeCard'], defaultOpen: false },
+        { id: 'etfGrpDocs', eyebrow: '06 · DOCS', title: '算法说明与指标口径', sub: 'V1 / V2 实时预判算法 · 指标口径与分析说明', ids: ['etfAlgoDoc', 'globalGlossary'], defaultOpen: false },
       ],
     },
     '/liquidity': {
@@ -101,7 +103,7 @@
     const out = [];
     Array.from(main.children).forEach((el) => {
       if (el.tagName === 'FOOTER' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
-      if (el.classList.contains('m5-masonry') || el.classList.contains('err-banner') || el.classList.contains('global-glossary')) return;
+      if (el.classList.contains('m5-masonry') || el.classList.contains('err-banner')) return;
       if (el.id && skip.has(el.id)) return;
       if (el.tagName === 'DETAILS' && el.classList.contains('site-fold-node')) {
         const body = el.querySelector(':scope > .site-fold-body');
@@ -114,7 +116,7 @@
         return;
       }
       if (el.tagName === 'SECTION' || (el.tagName === 'DETAILS' && el.classList.contains('etp-fold'))) {
-        if (el.hasAttribute('data-no-fold') && !el.classList.contains('etf-page-node')) return;
+        if (el.hasAttribute('data-no-fold') && !el.classList.contains('etf-page-node') && el.id !== 'etfAlgoDoc' && el.id !== 'globalGlossary') return;
         out.push(el);
       }
     });
@@ -218,7 +220,7 @@
       // 兜底：把任何未在配置里列出的剩余模块也归入瀑布流，保证 0 丢失
       const leftovers = allModules.filter((n) => !placed.has(n));
       leftovers.forEach((sec, idx) => {
-        const h2 = sec.querySelector('h2');
+        const h2 = sec.querySelector('h2, h3');
         const title = sec.getAttribute('data-fold-title') || sec.getAttribute('data-node-title') || (h2 ? h2.textContent.trim() : (sec.id || `更多模块 ${idx + 1}`));
         makeTile({
           id: `siteExtra_${sec.id || idx}`,
@@ -247,6 +249,34 @@
     removeOnlyEmptySiteFoldShells(main);
     if (foot) main.insertBefore(masonry, foot);
     else main.appendChild(masonry);
+
+    // 捕获 nav.js 异步追加的 #globalGlossary（指标口径与分析说明），统一收入瀑布流折叠卡
+    function absorbLateGlossary() {
+      const gl = main.querySelector(':scope > #globalGlossary, :scope > .global-glossary');
+      if (!gl || placed.has(gl)) return;
+      const docsTile = document.getElementById('etfGrpDocs');
+      if (docsTile) {
+        const inner = docsTile.querySelector('.m5-tile-inner');
+        if (inner) {
+          placed.add(gl);
+          inner.appendChild(gl);
+          const cnt = docsTile.querySelector('.m5-tile-count');
+          if (cnt) cnt.textContent = `${inner.children.length} 模块`;
+          return;
+        }
+      }
+      const h3 = gl.querySelector('h3, h2');
+      makeTile({
+        id: 'siteGrpGlossary',
+        eyebrow: 'DOCS',
+        title: (h3 && h3.textContent.trim()) || '指标口径与分析说明',
+        sub: '指标释义与口径',
+        defaultOpen: false,
+      }, [gl]);
+    }
+    absorbLateGlossary();
+    const mo = new MutationObserver(() => absorbLateGlossary());
+    mo.observe(main, { childList: true });
 
     if (targetHash && idToTile.has(targetHash)) {
       const el = document.getElementById(targetHash);

@@ -52,8 +52,8 @@
       id: 'm5GroupMacro',
       eyebrow: '06 · MACRO & NEWS',
       title: '均线宏观与动态归因',
-      sub: 'MA200 · 波动率 · 宏观三灯 · 金融 AI 动态',
-      ids: ['m5Charts', 'm5Macro', 'volNews'],
+      sub: 'MA200 · 波动率 · 宏观三灯 · 金融 AI 动态 · 口径说明',
+      ids: ['m5Charts', 'm5Macro', 'volNews', 'globalGlossary'],
       defaultOpen: false,
     },
   ];
