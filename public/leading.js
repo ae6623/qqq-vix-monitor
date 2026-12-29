@@ -1,4 +1,5 @@
 'use strict';
+(function () {
 
 const { $, fmtNum, pctStr, toneCls, renderVerdictCard, renderCompareChart, renderDetailChart } = window.UIKit;
 
@@ -358,3 +359,4 @@ document.addEventListener('keydown', (e) => {
 load(false);
 loadStyle(false);
 setInterval(() => { load(false); loadStyle(false); }, 10 * 60 * 1000);
+})();

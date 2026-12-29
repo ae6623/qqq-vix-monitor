@@ -216,7 +216,7 @@ function renderCharts(s, sync) {
     });
   };
 
-  const drawQqq = () => drawLine($('qqqChart'), {
+  const drawQqq = () => drawLine($('volQqqChart') || $('qqqChart'), {
     id: 'qqq',
     series: [{ name: 'QQQ', color: COLORS.sky, data: (qqq.series || []).map((p) => ({ d: tsLabel(p.t), v: p.v })), width: 1.8 }],
     refLines: [{ y: qqq.prevClose, color: '#64748b', label: '前收 ' + fmt(qqq.prevClose) }],

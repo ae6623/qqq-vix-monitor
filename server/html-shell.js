@@ -29,8 +29,8 @@ const PAGE_SHELL = {
     js: ['site-hero-bs.js', 'etf-diff.js', 'kline-analog.js', 'site-forecast.js', 'etf-review.js', 'modules/etf/etf-format.js', 'modules/etf/etf-render.js', 'modules/etf/etf-forecast.js', 'modules/etf/etf-kill5d.js', 'modules/etf/etf-charts.js', 'etf.js', 'modules/etf-peers/peers-utils.js', 'etf-peers.js', 'qqq-top3-strategy.js', 'etf-midterm.js'],
   },
   'index.html': {
-    css: ['retreat-radar.css', 'rally-driver.css', 'strategy-lab.css', 'chandong-signal.css', 'kline-analog.css', 'market-panels.css', 'site-hero-bs.css'],
-    js: ['site-hero-bs.js', 'retreat-radar.js', 'rally-driver.js', 'strategy-lab.js', 'chandong-signal.js', 'kline-analog.js', 'app.js'],
+    css: ['vol.css', 'liquidity.css', 'leading.css', 'retreat-radar.css', 'rally-driver.css', 'strategy-lab.css', 'chandong-signal.css', 'kline-analog.css', 'market-panels.css', 'site-hero-bs.css'],
+    js: ['site-hero-bs.js', 'retreat-radar.js', 'rally-driver.js', 'strategy-lab.js', 'chandong-signal.js', 'kline-analog.js', 'market-panels.js', 'leading.js', 'vol.js', 'app.js'],
   },
   'vol.html': {
     css: ['vol.css', 'market-panels.css'],

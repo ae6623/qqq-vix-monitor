@@ -85,7 +85,7 @@ function createPagesRoutes(ctx) {
     }
 
     if (url.pathname === '/vol' || url.pathname === '/vol/') {
-      return sendClientRedirect(res, '/leading', '#volVerdictCard');
+      return sendClientRedirect(res, '/m5', '#volVerdictCard');
     }
 
     if (url.pathname === '/api' || url.pathname === '/api/') {
@@ -121,7 +121,7 @@ function createPagesRoutes(ctx) {
     }
 
     if (url.pathname === '/leading' || url.pathname === '/leading/') {
-      return serveShellPage(req, res, 'leading.html');
+      return sendClientRedirect(res, '/m5', '#leadVerdict');
     }
 
     if (url.pathname === '/commodities' || url.pathname === '/commodities/') {
