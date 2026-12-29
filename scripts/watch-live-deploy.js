@@ -2,14 +2,19 @@
 
 /**
  * 线上版本巡检与自动热更新自愈守护（零依赖、0 Token）：
- *   - 定期检查线上 /api/version，若发现容器重启退回 legacy 或 commit 落后于本地 main HEAD，
- *     自动调用 node scripts/deploy-live.js 将最新已推送的 main 热更新到线上。
+ *   - 定期检查线上 /api/version，仅当线上是「热更新发布」（releaseId 非空、非 legacy）
+ *     且 commit 落后于本地 main HEAD 时，自动调用 node scripts/deploy-live.js 补推。
+ *   - 平台直接上传部署的站点没有 RELEASE.json，/api/version 恒为 legacy=true、commit=null。
+ *     这不是版本漂移，绝不能被当成漂移反复触发热更新（热更新会重启进程，在平台沙箱里
+ *     重启父进程会被平台回收，导致应用层全部超时）。legacy 默认跳过，只有显式传
+ *     --heal-legacy 才允许对 legacy 站点补推。
  *
  * 用法：
  *   node scripts/watch-live-deploy.js --once             # 单次巡检（有漂移则自动补推）
  *   node scripts/watch-live-deploy.js                    # 常驻守护（默认每 300 秒巡检）
  *   node scripts/watch-live-deploy.js --interval=180     # 自定义巡检间隔（秒，最小 60）
  *   node scripts/watch-live-deploy.js --dry-run --once   # 仅检测不执行部署
+ *   node scripts/watch-live-deploy.js --heal-legacy      # 允许对 legacy 站点补推（慎用）
  */
 
 const path = require('path');
@@ -20,12 +25,21 @@ const ROOT = path.join(__dirname, '..');
 const DEFAULT_BASE = (process.env.DEPLOY_BASE_URL || 'https://qqq-luoyu.app.workbuddy.host').replace(/\/+$/, '');
 const DEFAULT_SHARECODE = process.env.DEPLOY_SHARECODE || '4YNRSKESKE';
 const FAIL_COOLDOWN_MS = 180 * 1000;
+const SUCCESS_COOLDOWN_MS = 10 * 60 * 1000;
 
 function parseArgs(argv) {
-  const out = { once: false, dryRun: false, intervalSec: 300, baseUrl: DEFAULT_BASE, sharecode: DEFAULT_SHARECODE };
+  const out = {
+    once: false,
+    dryRun: false,
+    healLegacy: false,
+    intervalSec: 300,
+    baseUrl: DEFAULT_BASE,
+    sharecode: DEFAULT_SHARECODE,
+  };
   for (const a of argv) {
     if (a === '--once') out.once = true;
     else if (a === '--dry-run') out.dryRun = true;
+    else if (a === '--heal-legacy') out.healLegacy = true;
     else if (a.startsWith('--interval=')) out.intervalSec = Math.max(60, Number(a.slice(11)) || 300);
     else if (a.startsWith('--base=')) out.baseUrl = a.slice(7).replace(/\/+$/, '');
     else if (a.startsWith('--sharecode=')) out.sharecode = a.slice(12);
@@ -61,6 +75,7 @@ async function fetchLiveVersion(baseUrl, sharecode) {
 }
 
 let lastFailAt = 0;
+let lastHealAt = 0;
 
 async function checkOnce(opts) {
   const git = getLocalGitInfo();
@@ -81,20 +96,34 @@ async function checkOnce(opts) {
   try {
     live = await fetchLiveVersion(opts.baseUrl, opts.sharecode);
   } catch (e) {
-    console.warn(`[watch-deploy ${nowTag()}] 探测线上 /api/version 失败: ${e && e.message ? e.message : e}`);
+    console.warn(`[watch-deploy ${nowTag()}] 探测线上 /api/version 失败（可能应用层已卡死/超时，需平台重部署）: ${e && e.message ? e.message : e}`);
     return { ok: false, action: 'probe_failed' };
   }
-
-  const sameCommit = !!(live && live.ok && !live.legacy && live.commit && live.commit === git.head);
-  if (sameCommit) {
-    console.log(`[watch-deploy ${nowTag()}] OK 线上版本一致 commit=${git.head.slice(0, 7)} releaseId=${live.releaseId || '--'}`);
-    return { ok: true, action: 'up_to_date', live };
+  if (!live || live.ok === false) {
+    console.warn(`[watch-deploy ${nowTag()}] 线上 /api/version 返回异常，跳过自动补推`);
+    return { ok: false, action: 'probe_invalid' };
   }
 
-  const reason = live && live.legacy
-    ? `线上退回 legacy（startedAt=${live.startedAt || '--'}）`
-    : `线上 commit=${live && live.commit ? live.commit.slice(0, 7) : 'null'} ≠ 本地 ${git.head.slice(0, 7)}`;
-  console.log(`[watch-deploy ${nowTag()}] 检测到漂移：${reason}`);
+  // 平台直接上传部署的站点没有 RELEASE.json，legacy=true 是正常形态，不是版本漂移。
+  // 对其触发热更新会重启进程，在平台沙箱里会导致应用层整体不可用，默认直接跳过。
+  if (live.legacy) {
+    if (!opts.healLegacy) {
+      console.log(`[watch-deploy ${nowTag()}] 线上为平台部署形态（legacy，startedAt=${live.startedAt || '--'}），非版本漂移，跳过自动补推`);
+      return { ok: true, action: 'skip_legacy', live };
+    }
+    console.log(`[watch-deploy ${nowTag()}] 检测到 legacy（已显式开启 --heal-legacy），准备补推热更新版本`);
+  } else {
+    const sameCommit = !!(live.commit && live.commit === git.head);
+    if (sameCommit) {
+      console.log(`[watch-deploy ${nowTag()}] OK 线上版本一致 commit=${git.head.slice(0, 7)} releaseId=${live.releaseId || '--'}`);
+      return { ok: true, action: 'up_to_date', live };
+    }
+    if (!live.commit) {
+      console.log(`[watch-deploy ${nowTag()}] 线上 releaseId=${live.releaseId || '--'} 但无 commit 信息，无法判断漂移，跳过自动补推`);
+      return { ok: true, action: 'skip_unknown', live };
+    }
+    console.log(`[watch-deploy ${nowTag()}] 检测到漂移：线上 commit=${live.commit.slice(0, 7)} ≠ 本地 ${git.head.slice(0, 7)}`);
+  }
 
   if (opts.dryRun) {
     console.log(`[watch-deploy ${nowTag()}] --dry-run 模式，不执行补推`);
@@ -107,6 +136,11 @@ async function checkOnce(opts) {
     console.warn(`[watch-deploy ${nowTag()}] 上次补推失败处于冷却期，${waitSec}s 后再试`);
     return { ok: false, action: 'cooldown' };
   }
+  if (lastHealAt && now - lastHealAt < SUCCESS_COOLDOWN_MS) {
+    const waitSec = Math.ceil((SUCCESS_COOLDOWN_MS - (now - lastHealAt)) / 1000);
+    console.log(`[watch-deploy ${nowTag()}] 刚完成补推，处于成功冷却期，${waitSec}s 后再巡检`);
+    return { ok: true, action: 'cooldown_success' };
+  }
 
   console.log(`[watch-deploy ${nowTag()}] 触发自动自愈：node scripts/deploy-live.js`);
   const res = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'deploy-live.js')], {
@@ -116,6 +150,7 @@ async function checkOnce(opts) {
   });
   if (res.status === 0) {
     lastFailAt = 0;
+    lastHealAt = Date.now();
     console.log(`[watch-deploy ${nowTag()}] 自愈补推成功！`);
     return { ok: true, action: 'healed' };
   }
