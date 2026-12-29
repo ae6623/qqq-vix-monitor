@@ -9,6 +9,7 @@ const analytics = require('../../lib/analytics');
 const dbBackup = require('../../lib/db-backup');
 const rateLimit = require('../../lib/rate-limit');
 const cacheRegistry = require('../../lib/cache-registry');
+const sourceProbe = require('../../lib/source-probe');
 const { send, readJsonBody } = require('../middleware');
 
 function createOpsRoutes(ctx) {
@@ -251,6 +252,17 @@ function createOpsRoutes(ctx) {
         rate: rateLimit.stats(),
         analytics: analytics.stats(),
       }));
+    }
+
+    if (url.pathname === '/api/sources/status') {
+      if (req.method !== 'GET') return send(res, 405, JSON.stringify({ error: 'method not allowed' }));
+      try {
+        const refresh = url.searchParams.get('refresh') === '1';
+        const data = await sourceProbe.getSourcesStatus({ refresh });
+        return send(res, 200, JSON.stringify(data), null, { 'Cache-Control': 'no-store' });
+      } catch (e) {
+        return send(res, 500, JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) }));
+      }
     }
 
     if (url.pathname === '/api/health') {
