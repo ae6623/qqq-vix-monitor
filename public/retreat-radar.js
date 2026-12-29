@@ -143,55 +143,57 @@
     return `M ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)}`;
   }
 
-  function renderGaugeSvg(data) {
-    const byId = Object.create(null);
-    for (const d of data.dimensions || []) byId[d.id] = d;
-    const order = ['macro', 'micro', 'sentiment', 'premium_account', 'trend'];
-    const gapDeg = 6;
-    const usableDeg = 360 - gapDeg * order.length;
-    let cursor = -54;
-    const cx = 109;
-    const cy = 109;
-    const r = 92;
-
-    const bgPaths = [];
-    const valPaths = [];
-    for (const id of order) {
-      const dim = byId[id];
-      const w = dim ? dim.weightPct : 20;
-      const span = (usableDeg * w) / 100;
-      const startDeg = cursor;
-      const endDeg = cursor + span;
-      bgPaths.push(`<path class="rr-arc-bg" d="${describeArc(cx, cy, r, startDeg, endDeg)}"></path>`);
-      const pct = dim && dim.maxScore > 0 ? Math.max(0, Math.min(1, dim.score / dim.maxScore)) : 0;
-      if (pct > 0.02) {
-        const valEnd = startDeg + Math.max(2, span * pct);
-        const tone = dim ? dim.tone : 'warn';
-        valPaths.push(`<path class="rr-arc-val is-${escHtml(tone)}" d="${describeArc(cx, cy, r, startDeg, valEnd)}"></path>`);
-      }
-      cursor = endDeg + gapDeg;
-    }
-
+  function renderRiskMeter(data) {
+    const dims = data.dimensions || [];
+    const score = Math.max(0, Math.min(100, Number(data.totalScore) || 0));
     const tierTone = (data.tier && data.tier.tone) || 'warn';
     const tierPill = (data.tier && data.tier.pill) || '橙灯 · 压降融资';
-    const subLine1 = `5 维 · ${data.triggeredCount}/${data.totalConditions} 条件触发`;
-    const subLine2 = data.missingCount > 0 ? `<br>${data.missingCount} 项待配/缺数` : '';
+    const subParts = [`5 维 · ${data.triggeredCount}/${data.totalConditions} 条件触发`];
+    if (data.missingCount > 0) subParts.push(`${data.missingCount} 项待配/缺数`);
+
+    const chipsHtml = dims.map((d) => {
+      const pct = d.maxScore > 0 ? Math.max(0, Math.min(100, Math.round((d.score / d.maxScore) * 100))) : 0;
+      const tone = d.tone || 'warn';
+      const shortName = String(d.name || '').replace(/（.*?）/g, '').slice(0, 6);
+      return `
+        <div class="rr-meter-chip is-${escHtml(tone)}">
+          <div class="rr-meter-chip-top">
+            <span class="rr-meter-chip-name">${escHtml(shortName)}</span>
+            <span class="rr-meter-chip-val"><strong>${escHtml(d.score)}</strong>/${escHtml(d.maxScore)}</span>
+          </div>
+          <div class="rr-meter-chip-bar"><i style="width:${pct}%"></i></div>
+        </div>
+      `;
+    }).join('');
 
     return `
-      <div class="rr-gauge-wrap">
-        <svg class="rr-gauge-svg" viewBox="0 0 218 218" aria-label="撤退雷达总分 ${escHtml(data.totalScore)} / 100">
-          <circle class="rr-gauge-inner" cx="${cx}" cy="${cy}" r="76"></circle>
-          ${bgPaths.join('')}
-          ${valPaths.join('')}
-        </svg>
-        <div class="rr-gauge-center">
-          <div class="rr-gauge-label">加权撤退警报分</div>
-          <div class="rr-gauge-score">
-            <span class="rr-gauge-num">${escHtml(data.totalScore)}</span>
-            <span class="rr-gauge-den">/100</span>
+      <div class="rr-meter-panel is-${escHtml(tierTone)}">
+        <div class="rr-meter-left">
+          <div class="rr-meter-eyebrow">加权撤退警报分</div>
+          <div class="rr-meter-score-line">
+            <span class="rr-meter-num">${escHtml(data.totalScore)}</span>
+            <span class="rr-meter-den">/100</span>
+            <span class="rr-gauge-pill is-${escHtml(tierTone)}">● ${escHtml(tierPill)}</span>
           </div>
-          <div class="rr-gauge-pill is-${escHtml(tierTone)}">● ${escHtml(tierPill)}</div>
-          <div class="rr-gauge-sub">${escHtml(subLine1)}${subLine2}</div>
+          <div class="rr-meter-sub">${escHtml(subParts.join(' · '))}</div>
+        </div>
+        <div class="rr-meter-right">
+          <div class="rr-thermo-wrap" aria-label="撤退雷达总分 ${escHtml(data.totalScore)} / 100">
+            <div class="rr-thermo-zones">
+              <span class="rr-tz is-ok" style="width:35%">安全 0–34</span>
+              <span class="rr-tz is-warn" style="width:25%">警戒 35–59</span>
+              <span class="rr-tz is-danger" style="width:20%">红灯 60–79</span>
+              <span class="rr-tz is-critical" style="width:20%">清融 80+</span>
+            </div>
+            <div class="rr-thermo-track">
+              <div class="rr-thermo-fill is-${escHtml(tierTone)}" style="width:${score}%"></div>
+              <span class="rr-thermo-tick" style="left:35%"></span>
+              <span class="rr-thermo-tick is-redline" style="left:60%"></span>
+              <span class="rr-thermo-tick" style="left:80%"></span>
+              <span class="rr-thermo-pin is-${escHtml(tierTone)}" style="left:${score}%"></span>
+            </div>
+          </div>
+          <div class="rr-meter-chips">${chipsHtml}</div>
         </div>
       </div>
     `;
@@ -222,6 +224,7 @@
   function renderDimensionCard(dim) {
     if (!dim) return '';
     const tone = dim.tone || 'warn';
+    const pct = dim.maxScore > 0 ? Math.max(0, Math.min(100, Math.round((dim.score / dim.maxScore) * 100))) : 0;
     return `
       <article class="rr-dim-card is-${escHtml(tone)}" data-dim="${escHtml(dim.id)}">
         <div class="rr-dim-top">
@@ -238,6 +241,7 @@
           </div>
           <div class="rr-dim-note">${escHtml(dim.note)}</div>
         </div>
+        <div class="rr-dim-progress"><i class="is-${escHtml(tone)}" style="width:${pct}%"></i></div>
         <div class="rr-dim-list">
           ${(dim.items || []).map(renderConditionRow).join('')}
         </div>
@@ -415,20 +419,10 @@
           <button type="button" class="rr-param-reset" data-rr-reset>清除配置</button>
         </div>
 
-        <div class="rr-radial">
-          <div class="rr-row-top">
-            ${renderDimensionCard(bySlot.top)}
-          </div>
-          <div class="rr-stem-top" aria-hidden="true"></div>
-          <div class="rr-row-mid">
-            <div class="rr-mid-left">${renderDimensionCard(bySlot['mid-left'])}</div>
-            <div class="rr-hub">${renderGaugeSvg(data)}</div>
-            <div class="rr-mid-right">${renderDimensionCard(bySlot['mid-right'])}</div>
-          </div>
-          <div class="rr-branch-bottom" aria-hidden="true"></div>
-          <div class="rr-row-bot">
-            ${renderDimensionCard(bySlot['bot-left'])}
-            ${renderDimensionCard(bySlot['bot-right'])}
+        <div class="rr-matrix-wrap">
+          ${renderRiskMeter(data)}
+          <div class="rr-matrix-grid">
+            ${[bySlot.top, bySlot['mid-left'], bySlot['mid-right'], bySlot['bot-left'], bySlot['bot-right']].filter(Boolean).map(renderDimensionCard).join('')}
           </div>
         </div>
 

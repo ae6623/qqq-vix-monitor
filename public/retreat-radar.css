@@ -249,144 +249,257 @@
   border-color: var(--c-accent);
 }
 
-/* ==================== 五维放射布局与中心环形仪表盘 ==================== */
-.rr-radial {
+/* ==================== 横向风险温度计 + 5 维均衡矩阵 ==================== */
+.rr-matrix-wrap {
   display: flex;
   flex-direction: column;
-  gap: 0;
-}
-
-.rr-row-top {
-  display: flex;
-  justify-content: center;
-}
-
-.rr-row-top .rr-dim-card {
-  width: 100%;
-  max-width: 520px;
-}
-
-/* 紧凑仪表盘布局：替换原十字星状连线雷达 */
-.rr-stem-top,
-.rr-stem-bottom,
-.rr-mid-left::after,
-.rr-mid-right::before {
-  display: none !important;
-}
-.rr-row-mid {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
-  align-items: stretch;
-  margin-top: 10px;
 }
-.rr-hub {
-  order: -1;
-  padding: 10px;
-  border-radius: 14px;
-  border: 1px solid var(--c-border);
-  background: rgba(15, 23, 42, 0.45);
-}
-.rr-gauge-wrap {
-  width: 156px;
-  height: 156px;
-}
-.rr-row-top {
-  margin-bottom: 10px;
-}
-.rr-row-top .rr-dim-card {
-  width: 100%;
-  max-width: none;
-}
-.rr-row-bot {
+
+.rr-meter-panel {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 10px;
-}
-@media (max-width: 960px) {
-  .rr-row-mid,
-  .rr-row-bot {
-    grid-template-columns: 1fr;
-  }
-}
-  display: flex;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 18px;
   align-items: center;
-  justify-content: center;
+  padding: 14px 18px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface-2);
 }
 
-.rr-gauge-svg {
-  width: 218px;
-  height: 218px;
-  display: block;
-  overflow: visible;
-}
+.rr-meter-panel.is-warn { border-color: rgba(251, 191, 36, 0.42); }
+.rr-meter-panel.is-danger,
+.rr-meter-panel.is-critical { border-color: rgba(248, 113, 113, 0.48); }
+.rr-meter-panel.is-ok { border-color: rgba(52, 211, 153, 0.4); }
 
-.rr-arc-bg {
-  fill: none;
-  stroke: var(--c-border);
-  stroke-width: 11;
-  stroke-linecap: butt;
-}
-
-.rr-arc-val {
-  fill: none;
-  stroke-width: 11;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.35s ease;
-}
-
-.rr-arc-val.is-ok { stroke: var(--c-ok); }
-.rr-arc-val.is-warn { stroke: var(--c-warn); }
-.rr-arc-val.is-danger { stroke: var(--c-danger); }
-
-.rr-gauge-inner {
-  fill: var(--c-surface);
-  stroke: var(--c-border);
-  stroke-width: 1;
-}
-
-.rr-gauge-center {
-  position: absolute;
-  inset: 0;
+.rr-meter-left {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  pointer-events: none;
-  padding: 16px;
+  gap: 5px;
 }
 
-.rr-gauge-label {
+.rr-meter-eyebrow {
   font-size: 11px;
   font-weight: 600;
   color: var(--c-muted);
-  margin-bottom: 2px;
+  letter-spacing: 0.04em;
 }
 
-.rr-gauge-score {
+.rr-meter-score-line {
   display: flex;
   align-items: baseline;
-  justify-content: center;
-  gap: 2px;
-  line-height: 1;
-  margin: 2px 0 7px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.rr-gauge-num {
-  font-size: 46px;
+.rr-meter-num {
+  font-size: 38px;
   font-weight: 900;
+  line-height: 1;
   letter-spacing: -0.03em;
   color: var(--c-text);
   font-family: var(--font-mono);
 }
 
-.rr-gauge-den {
+.rr-meter-den {
   font-size: 14px;
   font-weight: 600;
   color: var(--c-muted);
   font-family: var(--font-mono);
+  margin-right: 4px;
+}
+
+.rr-meter-sub {
+  font-size: 11.5px;
+  color: var(--c-muted);
+}
+
+.rr-meter-right {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rr-thermo-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rr-thermo-zones {
+  display: flex;
+  width: 100%;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--c-muted);
+}
+
+.rr-tz {
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rr-tz.is-ok { color: var(--c-ok); }
+.rr-tz.is-warn { color: var(--c-warn); }
+.rr-tz.is-danger,
+.rr-tz.is-critical { color: var(--c-danger); }
+
+.rr-thermo-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  overflow: visible;
+}
+
+.rr-thermo-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+.rr-thermo-fill.is-ok { background: var(--c-ok); }
+.rr-thermo-fill.is-warn { background: var(--c-warn); }
+.rr-thermo-fill.is-danger,
+.rr-thermo-fill.is-critical { background: var(--c-danger); }
+
+.rr-thermo-tick {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 1.5px;
+  background: rgba(148, 163, 184, 0.38);
+  pointer-events: none;
+}
+
+.rr-thermo-tick.is-redline {
+  background: var(--c-danger);
+  width: 2px;
+}
+
+.rr-thermo-pin {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--c-surface);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
+}
+.rr-thermo-pin.is-ok { background: var(--c-ok); }
+.rr-thermo-pin.is-warn { background: var(--c-warn); }
+.rr-thermo-pin.is-danger,
+.rr-thermo-pin.is-critical { background: var(--c-danger); }
+
+.rr-meter-chips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rr-meter-chip {
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--c-border);
+  background: rgba(15, 23, 42, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rr-meter-chip-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.rr-meter-chip-name {
+  color: var(--c-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rr-meter-chip-val {
+  color: var(--c-muted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.rr-meter-chip-val strong {
+  color: var(--c-text);
+  font-size: 12px;
+}
+
+.rr-meter-chip-bar,
+.rr-dim-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  overflow: hidden;
+}
+
+.rr-meter-chip-bar i,
+.rr-dim-progress i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.rr-meter-chip.is-ok .rr-meter-chip-bar i,
+.rr-dim-progress i.is-ok { background: var(--c-ok); }
+.rr-meter-chip.is-warn .rr-meter-chip-bar i,
+.rr-dim-progress i.is-warn { background: var(--c-warn); }
+.rr-meter-chip.is-danger .rr-meter-chip-bar i,
+.rr-meter-chip.is-critical .rr-meter-chip-bar i,
+.rr-dim-progress i.is-danger,
+.rr-dim-progress i.is-critical { background: var(--c-danger); }
+
+.rr-matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.rr-matrix-grid > .rr-dim-card:nth-child(1),
+.rr-matrix-grid > .rr-dim-card:nth-child(2),
+.rr-matrix-grid > .rr-dim-card:nth-child(3) {
+  grid-column: span 2;
+}
+
+.rr-matrix-grid > .rr-dim-card:nth-child(4),
+.rr-matrix-grid > .rr-dim-card:nth-child(5) {
+  grid-column: span 3;
+}
+
+@media (max-width: 1120px) {
+  .rr-meter-panel {
+    grid-template-columns: 1fr;
+  }
+  .rr-meter-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rr-matrix-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rr-matrix-grid > .rr-dim-card:nth-child(n) {
+    grid-column: span 1;
+  }
+  .rr-matrix-grid > .rr-dim-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .rr-matrix-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .rr-gauge-pill {
