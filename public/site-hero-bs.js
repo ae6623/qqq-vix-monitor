@@ -240,22 +240,18 @@
     const ov = model.overall;
     const ovTone = ov.sig === 'B' ? 'is-buy' : 'is-sell';
     const ovCn = ov.sig === 'B' ? '买' : '卖';
-    const heroKlineHtml = buildMiniKlineSvg(ov.bars, { w: 460, h: 175, dec: ov.dec });
+    const heroKlineHtml = buildMiniKlineSvg(ov.bars, { w: 560, h: 138, dec: ov.dec });
     const cardsHtml = model.cards.map((c) => {
       const tone = c.sig === 'B' ? 'is-buy' : 'is-sell';
       const cn = c.sig === 'B' ? '买' : '卖';
-      const klineHtml = buildMiniKlineSvg(c.bars, { w: 230, h: 108, dec: c.dec });
+      const klineHtml = buildMiniKlineSvg(c.bars, { w: 280, h: 92, dec: c.dec });
       return `<div class="shbs-card ${tone}${klineHtml ? ' has-kline' : ''}">
         <div class="shbs-card-top">
           <span class="shbs-card-title">${esc(c.title)}</span>
           <span class="shbs-card-tag">${esc(c.tag)}</span>
         </div>
-        ${klineHtml ? `<div class="shbs-card-split">
-          <div class="shbs-card-left">${klineHtml}</div>
-          <div class="shbs-card-right">
-            <div class="shbs-card-letter">${esc(c.sig)}<span class="shbs-letter-cn">${cn}</span></div>
-          </div>
-        </div>` : `<div class="shbs-card-letter">${esc(c.sig)}<span class="shbs-letter-cn">${cn}</span></div>`}
+        <div class="shbs-card-letter">${esc(c.sig)}<span class="shbs-letter-cn">${cn}</span></div>
+        ${klineHtml ? `<div class="shbs-card-kline">${klineHtml}</div>` : ''}
         <div class="shbs-card-sub">${esc(c.sub)}</div>
       </div>`;
     }).join('');
@@ -270,12 +266,12 @@
       </div>
       <div class="shbs-body">
         <div class="shbs-hero ${ovTone}${heroKlineHtml ? ' has-kline' : ''}">
-          ${heroKlineHtml ? `<div class="shbs-hero-left">${heroKlineHtml}</div>` : ''}
-          <div class="shbs-hero-right">
+          <div class="shbs-hero-main">
             <div class="shbs-hero-letter">${esc(ov.sig)}<span class="shbs-letter-cn">${ovCn}</span></div>
             <div class="shbs-hero-tag">${esc(ov.tag)}</div>
             <div class="shbs-hero-sub">${esc(ov.sub)}</div>
           </div>
+          ${heroKlineHtml ? `<div class="shbs-hero-kline">${heroKlineHtml}</div>` : ''}
         </div>
         <div class="shbs-grid">${cardsHtml}</div>
         <button type="button" class="shbs-scroll-btn" data-shbs-scroll>↓ 下滑查看下方全部详细模块</button>

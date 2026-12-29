@@ -346,56 +346,41 @@
   }
 }
 
-/* 模块 0 左 K 线 + 右 B/S 双栏视觉（纯语义 Token） */
+/* 模块 0 透明背景 K 线置于 B/S 下方（纯语义 Token） */
 .shbs-hero.has-kline {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 20px;
-  padding: 20px 26px;
-}
-
-.shbs-hero-left {
-  width: 100%;
-  min-width: 0;
-}
-
-.shbs-hero-right {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-width: 0;
+  gap: 12px;
+  padding: 18px 24px 14px;
 }
 
-.shbs-card-split {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
-  align-items: center;
-  gap: 10px;
-  flex: 1 1 auto;
-}
-
-.shbs-card-left {
-  width: 100%;
-  min-width: 0;
-}
-
-.shbs-card-right {
+.shbs-hero-main {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 6px;
+}
+
+.shbs-hero-kline {
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+}
+
+.shbs-card-kline {
+  width: 100%;
   min-width: 0;
 }
 
 .shbs-kline-wrap {
   width: 100%;
-  border-radius: 10px;
-  border: 1px solid var(--c-border);
-  background: var(--c-surface);
-  padding: 6px 8px 4px;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  padding: 2px 2px 0;
   box-sizing: border-box;
 }
 
@@ -479,12 +464,7 @@
 
 @media (max-width: 900px) {
   .shbs-hero.has-kline {
-    grid-template-columns: 1fr;
-    gap: 10px;
-    padding: 14px 12px;
-  }
-  .shbs-card-split {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
     gap: 8px;
+    padding: 12px 10px 10px;
   }
 }
