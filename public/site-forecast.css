@@ -1517,3 +1517,152 @@ html[data-pack="v5"] .sfc-module {
     margin-right: -11px;
   }
 }
+
+/* V2 算法日志（横向三标的 · 编号逐步输入→输出 · 数字高亮，走 --sfc-* token） */
+.sfc-log-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.sfc-log-card {
+  border: 1px solid var(--sfc-panel-border);
+  border-radius: 10px;
+  background: var(--sfc-panel);
+  padding: 12px;
+  min-width: 0;
+}
+.sfc-log-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--sfc-line);
+}
+.sfc-log-code {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--sfc-text);
+}
+.sfc-log-short {
+  font-size: 11px;
+  color: var(--sfc-muted);
+}
+.sfc-log-total {
+  text-align: right;
+}
+.sfc-log-total-lbl {
+  display: block;
+  font-size: 10px;
+  color: var(--sfc-muted);
+}
+.sfc-log-total-val {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--sfc-text);
+  font-variant-numeric: tabular-nums;
+}
+.sfc-log-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 0;
+  font-size: 11px;
+  color: var(--sfc-muted);
+  border-bottom: 1px dashed var(--sfc-line);
+}
+.sfc-log-summary-row em {
+  font-style: normal;
+}
+.sfc-log-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+.sfc-log-step {
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--sfc-line);
+  background: var(--sfc-num-bg);
+}
+.sfc-log-step.is-muted {
+  opacity: 0.62;
+}
+.sfc-log-step-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.sfc-log-idx {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--sfc-sky-bg);
+  border: 1px solid var(--sfc-sky-bd);
+  color: var(--sfc-sky);
+  font-size: 10px;
+  font-weight: 700;
+  flex: 0 0 auto;
+}
+.sfc-log-name {
+  font-weight: 600;
+  color: var(--sfc-text);
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sfc-log-st {
+  font-size: 10px;
+  color: var(--sfc-muted);
+  flex: 0 0 auto;
+}
+.sfc-log-out {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--sfc-text);
+  flex: 0 0 auto;
+}
+.sfc-log-step-io {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--sfc-muted);
+  word-break: break-word;
+}
+.sfc-log-io-tag {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--sfc-line);
+  font-size: 10px;
+  color: var(--sfc-muted);
+  margin-right: 2px;
+}
+.sfc-log-num {
+  font-weight: 600;
+  color: var(--sfc-warn);
+  font-variant-numeric: tabular-nums;
+}
+.sfc-log-num.is-up,
+.sfc-log-out.is-up,
+.sfc-log-total-val.is-up {
+  color: var(--sfc-up);
+}
+.sfc-log-num.is-down,
+.sfc-log-out.is-down,
+.sfc-log-total-val.is-down {
+  color: var(--sfc-down);
+}
+@media (max-width: 1024px) {
+  .sfc-log-grid {
+    grid-template-columns: 1fr;
+  }
+}

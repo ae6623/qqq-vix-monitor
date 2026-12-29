@@ -569,6 +569,90 @@
     </div>`;
   }
 
+  function highlightNums(text) {
+    return esc(String(text || '')).replace(/([+-]?\d+(?:\.\d+)?(?:%|pp|亿|倍|x|日)?)/g, (m) => {
+      const cls = m.startsWith('+') ? ' is-up' : m.startsWith('-') ? ' is-down' : '';
+      return `<span class="sfc-log-num${cls}">${m}</span>`;
+    });
+  }
+
+  function buildAlgoLogHtml(fc, open) {
+    if (!fc || !Array.isArray(fc.items) || !fc.items.length) return '';
+    const liveItems = (fc.live && Array.isArray(fc.live.items)) ? fc.live.items : [];
+    const fPct = (n) => (Number.isFinite(Number(n)) ? `${Number(n) >= 0 ? '+' : ''}${Number(n).toFixed(2)}%` : '--');
+    const numCls = (n) => (Number.isFinite(Number(n)) ? (Number(n) > 0 ? ' is-up' : Number(n) < 0 ? ' is-down' : '') : '');
+    const cardsHtml = fc.items.map((it) => {
+      if (!it) return '';
+      const liveIt = liveItems.find((x) => x && x.code === it.code) || null;
+      const liveRows = (liveIt && Array.isArray(liveIt.factorBreakdown)) ? liveIt.factorBreakdown : [];
+      const closeRows = (it.factorBreakdown && Array.isArray(it.factorBreakdown.close)) ? it.factorBreakdown.close : [];
+      const rows = liveRows.length ? liveRows : closeRows;
+      const sceneLabel = liveRows.length ? '实时' : '收盘';
+      const total = liveIt && Number.isFinite(liveIt.adjLivePct) ? liveIt.adjLivePct : it.adjClosePct;
+      const steps = rows.map((f, idx) => {
+        if (!f) return '';
+        const contrib = Number(f.contributionPct) || 0;
+        const rawLabel = Number.isFinite(Number(f.rawValue)) ? String(Number(f.rawValue).toFixed(2)) : '--';
+        const isOff = !f.available || f.status === 'inactive' || f.status === 'stale' || f.status === 'missing' || f.status === 'no_15m_history';
+        const stMap = {
+          active: '生效',
+          damped: '已阻尼',
+          capped: '组封顶',
+          clipped: '已裁剪',
+          inactive: '未触发',
+          stale: '陈旧忽略',
+          missing: '缺数据',
+          off_session: '非交易时段',
+          no_15m_history: '观测中',
+          holiday_closed: '休市归零',
+          priced_in: '已定价',
+        };
+        const stTxt = stMap[f.status] || f.status || '--';
+        return `<div class="sfc-log-step${isOff ? ' is-muted' : ''}">
+          <div class="sfc-log-step-head">
+            <span class="sfc-log-idx">${idx + 1}</span>
+            <span class="sfc-log-name">${esc(f.name || f.id)}</span>
+            <span class="sfc-log-st">${esc(stTxt)}</span>
+            <span class="sfc-log-out${numCls(contrib)}">${fPct(contrib)}</span>
+          </div>
+          <div class="sfc-log-step-io">
+            <span class="sfc-log-io-tag">输入</span> ${rawLabel !== '--' ? `<span class="sfc-log-num">${esc(rawLabel)}</span> · ` : ''}${highlightNums(f.reason || '—')}
+          </div>
+        </div>`;
+      }).join('');
+      return `<div class="sfc-log-card">
+        <div class="sfc-log-card-head">
+          <div>
+            <div class="sfc-log-code">${esc(it.code)}</div>
+            <div class="sfc-log-short">${esc(it.shortName || '')}</div>
+          </div>
+          <div class="sfc-log-total">
+            <span class="sfc-log-total-lbl">${esc(sceneLabel)}总计</span>
+            <strong class="sfc-log-total-val${numCls(total)}">${fPct(total)}</strong>
+          </div>
+        </div>
+        <div class="sfc-log-summary-row">
+          <span>开盘 <em class="sfc-log-num${numCls(it.adjEstPct)}">${fPct(it.adjEstPct)}</em></span>
+          <span>收盘 <em class="sfc-log-num${numCls(it.adjClosePct)}">${fPct(it.adjClosePct)}</em></span>
+          <span>实时 <em class="sfc-log-num${numCls(liveIt ? liveIt.adjLivePct : null)}">${liveIt ? fPct(liveIt.adjLivePct) : '--'}</em></span>
+          <span>溢价 <em class="sfc-log-num">${Number.isFinite(it.premiumPct) ? `${it.premiumPct.toFixed(2)}%` : '--'}</em></span>
+        </div>
+        <div class="sfc-log-steps">${steps}</div>
+      </div>`;
+    }).join('');
+    return `<details class="sfc-factors sfc-algo-log"${open ? ' open' : ''}>
+      <summary class="sfc-fac-summary">
+        <span class="sfc-fac-arrow" aria-hidden="true"></span>
+        <span class="sfc-fac-title">算法日志（V2）</span>
+        <span class="sfc-fac-ver">横向三标的 · 1/2/3/4/5 逐步输入→输出 · 数字高亮</span>
+        <span class="sfc-fac-when-closed">点击展开</span><span class="sfc-fac-when-open">点击收起</span>
+      </summary>
+      <div class="sfc-fac-body">
+        <div class="sfc-log-grid">${cardsHtml}</div>
+      </div>
+    </details>`;
+  }
+
   function buildFactorsHtml(fc, open) {
     if (!fc || !Array.isArray(fc.items)) return '';
     const liveItems = (fc.live && Array.isArray(fc.live.items)) ? fc.live.items : [];
@@ -853,9 +937,12 @@
     }
     const prevDetails = panelEl.querySelector('details.sfc-history');
     const openAttr = (!prevDetails || prevDetails.open) ? ' open' : '';
-    const prevFacDet = isV2 ? panelEl.querySelector('details.sfc-factors') : null;
+    const prevFacDet = isV2 ? panelEl.querySelector('details.sfc-factors:not(.sfc-algo-log)') : null;
     const facOpen = prevFacDet ? prevFacDet.open : !!panelEl._sfcFactorsOpen;
     const factorsHtml = isV2 ? buildFactorsHtml(fc, facOpen) : '';
+    const prevLogDet = isV2 ? panelEl.querySelector('details.sfc-algo-log') : null;
+    const logOpen = prevLogDet ? prevLogDet.open : !!panelEl._sfcAlgoLogOpen;
+    const algoLogHtml = isV2 ? buildAlgoLogHtml(fc, logOpen) : '';
     const headHtml = buildVerHeadHtml(fc, ver);
     const tableHtml = buildTableHtml(fc, ver);
 
@@ -936,17 +1023,17 @@
       if (node.staticOpen) {
         html = `<div class="etp-fold etp-node-fold etp-node-static sfc-node-static" data-sfc-node="${ver}">
           <div class="etp-node-head">${window.EtfNode.headHtml(node.idx, nt.title, { titleClass: 'sfc-ver-title', pillHtml: nt.pillHtml, subHtml: nt.subHtml })}</div>
-          <div class="etp-fold-body sfc-node-body">${tableHtml}${historyHtml}${v2Analog15mHtml}${factorsHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
+          <div class="etp-fold-body sfc-node-body">${tableHtml}${historyHtml}${algoLogHtml}${factorsHtml}${v2Analog15mHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
         </div>`;
       } else {
         const isOpen = panelEl._sfcOpen === true;
         html = `<details class="etp-fold etp-node-fold sfc-node-fold" data-sfc-node="${ver}"${isOpen ? ' open' : ''}>
           <summary class="etp-fold-summary">${window.EtfNode.summaryHtml(node.idx, nt.title, { titleClass: 'sfc-ver-title', pillHtml: nt.pillHtml, subHtml: nt.subHtml })}</summary>
-          <div class="etp-fold-body sfc-node-body">${tableHtml}${historyHtml}${v2Analog15mHtml}${factorsHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
+          <div class="etp-fold-body sfc-node-body">${tableHtml}${historyHtml}${algoLogHtml}${factorsHtml}${v2Analog15mHtml}<div class="sfc-meta">${esc(metaTxt)}</div></div>
         </details>`;
       }
     } else {
-      html = `${headHtml}${tableHtml}${historyHtml}${v2Analog15mHtml}${factorsHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
+      html = `${headHtml}${tableHtml}${historyHtml}${algoLogHtml}${factorsHtml}${v2Analog15mHtml}<div class="sfc-meta">${esc(metaTxt)}</div>`;
     }
     const sig = `${width}|${html}`;
     if (panelEl.dataset.sfcSig !== sig) {
@@ -957,10 +1044,15 @@
         const host15m = panelEl.querySelector('.sfc-v2-15m-host');
         if (host15m) (window.SiteKlineAnalog.renderDualEtf ? window.SiteKlineAnalog.renderDualEtf(host15m, { code: '513300' }) : window.SiteKlineAnalog.render15m(host15m, { code: '513300' }));
       }
-      const facDet = panelEl.querySelector('details.sfc-factors');
+      const facDet = panelEl.querySelector('details.sfc-factors:not(.sfc-algo-log)');
       if (facDet) {
         facDet.open = facOpen;
         facDet.addEventListener('toggle', () => { panelEl._sfcFactorsOpen = !!facDet.open; });
+      }
+      const logDet = panelEl.querySelector('details.sfc-algo-log');
+      if (logDet) {
+        logDet.open = logOpen;
+        logDet.addEventListener('toggle', () => { panelEl._sfcAlgoLogOpen = !!logDet.open; });
       }
       if (node && !node.staticOpen) {
         const det = panelEl.querySelector(':scope > details.sfc-node-fold');
