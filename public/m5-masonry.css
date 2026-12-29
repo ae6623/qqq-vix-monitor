@@ -225,3 +225,68 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ==================== 全站浪费空间的单列长列表 → 紧凑多列网格 ==================== */
+.m5-masonry .alert-now,
+.m5-masonry .alert-history {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 8px;
+}
+.m5-masonry .alert-now > *,
+.m5-masonry .alert-history > * {
+  margin: 0;
+}
+.m5-masonry .alert-item,
+.m5-masonry .alert-row {
+  padding: 9px 12px;
+  border-radius: 10px;
+}
+
+.m5-masonry .rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
+}
+
+.m5-masonry .paths {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 10px;
+}
+
+.m5-masonry .tier-ladder {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 1120px) {
+  .m5-masonry .tier-ladder {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .m5-masonry .tier-ladder {
+    grid-template-columns: 1fr;
+  }
+}
+
+.m5-masonry .inst-news-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+}
+@media (max-width: 960px) {
+  .m5-masonry .inst-news-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* /etf 原生 details 收入瀑布流后，内部折叠栏收紧样式避免双层厚边框 */
+.m5-masonry details.etf-page-node {
+  border-radius: 12px;
+  margin: 0;
+}
+.m5-masonry details.etf-page-node > summary {
+  padding: 10px 14px;
+}

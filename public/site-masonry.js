@@ -29,6 +29,22 @@
         { id: 'liqGrpComm', eyebrow: '06 · COMMODITIES', title: '宏观大宗定价', sub: '金铜油 · 走势对比 · 价差裂解 · 品种监控', ids: ['commVerdict', 'commOverlay', 'commSpread', 'commTable'], defaultOpen: false },
       ],
     },
+    '/lihuo': {
+      skipIds: ['errBanner'],
+      groups: [
+        { id: 'lhGrpDaily', eyebrow: '01 · DAILY', title: '今日五行运势与择日', sub: '五行能量 · 综合判定 · 黄道吉时', ids: ['lhWuxing', 'lhVerdict', 'lhAlmanac'], defaultOpen: true },
+        { id: 'lhGrpAssets', eyebrow: '02 · ASSETS', title: '离火核心资产监控与对比', sub: '强弱排行 · 归一化走势', ids: ['lhMonitor', 'lhCompare'], defaultOpen: false },
+      ],
+    },
+    '/factory': {
+      skipIds: ['errBanner'],
+      groups: [
+        { id: 'facGrp3d', eyebrow: '01 · 3D BRAIN', title: '3D 工厂全景与指标大脑', sub: '3D 决策链路 · 全链路地图', ids: ['fac3dSection', 'facBrainMapSection'], defaultOpen: true },
+        { id: 'facGrpOps', eyebrow: '02 · ALERTS & OPS', title: '预警归因与运维自愈', sub: '大盘预警 · 技术运维', ids: ['facAlertsSection', 'facOpsSection'], defaultOpen: false },
+        { id: 'facGrpLineage', eyebrow: '03 · LINEAGE', title: '数据血缘与工作流', sub: '数据底仓流转 · 加工链路', ids: ['facLineageSection', 'facWorkflowSection'], defaultOpen: false },
+        { id: 'facGrpTools', eyebrow: '04 · SIM & LOGS', title: '检查器 · 推演模拟与时间轴', sub: '节点检查 · 模拟推演 · 决策日志', ids: ['facInspectorSection', 'facSimSection', 'facTimelineSection'], defaultOpen: false },
+      ],
+    },
   };
 
   function createChevron() {
@@ -151,9 +167,10 @@
 
       const right = document.createElement('div');
       right.className = 'm5-tile-right';
+      const visibleCount = unique.filter((n) => n.children.length > 0 || n.textContent.trim().length > 0).length || unique.length;
       const count = document.createElement('span');
       count.className = 'm5-tile-count';
-      count.textContent = `${unique.length} 模块`;
+      count.textContent = `${visibleCount} 模块`;
       const chev = document.createElement('span');
       chev.className = 'm5-tile-chevron';
       chev.appendChild(createChevron());
@@ -189,8 +206,9 @@
       head.addEventListener('click', () => setTileOpen(tile, !tile.classList.contains('is-open')));
     }
 
-    // 先快照当前页面全部内容模块，确保 100% 无损
+    // 先快照当前页面全部内容模块，确保 100% 无损；单模块页面（如 /ashare）保持原宽屏展示不套瀑布流
     const allModules = collectDirectModules(main, skip);
+    if (!cfg && allModules.length <= 1) return;
 
     if (cfg && cfg.groups) {
       cfg.groups.forEach((g) => {
