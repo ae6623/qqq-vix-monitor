@@ -1,3 +1,4 @@
+(function () {
 'use strict';
 
 const $ = (id) => document.getElementById(id);
@@ -912,3 +913,4 @@ document.addEventListener('site:moduleexpand', (e) => {
   else if (id === 'fngHero' && fng) renderFearGreed(fng);
   else if (id === 'volOverlay' && overlayRows) drawOverlay($('overlayChart'), overlayRows);
 });
+})();
