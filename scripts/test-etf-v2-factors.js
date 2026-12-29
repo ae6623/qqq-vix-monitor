@@ -111,14 +111,14 @@ function makeQuote(over = {}) {
 }
 
 // ===== 配置与注册表 =====
-test('配置单一来源：engineVersion/bounds/14 个内置因子与溢价走廊字段完整', () => {
+test('配置单一来源：engineVersion/bounds/15 个内置因子与溢价走廊字段完整', () => {
   assert.equal(cfgMod.ENGINE_VERSION, 'v2-factor-engine-1.0');
   assert.ok(cfgMod.BOUNDS && cfgMod.BOUNDS.openHalfMin === 0.35 && cfgMod.BOUNDS.closeHalfMin === 0.42);
-  assert.equal(cfgMod.FACTORS.length, 14);
+  assert.equal(cfgMod.FACTORS.length, 15);
   const ids = cfgMod.FACTORS.map((f) => f.id);
   for (const id of ['qqq_regular_base', 'overseas_dual_ext', 'fx_usdcny', 'high_premium_beta',
     'premium_corridor_reversion', 'volume_turnover_regime', 'peer_spread_100_300', 'premium_structure_ou', 'premium_history_regime', 'oversold_rebound',
-    'lof_161130_anchor', 'intraday_overseas_drift', 'intraday_micro_tilt', 'spot_price_anchor']) {
+    'lof_161130_anchor', 'intraday_overseas_drift', 'intraday_micro_tilt', 'spot_price_anchor', 'intraday_analog_15m']) {
     assert.ok(ids.includes(id), `缺少因子 ${id}`);
     assert.ok(typeof factors.getFactor(id) === 'function', `因子 ${id} 未注册`);
   }
@@ -133,7 +133,7 @@ test('配置单一来源：engineVersion/bounds/14 个内置因子与溢价走�
   assert.equal(cfgMod.premiumCorridors['159509'].ceiling, 38.0);
   assert.deepEqual(cfgMod.peerSpreadCorridor, {
     pair: ['513100', '513300'], fairSpreadPp: 2.45, loBandPp: 1.50, hiBandPp: 3.50,
-    reversionSpeed1d: 0.22, maxAdjPp: 0.45,
+    reversionSpeed1d: 0.12, maxAdjPp: 0.22,
   });
   const lof = cfgMod.FACTORS.find((f) => f.id === 'lof_161130_anchor');
   assert.deepEqual(lof.betaByCode, { '513100': 1.0, '513300': 1.0, '159509': 1.15 });
@@ -964,7 +964,7 @@ test('走廊因子：高溢价钝化 Beta 上涨滞涨、下跌抗跌，天板�
   assert.ok(transMul > 0.35 && transMul < 1, '下跌阻尼在 -0.3~-0.5 区间连续过渡');
 });
 
-test('走廊因子：警示区温和压制且上涨日收盘较开盘回吐；扩张区与底部修复区温和正贡献', () => {
+test('走廊因子：警示区温和压制且上涨日收盘较开盘回吐；下跌日防重复看空 ×0.45 不倒挂；扩张区与底部修复区温和正贡献', () => {
   const warn = engine.computeForecastV2Model(corridorInput({ p513100: 19.0, p513300: 16.55, driver: 1.0 }));
   const it = warn.items.find((x) => x.code === '513100');
   const eOpen = corridorEntry(it.factorBreakdown.open);
@@ -975,6 +975,15 @@ test('走廊因子：警示区温和压制且上涨日收盘较开盘回吐；�
   assert.ok(eClose.signalPct < eOpen.signalPct, '收盘较开盘多回吐');
   assert.ok(eOpen.signalPct < 0 && eOpen.signalPct >= -0.50 - 1e-9);
   assert.ok(eClose.signalPct >= -0.50 - 1e-9 && eClose.signalPct <= -0.20 + 1e-9);
+
+  // 下跌日警示区 ×0.45 阻尼且不比触天花板更重（消除 17.99% 重于 18.01% 的边界倒挂）
+  const warnDown = engine.computeForecastV2Model(corridorInput({ p513100: 18.2, p513300: 17.99, driver: -0.72 }));
+  const ceilDown = engine.computeForecastV2Model(corridorInput({ p513100: 18.2, p513300: 18.01, driver: -0.72 }));
+  const eWarn300 = corridorEntry(warnDown.items.find((x) => x.code === '513300').factorBreakdown.close);
+  const eCeil300 = corridorEntry(ceilDown.items.find((x) => x.code === '513300').factorBreakdown.close);
+  assert.equal(eWarn300.status, 'damped');
+  near(eWarn300.meta.downDayDampMult, 0.45, 1e-9, '下跌日警示区阻尼 0.45');
+  assert.ok(eWarn300.signalPct > eCeil300.signalPct, `下跌日警示区不应比天花板扣更重: warn=${eWarn300.signalPct} vs ceil=${eCeil300.signalPct}`);
 
   const expand = engine.computeForecastV2Model(corridorInput({ p513100: 15.5, p513300: 13.05, driver: 1.2 }));
   const eExpand = corridorEntry(expand.items.find((x) => x.code === '513100').factorBreakdown.open);
@@ -1006,16 +1015,16 @@ test('价差因子：国泰-华夏价差 <1.5pp 偏多国泰/偏空华夏，>3.5
   const e300 = peerEntry(low.items.find((x) => x.code === '513300').factorBreakdown.open);
   const e159 = peerEntry(low.items.find((x) => x.code === '159509').factorBreakdown.open);
   near(e100.meta.spreadPp, 1.0, 1e-9);
-  near(e100.signalPct, Math.min(0.45, 0.22 * (2.45 - 1.0)), 1e-4, '国泰 +δ');
-  near(e300.signalPct, -Math.min(0.45, 0.22 * (2.45 - 1.0)), 1e-4, '华夏 -δ');
+  near(e100.signalPct, Math.min(0.22, 0.12 * (2.45 - 1.0)), 1e-4, '国泰 +δ');
+  near(e300.signalPct, -Math.min(0.22, 0.12 * (2.45 - 1.0)), 1e-4, '华夏 -δ');
   assert.equal(e159.signalPct, 0);
   assert.equal(e159.meta.excluded, true);
 
   const high = engine.computeForecastV2Model(corridorInput({ p513100: 17.0, p513300: 12.0 }));
   const h100 = peerEntry(high.items.find((x) => x.code === '513100').factorBreakdown.open);
   const h300 = peerEntry(high.items.find((x) => x.code === '513300').factorBreakdown.open);
-  near(h100.signalPct, -0.45, 1e-4, '高架差上限 -0.45');
-  near(h300.signalPct, 0.45, 1e-4, '华夏补涨 +0.45');
+  near(h100.signalPct, -0.22, 1e-4, '高价差上限 -0.22');
+  near(h300.signalPct, 0.22, 1e-4, '华夏补涨 +0.22');
   assert.equal(h100.meta.zone, 'highSpread');
 });
 
@@ -1240,23 +1249,53 @@ test('Layer B 引擎：盘中触天花板放量派发负修 vs 未触天花板�
   assert.equal(eBurst.meta.branch, 'expand_breakout');
 });
 
-test('Layer B 安全门控：pendingResume/halted/非盘中/刚开盘 pace<0.05/零成交 强制归零且不可用', () => {
+test('Layer B 安全门控：halted/零成交强制归零；pendingResume/非盘中/刚开盘禁用 Layer B 并平滑回退 Layer A（盘前 live 与 close 零跳变）', () => {
   const getLive = (input, code = '513100') => engine.computeForecastV2Model(input).live.items.find((x) => x.code === code).factorBreakdown.find((x) => x.id === 'volume_turnover_regime');
-  const cases = [
-    ['pendingResume', mkVolInput({ extraVolume: { pendingResume: true } }), 'pending_resume'],
+  const zeroCases = [
     ['halted', mkVolInput({ extraVolume: { halted: true } }), 'halted'],
-    ['off_session', mkVolInput({ phase: 'pre', progress: 0, bjtMin: 540 }), 'off_session'],
-    ['early_session', mkVolInput({ bjtMin: 575, progress: 5 / 240 }), 'early_session'],
     ['zero_turnover', mkVolInput({ turnoverYi: 0 }), 'zero_turnover'],
     ['missing_turnover', mkVolInput({ turnoverYi: null }), 'zero_turnover'],
   ];
-  for (const [label, input, expectStatus] of cases) {
+  for (const [label, input, expectStatus] of zeroCases) {
     const e = getLive(input);
     assert.equal(e.available, false, label);
     assert.equal(e.status, expectStatus, label);
     assert.equal(e.signalPct, 0, `${label} signalPct`);
     assert.equal(e.weightEff, 0, `${label} weightEff`);
     assert.equal(e.contributionPct, 0, `${label} contribution`);
+  }
+  // 构造昨日缩量下跌（Layer A 为正修复），验证 pendingResume / off_session / early_session 平滑沿用 Layer A 且不触发 Layer B
+  const shrinkDownHist = mkVolHist({ days: 30, baseAmt: 3.2, lastAmt: 2.5, lastRetPct: -1.5 });
+  const mkFallbackInput = (ov) => {
+    const inp = mkVolInput(ov);
+    inp.etfs = inp.etfs.map((e) => ({ ...e, hist: shrinkDownHist }));
+    return inp;
+  };
+  const fbCases = [
+    ['pendingResume', mkFallbackInput({ extraVolume: { pendingResume: true } }), 'pending_resume'],
+    ['off_session', mkFallbackInput({ phase: 'pre', progress: 0, bjtMin: 510, spotAnchored: false }), 'off_session'],
+    ['early_session', mkFallbackInput({ bjtMin: 575, progress: 5 / 240 }), 'early_session'],
+  ];
+  for (const [label, input, expectGate] of fbCases) {
+    const res = engine.computeForecastV2Model(input);
+    const closeE = res.items.find((x) => x.code === '513100').factorBreakdown.close.find((x) => x.id === 'volume_turnover_regime');
+    const liveE = res.live.items.find((x) => x.code === '513100').factorBreakdown.find((x) => x.id === 'volume_turnover_regime');
+    assert.equal(liveE.available, true, `${label} fallback available`);
+    assert.equal(liveE.meta.layer, 'A_fallback', `${label} layer`);
+    assert.equal(liveE.meta.gatedLayerB, expectGate, `${label} gatedLayerB`);
+    near(liveE.signalPct, closeE.signalPct, 1e-6, `${label} signal matches Layer A`);
+    near(liveE.contributionPct, closeE.contributionPct, 1e-6, `${label} contribution matches close`);
+    assert.ok(liveE.contributionPct > 0.05, `${label} retains yesterday shrink-down rebound`);
+  }
+  // 盘前海外增量为 0、无实盘价时：live 应与 close 严格一致（deltaVsClose === 0）
+  const preRes = engine.computeForecastV2Model(mkFallbackInput({
+    phase: 'pre', phaseLabel: '盘前', progress: 0, bjtMin: 510, spotAnchored: false,
+    lof161130: mkLof({ available: false, status: 'off_session', confidence: 0 }),
+  }));
+  for (const it of preRes.items) {
+    const li = preRes.live.items.find((x) => x.code === it.code);
+    near(li.adjLivePct, it.adjClosePct, 0.011, `${it.code} pre-open live === close`);
+    near(li.deltaVsClose, 0, 0.011, `${it.code} pre-open deltaVsClose === 0`);
   }
 });
 
