@@ -139,7 +139,7 @@ test('配置单一来源：engineVersion/bounds/15 个内置因子与溢价走�
   assert.deepEqual(lof.betaByCode, { '513100': 1.0, '513300': 1.0, '159509': 1.15 });
   assert.equal(lof.clip.min, -2.5);
   assert.equal(lof.clip.max, 2.5);
-  assert.equal(lof.minTurnoverYi, 0.05);
+  assert.equal(lof.minTurnoverYi, 0.01);
   assert.equal(lof.momentumWeight15m, 0.20);
   const phr = cfgMod.FACTORS.find((f) => f.id === 'premium_history_regime');
   assert.deepEqual(phr.scenes, ['open', 'close', 'live']);
@@ -193,7 +193,7 @@ test('161130 边界：停牌/零成交/非交易/低成交额/陈旧日期 全�
     ['halted', { quote: { ...q.quote, halted: true } }, 'halted'],
     ['zero_volume', { quote: { ...q.quote, volumeLots: 0 } }, 'zero_volume'],
     ['zero_turnover', { quote: { ...q.quote, turnoverYi: 0 } }, 'zero_volume'],
-    ['low_turnover', { quote: { ...q.quote, turnoverYi: 0.01 } }, 'low_turnover'],
+    ['low_turnover', { quote: { ...q.quote, turnoverYi: 0.005 } }, 'low_turnover'],
     ['off_session_phase', { phase: 'pre' }, 'off_session'],
     ['off_session_not_traded', { tradedToday: false }, 'off_session'],
     ['stale_date', { bjtDate: '2026-12-24' }, 'stale'],
