@@ -49,8 +49,8 @@ const PAGE_SHELL = {
     js: ['market-panels.js', 'cta.js', 'cftc-speculative.js', 'flows.js'],
   },
   'liquidity.html': {
-    css: ['vol.css', 'liquidity.css', 'fed.css', 'buybacks.css', 'cta.css', 'market-panels.css', 'cftc-speculative.css'],
-    js: ['liquidity.js', 'fed.js', 'buybacks.js', 'market-panels.js', 'cta.js', 'cftc-speculative.js', 'flows.js'],
+    css: ['vol.css', 'liquidity.css', 'fed.css', 'buybacks.css', 'cta.css', 'market-panels.css', 'cftc-speculative.css', 'commodities.css'],
+    js: ['liquidity.js', 'fed.js', 'buybacks.js', 'market-panels.js', 'cta.js', 'cftc-speculative.js', 'flows.js', 'commodities.js'],
   },
   'commodities.html': {
     css: ['vol.css', 'liquidity.css', 'commodities.css'],

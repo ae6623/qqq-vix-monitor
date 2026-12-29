@@ -125,7 +125,7 @@ function createPagesRoutes(ctx) {
     }
 
     if (url.pathname === '/commodities' || url.pathname === '/commodities/') {
-      return serveShellPage(req, res, 'commodities.html');
+      return sendClientRedirect(res, '/liquidity', '#commVerdict');
     }
 
     if (url.pathname === '/etf' || url.pathname === '/etf/') {

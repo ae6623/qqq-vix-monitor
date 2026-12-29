@@ -1,3 +1,4 @@
+(function () {
 'use strict';
 
 const { $, fmtNum, pctStr, toneCls, renderVerdictCard, renderCompareChart, renderDetailChart } = window.UIKit;
@@ -279,3 +280,4 @@ qqqToggleEl?.addEventListener('click', () => {
 
 load(false);
 setInterval(() => load(false), 10 * 60 * 1000);
+})();

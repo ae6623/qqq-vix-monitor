@@ -65,16 +65,10 @@
       hasQqq: true, tickerId: 'leadingTicker',
     },
     {
-      href: '/liquidity', label: '流动性与资金流', aliases: ['/liquidity.html', '/fed.html', '/buybacks.html', '/cta.html', '/institutional.html', '/flows.html'],
-      title: '流动性与资金流', titleSub: 'Liquidity & Flows',
-      sub: '美联储 · 净流动性 / SOFR / TGA / RRP · 收益率曲线 · 美债回购 · CTA 动量与仓位 · CFTC 机构与投机持仓',
+      href: '/liquidity', label: '流动性与资金流', aliases: ['/liquidity.html', '/fed.html', '/buybacks.html', '/cta.html', '/institutional.html', '/flows.html', '/commodities.html'],
+      title: '流动性与资金流', titleSub: 'Liquidity, Flows & Commodities',
+      sub: '美联储 · 净流动性 / SOFR / TGA / RRP · 收益率曲线 · 美债回购 · CTA 动量 · CFTC 持仓 · 宏观大宗定价',
       hasQqq: true, tickerId: 'liqTicker',
-    },
-    {
-      href: '/commodities', label: '宏观大宗定价', aliases: ['/commodities.html'],
-      title: '大宗商品', titleSub: '宏观定价',
-      sub: '原油 · 黄金 · 白银 · 铜 · 裂解价差与 QQQ 相关性',
-      hasQqq: true, tickerId: 'commTicker',
     },
     {
       href: '/lihuo', label: '九紫离火', aliases: ['/lihuo.html'],

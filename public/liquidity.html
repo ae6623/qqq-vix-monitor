@@ -532,6 +532,73 @@
     </div>
   </section>
 
+  
+  <!-- 原「宏观大宗定价」Tab 全量并入（原油/黄金/白银/铜/裂解价差与 QQQ 相关性） -->
+  <section id="commVerdict" class="card liq-card comm-verdict-card">
+    <div class="comm-verdict-head">
+      <div>
+        <div class="eyebrow">CROSS-ASSET COMMODITY VERDICT · 通胀 / 避险 / 景气四维锚</div>
+        <h2>大宗商品对纳指的宏观定价</h2>
+      </div>
+      <div class="comm-verdict-badge" id="commVerdictBadge">--</div>
+    </div>
+    <div class="comm-verdict-grid" id="commVerdictGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+    <div class="comm-verdict-summary" id="commVerdictSummary">加载中…</div>
+  </section>
+
+  <section id="commOverlay" class="card liq-card comm-overlay-card">
+    <div class="card-head comm-overlay-head">
+      <div>
+        <div class="eyebrow">NORMALIZED OVERLAY · 区间首日归一化累计涨跌（%）</div>
+        <h2>跨资产归一化走势对比</h2>
+      </div>
+      <div class="liq-range" id="commRange">
+        <button type="button" data-r="3">3M</button>
+        <button type="button" data-r="6" class="on">6M</button>
+        <button type="button" data-r="12">1Y</button>
+        <button type="button" data-r="0">全部</button>
+      </div>
+    </div>
+    <div class="comm-series-pills" id="commSeriesPills"></div>
+    <div class="comm-chart-wrap" id="commChartWrap">
+      <div class="liq-loading">加载中…</div>
+    </div>
+  </section>
+
+  <section id="commSpread" class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">MACRO RATIOS &amp; SPREADS · 2年分位 &amp; Z-Score</div>
+        <h2>跨品种价差与裂解利润（分析师指针）</h2>
+      </div>
+    </div>
+    <div class="comm-ratios-grid" id="commRatiosGrid">
+      <div class="liq-loading">加载中…</div>
+    </div>
+  </section>
+
+  <section class="card liq-card">
+    <div class="card-head">
+      <div>
+        <div class="eyebrow">ENERGY · PRECIOUS METALS · COPPER</div>
+        <h2>大宗商品与贵金属监控表</h2>
+      </div>
+    </div>
+    <div class="liq-table-wrap">
+      <table class="liq-table comm-table">
+        <thead>
+          <tr><th>品种</th><th>最新价</th><th>1日 / 5日 / 20日 / YTD</th><th>RSI(14)</th><th>52周区间位置</th><th>趋势站位</th><th>QQQ相关性 (20D/60D)</th></tr>
+        </thead>
+        <tbody id="commTable">
+          <tr><td colspan="7" class="liq-loading">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="liq-split">点击任意品种展开价格、20/60/120 日均线与右轴 QQQ 累计涨跌叠加对比。</div>
+  </section>
+
   <footer class="foot">
     <div class="foot-grid">
       <div>
