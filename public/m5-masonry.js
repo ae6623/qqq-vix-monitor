@@ -91,6 +91,7 @@
     const masonry = document.createElement('div');
     masonry.className = 'm5-masonry';
     masonry.id = 'm5Masonry';
+    masonry.setAttribute('data-no-fold', '1');
 
     const idToTile = new Map();
     const targetHash = (location.hash || '').replace(/^#/, '');
@@ -102,6 +103,7 @@
       const tile = document.createElement('section');
       tile.className = 'm5-tile';
       tile.id = g.id;
+      tile.setAttribute('data-no-fold', '1');
 
       const head = document.createElement('button');
       head.type = 'button';
@@ -135,6 +137,9 @@
       inner.className = 'm5-tile-inner';
 
       nodes.forEach((node) => {
+        node.querySelectorAll('.site-fold-dup').forEach((el) => el.classList.remove('site-fold-dup'));
+        node.querySelectorAll('.site-fold-head-empty').forEach((el) => el.classList.remove('site-fold-head-empty'));
+        node.querySelectorAll('.site-fold-head-keep').forEach((el) => el.classList.remove('site-fold-head-keep'));
         inner.appendChild(node);
         idToTile.set(node.id, tile);
       });
@@ -152,6 +157,14 @@
         const next = !tile.classList.contains('is-open');
         setTileOpen(tile, next);
       });
+    });
+
+    // 清理 site-module-fold.js 提前生成的空折叠壳（避免出现空的「模块 1..13」）
+    Array.from(main.querySelectorAll(':scope > details.etp-fold.etp-node-fold')).forEach((det) => {
+      const body = det.querySelector(':scope > .site-fold-body');
+      if (!body || !body.querySelector('section, .card, table, svg, canvas')) {
+        det.remove();
+      }
     });
 
     if (foot) {
