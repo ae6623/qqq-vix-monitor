@@ -32,18 +32,20 @@
     num.className = 'ver-num';
     num.textContent = version;
     el.appendChild(num);
-    if (legacy || commit) {
+    // 平台上传部署（legacy=true）没有 RELEASE.json，但会带 BUILD_INFO.json 的 commit。
+    // 有 commit 就显示实际构建提交（如 v1.2.0 · ce07f52），不得把平台部署误标成“旧版”。
+    if (commit) {
       const suffix = document.createElement('span');
-      suffix.className = legacy ? 'ver-commit ver-legacy' : 'ver-commit';
-      suffix.textContent = legacy ? ' · 旧版' : ` · ${commit.slice(0, 7)}`;
+      suffix.className = 'ver-commit';
+      suffix.textContent = ` · ${commit.slice(0, 7)}`;
       el.appendChild(suffix);
     }
-    el.classList.toggle('is-legacy', legacy);
-    const parts = [`版本 ${version}`];
+    el.classList.remove('is-legacy');
+    const parts = [`版本 ${version}（应用版本）`];
     if (info && info.releaseId) parts.push(`发布 ${info.releaseId}`);
     if (commit) parts.push(`提交 ${commit}`);
     if (info && info.builtAt) parts.push(`构建 ${info.builtAt}`);
-    if (legacy) parts.push('当前为旧版常驻进程（未使用热更新版本目录）');
+    if (legacy) parts.push(commit ? '平台托管部署' : '平台托管部署（未携带构建提交信息）');
     const title = parts.join('；');
     el.title = title;
     el.setAttribute('aria-label', title);
