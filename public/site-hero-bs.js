@@ -153,11 +153,15 @@
       const tag = isSell
         ? (ceil ? '触天花板·偏空' : '实时偏空')
         : (pct != null && pct > 0.15 ? '实时偏多' : '震荡归 B');
+      const price = Number.isFinite(Number(rawEtf.price)) ? Number(rawEtf.price) : null;
+      const chgPct = Number.isFinite(Number(rawEtf.chgPct)) ? Number(rawEtf.chgPct) : null;
+      const priceTxt = price != null ? `¥${price.toFixed(3)}${chgPct != null ? ` (${fmtPct(chgPct)})` : ''}` : '';
       const sub = `V2 实时 ${fmtPct(pct)} · 溢价 ${prem != null ? `${prem.toFixed(2)}%` : '--'}`;
       return {
         title: `${code} ${it.shortName || fallbackNames[code]}`,
         sig,
         tag,
+        priceTxt,
         sub,
         bars: Array.isArray(rawEtf.hist) ? rawEtf.hist : [],
         dec: 3,
@@ -236,6 +240,10 @@
     };
   }
 
+  function highlightBsNums(text) {
+    return esc(String(text || '')).replace(/([¥$]?[+-]?\d+(?:\.\d+)?(?:%|\/100)?)/g, '<span class="shbs-num">$1</span>');
+  }
+
   function renderHtml(model, collapsed) {
     const ov = model.overall;
     const ovTone = ov.sig === 'B' ? 'is-buy' : 'is-sell';
@@ -250,7 +258,8 @@
           <span class="shbs-card-tag">${esc(c.tag)}</span>
         </div>
         <div class="shbs-card-letter">${esc(c.sig)}<span class="shbs-letter-cn">${cn}</span></div>
-        <div class="shbs-card-sub">${esc(c.sub)}</div>
+        ${c.priceTxt ? `<div class="shbs-card-price">${esc(c.priceTxt)}</div>` : ''}
+        <div class="shbs-card-sub">${highlightBsNums(c.sub)}</div>
       </div>`;
     }).join('');
 
@@ -267,7 +276,7 @@
           <div class="shbs-hero-main">
             <div class="shbs-hero-letter">${esc(ov.sig)}<span class="shbs-letter-cn">${ovCn}</span></div>
             <div class="shbs-hero-tag">${esc(ov.tag)}</div>
-            <div class="shbs-hero-sub">${esc(ov.sub)}</div>
+            <div class="shbs-hero-sub">${highlightBsNums(ov.sub)}</div>
           </div>
           ${heroKlineHtml ? `<div class="shbs-hero-kline">${heroKlineHtml}</div>` : ''}
         </div>

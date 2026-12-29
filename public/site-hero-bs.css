@@ -288,12 +288,32 @@
   line-height: 0.92;
 }
 
+.shbs-card-price {
+  font-size: clamp(18px, 1.8vw, 24px);
+  font-weight: 800;
+  color: currentColor;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
 .shbs-card-sub {
   font-size: clamp(13px, 1.1vw, 15px);
   font-weight: 600;
-  color: var(--c-text);
+  color: var(--c-muted);
   font-variant-numeric: tabular-nums;
   word-break: break-word;
+}
+
+.shbs-hero.is-buy .shbs-num,
+.shbs-card.is-buy .shbs-num {
+  color: var(--c-up);
+  font-weight: 700;
+}
+
+.shbs-hero.is-sell .shbs-num,
+.shbs-card.is-sell .shbs-num {
+  color: var(--c-down);
+  font-weight: 700;
 }
 
 .shbs-scroll-btn {
